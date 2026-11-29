@@ -545,12 +545,17 @@ def playable_in_html(task: dict | None) -> bool:
     if st in HTML_HANDOFF:
         return True
     if st in {"wip", "revision"}:
+        # LP/DL chips set playableHtml explicitly (Need Fixing · HTML / · Art).
+        # That flag wins over status-log history — otherwise Closed→Fix HTML or
+        # Art Fix→HTML Fix still painted as · Art from the previous loop.
+        if task.get("playableHtml") is False:
+            return False
+        if task.get("playableHtml") is True:
+            return True
         prev = _status_before(task, st)
         if prev == "check":
-            return bool(task.get("playableHtml")) or dev_only
+            return bool(dev_only)
         if prev in ART_LOOP or prev == "closed":
-            return False
-        if task.get("playableHtml") is False:
             return False
         if prev in HTML_HANDOFF:
             return True

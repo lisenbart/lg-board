@@ -5067,10 +5067,12 @@ function playableInHtml(t) {
   if (["new", "clientart"].includes(st)) return false;
   if (["artready", "done", "approve"].includes(st)) return true;
   if (st === "wip" || st === "revision") {
-    const prev = playableStatusFrom(t);
-    if (prev === "check") return Boolean(t?.playableHtml) || Boolean(devOnly);
-    if (["new", "clientart", "closed"].includes(prev)) return false;
+    // Explicit LP/DL chip (htmlWip / artBounce) wins over status-log history.
     if (t?.playableHtml === false) return false;
+    if (t?.playableHtml === true) return true;
+    const prev = playableStatusFrom(t);
+    if (prev === "check") return Boolean(devOnly);
+    if (["new", "clientart", "closed"].includes(prev)) return false;
     if (["artready", "done", "approve"].includes(prev)) return true;
   }
   if (t?.playableHtml) return true;

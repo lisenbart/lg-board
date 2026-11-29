@@ -3333,6 +3333,49 @@ def test_playable_team_scenarios() -> None:
         storyboardUrl="https://miro.com/app/board/zeus",
     )
     check("Need Fixing HTML is the HTML loop", direction_io.playable_in_html(cycle))
+    # LP chip Need Fixing · HTML must win even when statusLog still says Art/Closed.
+    art_history_html = card(
+        studioStatus="revision",
+        assigneeId=anna,
+        programmerId=bohdan,
+        playableHtml=True,
+        resultUrl="https://play.example/fix-html",
+        storyboardUrl="https://miro.com/app/board/fix",
+    )
+    art_history_html["statusLog"] = [
+        {"to": "revision", "from": "clientart"},
+        {"to": "clientart", "from": "check"},
+    ]
+    check(
+        "Need Fixing · HTML chip wins over Art statusLog",
+        direction_io.playable_in_html(art_history_html) is True,
+    )
+    closed_history_html = card(
+        studioStatus="revision",
+        assigneeId=anna,
+        programmerId=bohdan,
+        playableHtml=True,
+        resultUrl="https://play.example/fix-html2",
+    )
+    closed_history_html["statusLog"] = [
+        {"to": "revision", "from": "closed"},
+        {"to": "closed", "from": "approve"},
+    ]
+    check(
+        "Need Fixing · HTML chip wins over Closed statusLog",
+        direction_io.playable_in_html(closed_history_html) is True,
+    )
+    art_chip = card(
+        studioStatus="revision",
+        assigneeId=anna,
+        programmerId=bohdan,
+        playableHtml=False,
+        statusLog=[{"to": "revision", "from": "approve"}],
+    )
+    check(
+        "Need Fixing · Art chip stays Art even after HTML statusLog",
+        direction_io.playable_in_html(art_chip) is False,
+    )
     cycle["studioStatus"] = "wip"
     direction_io.touch_playable_html(cycle, prev="revision")
     check("WIP after HTML Need Fixing stays HTML", direction_io.playable_in_html(cycle) and cycle.get("playableHtml") is True)
