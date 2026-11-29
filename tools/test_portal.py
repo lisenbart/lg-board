@@ -516,10 +516,11 @@ def test_phone_queue_mvp() -> None:
     )
     check(
         "phone status pills share one fixed width",
-        "grid-template-columns: 7.5rem minmax(0, 1fr) auto" in css.split(".phone-card {")[1].split("}")[0]
-        and "width: 7.5rem" in css.split(".phone-card .phone-status,\n.phone-card .pill.phone-status")[1].split("}")[0]
-        and "grid-template-columns: 7.75rem minmax(0, 1fr) auto" in css.split("html:not(.hours-host) .phone-card {")[1].split("}")[0]
-        and "width: 7.75rem" in css.split("html:not(.hours-host) .phone-card .phone-status")[1].split("}")[0]
+        "--status-pill-w: 148px" in css
+        and "grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto" in css.split(".phone-card {")[1].split("}")[0]
+        and "width: var(--status-pill-w)" in css.split(".phone-card .phone-status,\n.phone-card .pill.phone-status")[1].split("}")[0]
+        and "grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto" in css.split("html:not(.hours-host) .phone-card {")[1].split("}")[0]
+        and "width: var(--status-pill-w)" in css.split("html:not(.hours-host) .phone-card .phone-status")[1].split("}")[0]
         and "padding: 12px 12px 12px 6px" in css.split("html:not(.hours-host) .phone-card {")[1].split("}")[0],
     )
     check(
@@ -2024,14 +2025,18 @@ def test_playables_desk() -> None:
         )
         check(
             "board Status column pills share equal width",
-            ".row .cell > .pill.status-senthtml" in css
-            and "width: 100%;\n  box-sizing: border-box;" in css.split(".row .cell > .pill.status-new")[1].split(".status-new { background")[0]
-            and "flex: 0 0 auto;" in css.split(".drawer .meta .status-new")[1].split(".drawer-actions")[0],
+            "--status-pill-w: 148px" in css
+            and ".row .cell > .pill.status-senthtml" in css
+            and "width: 100%;" in css.split(".row .cell > .pill.status-new")[1].split(".status-new { background")[0]
+            and "flex: 0 0 var(--status-pill-w);" in css.split(".drawer .meta .status-new")[1].split(".drawer-actions")[0]
+            and "width: var(--status-pill-w)" in css.split(".guide-status .pill")[1].split("}")[0]
+            and "width: var(--status-pill-w)" in css.split(".guide-pipe-out .pill")[1].split("}")[0]
+            and "width: var(--status-pill-w)" in css.split(".pill.status-new,\n.pill.status-wip")[1].split("/* Pipeline")[0],
         )
         check(
             "board meta columns stay compact",
             "--meta-width: 524px;" in css
-            and "104px 140px 48px 48px 112px 56px" in css
+            and "104px var(--status-pill-w) 48px 48px 112px 56px" in css
             and "grid-template-columns: 40px 28px minmax(0, 1fr)" in css,
         )
         check(
@@ -2592,7 +2597,8 @@ def test_playable_card_pipeline() -> None:
         "status pop has no Now line and fixed chip size",
         'now.hidden = true' in js.split("function openStatusPop")[1].split("function bindStatusPop")[0]
         and ".status-pop-now {\n  display: none;" in css
-        and ".status-pop-grid .status-btn {\n  flex: 0 0 148px;" in css
+        and "--status-pill-w: 148px" in css
+        and "flex: 0 0 var(--status-pill-w)" in css.split(".status-pop-grid .status-btn")[1].split("}")[0]
         and "is-wide" not in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0],
     )
     check(

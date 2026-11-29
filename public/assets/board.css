@@ -25,6 +25,8 @@
   --fs-title: 16px;
   --fw: 400;
   --fw-med: 500;
+  /* Same fixed width as Next step status grid — every status chip board-wide. */
+  --status-pill-w: 148px;
   font-family: Figtree, "Segoe UI", "Helvetica Neue", sans-serif;
 }
 
@@ -1052,8 +1054,8 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 }
 .cols.ops .meta, .row.ops .meta,
 .cols.exec .meta, .row.exec .meta {
-  /* Time · Status · Brief · Result · Who · Due — Time keeps room for MGX shift stepper. */
-  grid-template-columns: 104px 140px 48px 48px 112px 56px;
+  /* Time · Status · Brief · Result · Who · Due — Status matches Next step chip width. */
+  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px;
 }
 .col-splitter {
   position: absolute;
@@ -1344,10 +1346,16 @@ body.col-resizing * { cursor: col-resize !important; }
 .drawer .meta .status-closed,
 .drawer .meta .status-paused,
 .drawer .meta .status-cancelled {
-  width: auto;
-  flex: 0 0 auto;
-  min-width: 0;
-  max-width: 100%;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  flex: 0 0 var(--status-pill-w);
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .drawer-actions {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
@@ -2204,7 +2212,15 @@ body.col-resizing * { cursor: col-resize !important; }
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  min-width: 58px;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.2;
 }
 .status-btn.is-off:hover:not(:disabled) {
@@ -2542,9 +2558,10 @@ a.pack-work:hover { background: #e2e4ec; }
   justify-content: flex-start;
 }
 .status-pop-grid .status-btn {
-  flex: 0 0 148px;
-  width: 148px;
-  max-width: 148px;
+  flex: 0 0 var(--status-pill-w);
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
   box-sizing: border-box;
   justify-content: center;
   text-align: center;
@@ -2610,7 +2627,35 @@ a.pack-work:hover { background: #e2e4ec; }
   color: #fff;
   font-size: 12px;
 }
-/* Board Status column: one equal width for every pill. Drawer meta stays content-sized above. */
+/* One fixed width for every status pill — same as Next step (148px). */
+.pill.status-new,
+.pill.status-wip,
+.pill.status-htmlwip,
+.pill.status-mdwip,
+.pill.status-revision,
+.pill.status-htmlfix,
+.pill.status-tlcheck,
+.pill.status-check,
+.pill.status-done,
+.pill.status-todev,
+.pill.status-approve,
+.pill.status-sentart,
+.pill.status-senthtml,
+.pill.status-finalart,
+.pill.status-closed,
+.pill.status-paused,
+.pill.status-cancelled {
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Pipeline Status column fills the equal grid track (also --status-pill-w). */
 .row .cell > .pill.status-new,
 .row .cell > .pill.status-wip,
 .row .cell > .pill.status-htmlwip,
@@ -2629,6 +2674,8 @@ a.pack-work:hover { background: #e2e4ec; }
 .row .cell > .pill.status-paused,
 .row .cell > .pill.status-cancelled {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
 }
 /* Slotomania money chip sits under the equal-width Status pill, not beside it. */
@@ -2811,9 +2858,9 @@ a.pack-work:hover { background: #e2e4ec; }
   text-align: left; min-width: 420px; max-width: 560px;
   overflow: hidden; text-overflow: ellipsis;
 }
-.xl-table td.xl-name { position: sticky; left: 64px; background: #fff; z-index: 1; }
+.xl-table td.xl-name { position: sticky; left: var(--status-pill-w); background: #fff; z-index: 1; }
 .xl-st-h, .xl-table td.xl-st, .xl-sec th.xl-line, .xl-table tfoot td:first-child {
-  width: 112px; min-width: 112px; max-width: 112px;
+  width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w);
   padding: 0 4px;
   position: sticky; left: 0; z-index: 3;
 }
@@ -2949,7 +2996,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .sp-table col.sp-col-name { width: auto; }
 .sp-table col.sp-col-st { width: 5.6rem; }
 .sp-report.is-projects .sp-table col.sp-col-st,
-.sp-report.is-projects .sp-table .sp-st { width: 7.5rem; }
+.sp-report.is-projects .sp-table .sp-st { width: var(--status-pill-w); }
 .sp-table col.sp-col-num { width: 6.5rem; }
 .sp-table th, .sp-table td {
   border: 1px solid #dce4ee;
@@ -2982,7 +3029,7 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .sp-table .sp-st {
   text-align: center;
-  width: 7rem;
+  width: var(--status-pill-w);
   white-space: nowrap;
 }
 .sp-table td.sp-st {
@@ -2990,10 +3037,11 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .sp-table .sp-st .pill {
   margin: 0;
-  width: 100%;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
   box-sizing: border-box;
   justify-content: center;
-  max-width: 100%;
 }
 .sp-table .sp-sum-h {
   background: var(--sp-head);
@@ -3189,7 +3237,19 @@ a.pack-work:hover { background: #e2e4ec; }
   background: #fff; border: 1px solid var(--line); border-radius: 10px;
   padding: 12px 14px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
 }
-.guide-status .pill { margin: 0; align-self: flex-start; width: auto; max-width: 100%; }
+.guide-status .pill {
+  margin: 0;
+  align-self: flex-start;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .guide-status strong { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; }
 .guide-status p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
 .guide-status small { color: var(--muted); font-size: 12px; }
@@ -3224,7 +3284,18 @@ a.pack-work:hover { background: #e2e4ec; }
   display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-top: 2px;
 }
 .guide-pipe-out small { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
-.guide-pipe-out .pill { margin: 0; width: auto; max-width: 100%; }
+.guide-pipe-out .pill {
+  margin: 0;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .guide-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
 }
@@ -3428,7 +3499,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 .phone-dirs button.active { border-color: var(--blue); color: var(--blue); background: #eef5ff; }
 .phone-card {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   align-items: center;
   gap: 2px 8px;
@@ -3455,10 +3526,10 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   grid-row: 1 / span 2;
   align-self: center;
   box-sizing: border-box;
-  width: 7.5rem;
-  min-width: 7.5rem;
-  max-width: 7.5rem;
-  flex: 0 0 7.5rem;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  flex: 0 0 var(--status-pill-w);
   justify-content: center;
   align-items: center;
   text-align: center;
@@ -3601,7 +3672,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   .group.sheet { --meta-width: 524px; }
   .cols.ops .meta, .row.ops .meta,
   .cols.exec .meta, .row.exec .meta {
-    grid-template-columns: 104px 140px 48px 48px 112px 56px;
+    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px;
   }
   .hide-sm { display: none !important; }
   .search-wrap { min-width: 0; width: 100%; margin-left: 0; }
@@ -3699,9 +3770,10 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   html:not(.hours-host) .status-pop-grid .status-btn {
     min-height: 44px;
-    flex: 0 0 148px;
-    width: 148px;
-    max-width: 148px;
+    flex: 0 0 var(--status-pill-w);
+    width: var(--status-pill-w);
+    min-width: var(--status-pill-w);
+    max-width: var(--status-pill-w);
     font-size: 13px;
   }
   .drawer-x {
@@ -3721,27 +3793,27 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     margin-bottom: 8px;
     gap: 6px;
   }
-  html:not(.hours-host) .drawer .meta .pill,
-  html:not(.hours-host) .drawer .meta .status-new,
-  html:not(.hours-host) .drawer .meta .status-wip,
-  html:not(.hours-host) .drawer .meta .status-htmlwip,
-  html:not(.hours-host) .drawer .meta .status-mdwip,
-  html:not(.hours-host) .drawer .meta .status-htmlfix,
-  html:not(.hours-host) .drawer .meta .status-revision,
-  html:not(.hours-host) .drawer .meta .status-tlcheck,
-  html:not(.hours-host) .drawer .meta .status-check,
-  html:not(.hours-host) .drawer .meta .status-done,
-  html:not(.hours-host) .drawer .meta .status-todev,
-  html:not(.hours-host) .drawer .meta .status-approve,
-  html:not(.hours-host) .drawer .meta .status-sentart,
-  html:not(.hours-host) .drawer .meta .status-senthtml,
-  html:not(.hours-host) .drawer .meta .status-finalart,
-  html:not(.hours-host) .drawer .meta .status-closed,
-  html:not(.hours-host) .drawer .meta .status-paused,
-  html:not(.hours-host) .drawer .meta .status-cancelled {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 100%;
+  html:not(.hours-host) .drawer .meta .pill.status-new,
+  html:not(.hours-host) .drawer .meta .pill.status-wip,
+  html:not(.hours-host) .drawer .meta .pill.status-htmlwip,
+  html:not(.hours-host) .drawer .meta .pill.status-mdwip,
+  html:not(.hours-host) .drawer .meta .pill.status-htmlfix,
+  html:not(.hours-host) .drawer .meta .pill.status-revision,
+  html:not(.hours-host) .drawer .meta .pill.status-tlcheck,
+  html:not(.hours-host) .drawer .meta .pill.status-check,
+  html:not(.hours-host) .drawer .meta .pill.status-done,
+  html:not(.hours-host) .drawer .meta .pill.status-todev,
+  html:not(.hours-host) .drawer .meta .pill.status-approve,
+  html:not(.hours-host) .drawer .meta .pill.status-sentart,
+  html:not(.hours-host) .drawer .meta .pill.status-senthtml,
+  html:not(.hours-host) .drawer .meta .pill.status-finalart,
+  html:not(.hours-host) .drawer .meta .pill.status-closed,
+  html:not(.hours-host) .drawer .meta .pill.status-paused,
+  html:not(.hours-host) .drawer .meta .pill.status-cancelled {
+    width: var(--status-pill-w);
+    min-width: var(--status-pill-w);
+    max-width: var(--status-pill-w);
+    flex: 0 0 var(--status-pill-w);
   }
   html:not(.hours-host) .card-job {
     margin: 0 0 10px;
@@ -4058,17 +4130,17 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     border-right: 0;
     border-bottom: 0;
     gap: 3px 8px;
-    grid-template-columns: 7.75rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto;
   }
   html:not(.hours-host) .phone-card:last-child {
     border-bottom: 1px solid var(--line);
   }
   html:not(.hours-host) .phone-card .phone-status {
     min-height: 40px;
-    width: 7.75rem;
-    min-width: 7.75rem;
-    max-width: 7.75rem;
-    flex: 0 0 7.75rem;
+    width: var(--status-pill-w);
+    min-width: var(--status-pill-w);
+    max-width: var(--status-pill-w);
+    flex: 0 0 var(--status-pill-w);
     font-size: 13px;
     font-weight: 650;
     padding: 8px 6px;
