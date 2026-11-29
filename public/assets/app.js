@@ -4378,7 +4378,7 @@ function renderExcelSheet() {
       <td class="xl-num">${fmtHours(t.hours)}</td>
       <td class="xl-num">${escapeHtml(excelDate(t.deadline))}</td>`;
     return `<tr class="xl-row${t.studioStatus === "closed" ? " is-closed" : ""}${isUrgent(t) ? " is-urgent" : ""}" data-id="${t.id}">
-      <td class="xl-st st-${mark.cls}" title="${escapeHtml(mark.title)}">${escapeHtml(mark.label)}</td>
+      <td class="xl-st" title="${escapeHtml(mark.title)}"><span class="pill ${statusTonePill(mark.cls)}">${escapeHtml(mark.label)}</span></td>
       <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" title="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
       ${meta}
       ${cells}
@@ -4495,7 +4495,7 @@ function renderGuide() {
       </header>
       <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
     </article>`;
-  const chip = (cls, label) => `<span class="notice-chip notice-${cls}">${label}</span>`;
+  const chip = (cls, label) => `<span class="pill ${statusTonePill(cls)}">${label}</span>`;
   const statusCard = (cls, short, full, who, meaning) => `
     <article class="guide-status">
       ${chip(cls, short)}
@@ -4939,9 +4939,40 @@ function statusMark(t) {
 function excelStatus(t) {
   return statusMark(t);
 }
+function statusTonePill(tone) {
+  // One visual language with Pipeline row pills (`.pill.status-*`).
+  const map = {
+    ready: "status-new",
+    quote: "status-new",
+    wip: "status-wip",
+    htmlwip: "status-htmlwip",
+    mdwip: "status-mdwip",
+    fix: "status-revision",
+    htmlfix: "status-htmlfix",
+    revision: "status-revision",
+    tlcheck: "status-tlcheck",
+    check: "status-check",
+    done: "status-done",
+    artok: "status-todev",
+    final: "status-todev",
+    todev: "status-todev",
+    sentart: "status-sentart",
+    senthtml: "status-senthtml",
+    send: "status-senthtml",
+    sent: "status-senthtml",
+    appr: "status-approve",
+    approve: "status-approve",
+    closed: "status-closed",
+    paused: "status-paused",
+    cancelled: "status-cancelled",
+  };
+  const key = String(tone || "");
+  if (key.startsWith("status-")) return key;
+  return map[key] || "status-new";
+}
 function statusChip(t) {
   const spec = statusMark(t);
-  return `<span class="notice-chip notice-${spec.cls}">${spec.label}</span>`;
+  return `<span class="pill ${statusTonePill(spec.cls)}" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
 }
 function statusPillClass(t) {
   const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";

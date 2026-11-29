@@ -2813,41 +2813,25 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .xl-table td.xl-name { position: sticky; left: 64px; background: #fff; z-index: 1; }
 .xl-st-h, .xl-table td.xl-st, .xl-sec th.xl-line, .xl-table tfoot td:first-child {
-  width: 64px; min-width: 64px; max-width: 64px;
+  width: 112px; min-width: 112px; max-width: 112px;
   padding: 0 4px;
   position: sticky; left: 0; z-index: 3;
 }
 .xl-st-h, .xl-sec th.xl-line, .xl-table tfoot td:first-child { background: #f3f3f3; }
 .xl-table td.xl-st {
-  font-size: 10px; font-weight: 600; letter-spacing: 0.02em;
+  background: #fff;
+  text-align: center;
+  vertical-align: middle;
 }
-.xl-table td.xl-st.st-ready { background: #ff793d; color: #fff; }
-.xl-table td.xl-st.st-wip { background: #4c8bf5; color: #fff; }
-.xl-table td.xl-st.st-htmlwip { background: #7b6cf0; color: #fff; }
-.xl-table td.xl-st.st-mdwip { background: #65a30d; color: #fff; }
-.xl-table td.xl-st.st-fix { background: #e53935; color: #fff; }
-.xl-table td.xl-st.st-htmlfix { background: #d81b60; color: #fff; }
-.xl-table td.xl-st.st-tlcheck { background: #b39ddb; color: #fff; }
-.xl-table td.xl-st.st-check {
-  color: #fff;
-  background-color: var(--check);
-  background-image: repeating-linear-gradient(
-    120deg,
-    var(--check-stripe) 0 4px,
-    var(--check) 4px 10px
-  );
+.xl-table td.xl-st .pill {
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.xl-table td.xl-st.st-done { background: #00c875; color: #fff; }
-.xl-table td.xl-st.st-appr { background: #3b82f6; color: #fff; }
-.xl-table td.xl-st.st-sentart { background: #a855f7; color: #fff; }
-.xl-table td.xl-st.st-senthtml { background: #a855f7; color: #fff; }
-.xl-table td.xl-st.st-send { background: #a855f7; color: #fff; }
-.xl-table td.xl-st.st-sent { background: #a855f7; color: #fff; } /* legacy Sent */
-.xl-table td.xl-st.st-final { background: #5b4cdb; color: #fff; }
-.xl-table td.xl-st.st-artok { background: #5b4cdb; color: #fff; }
-.xl-table td.xl-st.st-closed { background: #16a34a; color: #fff; }
-.xl-table td.xl-st.st-paused { background: #8b88ac; color: #fff; }
-.xl-table td.xl-st.st-cancelled { background: #171717; color: #fff; }
 .xl-person { min-width: 72px; font-weight: 500; }
 .xl-num { font-variant-numeric: tabular-nums; }
 .xl-row { cursor: pointer; }
@@ -2855,9 +2839,8 @@ a.pack-work:hover { background: #e2e4ec; }
 .xl-row.is-closed { opacity: 0.48; }
 .xl-row.is-closed td { color: #6d7080; }
 .xl-row.is-closed td.xl-name { background: #f4f5f7; color: #8a8d99; }
-.xl-row.is-closed td.xl-st.st-closed {
-  background: #92D050;
-  color: #1d4a12;
+.xl-row.is-closed td.xl-st {
+  background: #f4f5f7;
 }
 .xl-row.is-closed td.xl-fill {
   filter: saturate(0.35);
@@ -2999,16 +2982,18 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .sp-table .sp-st {
   text-align: center;
-  width: 5.6rem;
+  width: 7rem;
   white-space: nowrap;
 }
 .sp-table td.sp-st {
   padding: 3px 6px;
 }
-.sp-table .sp-st .notice-chip {
+.sp-table .sp-st .pill {
   margin: 0;
-  font-size: 11px;
-  padding: 2px 7px;
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  max-width: 100%;
 }
 .sp-table .sp-sum-h {
   background: var(--sp-head);
@@ -3204,7 +3189,7 @@ a.pack-work:hover { background: #e2e4ec; }
   background: #fff; border: 1px solid var(--line); border-radius: 10px;
   padding: 12px 14px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
 }
-.guide-status .notice-chip { margin: 0; align-self: flex-start; font-size: 11px; padding: 2px 8px; }
+.guide-status .pill { margin: 0; align-self: flex-start; width: auto; max-width: 100%; }
 .guide-status strong { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; }
 .guide-status p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
 .guide-status small { color: var(--muted); font-size: 12px; }
@@ -3239,7 +3224,7 @@ a.pack-work:hover { background: #e2e4ec; }
   display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-top: 2px;
 }
 .guide-pipe-out small { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
-.guide-pipe-out .notice-chip { margin: 0; }
+.guide-pipe-out .pill { margin: 0; width: auto; max-width: 100%; }
 .guide-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
 }
