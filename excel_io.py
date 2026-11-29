@@ -77,6 +77,7 @@ _WIP_STATUSES = {
     "quote",
     "wip",
     "revision",
+    "tlcheck",
     "check",
     "done",
     "approve",
@@ -87,6 +88,8 @@ _WIP_STATUSES = {
     "build",
     "htmlready",
     "artready",
+    "paused",
+    "cancelled",
 }
 
 
@@ -694,7 +697,8 @@ def _next_task_id(db: dict, prefix: str = "t-xl") -> str:
 
 
 def apply_to_db(db: dict, parsed: dict, ym: str) -> dict:
-    """Every PROJECT NAME row on the month tab is upserted. No row is skipped."""
+    """Upsert PROJECT NAME rows. Board owns status/hours/seats on existing cards;
+    Excel only discovers new names and is written FROM the board on sync."""
     people = designers(db)
     by_name = people_by_name(people)
     existing = {
@@ -757,23 +761,15 @@ def apply_to_db(db: dict, parsed: dict, ym: str) -> dict:
         if task:
             old_name = str(task.get("name") or "").strip()
             task["name"] = name
-            task["shifts"] = row["shifts"]
-            task["hours"] = row["hours"]
             task["line"] = row["line"]
-            task["deadline"] = row.get("deadline") or task.get("deadline") or ""
-            task["assigneeId"] = assignee_id
-            if help_rows:
-                task["help"] = help_rows
             task["month"] = ym
+            # Board owns status, hours, seats, deadline for every month.
+            # Excel records what the board does on write_month — never the reverse.
             if old_name and old_name != name:
                 existing.pop(old_name, None)
             existing[name] = task
             if key:
                 by_key[key] = task
-            if excel_status:
-                task["excelStatus"] = excel_status
-            # Portal owns studioStatus once the card exists. Excel fill must not
-            # re-close October (or any month) after LP/DL change status.
             updated += 1
         else:
             task = {

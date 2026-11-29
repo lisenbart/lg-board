@@ -1096,10 +1096,13 @@ def test_month_move_ghosts() -> None:
 
 
 def test_ops_status_any_month() -> None:
-    """LP/DL own status on every month — Excel ingest must not re-close October."""
+    """Board owns every existing card for every month — Excel only records the board."""
     db = {
         "meta": {"month": "2026-10", "shiftHours": 9},
-        "people": [{"id": "designer1", "role": "designer", "name": "Anna", "directions": ["mgx"]}],
+        "people": [
+            {"id": "designer1", "role": "designer", "name": "Anna", "directions": ["mgx"]},
+            {"id": "designer2", "role": "designer", "name": "Maria", "directions": ["mgx"]},
+        ],
         "tasks": [
             {
                 "id": "t-oct-1",
@@ -1107,13 +1110,14 @@ def test_ops_status_any_month() -> None:
                 "line": "DX",
                 "department": "MGX",
                 "month": "2026-10",
-                "shifts": 1,
-                "hours": 9,
+                "shifts": 1.5,
+                "hours": 13.5,
                 "studioStatus": "wip",
                 "mondayStatus": "WIP",
-                "excelStatus": "closed",
+                "excelStatus": "wip",
                 "assigneeId": "designer1",
-                "help": [],
+                "deadline": "2026-10-20",
+                "help": [{"id": "designer2", "hours": 2}],
             }
         ],
         "droppedNames": [],
@@ -1124,11 +1128,11 @@ def test_ops_status_any_month() -> None:
             {
                 "name": "DX-OCT-REOPEN",
                 "line": "DX",
-                "shifts": 1,
-                "hours": 9,
-                "deadline": "",
-                "assigneeId": "designer1",
-                "assigneeName": "Anna",
+                "shifts": 0.3,
+                "hours": 2.7,
+                "deadline": "2026-10-01",
+                "assigneeId": "designer2",
+                "assigneeName": "Maria",
                 "excelStatus": "closed",
                 "help": [],
             }
@@ -1137,12 +1141,17 @@ def test_ops_status_any_month() -> None:
     excel_io.apply_to_db(db, parsed, "2026-10")
     card = db["tasks"][0]
     check(
-        "Excel closed fill does not re-close LP WIP on October",
-        card.get("studioStatus") == "wip" and card.get("excelStatus") == "closed",
-        str({k: card.get(k) for k in ("studioStatus", "excelStatus", "mondayStatus")}),
+        "Excel ingest does not rewrite MGX status/hours/seats",
+        card.get("studioStatus") == "wip"
+        and abs(float(card.get("shifts") or 0) - 1.5) < 0.01
+        and abs(float(card.get("hours") or 0) - 13.5) < 0.01
+        and card.get("assigneeId") == "designer1"
+        and card.get("deadline") == "2026-10-20"
+        and card.get("help") == [{"id": "designer2", "hours": 2}],
+        str({k: card.get(k) for k in ("studioStatus", "shifts", "hours", "assigneeId", "deadline", "help")}),
     )
     play = {
-        "meta": {"month": "2026-10"},
+        "meta": {"month": "2026-09"},
         "people": [
             {"id": "artdir1", "role": "art_director", "name": "AD", "directions": ["playables"]},
             {"id": "programmer1", "role": "programmer", "name": "DEV", "directions": ["playables"]},
@@ -1154,11 +1163,12 @@ def test_ops_status_any_month() -> None:
                 "line": "DS",
                 "department": "Playables",
                 "clientId": "superplay",
-                "month": "2026-10",
+                "month": "2026-09",
                 "hours": 10,
+                "assigneeHours": 8,
                 "studioStatus": "revision",
                 "mondayStatus": "Need Fixing",
-                "excelStatus": "closed",
+                "excelStatus": "wip",
                 "assigneeId": "artdir1",
                 "programmerId": "programmer1",
                 "help": [],
@@ -1167,12 +1177,12 @@ def test_ops_status_any_month() -> None:
         "droppedNames": [],
     }
     play_parsed = {
-        "sheet": "October",
+        "sheet": "September",
         "rows": [
             {
                 "name": "DS-P-001_OctReopen",
                 "line": "DS",
-                "hours": 10,
+                "hours": 99,
                 "assigneeId": "artdir1",
                 "assigneeName": "AD",
                 "programmerId": "programmer1",
@@ -1182,19 +1192,26 @@ def test_ops_status_any_month() -> None:
                 "programmerHelp": [],
                 "motionId": "",
                 "motionName": "",
-                "assigneeHours": 5,
-                "programmerHours": 5,
+                "assigneeHours": 1,
+                "programmerHours": 1,
                 "producerHours": 0,
                 "motionHours": 0,
             }
         ],
     }
-    playables_io.apply_to_db(play, play_parsed, "2026-10")
+    playables_io.apply_to_db(play, play_parsed, "2026-09")
     pl = play["tasks"][0]
     check(
-        "Playables Excel closed fill does not clobber Need Fixing",
-        pl.get("studioStatus") == "revision" and pl.get("excelStatus") == "closed",
-        str({k: pl.get(k) for k in ("studioStatus", "excelStatus")}),
+        "Excel ingest does not rewrite Playables status/hours on past months",
+        pl.get("studioStatus") == "revision"
+        and abs(float(pl.get("hours") or 0) - 10) < 0.01
+        and abs(float(pl.get("assigneeHours") or 0) - 8) < 0.01
+        and pl.get("excelStatus") == "wip",
+        str({k: pl.get(k) for k in ("studioStatus", "hours", "assigneeHours", "excelStatus")}),
+    )
+    check(
+        "board→Excel paints WIP statuses including tlcheck/pause",
+        "tlcheck" in excel_io._WIP_STATUSES and "paused" in excel_io._WIP_STATUSES,
     )
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     srv = (ROOT / "server.py").read_text(encoding="utf-8")

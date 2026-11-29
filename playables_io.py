@@ -380,11 +380,8 @@ def apply_to_db(db: dict, parsed: dict, ym: str) -> dict:
             task["line"] = row["line"]
             task["department"] = "Playables"
             task["month"] = ym
-            # Portal owns seats, billed hours, and studio buffer. Excel does not rewrite them.
-            if excel_status:
-                task["excelStatus"] = excel_status
-            # Portal owns studioStatus once the card exists. Excel must not
-            # re-close or bounce pipeline status after LP/DL edits.
+            # Board owns status, seats, billed hours, buffer for every month.
+            # Excel is written FROM the board on sync — ingest never clobbers cards.
             after = (task.get("studioStatus"), task.get("excelStatus"), task.get("mondayStatus"))
             if before != after:
                 updated += 1

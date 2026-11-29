@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-29a"
+BUILD = "2026-11-29b"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -395,7 +395,7 @@ def parse_tax(val):
 
 
 def sync_excel(db: dict, month: str | None = None, calculator: bool = False) -> dict:
-    """Write the month out from the board. Do not read Excel back — that wiped hours split."""
+    """Board → Excel. Status, hours, and seats on the card are written out; never read back."""
     ym = month or db.get("meta", {}).get("month") or "2026-10"
     excel_io.write_month(db, ym)
     try:
