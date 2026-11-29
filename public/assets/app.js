@@ -4521,7 +4521,7 @@ function renderGuide() {
     </li>`;
   const mgxStatuses = `
         <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · TL назначає · MD ще не стартував", "Таск новий на MGX. Після ${ui("Who works this")} чіп лишається Ready — WIP ставить сам MD. Усі в студії бачать цей чіп однаково.")}
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · TL назначає · MD ще не стартував", `Таск новий на MGX. Після ${ui("Who works this")} чіп лишається Ready — WIP ставить сам MD. Усі в студії бачать цей чіп однаково.`)}
           ${statusCard("wip", "WIP", "WIP", "Хто: MD у роботі · TL / LP бачать прогрес", "Виконавець уже малює. Файл ще не зданий. TL і LP не міняють на Done, поки немає лінка і здачі.")}
           ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить TL / LP · править MD", "Відбій від TL, LP або клієнта. MD править і знову здає через TL Check. Не плутай з TL Check — там здача, тут правка.")}
           ${statusCard("tlcheck", "TL Check", "TL Check", "Хто: MD здав · далі TL (або LP, якщо TL немає)", "Лінк результату в картці. MD не ставить Done. TL: Need Fixing або Done. Якщо TL немає — LP може прийняти сам.")}
