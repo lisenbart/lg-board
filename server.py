@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-29b"
+BUILD = "2026-11-29c"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -44,6 +44,7 @@ _PRESENCE: dict[str, dict] = {}
 _PRESENCE_LOCK = threading.Lock()
 PRESENCE_TTL = 25.0
 _FILES_SYNCED = False
+_PLAYABLES_SEEDED = False
 _BRIEFS_SYNCED = False
 EXCEL_WATCH_SEC = 45
 _EXCEL_WATCH: dict = {"at": "", "added": 0, "parsed": 0, "error": "", "fromDrive": False}
@@ -129,7 +130,7 @@ def _read_db_file() -> dict:
 
 
 def load_db() -> dict:
-    global _FILES_SYNCED
+    global _FILES_SYNCED, _PLAYABLES_SEEDED
     DATA.mkdir(exist_ok=True)
     if not DB_PATH.exists():
         db = _empty_db()
@@ -139,9 +140,16 @@ def load_db() -> dict:
         if mirror_io.ORIGIN_XLSX.exists():
             mirror_io.restore_buffer_xlsx()
             mirror_io.sync_from_files(db)
+        ym = (db.get("meta") or {}).get("month") or "2026-10"
+        if playables_io.XLSX_PATH.exists():
+            try:
+                playables_io.apply_to_db(db, playables_io.parse_workbook(playables_io.XLSX_PATH, ym), ym)
+            except Exception as e:
+                print(f"[playables] ingest: {e}", flush=True)
         _link_live_briefs(db)
         save_db(db, origin=True)
         _FILES_SYNCED = True
+        _PLAYABLES_SEEDED = True
         return db
     db = _read_db_file()
     dirty = notice_io.ensure(db)
@@ -154,7 +162,9 @@ def load_db() -> dict:
     if direction_io.ensure_crew(db):
         dirty = True
     ym = (db.get("meta") or {}).get("month") or "2026-10"
-    if playables_io.XLSX_PATH.exists():
+    # Seed Playables names once at process start. Never re-ingest on every
+    # /api/tasks/update — that path used to clobber LP/DL status from the sheet.
+    if not _PLAYABLES_SEEDED and playables_io.XLSX_PATH.exists():
         try:
             parsed = playables_io.parse_workbook(playables_io.XLSX_PATH, ym)
             stats = playables_io.apply_to_db(db, parsed, ym)
@@ -162,6 +172,7 @@ def load_db() -> dict:
                 dirty = True
         except Exception as e:
             print(f"[playables] ingest: {e}", flush=True)
+        _PLAYABLES_SEEDED = True
     if playables_io.normalize_playable_seats(db):
         dirty = True
     if playables_io.attach_studio_buffers(db):
@@ -3754,11 +3765,13 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                 )
                 save_db(db)
+                sess = self._session()
                 self._json(
                     200,
                     {
-                        "task": task,
-                        "state": db,
+                        "task": _clone(task),
+                        "acceptedStatus": task.get("studioStatus"),
+                        "state": auth_io.view_state(db, sess) if sess else db,
                         "drive": {"ok": True, "queued": bool(pending_rename or pending_brief)},
                     },
                 )

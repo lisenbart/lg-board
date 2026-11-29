@@ -5568,9 +5568,11 @@ async function pickStatusFromPop(t, key, opts) {
       return;
     }
     if (isHand) {
+      paintStatusButtons(key === "notify" ? t.studioStatus || "new" : key);
       state.commitCard({ fromChip: true, status: key, handed: true });
       return;
     }
+    paintStatusButtons(key);
     state.commitCard({ fromChip: true, status: key, artBounce, mdWip, htmlWip });
     return;
   }
@@ -5594,6 +5596,13 @@ async function pickStatusFromPop(t, key, opts) {
   if (artBounce) patch.artBounce = true;
   if (mdWip) patch.mdWip = true;
   if (htmlWip) patch.htmlWip = true;
+  const probe = {
+    ...t,
+    studioStatus: key,
+    playableHtml: artBounce ? false : htmlWip || mdWip ? true : t.playableHtml,
+    sequenceReady: mdWip ? false : htmlWip && key === "wip" ? true : t.sequenceReady,
+    motionId: mdWip ? t.motionId || "__md__" : t.motionId,
+  };
   const label = mdWip
     ? "WIP · MD"
     : htmlWip && key === "wip"
@@ -5608,11 +5617,26 @@ async function pickStatusFromPop(t, key, opts) {
               ? "Check · Art"
               : artBounce && key === "revision"
                 ? "Need Fixing · Art"
-                : statusText(key, t);
+                : statusText(key, probe);
+  // Optimistic board pill so a slow desk round-trip cannot look like a no-op.
+  const row = state.db?.tasks?.find((x) => x.id === t.id);
+  if (row) {
+    row.studioStatus = key;
+    if (artBounce) row.playableHtml = false;
+    if (htmlWip) {
+      row.playableHtml = true;
+      if (key === "wip") row.sequenceReady = true;
+    }
+    if (mdWip) {
+      row.playableHtml = true;
+      row.sequenceReady = false;
+    }
+    render();
+  }
   await updateTask(
     t.id,
     { ...patch, note: `${me().name} set ${label}` },
-    { toast: "" },
+    { toast: label },
   );
 }
 function openStatusPop(t) {
@@ -8681,7 +8705,7 @@ function openTask(id) {
         toast("Paste the HTML link before Done");
         return;
       }
-      if (key === "tlcheck" && !($("stResult")?.value || t.resultUrl || "").trim()) {
+      if (key === "tlcheck" && !($("stResult")?.value || t.resultUrl || "").trim() && !canOps()) {
         toast("Paste the result link before TL Check");
         return;
       }
@@ -8693,6 +8717,7 @@ function openTask(id) {
         toast("This role cannot set " + (STATUS[key]?.label || key));
         return;
       }
+      paintStatusButtons(key);
       commitCard({
         fromChip: true,
         status: key,
@@ -9170,9 +9195,39 @@ async function closeDrawer(opts = {}) {
 }
 
 async function updateTask(id, patch, opts = {}) {
-  const out = await api("/api/tasks/update", { id, actorId: me().id, ...patch });
+  const wantedStatus = patch.studioStatus;
+  const out = await api(
+    "/api/tasks/update",
+    { id, actorId: me().id, ...patch },
+    { timeout: opts.timeout || (wantedStatus != null ? 25000 : 12000) },
+  );
   if (out.error || !out.state) {
     toast(out.error || "Could not save");
+    return false;
+  }
+  const live =
+    out.task ||
+    (out.state.tasks || []).find((row) => row.id === id) ||
+    null;
+  const gotStatus =
+    out.acceptedStatus != null ? out.acceptedStatus : live?.studioStatus;
+  if (
+    wantedStatus != null &&
+    gotStatus != null &&
+    String(gotStatus) !== String(wantedStatus) &&
+    !patch.artBounce &&
+    !patch.htmlWip &&
+    !patch.mdWip &&
+    !opts.notifyLp
+  ) {
+    applyState(out.state);
+    toast(
+      `Status stayed ${statusText(gotStatus, live)} — desk did not accept ${statusText(wantedStatus, live)}`,
+      5000,
+    );
+    if (state.openId === id && $("drawerBg")?.classList.contains("show") && !uploadsBusy()) {
+      openTask(id);
+    }
     return false;
   }
   applyState(out.state);
@@ -9184,6 +9239,8 @@ async function updateTask(id, patch, opts = {}) {
     toast("Renamed on the board, Drive folder, and brief Doc");
   } else if (opts.toast) {
     toast(opts.toast);
+  } else if (wantedStatus != null && live) {
+    toast(statusText(gotStatus || wantedStatus, live));
   } else {
     toast("Saved");
   }
@@ -9192,14 +9249,17 @@ async function updateTask(id, patch, opts = {}) {
     return true;
   }
   if (opts.stay) {
-    const live = state.db?.tasks?.find((row) => row.id === id);
-    if (live && state.openCard?.id === id) Object.assign(state.openCard, live);
+    const row = state.db?.tasks?.find((r) => r.id === id);
+    if (row && state.openCard?.id === id) Object.assign(state.openCard, row);
     return true;
   }
   if (state.openId && $("drawerBg").classList.contains("show")) {
     if (uploadsBusy()) {
-      const live = state.db?.tasks?.find((row) => row.id === id);
-      if (live && state.openCard?.id === id) Object.assign(state.openCard, live);
+      const row = state.db?.tasks?.find((r) => r.id === id);
+      if (row && state.openCard?.id === id) {
+        Object.assign(state.openCard, row);
+        if (wantedStatus != null) paintStatusButtons(row.studioStatus || wantedStatus);
+      }
     } else openTask(id);
   }
   return true;
@@ -9615,6 +9675,10 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function applyRemoteState(db) {
+  const incoming = Number(db?.meta?.rev || 0) || 0;
+  const current = Number(state.db?.meta?.rev || 0) || 0;
+  // Drop stale long-poll payloads that lost the race with a newer local save.
+  if (incoming && current && incoming < current) return;
   const openId = state.openId;
   const drawerOpen = Boolean($("drawerBg")?.classList.contains("show") && openId);
   const dirty = cardIsDirty();

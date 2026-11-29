@@ -1222,6 +1222,13 @@ def test_ops_status_any_month() -> None:
         and 'if (canOps()) return !canSetStatus(key, task);' in js.split("function statusButtonDisabled")[1].split("function hasResultLink")[0]
         and "if role not in OPS_ROLES:" in srv.split("if not playable:")[1].split("elif md_send")[0],
     )
+    check(
+        "status save verifies acceptedStatus and ignores stale sync rev",
+        '"acceptedStatus"' in srv
+        and "incoming < current" in js.split("function applyRemoteState")[1].split("function stopLiveSync")[0]
+        and "_PLAYABLES_SEEDED" in srv
+        and "Status stayed" in js.split("async function updateTask")[1].split("function driveToast")[0],
+    )
 
 
 def test_corrupt_xlsx_empty() -> None:
