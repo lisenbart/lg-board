@@ -564,8 +564,17 @@ def playable_in_html(task: dict | None) -> bool:
     return False
 
 
-def touch_playable_html(task: dict | None, prev: str | None = None, force_art: bool = False) -> None:
-    """Lock HTML after Art ready. Closed → Ready / WIP returns the card to AD."""
+def touch_playable_html(
+    task: dict | None,
+    prev: str | None = None,
+    force_art: bool = False,
+    force_html: bool = False,
+) -> None:
+    """Lock HTML after Art ready. Closed → Ready returns the card to AD.
+
+    Closed → Need Fixing · HTML / WIP · HTML is force_html — do not wipe that
+    back to Art (statusLog still says from=closed, which used to clobber the flag).
+    """
     if not task:
         return
     st = playable_norm_status(task.get("studioStatus"))
@@ -577,6 +586,11 @@ def touch_playable_html(task: dict | None, prev: str | None = None, force_art: b
         task["htmlUrl"] = ""
         task["handedToLp"] = False
         task["handedBy"] = ""
+        return
+    if force_html and st in {"wip", "revision", "check"}:
+        task["playableHtml"] = True
+        if st == "check":
+            return
         return
     if st == "check":
         prev_st = playable_norm_status(prev) if prev else _status_before(task, st)
@@ -634,7 +648,15 @@ def touch_playable_html(task: dict | None, prev: str | None = None, force_art: b
             else:
                 task["playableHtml"] = False
             return
-        if prev_st in ART_LOOP or prev_st == "closed":
+        if prev_st in ART_LOOP:
+            task["playableHtml"] = False
+            return
+        if prev_st == "closed":
+            # Closed is ambiguous: reopen for AD (Art) vs LP bounce into HTML Fix.
+            # Never wipe an explicit HTML flag — that is what made Need Fixing · HTML
+            # flash and then paint as · Art after the next save / race.
+            if task.get("playableHtml") is True:
+                return
             task["playableHtml"] = False
             return
         if prev_st in HTML_HANDOFF:
@@ -671,7 +693,12 @@ def apply_client_note_bounce(task: dict | None, role: str, force_art: bool = Fal
         prev = st
         task["studioStatus"] = "revision"
         task["mondayStatus"] = PLAY_STATUS["revision"]
-        touch_playable_html(task, prev=prev, force_art=bool(force_art))
+        touch_playable_html(
+            task,
+            prev=prev,
+            force_art=bool(force_art),
+            force_html=not bool(force_art) and playable_in_html({**task, "studioStatus": prev}),
+        )
         if playable_in_html(task):
             clear_playable_sequence_ready(task)
             task["sequenceUrl"] = ""

@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-29f"
+BUILD = "2026-11-29g"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3382,6 +3382,27 @@ class Handler(SimpleHTTPRequestHandler):
                 role = data.get("role") or ""
                 actor = str(data.get("actorId") or "")
                 playable = direction_io.is_playables(task)
+                # Reject stale status writes before mutating — a slow Close / old tab
+                # must not clobber a fresher Need Fixing · HTML (or the reverse).
+                if (
+                    playable
+                    and "fromStatus" in data
+                    and data.get("studioStatus") is not None
+                ):
+                    expected = direction_io.playable_norm_status(data.get("fromStatus"))
+                    current = direction_io.playable_norm_status(before.get("studioStatus"))
+                    if expected != current:
+                        sess = self._session()
+                        self._json(
+                            409,
+                            {
+                                "error": "status changed on the desk — refresh and try again",
+                                "task": _clone(task),
+                                "acceptedStatus": task.get("studioStatus"),
+                                "state": auth_io.view_state(db, sess) if sess else db,
+                            },
+                        )
+                        return
                 allowed = direction_io.PLAY_STATUS_BY_ROLE if playable else STATUS_BY_ROLE
                 if role not in allowed:
                     self._json(403, {"error": "unknown role"})
@@ -3705,7 +3726,10 @@ class Handler(SimpleHTTPRequestHandler):
                         self._json(400, {"error": "assign MD in Who · hours first"})
                         return
                     direction_io.touch_playable_html(
-                        task, prev=before.get("studioStatus"), force_art=art_bounce
+                        task,
+                        prev=before.get("studioStatus"),
+                        force_art=art_bounce,
+                        force_html=bool(html_wip or md_wip),
                     )
                     if md_wip and st == "wip":
                         task["playableHtml"] = True

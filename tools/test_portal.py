@@ -1229,6 +1229,13 @@ def test_ops_status_any_month() -> None:
         and "_PLAYABLES_SEEDED" in srv
         and "Status stayed" in js.split("async function updateTask")[1].split("function driveToast")[0],
     )
+    check(
+        "status writes send fromStatus and reject stale desk races",
+        "fromStatus: t.studioStatus || \"new\"" in js
+        and "status changed on the desk" in srv
+        and "force_html=bool(html_wip or md_wip)" in srv
+        and "HTML loop did not stick" in js,
+    )
 
 
 def test_corrupt_xlsx_empty() -> None:
@@ -3378,6 +3385,28 @@ def test_playable_team_scenarios() -> None:
     check(
         "Need Fixing · HTML chip wins over Closed statusLog",
         direction_io.playable_in_html(closed_history_html) is True,
+    )
+    from_closed = card(
+        studioStatus="revision",
+        assigneeId=anna,
+        programmerId=bohdan,
+        playableHtml=False,
+        statusLog=[{"to": "closed", "from": "approve"}],
+    )
+    direction_io.touch_playable_html(from_closed, prev="closed", force_html=True)
+    check(
+        "Closed → Need Fixing · HTML force_html sticks",
+        from_closed.get("playableHtml") is True and direction_io.playable_in_html(from_closed),
+    )
+    direction_io.touch_playable_html(from_closed, prev="closed")
+    check(
+        "later touch(prev=closed) does not wipe HTML flag",
+        from_closed.get("playableHtml") is True and direction_io.playable_in_html(from_closed),
+    )
+    direction_io.touch_playable_html(from_closed, prev="revision")
+    check(
+        "later touch(prev=revision) keeps HTML flag",
+        from_closed.get("playableHtml") is True and direction_io.playable_in_html(from_closed),
     )
     art_chip = card(
         studioStatus="revision",

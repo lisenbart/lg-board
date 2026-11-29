@@ -5628,7 +5628,7 @@ async function pickStatusFromPop(t, key, opts) {
     );
     return;
   }
-  const patch = { studioStatus: key, role: me().role };
+  const patch = { studioStatus: key, role: me().role, fromStatus: t.studioStatus || "new" };
   if (artBounce) patch.artBounce = true;
   if (mdWip) patch.mdWip = true;
   if (htmlWip) patch.htmlWip = true;
@@ -8855,7 +8855,7 @@ function openTask(id) {
     }
     const mayAssign = isPlayables(t) ? canAssignPlayable() : canAssign();
     let assigneeId = mayAssign && $("stPerson") ? $("stPerson").value : isPlayables(t) ? playableAdId(t) : t.assigneeId;
-    const patch = { studioStatus, role: me().role };
+    const patch = { studioStatus, role: me().role, fromStatus: t.studioStatus || "new" };
     if (opts.artBounce) patch.artBounce = true;
     if (opts.mdWip) {
       const motionId = mayAssign && $("stMotion") ? $("stMotion").value : t.motionId;
@@ -9238,7 +9238,16 @@ async function updateTask(id, patch, opts = {}) {
     { timeout: opts.timeout || (wantedStatus != null ? 25000 : 12000) },
   );
   if (out.error || !out.state) {
+    if (out.state) applyState(out.state);
     toast(out.error || "Could not save");
+    if (
+      out.state &&
+      state.openId === id &&
+      $("drawerBg")?.classList.contains("show") &&
+      !uploadsBusy()
+    ) {
+      openTask(id);
+    }
     return false;
   }
   const live =
@@ -9261,6 +9270,22 @@ async function updateTask(id, patch, opts = {}) {
       `Status stayed ${statusText(gotStatus, live)} — desk did not accept ${statusText(wantedStatus, live)}`,
       5000,
     );
+    if (state.openId === id && $("drawerBg")?.classList.contains("show") && !uploadsBusy()) {
+      openTask(id);
+    }
+    return false;
+  }
+  if (patch.htmlWip && live && live.playableHtml !== true) {
+    applyState(out.state);
+    toast("HTML loop did not stick — refresh and try Need Fixing · HTML again", 5000);
+    if (state.openId === id && $("drawerBg")?.classList.contains("show") && !uploadsBusy()) {
+      openTask(id);
+    }
+    return false;
+  }
+  if (patch.artBounce && live && isPlayables(live) && live.playableHtml !== false) {
+    applyState(out.state);
+    toast("Art loop did not stick — refresh and try again", 5000);
     if (state.openId === id && $("drawerBg")?.classList.contains("show") && !uploadsBusy()) {
       openTask(id);
     }
