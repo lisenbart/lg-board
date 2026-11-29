@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-29g"
+BUILD = "2026-11-29h"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3383,14 +3383,14 @@ class Handler(SimpleHTTPRequestHandler):
                 actor = str(data.get("actorId") or "")
                 playable = direction_io.is_playables(task)
                 # Reject stale status writes before mutating — a slow Close / old tab
-                # must not clobber a fresher Need Fixing · HTML (or the reverse).
-                if (
-                    playable
-                    and "fromStatus" in data
-                    and data.get("studioStatus") is not None
-                ):
-                    expected = direction_io.playable_norm_status(data.get("fromStatus"))
-                    current = direction_io.playable_norm_status(before.get("studioStatus"))
+                # must not clobber a fresher status (Playables Art/HTML or MGX).
+                if "fromStatus" in data and data.get("studioStatus") is not None:
+                    if playable:
+                        expected = direction_io.playable_norm_status(data.get("fromStatus"))
+                        current = direction_io.playable_norm_status(before.get("studioStatus"))
+                    else:
+                        expected = str(data.get("fromStatus") or "new")
+                        current = str(before.get("studioStatus") or "new")
                     if expected != current:
                         sess = self._session()
                         self._json(
