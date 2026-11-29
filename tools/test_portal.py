@@ -2472,7 +2472,21 @@ def test_playable_card_pipeline() -> None:
     check("card uses next-step Playables statuses", "function playableNextStatuses" in js and "function playableStatusActions" in js)
     check("Playables assign is LP/DL", "function canAssignPlayable" in js and "play ? canAssignPlayable() : canAssign()" in js)
     check("LP seats DEV from Ready", "function canAssignPlayable" in js and "playable_may_assign_dev" in (ROOT / "direction_io.py").read_text(encoding="utf-8"))
-    check("Playables guide names the pipeline", "Done, Need Fixing і to DEV — жест LP по чіпу" in js)
+    check(
+        "Playables guide names the pipeline",
+        "Done, Need Fixing і to DEV — жест LP по чіпу" in js
+        and "Need Fixing · HTML" in js.split("function renderGuide")[1].split("function renderBoard")[0]
+        and "WIP · Art" in js.split("function renderGuide")[1].split("function renderBoard")[0]
+        and "Final art" not in js.split("function renderGuide")[1].split("function renderBoard")[0].split("Пайплайн")[0],
+    )
+    check(
+        "Playables guide lists Art and HTML status pairs",
+        "Check · Art" in js.split("function renderGuide")[1]
+        and "Check · HTML" in js.split("function renderGuide")[1]
+        and "Sent · Art" in js.split("function renderGuide")[1]
+        and "Sent · HTML" in js.split("function renderGuide")[1]
+        and "Не плутай з HTML-правкою" in js,
+    )
     check(
         "Hours list is not on Playables",
         "Hours list" not in js
