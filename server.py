@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-27v"
+BUILD = "2026-11-29a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3450,12 +3450,14 @@ class Handler(SimpleHTTPRequestHandler):
                     and nxt != task.get("studioStatus")
                 )
                 if not playable:
-                    if status_after == "tlcheck" and not str(result_after or "").strip():
-                        self._json(400, {"error": "paste the result link before TL Check"})
-                        return
-                    if status_after == "done" and not str(result_after or "").strip():
-                        self._json(400, {"error": "paste the result link before Done"})
-                        return
+                    # LP/DL may set any MGX status anytime, including past months without a link.
+                    if role not in OPS_ROLES:
+                        if status_after == "tlcheck" and not str(result_after or "").strip():
+                            self._json(400, {"error": "paste the result link before TL Check"})
+                            return
+                        if status_after == "done" and not str(result_after or "").strip():
+                            self._json(400, {"error": "paste the result link before Done"})
+                            return
                     if (
                         nxt == "done"
                         and nxt != task.get("studioStatus")

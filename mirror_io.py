@@ -148,16 +148,19 @@ def attach_pack(task: dict, briefs: dict, folders: dict) -> None:
 
 def attach_live(task: dict, briefs: dict, folders: dict) -> None:
     attach_pack(task, briefs, folders)
+    # Seed status only when the card has none yet. Never clobber LP/DL edits.
     excel_status = task.get("excelStatus") or ""
-    if excel_status == "closed" or task.get("studioStatus") == "closed":
-        task["studioStatus"] = "closed"
-        task["mondayStatus"] = "Closed"
-    elif excel_status == "wip":
-        task["studioStatus"] = "wip"
-        task["mondayStatus"] = "WIP"
-    else:
-        task["studioStatus"] = "new"
-        task["mondayStatus"] = "Ready to Start"
+    current = str(task.get("studioStatus") or "").strip()
+    if not current:
+        if excel_status == "closed":
+            task["studioStatus"] = "closed"
+            task["mondayStatus"] = "Closed"
+        elif excel_status == "wip":
+            task["studioStatus"] = "wip"
+            task["mondayStatus"] = "WIP"
+        else:
+            task["studioStatus"] = "new"
+            task["mondayStatus"] = "Ready to Start"
     task["resultUrl"] = ""
     task["source"] = "live-excel"
 

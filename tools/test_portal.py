@@ -1095,6 +1095,118 @@ def test_month_move_ghosts() -> None:
     )
 
 
+def test_ops_status_any_month() -> None:
+    """LP/DL own status on every month — Excel ingest must not re-close October."""
+    db = {
+        "meta": {"month": "2026-10", "shiftHours": 9},
+        "people": [{"id": "designer1", "role": "designer", "name": "Anna", "directions": ["mgx"]}],
+        "tasks": [
+            {
+                "id": "t-oct-1",
+                "name": "DX-OCT-REOPEN",
+                "line": "DX",
+                "department": "MGX",
+                "month": "2026-10",
+                "shifts": 1,
+                "hours": 9,
+                "studioStatus": "wip",
+                "mondayStatus": "WIP",
+                "excelStatus": "closed",
+                "assigneeId": "designer1",
+                "help": [],
+            }
+        ],
+        "droppedNames": [],
+    }
+    parsed = {
+        "sheet": "October",
+        "rows": [
+            {
+                "name": "DX-OCT-REOPEN",
+                "line": "DX",
+                "shifts": 1,
+                "hours": 9,
+                "deadline": "",
+                "assigneeId": "designer1",
+                "assigneeName": "Anna",
+                "excelStatus": "closed",
+                "help": [],
+            }
+        ],
+    }
+    excel_io.apply_to_db(db, parsed, "2026-10")
+    card = db["tasks"][0]
+    check(
+        "Excel closed fill does not re-close LP WIP on October",
+        card.get("studioStatus") == "wip" and card.get("excelStatus") == "closed",
+        str({k: card.get(k) for k in ("studioStatus", "excelStatus", "mondayStatus")}),
+    )
+    play = {
+        "meta": {"month": "2026-10"},
+        "people": [
+            {"id": "artdir1", "role": "art_director", "name": "AD", "directions": ["playables"]},
+            {"id": "programmer1", "role": "programmer", "name": "DEV", "directions": ["playables"]},
+        ],
+        "tasks": [
+            {
+                "id": "t-pl-oct",
+                "name": "DS-P-001_OctReopen",
+                "line": "DS",
+                "department": "Playables",
+                "clientId": "superplay",
+                "month": "2026-10",
+                "hours": 10,
+                "studioStatus": "revision",
+                "mondayStatus": "Need Fixing",
+                "excelStatus": "closed",
+                "assigneeId": "artdir1",
+                "programmerId": "programmer1",
+                "help": [],
+            }
+        ],
+        "droppedNames": [],
+    }
+    play_parsed = {
+        "sheet": "October",
+        "rows": [
+            {
+                "name": "DS-P-001_OctReopen",
+                "line": "DS",
+                "hours": 10,
+                "assigneeId": "artdir1",
+                "assigneeName": "AD",
+                "programmerId": "programmer1",
+                "programmerName": "DEV",
+                "excelStatus": "closed",
+                "help": [],
+                "programmerHelp": [],
+                "motionId": "",
+                "motionName": "",
+                "assigneeHours": 5,
+                "programmerHours": 5,
+                "producerHours": 0,
+                "motionHours": 0,
+            }
+        ],
+    }
+    playables_io.apply_to_db(play, play_parsed, "2026-10")
+    pl = play["tasks"][0]
+    check(
+        "Playables Excel closed fill does not clobber Need Fixing",
+        pl.get("studioStatus") == "revision" and pl.get("excelStatus") == "closed",
+        str({k: pl.get(k) for k in ("studioStatus", "excelStatus")}),
+    )
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    srv = (ROOT / "server.py").read_text(encoding="utf-8")
+    check(
+        "LP/DL skip MGX Done/TL Check link gates",
+        'if (studioStatus === "tlcheck" && !resultUrl && !canOps())' in js
+        and 'if (!isPlayables(t) && studioStatus === "done" && !resultUrl && !canOps())' in js
+        and 'if (canOps()) return !canSetStatus(key, task);' in js.split("function statusButtonDisabled")[1].split("function hasResultLink")[0]
+        and "if role not in OPS_ROLES:" in srv.split("if not playable:")[1].split("elif md_send")[0],
+    )
+
+
 def test_corrupt_xlsx_empty() -> None:
     with tempfile.TemporaryDirectory() as raw:
         path = Path(raw) / "bad.xlsx"
@@ -1152,7 +1264,12 @@ def _empl_n_headers(path: Path) -> list[str]:
 
 
 def test_mgx_seat_headers() -> None:
-    db = json.loads((ROOT / "data" / "db.json").read_text(encoding="utf-8"))
+    db_path = ROOT / "data" / "db.json"
+    seed_path = ROOT / "data" / "seed.json"
+    if not db_path.exists() and not seed_path.exists():
+        check("MGX seat headers source db", False, "missing data/db.json and seed.json")
+        return
+    db = json.loads((db_path if db_path.exists() else seed_path).read_text(encoding="utf-8"))
     live = ROOT / "data" / "SP_MGX_check.xlsx"
     with tempfile.TemporaryDirectory() as raw:
         path = Path(raw) / "mgx.xlsx"
@@ -4742,25 +4859,9 @@ def test_http(base: str) -> str | None:
             },
             cookie=lp_ck,
         )
-        check(
-            "LP MGX Done still needs a result link",
-            code == 400 and "result" in str(payload.get("error") or "").lower(),
-            str(payload),
-        )
-        code, payload, _ = _http(
-            f"{base}/api/tasks/update",
-            {
-                "id": urgent_id,
-                "role": "manager",
-                "actorId": "manager",
-                "studioStatus": "done",
-                "resultUrl": "https://board.example/mgx-done",
-            },
-            cookie=lp_ck,
-        )
         ready = (payload or {}).get("task") or {}
         check(
-            "LP can set MGX Done without TL Check",
+            "LP can set MGX Done anytime without a result link",
             code == 200 and ready.get("studioStatus") == "done",
             str(payload.get("error") or ready.get("studioStatus")),
         )
@@ -5441,6 +5542,7 @@ def main() -> int:
         test_parse_past_total,
         test_apply_full_sheet,
         test_month_move_ghosts,
+        test_ops_status_any_month,
         test_write_month_roundtrip,
         test_corrupt_xlsx_empty,
         test_live_workbook_if_present,

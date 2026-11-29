@@ -5343,13 +5343,15 @@ function statusButtonDisabled(task, key, opts) {
   if (opts.locked) return true;
   if (!opts.canEdit) return true;
   if (on) return true;
+  // LP/DL override: any status, any month, link optional.
+  if (canOps()) return !canSetStatus(key, task);
   if (isPlayables(task)) {
     if ((key === "done" || key === "check") && !hasResultLink(task, opts.typedResult)) return true;
     return !canSetStatus(key, task);
   }
   if (key === "tlcheck" && !hasResultLink(task, opts.typedResult)) return true;
   if (key === "done" && !hasResultLink(task, opts.typedResult)) return true;
-  if (key === "done" && task.studioStatus !== "tlcheck" && !canOps()) return true;
+  if (key === "done" && task.studioStatus !== "tlcheck") return true;
   return !canSetStatus(key, task);
 }
 
@@ -8778,11 +8780,11 @@ function openTask(id) {
       toast("Paste the HTML link before Done");
       return;
     }
-    if (studioStatus === "tlcheck" && !resultUrl) {
+    if (studioStatus === "tlcheck" && !resultUrl && !canOps()) {
       toast("Paste the result link before TL Check");
       return;
     }
-    if (!isPlayables(t) && studioStatus === "done" && !resultUrl) {
+    if (!isPlayables(t) && studioStatus === "done" && !resultUrl && !canOps()) {
       toast("Paste the result link before Done");
       return;
     }

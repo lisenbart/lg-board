@@ -772,14 +772,8 @@ def apply_to_db(db: dict, parsed: dict, ym: str) -> dict:
                 by_key[key] = task
             if excel_status:
                 task["excelStatus"] = excel_status
-            current = task.get("studioStatus") or ""
-            if excel_status == "closed":
-                task["studioStatus"] = "closed"
-                task["mondayStatus"] = "Closed"
-                task["urgent"] = False
-            elif excel_status == "wip" and current in {"", "new"}:
-                task["studioStatus"] = "wip"
-                task["mondayStatus"] = "WIP"
+            # Portal owns studioStatus once the card exists. Excel fill must not
+            # re-close October (or any month) after LP/DL change status.
             updated += 1
         else:
             task = {
