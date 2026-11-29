@@ -4519,153 +4519,123 @@ function renderGuide() {
         ${chip(cls, short)}
       </div>
     </li>`;
-  if (state.direction === "playables") {
-    $("board").innerHTML = `
-    <section class="guide">
-      <div class="guide-intro">
-        <h2>Як працює Playables</h2>
-        <p>Години спочатку в Telegram. На дошці — уже робота після апруву. Два кола на одній картці: спочатку <b>Art</b> (сторіборд), потім <b>HTML</b>. Чіпи з · Art і · HTML — різні кроки, не плутай їх. DEV можна посадити з Ready, але HTML він бере лише після ${ui("to DEV")}.</p>
-      </div>
-      <div class="guide-block">
-        <h3>Статуси</h3>
-        <p class="guide-lead">Те саме меню Next step, що на чіпі рядка. Читай як розмову: хто що робить і що означає чіп.</p>
+  const mgxStatuses = `
         <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила картку", "Проєкт щойно на дошці. AD вже може брати сторіборд. DEV може сидіти для годин, але HTML — лише після to DEV.")}
-          ${statusCard("wip", "WIP · Art", "WIP · Art", "Хто: AD", "Анна або Юля малює сторіборд. Лінк на борд — у картці, потім Send to LP.")}
-          ${statusCard("mdwip", "WIP · MD", "WIP · MD", "Хто: MD (Сергій)", "Потрібна сіквенція з клієнтського відео. MD вставляє Sequence і Send to DEV — не до клієнта.")}
-          ${statusCard("htmlwip", "WIP · HTML", "WIP · HTML", "Хто: DEV (Богдан)", "Збірка HTML. Лінк у полі HTML, потім Send to LP. Done ставить лише LP.")}
-          ${statusCard("check", "Check · Art", "Check · Art", "Хто: AD здав, далі LP", "Сторіборд зданий. LP перевіряє і шле клієнту (Sent · Art) або повертає в Fix.")}
-          ${statusCard("check", "Check · HTML", "Check · HTML", "Хто: DEV здав, далі LP", "HTML зданий LP. Ще не клієнту — LP ставить Done або шле Send to client.")}
-          ${statusCard("sentart", "Sent · Art", "Sent · Art", "Хто: чекаємо клієнта по борду", "Сторіборд у клієнта. Відбили → Need Fixing · Art. Прийняли → LP ставить to DEV.")}
-          ${statusCard("senthtml", "Sent · HTML", "Sent · HTML", "Хто: чекаємо клієнта по HTML", "HTML у клієнта. Відбили → Need Fixing · HTML. Прийняли → Closed.")}
-          ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Хто: AD править", "Клієнт або LP відбили борд. AD новий лінк → знову Check · Art. Не плутай з HTML-правкою.")}
-          ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Хто: DEV (або MD, якщо сіквенція)", "Відбій по HTML. DEV править білд; якщо треба сіквенція — спочатку MD, потім Send to DEV.")}
-          ${statusCard("artok", "to DEV", "to DEV", "Хто: LP після апруву арту", "Борд прийнято. HTML-коло відкрито для Богдана: WIP · HTML → Send to LP.")}
-          ${statusCard("done", "Done", "Done", "Хто: лише LP", "HTML прийнято всередині студії. Далі Send to client → Sent · HTML, або одразу Closed.")}
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · TL назначає · MD ще не стартував", "Таск новий на MGX. Після ${ui("Who works this")} чіп лишається Ready — WIP ставить сам MD. Усі в студії бачать цей чіп однаково.")}
+          ${statusCard("wip", "WIP", "WIP", "Хто: MD у роботі · TL / LP бачать прогрес", "Виконавець уже малює. Файл ще не зданий. TL і LP не міняють на Done, поки немає лінка і здачі.")}
+          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить TL / LP · править MD", "Відбій від TL, LP або клієнта. MD править і знову здає через TL Check. Не плутай з TL Check — там здача, тут правка.")}
+          ${statusCard("tlcheck", "TL Check", "TL Check", "Хто: MD здав · далі TL (або LP, якщо TL немає)", "Лінк результату в картці. MD не ставить Done. TL: Need Fixing або Done. Якщо TL немає — LP може прийняти сам.")}
+          ${statusCard("done", "Done", "Done", "Хто: прийняв TL · далі LP", "Робота ок всередині студії. Далі лише LP: Send to client → Senior Approval, або Mark Closed. MD / TL більше не ведуть статус.")}
+          ${statusCard("appr", "Senior Approval", "Senior Approval", "Хто: LP натиснула Send · чекаємо клієнта", "Текст для Monday скопійовано. Ще не Closed. Якщо клієнт відбив — Need Fixing; якщо прийняв — Closed.")}
+          ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL після відповіді клієнта", "Клієнт прийняв. Години лишаються. Reopen → Ready to Start.")}
+          ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume → Ready to Start або WIP. Інші ролі цей чіп не ставлять.")}
+          ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються. Reopen → Ready to Start.")}
+        </div>`;
+  const playStatuses = `
+        <div class="guide-status-grid">
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила · AD може брати арт · DEV може сидіти для годин", "Проєкт щойно на дошці. AD вже може WIP · Art. DEV можна посадити з Ready для годин, але HTML-чіпи — лише після to DEV.")}
+          ${statusCard("wip", "WIP · Art", "WIP · Art", "Хто: AD малює · LP бачить · DEV ще не веде статус", "Сторіборд у роботі. Лінк на борд у картці, потім Send to LP → Check · Art. HTML-коло ще закрите.")}
+          ${statusCard("mdwip", "WIP · MD", "WIP · MD", "Хто: MD (сіквенція) · далі DEV", "Потрібна сіквенція з клієнтського відео. MD вставляє Sequence і Send to DEV — не до LP і не до клієнта.")}
+          ${statusCard("htmlwip", "WIP · HTML", "WIP · HTML", "Хто: DEV збирає · LP приймає здачу", "Збірка HTML після to DEV. Лінк у полі HTML, потім Send to LP → Check · HTML. Done ставить лише LP.")}
+          ${statusCard("check", "Check · Art", "Check · Art", "Хто: AD здав · далі LP", "Сторіборд зданий. LP: Send to client → Sent · Art, або Need Fixing · Art. AD чекає рішення LP.")}
+          ${statusCard("check", "Check · HTML", "Check · HTML", "Хто: DEV здав · далі LP", "HTML зданий LP. Ще не клієнту. LP: Done, Need Fixing · HTML, або Send to client → Sent · HTML.")}
+          ${statusCard("sentart", "Sent · Art", "Sent · Art", "Хто: LP відправила · чекаємо клієнта по борду", "Сторіборд у клієнта. Відбили → Need Fixing · Art (править AD). Прийняли → LP ставить to DEV.")}
+          ${statusCard("senthtml", "Sent · HTML", "Sent · HTML", "Хто: LP відправила · чекаємо клієнта по HTML", "HTML у клієнта. Відбили → Need Fixing · HTML (править DEV / MD). Прийняли → Closed.")}
+          ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Хто: ставить LP · править AD", "Клієнт або LP відбили борд. AD новий лінк → знову Check · Art. Не плутай з Need Fixing · HTML.")}
+          ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Хто: ставить LP · править DEV (або MD, якщо сіквенція)", "Відбій по HTML. DEV править білд; якщо треба сіквенція — спочатку MD → Send to DEV, потім знову HTML.")}
+          ${statusCard("artok", "to DEV", "to DEV", "Хто: лише LP після апруву арту · далі DEV", "Борд прийнято. HTML-коло відкрито: DEV ставить WIP · HTML → Send to LP. AD більше не веде статус.")}
+          ${statusCard("done", "Done", "Done", "Хто: лише LP", "HTML прийнято всередині студії. Далі Send to client → Sent · HTML, або одразу Closed. AD / DEV Done не ставлять.")}
           ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL", "Клієнт прийняв. Години лишаються. Reopen у Ready знову дає арт AD, не HTML.")}
           ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume — Ready to Start або WIP того кола, де зупинились.")}
           ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп на півдорозі. Години лишаються. Знову в роботу — Ready to Start.")}
-        </div>
+        </div>`;
+  $("board").innerHTML = `
+    <section class="guide">
+      <div class="guide-intro">
+        <h2>Як працює LG Board</h2>
+        <p>Один повний опис для всієї студії — LP, TL, MD, AD, DEV, DL. Нижче всі статуси MGX і Playables без урізання «лише твій крок». Меню Next step на картці лишається рольовим; цей розділ — словник для всіх.</p>
       </div>
       <div class="guide-block">
-        <h3>Пайплайн</h3>
-        <p class="guide-lead">Ready → WIP · Art → Check · Art → Sent · Art → to DEV → WIP · HTML → Check · HTML → Done → Sent · HTML → Closed. Відбій — Need Fixing · Art або · HTML. On Pause / Cancelled — лише LP / DL. Done, Need Fixing і to DEV — жест LP по чіпу.</p>
+        <h3>Статуси · MGX</h3>
+        <p class="guide-lead">Один чіп на проєкт. Читає вся команда однаково — не скорочена версія під одну роль.</p>
+        ${mgxStatuses}
+      </div>
+      <div class="guide-block">
+        <h3>Пайплайн · MGX</h3>
+        <p class="guide-lead">Ready to Start → WIP → TL Check → Done → Senior Approval → Closed. Відбій — Need Fixing. On Pause / Cancelled — лише LP / DL.</p>
+        <ol class="guide-pipe">
+          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус одразу ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")} пише одразу. Статус лишається Ready to Start.`, "ready", "Ready to Start")}
+          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP")} пише одразу. Потім лінк і ${ui("TL Check")} — теж одразу, без ${ui("Save")}. Не ${ui("Done")}. Після здачі WIP зникає.`, "tlcheck", "TL Check")}
+          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}. Відбій одразу пише MD.`, "done", "Done")}
+          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} лише з ${ui("Done")} + лінк. Це ${ui("Senior Approval")}.`, "appr", "Senior Approval")}
+          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")} з ${ui("Done")} або після ${ui("Send")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
+        </ol>
+      </div>
+      <div class="guide-block">
+        <h3>Статуси · Playables</h3>
+        <p class="guide-lead">Два кола на одній картці: · Art (сторіборд) і · HTML. Усі чіпи нижче — для всієї команди, не лише для AD чи DEV.</p>
+        ${playStatuses}
+      </div>
+      <div class="guide-block">
+        <h3>Пайплайн · Playables</h3>
+        <p class="guide-lead">Ready → WIP · Art → Check · Art → Sent · Art → to DEV → WIP · HTML → Check · HTML → Done → Sent · HTML → Closed. Відбій — Need Fixing · Art або · HTML. Done, Need Fixing і to DEV — жест LP.</p>
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV, розкладає години.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк на борд → ${ui("Send to LP")}. Статус стає ${ui("Check · Art")}.`, "check", "Check · Art")}
           ${pipeStep("3", "LP", "Line Producer", "Шле борд", `${ui("Send to client")} з Check · Art → ${ui("Sent · Art")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Sent · Art")}
-          ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — Богдан бере картку. AD більше не веде статус.`, "artok", "to DEV")}
+          ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — DEV бере картку. AD більше не веде статус.`, "artok", "to DEV")}
           ${pipeStep("5", "DEV", "Programmer", "Збирає HTML", `${ui("WIP · HTML")} → лінк у HTML → ${ui("Send to LP")} → ${ui("Check · HTML")}.`, "htmlwip", "WIP · HTML")}
           ${pipeStep("6", "LP", "Line Producer", "Приймає HTML", `З Check · HTML: ${ui("Done")}, ${ui("Need Fixing · HTML")}, або ${ui("Send to client")} → ${ui("Sent · HTML")}.`, "done", "Done")}
           ${pipeStep("7", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Якщо відбили HTML — знову ${ui("Need Fixing · HTML")}.`, "closed", "Closed")}
         </ol>
       </div>
-      <div class="guide-grid">
-        ${card("art_director", "AD", "Art Director", "Анна, Юля. Лише свої playable.", [
-          `Свій чіп: ${ui("WIP · Art")} і ${ui("Send to LP")} після лінка на сторіборд. Можна з рядка, без відкритої картки.`,
-          `Після ${ui("Need Fixing · Art")} — новий лінк і знову Send to LP.`,
-          `${ui("to DEV")}, ${ui("Done")} і обидва Need Fixing ставить лише LP.`,
-          `${ui("Send to client")} у AD немає.`,
-        ])}
-        ${card("programmer", "DEV", "Programmer", "Богдан. Лише свої playable.", [
-          `LP може посадити з Ready для годин. HTML-чіпи з’являються після ${ui("to DEV")}: ${ui("WIP · HTML")} і ${ui("Send to LP")}.`,
-          `Лінк у HTML, потім Send to LP — не в Telegram. Done і Need Fixing — лише LP.`,
-          `Поки арт іде, слот HTML уже є, щоб зберегти чернетку. Send to LP — після to DEV.`,
-          `Код-онлі (без AD) — можна з Ready одразу HTML і Send to LP.`,
-        ])}
-        ${card("designer", "MD", "Motion design", "Сергій на Playables. Who · hours + Sequence → Send to DEV.", [
-          `LP садить у ${ui("Who · hours")} і ставить ${ui("WIP · MD")} або ${ui("Need Fixing · HTML")}, коли потрібна сіквенція.`,
-          `Вставляєш ${ui("Sequence")}, потім ${ui("Send to DEV")} — не до LP і не до клієнта.`,
-          `DEV бачить сіквенцію і збирає HTML.`,
-        ])}
-        ${card("manager", "LP", "Line Producer", "Анастасія. Обидві дошки.", [
-          `${ui("Create task")} після апруву годин. AD / DEV / MD — у Who · hours. Далі все з чіпа Next step.`,
-          `Обери правильну пару: · Art для борду, · HTML для білду. Це різні чіпи.`,
-          `AD і DEV здають через ${ui("Send to LP")}. Якщо їх немає — постав статус сама з чіпа.`,
-          `${ui("Send to client")}: з Check · Art → Sent · Art; з Done → Sent · HTML. Відбій → відповідний Need Fixing.`,
-          `${ui("Mark Closed")} можна без Send. Closed → Ready знову відкриває арт для AD.`,
-        ])}
-      </div>
-    </section>`;
-    return;
-  }
-  $("board").innerHTML = `
-    <section class="guide">
-      <div class="guide-intro">
-        <h2>Як працює LG Board</h2>
-        <p>Monday лишається у клієнта. Тут — черга студії, години і здача. Чіп біля назви — статус проєкту. ${ui("Send to client")} — кнопка LP, не бейдж. Підписи кнопок англійською — як на екрані.</p>
-      </div>
       <div class="guide-block">
-        <h3>Статуси</h3>
-        <p class="guide-lead">Один чіп на проєкт. Зверху вниз — що означає і хто з ним працює.</p>
-        <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила, TL назначає", "Таск новий. Після призначення людини чіп лишається Ready — WIP ставить сам MD.")}
-          ${statusCard("wip", "WIP", "WIP", "Хто: MD", "Виконавець у роботі. Файл ще не зданий.")}
-          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: MD править", "TL, LP або клієнт відбили. Треба правка і знову здача — не плутай з TL Check.")}
-          ${statusCard("tlcheck", "TL Check", "TL Check", "Хто: MD здав, далі TL", "Лінк результату в картці. MD не ставить Done. TL: Need Fixing або Done.")}
-          ${statusCard("done", "Done", "Done", "Хто: TL прийняв, далі LP", "Робота ок всередині студії. LP шле клієнту або ставить Closed.")}
-          ${statusCard("appr", "Senior Approval", "Senior Approval", "Хто: чекаємо клієнта", "LP натиснула Send to client. Текст для Monday скопійовано. Ще не Closed.")}
-          ${statusCard("closed", "Closed", "Closed", "Хто: LP після відповіді клієнта", "Клієнт прийняв. Години лишаються.")}
-          ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume → Ready to Start або WIP.")}
-          ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Reopen → Ready to Start.")}
+        <h3>Ролі · що робить хто</h3>
+        <p class="guide-lead">Короткі дії по ролі. Словник статусів — вище, повний і спільний для всіх.</p>
+        <div class="guide-grid">
+          ${card("manager", "LP", "Line Producer", "Анастасія. Обидві дошки.", [
+            `MGX: ${ui("Create task")} / ${ui("Shift email")}, години, ${ui("Send to client")}, ${ui("Mark Closed")}, Pause / Cancel.`,
+            `Playables: садить AD / DEV / MD, Next step на чіпі, ${ui("to DEV")}, обидва Need Fixing, Done, Send to client.`,
+            `Якщо MD / TL / AD / DEV немає — статус можна поставити самому з чіпа.`,
+          ])}
+          ${card("teamlead", "TL", "Team Lead", "Настя. MGX + свої таски.", [
+            `${ui("Who works this")} на нових. На ${ui("TL Check")} — ${ui("Done")} або ${ui("Need Fixing")}.`,
+            `${ui("URGENT")} і ${ui("Hours split")} з картки. Send to client і Closed — у LP.`,
+            `Свої таски — як MD: лінк → TL Check.`,
+          ])}
+          ${card("designer", "MD", "Motion design", "MGX свої таски · на Playables — сіквенція.", [
+            `MGX: ${ui("WIP")} → лінк → ${ui("TL Check")}. Done не ставить MD.`,
+            `Playables: Sequence → ${ui("Send to DEV")}, коли LP поставив WIP · MD або Need Fixing · HTML.`,
+            `Fix / On you — у дзвіночку.`,
+          ])}
+          ${card("art_director", "AD", "Art Director", "Анна, Юля. Лише Playables.", [
+            `${ui("WIP · Art")} і ${ui("Send to LP")} після лінка на сторіборд.`,
+            `Після ${ui("Need Fixing · Art")} — новий лінк і знову Send to LP.`,
+            `${ui("to DEV")}, Done і Need Fixing ставить лише LP. Send to client у AD немає.`,
+          ])}
+          ${card("programmer", "DEV", "Programmer", "Богдан. Лише Playables.", [
+            `HTML-чіпи після ${ui("to DEV")}: ${ui("WIP · HTML")} → лінк → ${ui("Send to LP")}.`,
+            `Done і Need Fixing — лише LP. Код-онлі без AD — HTML можна з Ready.`,
+          ])}
         </div>
-      </div>
-      <div class="guide-block">
-        <h3>Пайплайн</h3>
-        <p class="guide-lead">П’ять кроків підряд. Кожен крок змінює чіп справа.</p>
-        <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус одразу ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")} пише одразу. Статус лишається Ready to Start.`, "ready", "Ready to Start")}
-          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP")} пише одразу. Потім лінк і ${ui("TL Check")} — теж одразу, без ${ui("Save")}. Не ${ui("Done")}. Після здачі WIP зникає.`, "tlcheck", "TL chk")}
-          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}. Відбій одразу пише MD.`, "done", "Done")}
-          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} лише з ${ui("Done")} + лінк. Це ${ui("Appr.")}.`, "appr", "Appr.")}
-          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")} з ${ui("Done")} або після ${ui("Send")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
-        </ol>
-      </div>
-      <div class="guide-grid">
-        ${card("manager", "LP", "Line Producer", "Анастасія. Бачить усе.", [
-          `Новий пак: ${ui("Create task")} (тека + бриф на Drive) або ${ui("Shift email")} (NAME 0.3 shift — тире, пробіл або |).`,
-          `Бриф на картці пишеться в Google Doc. ${ui("Open brief")} — Doc. ${ui("Task folder")} — тека цього таску на Drive студії. ${ui("Comments")} — тека Client notes: 01, 02, 03…. ${ui("Working folder")} — тека клієнта з рядка Working folder у брифі; якщо рядка немає, кнопка сіра. ${ui("Client notes")} одразу під брифом. PPTX брифа — у Brief, не в коментарях.`,
-          `Години: ${ui("Shifts")} у рядку або в картці. 1 shift = 9 годин. Виконавця ставить TL. ${ui("Dead Line")} — дата з Excel. ${ui("URGENT")} — червоний ${ui("!")} на імені, вмикають LP / DL / TL з картки, це не статус.`,
-          `Рядок фарбується за статусом. Чіп: ${ui("Ready")} / ${ui("WIP")} / ${ui("Fix")} / ${ui("Done")} / ${ui("Appr.")} / ${ui("Closed")}. Не ${ui("Send")}.`,
-          `${ui("Excel")} — години як у файлі. Чіп зліва той самий, що в пайплайні, не лише WIP/Closed. ${ui("Dead Line")} = ${ui("DEADLINE")}. ${ui("URGENT")} — маркер ${ui("!")}, не статус.`,
-          `Якщо MD або TL немає — постав ${ui("WIP")} / ${ui("TL Check")} / ${ui("Done")} сам. ${ui("Send to client")} лише з ${ui("Done")} + лінк файлу, кнопка внизу. Копіює текст у External Weekly. ${ui("Appr.")} сам не ставиться.`,
-          `${ui("Mark Closed")} коли клієнт прийняв — можна без ${ui("Send")}. Темно-зелений штамп, білий напис — не той самий колір, що ${ui("Done")}. ${ui("URGENT")} знімається сам. Якщо відбили — ${ui("Need Fixing")}.`,
-          `${ui("Hours split")} на картці: клієнтські години не ростуть. 0.5h тому, хто відрендерив замість колеги. Who лишається власником ${ui("Done")}.`,
-        ])}
-        ${card("teamlead", "TL", "Team Lead", "Настя. Усі проєкти + свої як виконавця.", [
-          `Дзвіночок ${ui("New")} — нові без людини. Картка каже ${ui("Assign a designer")} — це твоя робота, не URL і не Done.`,
-          `Прочитай бриф, ${ui("Open brief")} якщо треба Doc. ${ui("Who works this")} пише одразу. Людина одразу бачить таск у себе.`,
-          `На ${ui("TL Check")} — перевір файл. Ок → ${ui("Done")}. Не ок → ${ui("Need Fixing")}: MD одразу бачить Fix і чує пінг.`,
-          `${ui("URGENT")} — червоний ${ui("!")} на імені, якщо треба взяти цей таск першим. Пишеться з картки одразу.`,
-          `Свої таски — як MD: ${ui("Paste result link here")}, потім ${ui("TL Check")} і ${ui("Done")}.`,
-          `${ui("Hours split")} — якщо хтось відрендерив чужий файл, постав 0.5h (або скільки чесно). Клієнту години ті самі.`,
-          `${ui("Excel")} — години як у ${ui("SP_MGX_check")}. Чіп зліва той самий, що в пайплайні: ${ui("WIP")} / ${ui("Fix")} / ${ui("Done")} / ${ui("Appr.")} / ${ui("Closed")}. ${ui("Send to client")} і ${ui("Closed")} у TL немає — це LP.`,
-        ])}
-        ${card("designer", "MD", "Motion design", "Марія, Сергій, Аліна, Олекса. Лише свої таски.", [
-          `Дзвіночок ${ui("On you")} — тебе поставили. ${ui("Fix")} — ${ui("Need Fixing")}.`,
-          `Картка: ${ui("Brief")} → ${ui("Client notes")} (якщо клієнт написав) → ${ui("Source")} → ${ui("Result")}. Бриф не міняється.`,
-          `Зробив → ${ui("Paste result link here")} (лінк на файл, не на теку). Поки лінка немає, ${ui("Done")} у статусі немає.`,
-          `Потім ${ui("Done")} → ${ui("Save")}. Далі чекає LP. ${ui("Appr.")} — уже в клієнта. ${ui("Closed")} — прийнято, нічого не робити.`,
-          `Якщо відрендерив чужий таск — TL/LP ставить тобі години в ${ui("Hours split")}. Таск з’явиться в твоїй черзі як help, ${ui("Done")} лишається в Who.`,
-        ])}
       </div>
       <div class="guide-notes">
         <div>
           <h3>Дзвіночок</h3>
-          <p>${ui("New")} нові · ${ui("On you")} тебе поставили · ${ui("Fix")} правки · ${ui("Send")} час клієнту (це inbox LP, не чіп рядка). Відкрив картку — позначка зникла. Telegram пізніше, якщо треба пінг коли немає світла.</p>
+          <p>${ui("New")} нові · ${ui("On you")} тебе поставили · ${ui("Fix")} правки · ${ui("Send")} час клієнту (inbox LP, не чіп рядка). Відкрив картку — позначка зникла.</p>
         </div>
         <div>
           <h3>Excel</h3>
-          <p>Місяць як ${ui("SP_MGX_check")}. Зліва жирні ${ui("DX")} / ${ui("DD")}, у тій клітинці чіп проєкту: ${ui("Ready")} / ${ui("WIP")} / ${ui("Fix")} / ${ui("Done")} / ${ui("Appr.")} / ${ui("Closed")}. ${ui("DEADLINE")} у файлі = ${ui("Dead Line")} на пайплайні. ${ui("URGENT")} — окремий маркер ${ui("!")} від LP / DL / TL, не колонка в Excel. ${ui("Send")} там немає.</p>
+          <p>Місяць як ${ui("SP_MGX_check")}. Чіп зліва той самий, що в пайплайні. ${ui("DEADLINE")} = ${ui("Dead Line")}. ${ui("URGENT")} — маркер ${ui("!")}, не статус.</p>
         </div>
         <div>
           <h3>Правила</h3>
           <ol>
-            <li>${ui("Done")} без вставленого лінка на результат — неможливо.</li>
-            <li>${ui("Send to client")} лише з ${ui("Done")}. Не з ${ui("Ready")} і не з ${ui("WIP")}.</li>
-            <li>${ui("Appr.")} ставить тільки ${ui("Send to client")}, не руками зі списку.</li>
-            <li>${ui("Closed")} ставить LP після ${ui("Appr.")}, коли клієнт прийняв. Не з ${ui("Done")} і не замість Send.</li>
+            <li>${ui("Done")} без лінка на результат — неможливо (MGX).</li>
+            <li>${ui("Send to client")} лише з ${ui("Done")} (MGX) або з Check · Art / Done (Playables).</li>
+            <li>${ui("Senior Approval")} ставить тільки Send to client, не руками зі списку.</li>
+            <li>Чіпи · Art і · HTML — різні кроки; не плутай Need Fixing · Art з · HTML.</li>
           </ol>
         </div>
       </div>

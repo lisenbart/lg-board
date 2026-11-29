@@ -2484,22 +2484,27 @@ def test_playable_card_pipeline() -> None:
     check("card uses next-step Playables statuses", "function playableNextStatuses" in js and "function playableStatusActions" in js)
     check("Playables assign is LP/DL", "function canAssignPlayable" in js and "play ? canAssignPlayable() : canAssign()" in js)
     check("LP seats DEV from Ready", "function canAssignPlayable" in js and "playable_may_assign_dev" in (ROOT / "direction_io.py").read_text(encoding="utf-8"))
+    guide_fn = js.split("function renderGuide")[1].split("function renderBoard")[0]
     check(
-        "Playables guide names the pipeline",
-        "Done, Need Fixing і to DEV — жест LP по чіпу" in js
-        and "Need Fixing · HTML" in js.split("function renderGuide")[1].split("function renderBoard")[0]
-        and "WIP · Art" in js.split("function renderGuide")[1].split("function renderBoard")[0]
-        and "Final art" not in js.split("function renderGuide")[1].split("function renderBoard")[0].split("Пайплайн")[0],
+        "guide shows full MGX and Playables statuses for everyone",
+        "Статуси · MGX" in guide_fn
+        and "Статуси · Playables" in guide_fn
+        and "state.direction === \"playables\"" not in guide_fn
+        and "без урізання" in guide_fn
+        and "Need Fixing · HTML" in guide_fn
+        and "WIP · Art" in guide_fn
+        and "Senior Approval" in guide_fn
+        and "TL Check" in guide_fn
+        and "Final art" not in guide_fn.split("Пайплайн · Playables")[0],
     )
     check(
         "Playables guide lists Art and HTML status pairs",
-        "Check · Art" in js.split("function renderGuide")[1]
-        and "Check · HTML" in js.split("function renderGuide")[1]
-        and "Sent · Art" in js.split("function renderGuide")[1]
-        and "Sent · HTML" in js.split("function renderGuide")[1]
-        and "Не плутай з HTML-правкою" in js,
+        "Check · Art" in guide_fn
+        and "Check · HTML" in guide_fn
+        and "Sent · Art" in guide_fn
+        and "Sent · HTML" in guide_fn
+        and "Не плутай з Need Fixing · HTML" in guide_fn,
     )
-    guide_fn = js.split("function renderGuide")[1].split("function renderBoard")[0]
     check(
         "guide hides SuperPlay client access details",
         'card(\n          "client"' not in guide_fn
