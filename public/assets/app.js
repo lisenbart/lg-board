@@ -4649,18 +4649,6 @@ function renderGuide() {
           `Потім ${ui("Done")} → ${ui("Save")}. Далі чекає LP. ${ui("Appr.")} — уже в клієнта. ${ui("Closed")} — прийнято, нічого не робити.`,
           `Якщо відрендерив чужий таск — TL/LP ставить тобі години в ${ui("Hours split")}. Таск з’явиться в твоїй черзі як help, ${ui("Done")} лишається в Who.`,
         ])}
-        ${card(
-          "client",
-          "SP",
-          "SuperPlay",
-          "Клієнт. Своя сторінка годин, без черги студії.",
-          [
-            `Адреса студії ${ui("board.lisenbart.games")}. Кнопка ${ui("Client")} → логін ${ui("SuperPlay")} або ${ui("Slotomania")} і PIN саме цього клієнта.`,
-            `Прямі посилання ${ui("/superplay")} і ${ui("/slotomania")}. Старе ${ui("/hours")} веде на SuperPlay. Список: ${ui("PROJECT NAME")} і ${ui("STATUS")} — без годин і шифтів. Студія бачить години окремо.`,
-            `Логін має бути ім’я клієнта, не ім’я людини. ${ui("DL")} бачить журнал входів окремо для SuperPlay і Slotomania.`,
-            `SuperPlay: секції ${ui("MGX")} і ${ui("Playable")}. Slotomania: лише Playable. Імен виконавців, ставок, квотів і PO клієнт не бачить.`,
-          ]
-        )}
       </div>
       <div class="guide-notes">
         <div>

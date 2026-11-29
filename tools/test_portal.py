@@ -2499,6 +2499,15 @@ def test_playable_card_pipeline() -> None:
         and "Sent · HTML" in js.split("function renderGuide")[1]
         and "Не плутай з HTML-правкою" in js,
     )
+    guide_fn = js.split("function renderGuide")[1].split("function renderBoard")[0]
+    check(
+        "guide hides SuperPlay client access details",
+        'card(\n          "client"' not in guide_fn
+        and "Клієнт. Своя сторінка годин" not in guide_fn
+        and "board.lisenbart.games" not in guide_fn
+        and 'ui("/superplay")' not in guide_fn
+        and 'ui("/slotomania")' not in guide_fn,
+    )
     check(
         "Hours list is not on Playables",
         "Hours list" not in js
