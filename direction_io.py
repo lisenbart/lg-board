@@ -371,6 +371,19 @@ def _status_before(task: dict, st: str) -> str:
     return ""
 
 
+def _receipt_says_html(task: dict | None, st: str) -> bool:
+    """Latest statusLog row for this status labels an HTML / DEV / MD loop."""
+    key = playable_norm_status(st)
+    for item in reversed((task or {}).get("statusLog") or []):
+        if not isinstance(item, dict):
+            continue
+        if playable_norm_status(item.get("to")) != key:
+            continue
+        label = str(item.get("label") or "")
+        return bool(re.search(r"HTML|DEV|\bMD\b", label, re.I))
+    return False
+
+
 def playable_work_ids(task: dict | None) -> list[str]:
     """Who works this loop: MD while sequence pending, else AD on art / DEV on HTML."""
     task = task or {}
@@ -649,6 +662,13 @@ def touch_playable_html(
                 task["playableHtml"] = False
             return
         if prev_st in ART_LOOP:
+            # Art Fix → HTML Fix (and Ready → WIP · HTML) keep the same status key,
+            # so statusLog may still say from=clientart/new. ensure_crew heal must
+            # not wipe an intentional HTML flag — but still clear a stuck Closed→WIP.
+            if task.get("playableHtml") is True and (
+                st == "revision" or _receipt_says_html(task, st)
+            ):
+                return
             task["playableHtml"] = False
             return
         if prev_st == "closed":

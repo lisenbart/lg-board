@@ -181,6 +181,16 @@ def offline() -> None:
     d.touch_playable_html(t, prev="revision", force_art=True)
     check("force_art clears HTML", t.get("playableHtml") is False)
 
+    art_html = card(
+        studioStatus="revision",
+        playableHtml=True,
+        statusLog=[{"to": "revision", "from": "clientart"}],
+    )
+    d.touch_playable_html(art_html)  # ensure_crew: no prev
+    check("Art→HTML survives heal", art_html.get("playableHtml") is True)
+    d.touch_playable_html(art_html, prev="clientart")
+    check("touch(prev=clientart) keeps HTML", art_html.get("playableHtml") is True)
+
     path = [
         ("new", False, None),
         ("wip", False, "art"),

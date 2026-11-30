@@ -423,9 +423,15 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
             return direction_io.playable_crew_ids(task) or None
         return None
 
-    if new_status and new_status != old_status:
-        import direction_io
+    import direction_io
 
+    loop_flip = (
+        direction_io.is_playables(task)
+        and str(new_status or "") == str(old_status or "")
+        and str(new_status or "") in {"revision", "wip", "check"}
+        and bool(task.get("playableHtml")) != bool(before.get("playableHtml"))
+    )
+    if new_status and new_status != old_status:
         stamp_status(db, task, old_status, new_status, actor_id)
         if new_status == "revision":
             # Clear sequence first so playable_work_ids routes the ping to MD when seated.
@@ -470,10 +476,20 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
         if not handed:
             task["handedToLp"] = False
             task["handedBy"] = ""
+    elif loop_flip:
+        # Same chip key (revision/wip/check) but Art ↔ HTML — stamp so heal
+        # and Status history see the new loop, and ping the seat that must fix.
+        stamp_status(db, task, old_status, new_status, actor_id)
+        if new_status == "revision":
+            if direction_io.playable_in_html(task):
+                direction_io.clear_playable_sequence_ready(task)
+                task["sequenceUrl"] = ""
+            emit(db, "task.revision", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.revision"))
+        elif new_status == "wip":
+            emit(db, "task.wip", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.wip"))
     elif bounced_art:
         emit(db, "task.revision", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.revision"))
     if handed:
-        import direction_io
         task["handedToLp"] = True
         task["handedBy"] = str(actor_id or "")
         st = direction_io.playable_norm_status(task.get("studioStatus")) if direction_io.is_playables(task) else ""

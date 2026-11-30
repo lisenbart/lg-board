@@ -3442,6 +3442,23 @@ def test_playable_team_scenarios() -> None:
         "later touch(prev=revision) keeps HTML flag",
         from_closed.get("playableHtml") is True and direction_io.playable_in_html(from_closed),
     )
+    art_to_html = card(
+        studioStatus="revision",
+        assigneeId=anna,
+        programmerId=bohdan,
+        playableHtml=True,
+        statusLog=[{"to": "revision", "from": "clientart"}],
+    )
+    direction_io.touch_playable_html(art_to_html)  # ensure_crew heal: no prev
+    check(
+        "Art Fix → HTML Fix survives ensure_crew heal",
+        art_to_html.get("playableHtml") is True and direction_io.playable_in_html(art_to_html) is True,
+    )
+    direction_io.touch_playable_html(art_to_html, prev="clientart")
+    check(
+        "touch(prev=clientart) does not wipe HTML flag",
+        art_to_html.get("playableHtml") is True and direction_io.playable_in_html(art_to_html) is True,
+    )
     art_chip = card(
         studioStatus="revision",
         assigneeId=anna,

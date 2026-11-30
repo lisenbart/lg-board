@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30f"
+BUILD = "2026-11-30g"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3725,12 +3725,18 @@ class Handler(SimpleHTTPRequestHandler):
                     if md_wip and st == "wip" and not direction_io.playable_motion_id(task):
                         self._json(400, {"error": "assign MD in Who · hours first"})
                         return
-                    direction_io.touch_playable_html(
-                        task,
-                        prev=before.get("studioStatus"),
-                        force_art=art_bounce,
-                        force_html=bool(html_wip or md_wip),
-                    )
+                    status_changed = direction_io.playable_norm_status(
+                        before.get("studioStatus")
+                    ) != st
+                    # Who/hours/urgent saves must not re-derive Art↔HTML from a stale
+                    # statusLog (LP often has the card open — that used to wipe HTML).
+                    if art_bounce or html_wip or md_wip or status_changed:
+                        direction_io.touch_playable_html(
+                            task,
+                            prev=before.get("studioStatus"),
+                            force_art=art_bounce,
+                            force_html=bool(html_wip or md_wip),
+                        )
                     if md_wip and st == "wip":
                         task["playableHtml"] = True
                         direction_io.clear_playable_sequence_ready(task)
