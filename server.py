@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30h"
+BUILD = "2026-11-30i"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1901,7 +1901,10 @@ class Handler(SimpleHTTPRequestHandler):
         if path in {"/hours", "/hours/"}:
             self._redirect("/superplay")
             return
-        if path in {"/superplay", "/superplay/", "/playtica", "/playtica/", "/slotomania", "/slotomania/"}:
+        if path in {"/playtica", "/playtica/"}:
+            self._redirect("/playtika")
+            return
+        if path in {"/superplay", "/superplay/", "/playtika", "/playtika/", "/slotomania", "/slotomania/"}:
             self.path = "/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
         if path == "/health":
@@ -3002,7 +3005,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if client_id == client_io.SLOTOMANIA:
                     line = "SL"
                     direction = direction_io.PLAYABLES
-                elif client_id == client_io.PLAYTICA:
+                elif client_id == client_io.PLAYTIKA:
                     direction = direction_io.MGX
                     if not str(line or "").strip():
                         line = "DD"
@@ -3041,8 +3044,8 @@ class Handler(SimpleHTTPRequestHandler):
                 }
                 given_folder = str(data.get("folderUrl") or "").strip()
                 given_doc = str(data.get("docUrl") or "").strip()
-                # Slotomania / Playtica: LP pastes the working folder; no SuperPlay pack.
-                need_pack = client_id not in {client_io.SLOTOMANIA, client_io.PLAYTICA}
+                # Slotomania / Playtika: LP pastes the working folder; no SuperPlay pack.
+                need_pack = client_id not in {client_io.SLOTOMANIA, client_io.PLAYTIKA}
                 if given_folder and given_doc:
                     pack = {
                         "folderUrl": given_folder,
@@ -4288,7 +4291,7 @@ def main() -> None:
     httpd.timeout = 45
     print(f"LG Board http://127.0.0.1:{PORT}", flush=True)
     print("SuperPlay http://127.0.0.1:%s/superplay" % PORT, flush=True)
-    print("Playtica http://127.0.0.1:%s/playtica" % PORT, flush=True)
+    print("Playtika http://127.0.0.1:%s/playtika" % PORT, flush=True)
     print("Slotomania http://127.0.0.1:%s/slotomania" % PORT, flush=True)
     httpd.serve_forever()
 

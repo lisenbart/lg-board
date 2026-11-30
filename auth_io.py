@@ -135,7 +135,7 @@ STUDIO_ACCOUNTS = (
 )
 CLIENT_EMAIL = client_io.EMAILS[client_io.SUPERPLAY]
 SLOTOMANIA_EMAIL = client_io.EMAILS[client_io.SLOTOMANIA]
-PLAYTICA_EMAIL = client_io.EMAILS[client_io.PLAYTICA]
+PLAYTIKA_EMAIL = client_io.EMAILS[client_io.PLAYTIKA]
 CLIENT_EMAILS = tuple(client_io.EMAILS.values())
 ALIASES = {
     "dmytro": "dmytro@lisenbart.games",
@@ -145,8 +145,8 @@ ALIASES = {
     "designers": "lisenbart.games@gmail.com",
     "superplay": CLIENT_EMAIL,
     "sp": CLIENT_EMAIL,
-    "playtica": PLAYTICA_EMAIL,
-    "playtika": PLAYTICA_EMAIL,
+    "playtika": PLAYTIKA_EMAIL,
+    "playtica": PLAYTIKA_EMAIL,
     "slotomania": SLOTOMANIA_EMAIL,
     "sloto": SLOTOMANIA_EMAIL,
     "slm": SLOTOMANIA_EMAIL,
@@ -175,7 +175,7 @@ DEFAULT_PINS = {
     "programmer": "4429",
     "client": "3500",
     CLIENT_EMAIL: "3500",
-    PLAYTICA_EMAIL: "3535",
+    PLAYTIKA_EMAIL: "3535",
     SLOTOMANIA_EMAIL: "4182",
 }
 ROLE_PIN_KEYS = {
@@ -232,7 +232,7 @@ LOCK_ROLE = {
     "anastasiia@lisenbart.games": "manager",
     "lisenbart.games@gmail.com": None,
     CLIENT_EMAIL: "client",
-    PLAYTICA_EMAIL: "client",
+    PLAYTIKA_EMAIL: "client",
     SLOTOMANIA_EMAIL: "client",
 }
 

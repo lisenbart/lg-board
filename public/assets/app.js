@@ -103,9 +103,9 @@ const CLIENTS = [
     ],
   },
   {
-    id: "playtica",
-    label: "Playtica",
-    path: "/playtica",
+    id: "playtika",
+    label: "Playtika",
+    path: "/playtika",
     directions: [{ id: "mgx", label: "MGX" }],
     driveRoot: "https://drive.google.com/drive/folders/0AIKDkrAUwPYfUk9PVA",
     driveDocs: "https://drive.google.com/drive/folders/1gfeebUL5mFmbDnWCJz3KYLZhF0szm5Fc",
@@ -201,7 +201,7 @@ function isLocalHost() {
 function isHoursPage() {
   return (
     document.documentElement.classList.contains("hours-host") ||
-    /^\/(superplay|playtica|slotomania|hours)\/?$/.test(location.pathname)
+    /^\/(superplay|playtika|slotomania|hours)\/?$/.test(location.pathname)
   );
 }
 function isPhone() {
@@ -223,14 +223,14 @@ function setNavOpen(on) {
 function clientOf(t) {
   const raw = String(t?.clientId || "").toLowerCase();
   if (raw === "slotomania") return "slotomania";
-  if (raw === "playtica" || raw === "playtika") return "playtica";
+  if (raw === "playtika" || raw === "playtica") return "playtika";
   return "superplay";
 }
 function isSlotomania(t) {
   return clientOf(t) === "slotomania";
 }
-function isPlaytica(t) {
-  return clientOf(t) === "playtica";
+function isPlaytika(t) {
+  return clientOf(t) === "playtika";
 }
 function taskLine(t) {
   if (isSlotomania(t)) return t.line === "PL" ? "SL" : t.line || "SL";
@@ -279,16 +279,16 @@ function boardHeading() {
 }
 function pathClientId() {
   if (/\/slotomania\/?$/.test(location.pathname)) return "slotomania";
-  if (/\/playtica\/?$/.test(location.pathname)) return "playtica";
+  if (/\/playtika\/?$/.test(location.pathname)) return "playtika";
   if (/\/superplay\/?$/.test(location.pathname) || /\/hours\/?$/.test(location.pathname)) return "superplay";
   return "";
 }
 function sessionClientId() {
   const raw = String(state.session?.clientId || "").toLowerCase();
-  if (raw === "slotomania" || raw === "playtica" || raw === "superplay") return raw;
+  if (raw === "slotomania" || raw === "playtika" || raw === "superplay") return raw;
   const email = String(state.session?.email || "").toLowerCase();
   if (email.includes("slotomania")) return "slotomania";
-  if (email.includes("playtica") || email.includes("playtika")) return "playtica";
+  if (email.includes("playtika") || email.includes("playtica")) return "playtika";
   if (email.includes("superplay")) return "superplay";
   return "";
 }
@@ -401,8 +401,8 @@ function applySession(session) {
     session.clientId ||
     (String(email).includes("slotomania")
       ? "slotomania"
-      : String(email).includes("playtica") || String(email).includes("playtika")
-        ? "playtica"
+      : String(email).includes("playtika") || String(email).includes("playtica")
+        ? "playtika"
         : String(email).includes("superplay")
           ? "superplay"
           : "");
@@ -1255,7 +1255,7 @@ function financeSnapshot() {
   const totalShifts = tasks.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
   const groups = {
     superplay: { id: "superplay", label: "SuperPlay", money: "month_end", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, projects: 0 },
-    playtica: { id: "playtica", label: "Playtica", money: "month_end", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, projects: 0 },
+    playtika: { id: "playtika", label: "Playtika", money: "month_end", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, projects: 0 },
     slotomania: { id: "slotomania", label: "Slotomania", money: "quote_po", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, quotedHours: 0, quotedIn: 0, projects: 0 },
   };
   for (const t of tasks) {
@@ -2446,7 +2446,7 @@ function renderToolbar() {
     $("toolbar").innerHTML = `
       ${isFinance() ? driveStrip() : ""}
       ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
-      ${activeClientId() === "slotomania" || activeClientId() === "playtica" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
+      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
       <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
       ${searchHtml()}
@@ -2499,7 +2499,7 @@ function openCreateTask() {
   $("createTaskName").value = "";
   const cid = activeClientId();
   const sl = cid === "slotomania";
-  const pt = cid === "playtica";
+  const pt = cid === "playtika";
   const lead = $("createTaskLead");
   const name = $("createTaskName");
   const now = calendarMonth();
@@ -2509,7 +2509,7 @@ function openCreateTask() {
     lead.textContent = sl
       ? "Project name as the game (Coin Cruiser, Battle Sheep). Card lands on Slotomania Playables. Quote and PO sit on the card after the client approves hours."
       : pt
-        ? "Playtica MGX. Name the project (DD- / DX- if you have a code, or a clear title). Paste the working folder from the Playtica Drive on the card — no SuperPlay pack."
+        ? "Playtika MGX. Name the project (DD- / DX- if you have a code, or a clear title). Paste the working folder from the Playtika Drive on the card — no SuperPlay pack."
         : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
   }
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "DD-JPT-001_Example" : "DS-P-060_MergeSolitaire";
@@ -2605,7 +2605,7 @@ async function submitCreateTask() {
     month: ym,
     role: me().role,
     actorId: me().id,
-    direction: activeClientId() === "slotomania" ? "playables" : activeClientId() === "playtica" ? "mgx" : state.direction,
+    direction: activeClientId() === "slotomania" ? "playables" : activeClientId() === "playtika" ? "mgx" : state.direction,
     clientId: activeClientId(),
   };
   let out = {};
@@ -4107,7 +4107,7 @@ function hoursXlsxName(res) {
   const m = raw.match(/filename="([^"]+)"/i);
   return m
     ? m[1]
-    : `${activeClientId() === "slotomania" ? "SLOTOMANIA" : activeClientId() === "playtica" ? "PLAYTICA" : "SUPERPLAY"}_${isClient() ? "projects" : "hours"}_${state.month}.xlsx`;
+    : `${activeClientId() === "slotomania" ? "SLOTOMANIA" : activeClientId() === "playtika" ? "PLAYTIKA" : "SUPERPLAY"}_${isClient() ? "projects" : "hours"}_${state.month}.xlsx`;
 }
 function bindHoursDownload() {
   $("btnHoursXlsx")?.addEventListener("click", downloadHoursXlsx);
@@ -5999,9 +5999,9 @@ function drivePack() {
     octoberDDId: d.octoberDDId || "",
     octoberDXId: d.octoberDXId || "",
     invoices: d.invoices || meta.driveMgxInvoices || meta.driveInvoiceMgx || "",
-    playticaDrive: d.playticaDrive || meta.drivePlaytica || clientMeta("playtica").driveRoot || "",
-    playticaDocs: d.playticaDocs || meta.drivePlayticaDocs || clientMeta("playtica").driveDocs || "",
-    playticaCalculator: d.playticaCalculator || meta.drivePlayticaCalculator || clientMeta("playtica").driveCalc || "",
+    playtikaDrive: d.playtikaDrive || meta.drivePlaytika || clientMeta("playtika").driveRoot || "",
+    playtikaDocs: d.playtikaDocs || meta.drivePlaytikaDocs || clientMeta("playtika").driveDocs || "",
+    playtikaCalculator: d.playtikaCalculator || meta.drivePlaytikaCalculator || clientMeta("playtika").driveCalc || "",
   };
 }
 
@@ -6011,11 +6011,11 @@ function driveStrip() {
   const cid = activeClientId();
   const links = (cid === "slotomania"
     ? [["CALC", d.slotomaniaCalculator]]
-    : cid === "playtica"
+    : cid === "playtika"
       ? [
-          ["Drive", clientMeta("playtica").driveRoot || d.playticaDrive],
-          ["docs", clientMeta("playtica").driveDocs || d.playticaDocs],
-          ["CALC", clientMeta("playtica").driveCalc || d.playticaCalculator],
+          ["Drive", clientMeta("playtika").driveRoot || d.playtikaDrive],
+          ["docs", clientMeta("playtika").driveDocs || d.playtikaDocs],
+          ["CALC", clientMeta("playtika").driveCalc || d.playtikaCalculator],
         ]
       : [
         ["docs", d.docs],
@@ -6147,7 +6147,7 @@ function financeClient(fin) {
     id: cid,
     label: clientMeta(cid).label,
     money: cid === "slotomania" ? "quote_po" : "month_end",
-    byLine: cid === "superplay" || cid === "playtica" ? fin.byLine || [] : [],
+    byLine: cid === "superplay" || cid === "playtika" ? fin.byLine || [] : [],
     hours: 0,
     shifts: 0,
     clientIn: 0,
@@ -6172,10 +6172,10 @@ function renderClientGroup(group, fin) {
       ? `<button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
               <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
               <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
-      : group.id === "playtica"
-        ? `<span class="fin-sl-note">Playtica MGX · CLIENT IN is board hours × $35. Anastasia $5/h · Sergey $15/h. Drive: Playtica shared folder.</span>
-              <a class="btn" href="${escapeHtml(clientMeta("playtica").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtica Drive</a>
-              <a class="btn" href="${escapeHtml(clientMeta("playtica").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
+      : group.id === "playtika"
+        ? `<span class="fin-sl-note">Playtika MGX · CLIENT IN is board hours × $35. Anastasia $5/h · Sergey $15/h. Drive: Playtika shared folder.</span>
+              <a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
+              <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
         : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Playtika invoice is the quote after PO — put PO on the card, then Accounting@playtika.com.</span>`;
   return `
     <section class="group fin-card">

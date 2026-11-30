@@ -221,15 +221,16 @@ def test_studio_clients_registry() -> None:
     boards = client_io.boards()
     labels = [b["label"] for b in boards]
     check(
-        "boards are SuperPlay, Playtica, Slotomania",
-        labels == ["SUPERPLAY MGX", "SUPERPLAY Playables", "PLAYTICA MGX", "SLOTOMANIA Playables"],
+        "boards are SuperPlay, Playtika, Slotomania",
+        labels == ["SUPERPLAY MGX", "SUPERPLAY Playables", "PLAYTIKA MGX", "SLOTOMANIA Playables"],
         str(labels),
     )
     check("Slotomania line is SL", client_io.line_of({"clientId": "slotomania", "line": "PL"}) == "SL")
-    check("Playtica is MGX only", client_io.spec("playtica")["directions"] == ("mgx",))
-    check("Playtica rate is $35", client_io.rate_of("playtica", "mgx") == 35.0)
-    check("Playtica login", client_io.parse_login("Playtica") == "playtica")
-    check("playtika alias", client_io.parse_login("playtika") == "playtica")
+    check("Playtika is MGX only", client_io.spec("playtika")["directions"] == ("mgx",))
+    check("Playtika rate is $35", client_io.rate_of("playtika", "mgx") == 35.0)
+    check("Playtika login", client_io.parse_login("Playtika") == "playtika")
+    check("playtika login id", client_io.parse_login("playtika") == "playtika")
+    check("playtica typo alias", client_io.parse_login("playtica") == "playtika")
     db = {
         "meta": {"month": "2026-10", "nbuRate": 44.8, "clientRateUsd": 35, "playableClientRateUsd": 40, "taxPct": 0.06, "shiftHours": 9},
         "people": [
@@ -267,7 +268,7 @@ def test_studio_clients_registry() -> None:
     snap = finance_io.snapshot(db, "2026-10", {"rate": 44.8, "source": "test"})
     clients = {c["id"]: c for c in snap.get("byClient") or []}
     check(
-        "Finance has SuperPlay, Playtica and Slotomania",
+        "Finance has SuperPlay, Playtika and Slotomania",
         set(clients) >= {"superplay", "slotomania"},
         str(list(clients)),
     )
@@ -332,7 +333,7 @@ def test_client_login_names() -> None:
     check("слотоманія login", client_io.parse_login("слотоманія") == "slotomania")
     check("sloto alias", client_io.parse_login("sloto") == "slotomania")
     check("person name is not a client login", client_io.parse_login("Olena-test") == "")
-    check("Playtika login folds to playtica", client_io.parse_login("Playtika") == "playtica")
+    check("Playtika login folds to playtika", client_io.parse_login("Playtika") == "playtika")
     check("waiting PO before the number arrives", client_io.money_status({"clientId": "slotomania", "quoteHours": 37, "hoursApproved": True}) == "waiting_po")
     check(
         "quote sent hours pending",
@@ -1928,7 +1929,7 @@ def test_playables_desk() -> None:
         check("client page is /superplay", 'path: "/superplay"' in js and "function clientLink" in js)
         check("client page title is SuperPlay", "Lisenbart Board" in js and "Hours — Lisenbart Board" not in js)
         check("Slotomania client page is /slotomania", 'path: "/slotomania"' in js and 'id="boardsNav"' in html)
-        check("Playtica client page is /playtica", 'path: "/playtica"' in js and 'id: "playtica"' in js)
+        check("Playtika client page is /playtika", 'path: "/playtika"' in js and 'id: "playtika"' in js)
         check("client tab is SuperPlay not Hours", '{ id: "report", label: "Hours" }' not in js)
         check("card warns if it changed while open", "This card changed while it was open" in js)
         check("card shows who is writing", "is on this card" in js and "function paintCardWatch" in js)

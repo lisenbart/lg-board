@@ -11,7 +11,7 @@ DIRECTIONS = (MGX, PLAYABLES)
 
 LABELS = {MGX: "SUPERPLAY MGX", PLAYABLES: "SUPERPLAY Playables"}
 SLOTOMANIA_LABEL = "SLOTOMANIA Playables"
-PLAYTICA_LABEL = "PLAYTICA MGX"
+PLAYTIKA_LABEL = "PLAYTIKA MGX"
 SHORT = {MGX: "MGX", PLAYABLES: "Playables"}
 DEPT = {MGX: "MGX", PLAYABLES: "Playables"}
 CLIENT_RATE = {MGX: 35.0, PLAYABLES: 40.0}
@@ -136,8 +136,8 @@ def board_label(direction: str, client_id: str = "") -> str:
     cid = client_io.norm(client_id)
     if cid == client_io.SLOTOMANIA:
         return SLOTOMANIA_LABEL
-    if cid == client_io.PLAYTICA:
-        return PLAYTICA_LABEL
+    if cid == client_io.PLAYTIKA:
+        return PLAYTIKA_LABEL
     return LABELS.get(norm_dir(direction), LABELS[MGX])
 
 

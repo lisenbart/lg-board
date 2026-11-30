@@ -1,4 +1,4 @@
-"""Studio clients: SuperPlay, Playtica, Slotomania. Login is the client name, not a person's name."""
+"""Studio clients: SuperPlay, Playtika, Slotomania. Login is the client name, not a person's name."""
 from __future__ import annotations
 
 import copy
@@ -7,21 +7,21 @@ import unicodedata
 from datetime import datetime, timezone
 
 SUPERPLAY = "superplay"
-PLAYTICA = "playtica"
+PLAYTIKA = "playtika"
 SLOTOMANIA = "slotomania"
-CLIENTS = (SUPERPLAY, PLAYTICA, SLOTOMANIA)
-LABELS = {SUPERPLAY: "SuperPlay", PLAYTICA: "Playtica", SLOTOMANIA: "Slotomania"}
+CLIENTS = (SUPERPLAY, PLAYTIKA, SLOTOMANIA)
+LABELS = {SUPERPLAY: "SuperPlay", PLAYTIKA: "Playtika", SLOTOMANIA: "Slotomania"}
 EMAILS = {
     SUPERPLAY: "superplay@lg-board",
-    PLAYTICA: "playtica@lg-board",
+    PLAYTIKA: "playtika@lg-board",
     SLOTOMANIA: "slotomania@lg-board",
 }
-PATHS = {SUPERPLAY: "/superplay", PLAYTICA: "/playtica", SLOTOMANIA: "/slotomania"}
-DEFAULT_PINS = {SUPERPLAY: "3500", PLAYTICA: "3535", SLOTOMANIA: "4182"}
-RATE_USD = {SUPERPLAY: 40.0, PLAYTICA: 35.0, SLOTOMANIA: 40.0}
+PATHS = {SUPERPLAY: "/superplay", PLAYTIKA: "/playtika", SLOTOMANIA: "/slotomania"}
+DEFAULT_PINS = {SUPERPLAY: "3500", PLAYTIKA: "3535", SLOTOMANIA: "4182"}
+RATE_USD = {SUPERPLAY: 40.0, PLAYTIKA: 35.0, SLOTOMANIA: 40.0}
 
 # One record per client. Mirror id/directions in public/assets/app.js CLIENTS.
-# Playtica MGX is month-end at $35 (Sergey). Slotomania stays Playables quote/PO.
+# Playtika MGX is month-end at $35 (Sergey). Slotomania stays Playables quote/PO.
 SPECS = {
     SUPERPLAY: {
         "id": SUPERPLAY,
@@ -34,10 +34,10 @@ SPECS = {
         "lineDefault": {"mgx": "DD", "playables": "DS"},
         "excelKind": "tracker",
     },
-    PLAYTICA: {
-        "id": PLAYTICA,
-        "label": "Playtica",
-        "boardLabel": {"mgx": "PLAYTICA MGX"},
+    PLAYTIKA: {
+        "id": PLAYTIKA,
+        "label": "Playtika",
+        "boardLabel": {"mgx": "PLAYTIKA MGX"},
         "directions": ("mgx",),
         "lines": {"mgx": ("DX", "DD")},
         "rates": {"mgx": 35.0},
@@ -67,10 +67,10 @@ _ALIASES = {
     "superplay": SUPERPLAY,
     "sp": SUPERPLAY,
     "суперплей": SUPERPLAY,
-    "playtica": PLAYTICA,
-    "playtika": PLAYTICA,
-    "плейтіка": PLAYTICA,
-    "плейтика": PLAYTICA,
+    "playtika": PLAYTIKA,
+    "playtica": PLAYTIKA,  # typo from first ship
+    "плейтіка": PLAYTIKA,
+    "плейтика": PLAYTIKA,
     "slotomania": SLOTOMANIA,
     "sloto": SLOTOMANIA,
     "slm": SLOTOMANIA,
@@ -90,16 +90,16 @@ SLOTOMANIA_PERSON = {
     "clientId": SLOTOMANIA,
 }
 
-PLAYTICA_PERSON = {
-    "id": "client-playtica",
-    "name": "Playtica",
+PLAYTIKA_PERSON = {
+    "id": "client-playtika",
+    "name": "Playtika",
     "role": "client",
-    "email": EMAILS[PLAYTICA],
+    "email": EMAILS[PLAYTIKA],
     "color": "#1d4ed8",
     "jobTitle": "Client",
     "directions": ["mgx"],
     "rates": {},
-    "clientId": PLAYTICA,
+    "clientId": PLAYTIKA,
 }
 
 # October 2026 board hours vs quoted hours. Quote is the Playtika money number.
@@ -274,7 +274,7 @@ def _fold_login(raw: str) -> str:
 
 
 def parse_login(raw: str) -> str:
-    """Return superplay / playtica / slotomania, or empty if the Login field is not a client name."""
+    """Return superplay / playtika / slotomania, or empty if the Login field is not a client name."""
     return _ALIASES.get(_fold_login(raw), "")
 
 
@@ -366,6 +366,8 @@ def norm(client_id: str) -> str:
 
 def of_email(email: str) -> str:
     want = str(email or "").strip().lower()
+    if want in {"playtica@lg-board", EMAILS[PLAYTIKA]}:
+        return PLAYTIKA
     for cid, addr in EMAILS.items():
         if addr == want:
             return cid
@@ -380,6 +382,8 @@ def of_task(task: dict | None) -> str:
     if not task:
         return SUPERPLAY
     raw = str(task.get("clientId") or "").strip().lower()
+    if raw in {"playtica", PLAYTIKA}:
+        return PLAYTIKA
     if raw in CLIENTS:
         return raw
     return SUPERPLAY
@@ -389,8 +393,8 @@ def is_slotomania(task: dict | None) -> bool:
     return of_task(task) == SLOTOMANIA
 
 
-def is_playtica(task: dict | None) -> bool:
-    return of_task(task) == PLAYTICA
+def is_playtika(task: dict | None) -> bool:
+    return of_task(task) == PLAYTIKA
 
 
 def is_superplay(task: dict | None) -> bool:
@@ -533,14 +537,14 @@ def set_crew_paid(db: dict, ids, paid: bool, at: str = "") -> int:
 
 
 def ensure_meta(db: dict) -> bool:
-    """Drive links for Playtica desk (shared drive + docs + CALC)."""
+    """Drive links for Playtika desk (shared drive + docs + CALC)."""
     meta = db.setdefault("meta", {})
     dirty = False
-    spec = SPECS[PLAYTICA]
+    spec = SPECS[PLAYTIKA]
     for key, field in (
-        ("drivePlaytica", "driveRoot"),
-        ("drivePlayticaDocs", "driveDocs"),
-        ("drivePlayticaCalculator", "driveCalc"),
+        ("drivePlaytika", "driveRoot"),
+        ("drivePlaytikaDocs", "driveDocs"),
+        ("drivePlaytikaCalculator", "driveCalc"),
     ):
         want = str(spec.get(field) or "").strip()
         if want and str(meta.get(key) or "").strip() != want:
@@ -555,8 +559,23 @@ def ensure_people(db: dict) -> bool:
     if not any(str(p.get("email") or "") == EMAILS[SLOTOMANIA] for p in people):
         people.append(dict(SLOTOMANIA_PERSON))
         dirty = True
-    if not any(str(p.get("email") or "") == EMAILS[PLAYTICA] for p in people):
-        people.append(dict(PLAYTICA_PERSON))
+    for person in people:
+        email = str(person.get("email") or "").strip().lower()
+        if person.get("id") in {"client-playtica", "client-playtika"} or email == "playtica@lg-board":
+            if person.get("id") != "client-playtika":
+                person["id"] = "client-playtika"
+                dirty = True
+            if email != EMAILS[PLAYTIKA]:
+                person["email"] = EMAILS[PLAYTIKA]
+                dirty = True
+            if person.get("name") != LABELS[PLAYTIKA]:
+                person["name"] = LABELS[PLAYTIKA]
+                dirty = True
+            if person.get("clientId") != PLAYTIKA:
+                person["clientId"] = PLAYTIKA
+                dirty = True
+    if not any(str(p.get("email") or "") == EMAILS[PLAYTIKA] for p in people):
+        people.append(dict(PLAYTIKA_PERSON))
         dirty = True
     for person in people:
         if person.get("role") != "client":
@@ -576,10 +595,10 @@ def ensure_people(db: dict) -> bool:
         if cid == SLOTOMANIA and person.get("directions") != ["playables"]:
             person["directions"] = ["playables"]
             dirty = True
-        if cid == PLAYTICA and person.get("name") != LABELS[PLAYTICA]:
-            person["name"] = LABELS[PLAYTICA]
+        if cid == PLAYTIKA and person.get("name") != LABELS[PLAYTIKA]:
+            person["name"] = LABELS[PLAYTIKA]
             dirty = True
-        if cid == PLAYTICA and person.get("directions") != ["mgx"]:
+        if cid == PLAYTIKA and person.get("directions") != ["mgx"]:
             person["directions"] = ["mgx"]
             dirty = True
     return dirty
