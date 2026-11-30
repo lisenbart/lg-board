@@ -699,6 +699,8 @@ def _next_task_id(db: dict, prefix: str = "t-xl") -> str:
 def apply_to_db(db: dict, parsed: dict, ym: str) -> dict:
     """Upsert PROJECT NAME rows. Board owns status/hours/seats on existing cards;
     Excel only discovers new names and is written FROM the board on sync."""
+    import direction_io
+
     people = designers(db)
     by_name = people_by_name(people)
     existing = {
@@ -772,11 +774,12 @@ def apply_to_db(db: dict, parsed: dict, ym: str) -> dict:
                 by_key[key] = task
             updated += 1
         else:
+            dept = direction_io.of_name(name)
             task = {
                 "id": _next_task_id(db),
                 "name": name,
                 "line": row["line"],
-                "department": "MGX",
+                "department": direction_io.DEPT[dept],
                 "game": "",
                 "shifts": row["shifts"],
                 "hours": row["hours"],

@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30i"
+BUILD = "2026-11-30j"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -180,6 +180,8 @@ def load_db() -> dict:
     if excel_io.collapse_duplicate_tasks(db):
         dirty = True
     if direction_io.repair_task_lines(db):
+        dirty = True
+    if direction_io.repair_task_departments(db):
         dirty = True
     if dirty:
         save_db(db)
@@ -3514,10 +3516,26 @@ class Handler(SimpleHTTPRequestHandler):
                     and status_after == "check"
                     and not md_send
                     and role not in OPS_ROLES
-                    and not str(result_after or "").strip()
                 ):
-                    self._json(400, {"error": "paste the storyboard link before Check"})
-                    return
+                    html_after = data["htmlUrl"] if "htmlUrl" in data else task.get("htmlUrl")
+                    story_after = task.get("storyboardUrl")
+                    have_link = (
+                        str(result_after or "").strip()
+                        or str(html_after or "").strip()
+                        or str(story_after or "").strip()
+                    )
+                    if not have_link:
+                        self._json(
+                            400,
+                            {
+                                "error": (
+                                    "paste the HTML link, then Send to LP"
+                                    if direction_io.playable_in_html(task)
+                                    else "paste the storyboard link before Check"
+                                )
+                            },
+                        )
+                        return
                 elif playable and status_after == "done" and role not in OPS_ROLES and not str(result_after or "").strip():
                     self._json(400, {"error": "paste the HTML link before Done"})
                     return

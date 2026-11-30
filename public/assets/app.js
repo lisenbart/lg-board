@@ -918,9 +918,15 @@ function canOps() {
 function canMarkUrgent() {
   return canOps() || isTeamLead();
 }
+function playableNameCode(name) {
+  return /^(DD|DX|DS|DM)-P-/i.test(String(name || "").trim());
+}
 function directionOf(t) {
   const raw = String(t?.department || t?.direction || "MGX").toLowerCase();
-  return raw.startsWith("play") ? "playables" : "mgx";
+  if (raw.startsWith("play")) return "playables";
+  // Excel MGX pull used to stamp LINE-P- cards as MGX — name wins so DEV can paste/Send.
+  if (playableNameCode(t?.name)) return "playables";
+  return "mgx";
 }
 function isPlayables(t) {
   return directionOf(t) === "playables";
@@ -8034,9 +8040,10 @@ function openTask(id) {
     if ($("stResult")) {
       const url = String($("stResult").value || "").trim();
       if (url !== String(t.resultUrl || "").trim()) patch.resultUrl = url;
-      if (isPlayables(t) && playableInHtml(t) && (!url || samePlayableLink(url, playableStoryboardUrl(t)))) {
-        patch.resultUrl = "";
-        patch.htmlUrl = "";
+      // Shared Drive folder often equals the storyboard URL — that is still a valid HTML link.
+      // Never wipe a pasted URL just because it matches the board.
+      if (isPlayables(t) && playableInHtml(t) && url) {
+        patch.htmlUrl = url;
       }
     }
     if ($("stSequence") && canPasteSequence(t)) {
@@ -8784,9 +8791,16 @@ function openTask(id) {
           toast("Paste the sequence link before Send to DEV");
           return;
         }
-      } else if (isPlayables(t) && key === "check" && !canOps() && !($("stResult")?.value || t.resultUrl || "").trim()) {
-        toast("Paste the storyboard link before Check");
-        return;
+      } else if (isPlayables(t) && key === "check" && !canOps()) {
+        const typed = String($("stResult")?.value || $("stHtml")?.value || "").trim();
+        const have = hrefOf(
+          typed ||
+            (playableInHtml(t) ? playableHtmlUrl(t) : t.resultUrl || t.storyboardUrl || "")
+        );
+        if (!have) {
+          toast(playableInHtml(t) ? "Paste the HTML link, then Send to LP" : "Paste the storyboard link before Check");
+          return;
+        }
       }
       if (isPlayables(t) && key === "done" && !canOps() && !($("stResult")?.value || t.resultUrl || "").trim()) {
         toast("Paste the HTML link before Done");
@@ -8881,12 +8895,16 @@ function openTask(id) {
     if (
       isPlayables(t) &&
       studioStatus === "check" &&
-      !resultUrl &&
       !canOps() &&
       handoffLabel(t) !== "Send to DEV"
     ) {
-      toast("Paste the storyboard link before Check");
-      return;
+      const handLink = playableInHtml(t)
+        ? hrefOf(resultUrl || htmlTyped || playableHtmlUrl(t))
+        : hrefOf(resultUrl || playableArtUrl(t));
+      if (!handLink) {
+        toast(playableInHtml(t) ? "Paste the HTML link, then Send to LP" : "Paste the storyboard link before Check");
+        return;
+      }
     }
     if (isPlayables(t) && studioStatus === "done" && !resultUrl && !canOps()) {
       toast("Paste the HTML link before Done");
@@ -8991,14 +9009,10 @@ function openTask(id) {
     if ($("stHtml")) patch.htmlUrl = String($("stHtml").value || "").trim();
     if ($("stSequence")) patch.sequenceUrl = String($("stSequence").value || "").trim();
     if (opts.sequenceUrl != null) patch.sequenceUrl = String(opts.sequenceUrl || "").trim();
-    if (
-      isPlayables(t) &&
-      playableInHtml(t) &&
-      $("stResult") &&
-      (!resultUrl || samePlayableLink(resultUrl, playableStoryboardUrl(t)))
-    ) {
-      patch.resultUrl = "";
-      patch.htmlUrl = "";
+    // HTML loop: keep the pasted link in htmlUrl even when it matches the storyboard
+    // (one Drive folder for both). Old code wiped that paste and blocked Send to LP.
+    if (isPlayables(t) && playableInHtml(t) && $("stResult") && resultUrl) {
+      patch.htmlUrl = resultUrl;
     }
     if (opts.handed) patch.handed = true;
     if (canEditTime() && $("stShifts")) {

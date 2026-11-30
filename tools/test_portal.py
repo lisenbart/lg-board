@@ -1453,6 +1453,27 @@ def test_playables_desk() -> None:
     check("DS-P name is Playables", direction_io.of_name("DS-P-060_MergeSolitaire") == direction_io.PLAYABLES)
     check("DD-AIV name is MGX", direction_io.of_name("DD-AIV-202-004_SettAI") == direction_io.MGX)
     check("DM-P name is Playables", direction_io.of_name("DM-P-004-001_MemoryMatch") == direction_io.PLAYABLES)
+    healed = {
+        "tasks": [
+            {
+                "id": "t-heal-1",
+                "name": "DS-P-064_ConnectTunes",
+                "department": "MGX",
+                "line": "DS",
+            }
+        ]
+    }
+    check(
+        "repair_task_departments moves LINE-P- off MGX",
+        direction_io.repair_task_departments(healed) and healed["tasks"][0]["department"] == "Playables",
+    )
+    js = (ROOT / "public/assets/app.js").read_text(encoding="utf-8")
+    check(
+        "shared Drive HTML paste is kept (not wiped)",
+        "Shared Drive folder often equals the storyboard URL" in js
+        and "Paste the HTML link, then Send to LP" in js
+        and "patch.resultUrl = \"\";\n        patch.htmlUrl = \"\"" not in js,
+    )
     check("DM-P line is DM", direction_io.line_from_name("DM-P-004-001_MemoryMatch") == "DM")
     check("DM-P is not collapsed to DD", direction_io.line_from_name("DM-P-004-001_MemoryMatch") != "DD")
     check("Drive line_from_name keeps DM", drive_io.line_from_name("DM-P-004-001_MemoryMatch") == "DM")

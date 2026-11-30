@@ -168,11 +168,29 @@ def repair_task_lines(db: dict) -> bool:
     return changed
 
 
+def repair_task_departments(db: dict) -> bool:
+    """LINE-P- names are Playables. MGX Excel used to stamp them as MGX and break DEV paste/Send."""
+    changed = False
+    for task in db.get("tasks") or []:
+        if client_io.is_slotomania(task):
+            continue
+        name = str(task.get("name") or "")
+        if of_name(name) != PLAYABLES:
+            continue
+        if of_task(task) == PLAYABLES and str(task.get("department") or "") == DEPT[PLAYABLES]:
+            continue
+        task["department"] = DEPT[PLAYABLES]
+        changed = True
+    return changed
+
+
 def of_task(task: dict | None) -> str:
     if not task:
         return MGX
     raw = task.get("department") or task.get("direction") or ""
-    return norm_dir(raw)
+    if raw:
+        return norm_dir(raw)
+    return of_name(str(task.get("name") or ""))
 
 
 def is_playables(task: dict | None) -> bool:
@@ -1034,6 +1052,8 @@ def ensure_crew(db: dict) -> bool:
     if client_io.ensure_tasks(db):
         dirty = True
     if client_io.ensure_meta(db):
+        dirty = True
+    if repair_task_departments(db):
         dirty = True
     meta = db.setdefault("meta", {})
     if meta.get("playableClientRateUsd") in (None, ""):
