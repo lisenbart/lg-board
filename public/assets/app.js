@@ -164,6 +164,7 @@ const state = {
   designerFilter: null,
   hoursDir: null,
   hoursDone: false,
+  ptBankOpen: false,
   hoursClient: "superplay",
   boardClient: localStorage.getItem("lg-client") || "superplay",
   presence: {},
@@ -303,6 +304,7 @@ function activeClientId() {
 }
 function setBoardClient(id) {
   const next = CLIENTS.some((c) => c.id === id) ? id : "superplay";
+  if (next !== state.boardClient) state.ptBankOpen = false;
   state.boardClient = next;
   localStorage.setItem(CLIENT_KEY, next);
   const dirs = clientDirections(clientMeta(next));
@@ -2672,9 +2674,44 @@ async function submitCreateTask() {
   }
 }
 
+function renderPlaytikaBankPanel() {
+  const panel = $("ptBankPanel");
+  if (!panel) return;
+  const desk =
+    activeClientId() === "playtika" &&
+    !isClient() &&
+    !["close", "team", "guide", "report", "inbox"].includes(state.view);
+  if (!desk || !canEditPlaytikaBank() || !state.ptBankOpen) {
+    panel.hidden = true;
+    panel.innerHTML = "";
+    return;
+  }
+  const bank = playtikaBankSnap();
+  panel.hidden = false;
+  panel.innerHTML = playtikaBankEditHtml(bank);
+  bindPlaytikaBankEdit();
+}
+
+function playtikaBankTopKpisHtml(bank) {
+  if (!bank) return "";
+  const open = state.ptBankOpen && canEditPlaytikaBank();
+  const low = bank.low ? " is-low" : "";
+  const press = canEditPlaytikaBank()
+    ? `aria-pressed="${open ? "true" : "false"}" aria-controls="ptBankPanel" title="Hour bank"`
+    : `title="Hour bank"`;
+  const tag = canEditPlaytikaBank() ? "button" : "div";
+  const type = canEditPlaytikaBank() ? ` type="button"` : "";
+  const on = open ? " on" : "";
+  return `
+    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="ordered" id="kpiPtOrdered" ${press}><b>${fmtReportNum(bank.ordered, 1)}</b><span>Ordered</span></${tag}>
+    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="used" id="kpiPtUsed" ${press}><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></${tag}>
+    <${tag}${type} class="kpi is-bank pt-bank-left${on}${low}" data-pt-bank-kpi="left" id="kpiPtLeft" ${press}><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></${tag}>`;
+}
+
 function renderKpis() {
   if (state.view === "close" || state.view === "team" || state.view === "guide" || state.view === "report" || state.view === "inbox") {
     $("kpis").innerHTML = "";
+    renderPlaytikaBankPanel();
     return;
   }
   const tasks = visibleTasks();
@@ -2686,6 +2723,7 @@ function renderKpis() {
       <div class="kpi"><b>${active}</b><span>in progress</span></div>
       <div class="kpi"><b>${hours.toFixed(1)} h</b><span>my hours this month</span></div>
     `;
+    renderPlaytikaBankPanel();
     return;
   }
   const month = monthTasks();
@@ -2696,15 +2734,26 @@ function renderKpis() {
   const doneKpi = canOps()
     ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}"><b>${ready}</b><span>${readyLabel}</span></button>`
     : `<div class="kpi"><b>${ready}</b><span>${readyLabel}</span></div>`;
+  const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
   $("kpis").innerHTML = `
     <div class="kpi"><b>${month.length}</b><span>projects</span></div>
     <div class="kpi"><b>${hours.toFixed(1)} h</b><span>hours</span></div>
     ${doneKpi}
+    ${bank ? playtikaBankTopKpisHtml(bank) : ""}
   `;
   $("kpiDone")?.addEventListener("click", () => {
     state.designerFilter = state.designerFilter === "done" ? null : "done";
     render();
   });
+  if (bank && canEditPlaytikaBank()) {
+    $("kpis").querySelectorAll("[data-pt-bank-kpi]").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.ptBankOpen = !state.ptBankOpen;
+        render();
+      });
+    });
+  }
+  renderPlaytikaBankPanel();
 }
 
 function initials(name) {
@@ -4453,7 +4502,8 @@ function readPlaytikaBankOrders() {
 }
 
 function bindPlaytikaBankEdit() {
-  const box = $("board")?.querySelector(".pt-bank-edit");
+  const box =
+    $("ptBankPanel")?.querySelector(".pt-bank-edit") || $("board")?.querySelector(".pt-bank-edit");
   if (!box || box.dataset.bound) return;
   box.dataset.bound = "1";
   $("ptBankAdd")?.addEventListener("click", () => {
@@ -4967,7 +5017,7 @@ function renderGuide() {
     body = `
       <div class="guide-intro">
         <h2>Як працює Playtika</h2>
-        <p>Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours; банк Ordered / Used / Left зверху.</p>
+        <p>Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours; банк Ordered / Used / Left у KPI — клік відкриває Hour bank.</p>
       </div>
       <div class="guide-block">
         <h3>Статуси</h3>
@@ -5003,7 +5053,7 @@ function renderGuide() {
       <div class="guide-notes">
         <div>
           <h3>Години</h3>
-          <p>LP ставить години на виконавця в Who · hours. Total = Used у банку. Немає окремого поля Client hours.</p>
+          <p>LP ставить години на виконавця в Who · hours. Total = Used у банку. Ordered / Left — у KPI; Carry і нові ордери — з кліку по KPI.</p>
         </div>
         <div>
           <h3>Drive</h3>
@@ -5216,12 +5266,7 @@ function renderBoard() {
       </div>
     </div>`;
 
-  const ptSnap = activeClientId() === "playtika" ? playtikaBankSnap() : null;
-  const ptBank = ptSnap
-    ? `${playtikaBankKpisHtml(ptSnap)}${canEditPlaytikaBank() ? playtikaBankEditHtml(ptSnap) : ""}`
-    : "";
   $("board").innerHTML = `
-    ${ptBank}
     <section class="group sheet${noTime ? " no-time" : ""}" style="--name-width:${savedNameWidth()}px">
       <div class="col-splitter" title="Drag to move columns" role="separator" aria-orientation="vertical"></div>
       ${head}
@@ -5264,7 +5309,6 @@ function renderBoard() {
   });
   bindSplitter($("board").querySelector(".group"));
   bindTimeEdits();
-  if (activeClientId() === "playtika" && canEditPlaytikaBank()) bindPlaytikaBankEdit();
 }
 
 function bindNumStep(el, commit, step = 1) {

@@ -2071,6 +2071,19 @@ def test_playables_desk() -> None:
             and 'money": "prepaid_hours"' in (ROOT / "client_io.py").read_text(encoding="utf-8")
             and "playtika_bank" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
+        html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+        board_js = js.split("function renderBoard()")[1].split("function bindNumStep")[0]
+        check(
+            "Playtika bank KPIs fold under top strip",
+            "function playtikaBankTopKpisHtml" in js
+            and "function renderPlaytikaBankPanel" in js
+            and 'id="kpiPtOrdered"' in js
+            and 'id="kpiPtLeft"' in js
+            and "ptBankOpen" in js
+            and 'id="ptBankPanel"' in html
+            and "playtikaBankKpisHtml" not in board_js
+            and "playtikaBankEditHtml" not in board_js,
+        )
         import playtika_bank
 
         bank_db = {
