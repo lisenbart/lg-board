@@ -4960,112 +4960,183 @@ function renderGuide() {
           ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume — Ready to Start або WIP того кола, де зупинились.")}
           ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп на півдорозі. Години лишаються. Знову в роботу — Ready to Start.")}
         </div>`;
-  $("board").innerHTML = `
-    <section class="guide">
+  const cid = activeClientId();
+  const clientLabel = clientMeta(cid).label;
+  let body = "";
+  if (cid === "playtika") {
+    body = `
       <div class="guide-intro">
-        <h2>Як працює LG Board</h2>
-        <p>Головний напрямок зараз — Playables. MGX ще працює, але нижче в цьому описі. Один повний словник для всієї студії — LP, TL, MD, AD, DEV, DL. Меню Next step на картці лишається рольовим.</p>
+        <h2>Як працює Playtika</h2>
+        <p>Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours; банк Ordered / Used / Left зверху.</p>
+      </div>
+      <div class="guide-block">
+        <h3>Статуси</h3>
+        <p class="guide-lead">Ready → WIP · MD → Sent to LP → Client → Closed. Відбій — Need Fixing. Останнє слово на чіпі = у кого м’яч.</p>
+        ${playtikaStatuses}
+      </div>
+      <div class="guide-block">
+        <h3>Пайплайн</h3>
+        <p class="guide-lead">MD здає кнопкою Send to LP — на дошці стає Sent to LP. Далі хід LP.</p>
+        <ol class="guide-pipe">
+          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD, ставить години.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк результату → ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")}.`, "done", "Sent to LP")}
+          ${pipeStep("3", "LP", "Line Producer", "Шле клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
+          ${pipeStep("4", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
+        </ol>
+      </div>
+      <div class="guide-block">
+        <h3>Ролі на цій дошці</h3>
+        <p class="guide-lead">Лише LP і MD. TL / AD / DEV на Playtika немає.</p>
+        <div class="guide-grid">
+          ${card("manager", "LP", "Line Producer", "Анастасія · Playtika", [
+            `${ui("Create task")}, Who · hours, банк годин.`,
+            `З ${ui("Sent to LP")} — ${ui("Send to client")} / Need Fixing / Closed.`,
+            `Папки SGH на Playtika Drive — без SuperPlay і без 10_October.`,
+          ])}
+          ${card("designer", "MD", "Motion design", "Сергій · Playtika", [
+            `${ui("WIP · MD")} → лінк → ${ui("Send to LP")}.`,
+            `Усі бачать ${ui("Sent to LP")} — не Done.`,
+            `Після Need Fixing — новий лінк і знову Send to LP.`,
+          ])}
+        </div>
+      </div>
+      <div class="guide-notes">
+        <div>
+          <h3>Години</h3>
+          <p>LP ставить години на виконавця в Who · hours. Total = Used у банку. Немає окремого поля Client hours.</p>
+        </div>
+        <div>
+          <h3>Drive</h3>
+          <p>SGH-проєкти лягають у SGH_RD. Якщо тека з Monday id уже є — це тюнінг, brief додається всередині.</p>
+        </div>
+        <div>
+          <h3>Правила</h3>
+          <ol>
+            <li>${ui("Send to LP")} без лінка на результат — неможливо.</li>
+            <li>Чіп ${ui("Client")} ставить тільки Send to client, не руками зі списку.</li>
+            <li>Немає TL Check і немає Done на цій дошці — після MD завжди ${ui("Sent to LP")}.</li>
+          </ol>
+        </div>
+      </div>`;
+  } else if (cid === "slotomania") {
+    body = `
+      <div class="guide-intro">
+        <h2>Як працює Slotomania</h2>
+        <p>Лише Playables. Quote / PO на картці після апруву годин. Папка — вставлена LP, борд сам її не створює в SuperPlay Projects.</p>
       </div>
       <div class="guide-block">
         <h3>Статуси · Playables</h3>
-        <p class="guide-lead">Два кола на одній картці: · Art (сторіборд) і · HTML. Усі чіпи нижче — для всієї команди, не лише для AD чи DEV.</p>
+        <p class="guide-lead">Два кола: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.</p>
+        ${playStatuses}
+      </div>
+      <div class="guide-block">
+        <h3>Пайплайн</h3>
+        <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.</p>
+        <ol class="guide-pipe">
+          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву. Садить AD і DEV. Quote / PO на картці.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
+          ${pipeStep("3", "LP", "Line Producer", "Шле борд", `Чіп → ${ui("Art · Client")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Art · Client")}
+          ${pipeStep("4", "DEV", "Programmer", "HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
+          ${pipeStep("5", "LP", "Line Producer", "Клієнт / Closed", `${ui("HTML · Client")} або ${ui("Closed")}. Відбій → Need Fixing · HTML.`, "closed", "Closed")}
+        </ol>
+      </div>
+      <div class="guide-block">
+        <h3>Ролі на цій дошці</h3>
+        <div class="guide-grid">
+          ${card("manager", "LP", "Line Producer", "Анастасія · Slotomania", [
+            `Create task, Quote / PO, садить AD / DEV / MD.`,
+            `${ui("to DEV")}, Need Fixing, Client, Closed.`,
+          ])}
+          ${card("art_director", "AD", "Art Director", "Анна, Юля", [
+            `${ui("WIP · Art")} → лінк → ${ui("Send to LP")}.`,
+          ])}
+          ${card("programmer", "DEV", "Programmer", "Богдан", [
+            `Після to DEV: ${ui("WIP · DEV")} → лінк → ${ui("Send to LP")}.`,
+          ])}
+          ${card("designer", "MD", "Motion design", "Сіквенція", [
+            `Sequence → Send to DEV, коли LP поставив WIP · MD.`,
+          ])}
+        </div>
+      </div>`;
+  } else {
+    body = `
+      <div class="guide-intro">
+        <h2>Як працює SuperPlay</h2>
+        <p>Головне зараз — Playables. MGX ще живий нижче. Словник чіпів спільний для LP, TL, MD, AD, DEV, DL.</p>
+      </div>
+      <div class="guide-block">
+        <h3>Статуси · Playables</h3>
+        <p class="guide-lead">Два кола на одній картці: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.</p>
         ${playStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн · Playables</h3>
-        <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed. Відбій — Need Fixing · Art / · HTML. Останнє слово на чіпі = у кого м’яч.</p>
+        <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.</p>
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
           ${pipeStep("3", "LP", "Line Producer", "Шле борд", `Чіп → ${ui("Art · Client")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Art · Client")}
           ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — DEV бере картку.`, "artok", "to DEV")}
           ${pipeStep("5", "DEV", "Programmer", "Збирає HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
-          ${pipeStep("6", "LP", "Line Producer", "Приймає / шле HTML", `З HTML · LP на чіпі: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, або ${ui("HTML · Client")}.`, "done", "Send · HTML")}
+          ${pipeStep("6", "LP", "Line Producer", "Приймає / шле HTML", `З HTML · LP: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, або ${ui("HTML · Client")}.`, "done", "Send · HTML")}
           ${pipeStep("7", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій HTML → ${ui("Need Fixing · HTML")}.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
         <h3>Статуси · MGX</h3>
-        <p class="guide-lead">Ще підтримуємо. Один чіп на проєкт. Читає вся команда однаково — не скорочена версія під одну роль.</p>
+        <p class="guide-lead">Один чіп на проєкт. Є TL Check. Читає вся команда однаково.</p>
         ${mgxStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн · MGX</h3>
-        <p class="guide-lead">Ready → WIP · MD → TL Check → Done → Client → Closed. Відбій — Need Fixing. On Pause / Cancelled — лише LP / DL.</p>
+        <p class="guide-lead">Ready → WIP · MD → TL Check → Done → Client → Closed. Відбій — Need Fixing.</p>
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус одразу ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")} пише одразу. Статус лишається Ready to Start.`, "ready", "Ready to Start")}
-          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP · MD")} пише одразу. Потім лінк і ${ui("TL Check")}. Не ${ui("Done")}.`, "tlcheck", "TL Check")}
-          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}.`, "done", "Done")}
-          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} з вибору рядків (Done + лінк) → ${ui("Client")}.`, "appr", "Client")}
-          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
+          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")}. Статус лишається Ready.`, "ready", "Ready to Start")}
+          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP · MD")} → лінк → ${ui("TL Check")}. Не Done.`, "tlcheck", "TL Check")}
+          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `${ui("Done")} або ${ui("Need Fixing")}.`, "done", "Done")}
+          ${pipeStep("5", "LP", "Line Producer", "Шле клієнту", `${ui("Send to client")} (Done + лінк) → ${ui("Client")}.`, "appr", "Client")}
+          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
-        <h3>Статуси · Playtika</h3>
-        <p class="guide-lead">Короткий ланцюг: клієнт · LP · MD. Без TL. Усі бачать один і той самий чіп.</p>
-        ${playtikaStatuses}
-      </div>
-      <div class="guide-block">
-        <h3>Пайплайн · Playtika</h3>
-        <p class="guide-lead">Ready → WIP · MD → Sent to LP → Client → Closed. Відбій — Need Fixing.</p>
-        <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Статус ${ui("Ready to Start")}. Садить MD і години.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк → ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")}.`, "done", "Sent to LP")}
-          ${pipeStep("3", "LP", "Line Producer", "Шле клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
-          ${pipeStep("4", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
-        </ol>
-      </div>
-      <div class="guide-block">
-        <h3>Ролі · що робить хто</h3>
-        <p class="guide-lead">Короткі дії по ролі. Словник статусів — вище, повний і спільний для всіх.</p>
+        <h3>Ролі · SuperPlay</h3>
         <div class="guide-grid">
-          ${card("manager", "LP", "Line Producer", "Анастасія. Обидві дошки · головне Playables.", [
-            `Playables: садить AD / DEV / MD, статус на чіпі, ${ui("to DEV")}, обидва Need Fixing, ${ui("Send · HTML")} / Client, ${ui("Mark Closed")}.`,
-            `Playtika: години на людину, з ${ui("Sent to LP")} — ${ui("Send to client")} / Need Fixing / Closed.`,
-            `MGX SuperPlay: ${ui("Create task")} / ${ui("Shift email")}, години, ${ui("Send to client")}, Pause / Cancel.`,
+          ${card("manager", "LP", "Line Producer", "Анастасія", [
+            `Playables: садить AD / DEV / MD, ${ui("to DEV")}, Need Fixing, Client, Closed.`,
+            `MGX: Create task / Shift email, години, Send to client.`,
           ])}
-          ${card("teamlead", "TL", "Team Lead", "Настя. MGX SuperPlay + свої таски.", [
-            `${ui("Who works this")} на нових MGX. На ${ui("TL Check")} — ${ui("Done")} або ${ui("Need Fixing")}.`,
-            `Playtika TL немає — м’яч одразу в LP після ${ui("Sent to LP")}.`,
-            `Свої таски — як MD: лінк → TL Check.`,
+          ${card("teamlead", "TL", "Team Lead", "Настя · MGX", [
+            `Who works this. На TL Check — Done або Need Fixing.`,
           ])}
-          ${card("designer", "MD", "Motion design", "Playables — сіквенція · MGX / Playtika — свої таски.", [
-            `Playables: Sequence → ${ui("Send to DEV")}, коли LP поставив WIP · MD або Need Fixing · HTML.`,
-            `Playtika: ${ui("WIP · MD")} → лінк → ${ui("Send to LP")} → усі бачать ${ui("Sent to LP")}.`,
-            `SuperPlay MGX: ${ui("WIP")} → лінк → ${ui("TL Check")}. Done не ставить MD.`,
+          ${card("designer", "MD", "Motion design", "MGX + сіквенція Playables", [
+            `MGX: WIP → лінк → TL Check.`,
+            `Playables: Sequence → Send to DEV.`,
           ])}
-          ${card("art_director", "AD", "Art Director", "Анна, Юля. Лише Playables.", [
-            `${ui("WIP · Art")} і ${ui("Send to LP")} після лінка на сторіборд.`,
-            `Після ${ui("Need Fixing · Art")} — новий лінк і знову Send to LP.`,
-            `${ui("to DEV")}, Done і Need Fixing ставить лише LP. Send to client у AD немає.`,
+          ${card("art_director", "AD", "Art Director", "Анна, Юля", [
+            `${ui("WIP · Art")} → Send to LP → Art · LP.`,
           ])}
-          ${card("programmer", "DEV", "Programmer", "Богдан. Лише Playables.", [
-            `HTML-чіпи після ${ui("to DEV")}: ${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`,
-            `Done і Need Fixing — лише LP. Код-онлі без AD — HTML можна з Ready.`,
+          ${card("programmer", "DEV", "Programmer", "Богдан", [
+            `WIP · DEV → Send to LP → HTML · LP.`,
           ])}
         </div>
       </div>
       <div class="guide-notes">
         <div>
           <h3>Дзвіночок</h3>
-          <p>${ui("New")} нові · ${ui("On you")} тебе поставили · ${ui("Fix")} правки · ${ui("Send")} час клієнту (inbox LP, не чіп рядка). Відкрив картку — позначка зникла.</p>
-        </div>
-        <div>
-          <h3>Excel</h3>
-          <p>Місяць як ${ui("SP_MGX_check")}. Чіп зліва той самий, що в пайплайні. ${ui("DEADLINE")} = ${ui("Dead Line")}. ${ui("URGENT")} — маркер ${ui("!")}, не статус.</p>
+          <p>${ui("New")} · ${ui("On you")} · ${ui("Fix")} · ${ui("Send")}. Відкрив картку — позначка зникла.</p>
         </div>
         <div>
           <h3>Правила</h3>
           <ol>
-            <li>${ui("Done")} без лінка на результат — неможливо (MGX).</li>
-            <li>Статус міняє LP/DL на чіпі (Art · Client / HTML · Client). ${ui("Send to client")} з вибору рядків — копія для клієнта, коли м’яч у LP і є лінк.</li>
-            <li>Чіп ${ui("Client")} / ${ui("Art · Client")} / ${ui("HTML · Client")} ставить тільки Send, не руками зі списку.</li>
-            <li>Чіпи · Art і · HTML — різні кроки; не плутай Need Fixing · Art з · HTML.</li>
+            <li>${ui("Done")} / Send to LP без лінка — неможливо.</li>
+            <li>Чіп Client ставить тільки Send to client.</li>
+            <li>Не плутай Need Fixing · Art з · HTML.</li>
           </ol>
         </div>
-      </div>
-    </section>`;
+      </div>`;
+  }
+  $("board").innerHTML = `<section class="guide" data-guide-client="${escapeHtml(cid)}" data-guide-label="${escapeHtml(clientLabel)}">${body}</section>`;
 }
 
 function renderBoard() {

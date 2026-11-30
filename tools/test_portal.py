@@ -2029,6 +2029,16 @@ def test_playables_desk() -> None:
             and "Ready → WIP · MD → Sent to LP → Client → Closed" in js,
         )
         check(
+            "Як це працює is per client board",
+            "function renderGuide" in js
+            and 'cid === "playtika"' in js.split("function renderGuide")[1].split("function renderBoard")[0]
+            and "Як працює Playtika" in js
+            and "Як працює SuperPlay" in js
+            and "Як працює Slotomania" in js
+            and "data-guide-client" in js
+            and "Головний напрямок зараз — Playables" not in js,
+        )
+        check(
             "Playtika card uses people hours not Shifts/Client",
             'id="stAssigneeHours"' in js
             and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8")
