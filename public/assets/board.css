@@ -11,9 +11,9 @@
   --red: #bb3354;
   --purple: #a25ddc;
   --sky: #66ccff;
-  /* LP Check stripes: wide bands; former light band darker than old dark (#2499d9). */
-  --check: #176890;
-  --check-stripe: #0c4a6e;
+  /* LP Check stripes: wide, sky-blue; both dark enough for white text. */
+  --check: #1a9ad8;
+  --check-stripe: #0b78b5;
   --pink: #ff5ac4;
   --navy: #037f4c;
   --wip: #579bfc;
@@ -2245,7 +2245,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-quote { background: #eef0f5; color: #4b5563; border-color: #c5cad8; }
 .status-btn.is-on.st-check {
   color: #fff;
-  border-color: #0c4a6e;
+  border-color: #0b78b5;
   background-color: var(--check);
   background-image: repeating-linear-gradient(
     120deg,
