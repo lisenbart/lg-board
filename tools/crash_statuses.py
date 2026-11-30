@@ -244,6 +244,52 @@ def offline() -> None:
     closed = card(studioStatus="closed")
     check("note bounce skips Closed", not d.apply_client_note_bounce(closed, "manager"))
 
+    # --- ConnectTunes regression: shared Drive folder = storyboard URL ---
+    # DEV pastes the same folder as HTML and Send to LP. Old UI wiped the paste.
+    pack = "https://drive.google.com/drive/folders/ConnectTunesPack"
+    shared = card(
+        name="DS-P-064_ConnectTunes",
+        studioStatus="wip",
+        playableHtml=True,
+        programmerId="programmer1",
+        assigneeId="artdir1",
+        storyboardUrl=pack,
+        resultUrl="",
+        htmlUrl="",
+    )
+    check(
+        "DEV handoff on shared-folder HTML WIP",
+        d.playable_handoff_status("programmer", shared) == "check",
+    )
+    check(
+        "DEV next statuses empty while handoff is Send to LP",
+        d.playable_next_statuses("programmer", shared) == [],
+    )
+    ok_send, err_send = d.playable_can_set(
+        "programmer", shared, "check", actor_id="programmer1"
+    )
+    check("DEV may set Check (Send to LP)", ok_send, err_send)
+    # After paste: resultUrl == storyboardUrl is still a valid HTML delivery.
+    shared["resultUrl"] = pack
+    shared["htmlUrl"] = pack
+    check(
+        "playable_html_url keeps shared Drive folder",
+        d.playable_html_url(shared) == pack,
+        str(d.playable_html_url(shared)),
+    )
+    check(
+        "JS no longer wipes same-as-storyboard HTML paste",
+        "Shared Drive folder often equals the storyboard URL" in js
+        and "Paste the HTML link, then Send to LP" in js
+        and 'patch.resultUrl = "";\n        patch.htmlUrl = "";' not in js,
+    )
+    # MGX Excel wrongly stamped LINE-P- as MGX — heal so DEV sees Playables.
+    wrong = {"tasks": [{"id": "t1", "name": "DS-P-064_ConnectTunes", "department": "MGX", "line": "DS"}]}
+    check(
+        "heal DS-P- ConnectTunes off MGX",
+        d.repair_task_departments(wrong) and wrong["tasks"][0]["department"] == "Playables",
+    )
+
 
 def live(base: str = "http://127.0.0.1:43141") -> None:
     jar = CookieJar()
@@ -283,6 +329,7 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
     import time
 
     name = f"DX-P-CRASH-{int(time.time()) % 100000}"
+    board = "https://drive.google.com/drive/folders/crash-shared-pack"
     code, out = api(
         "/api/tasks/create",
         {
@@ -293,8 +340,6 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
             "month": "2026-11",
             "role": "manager",
             "actorId": actor,
-            "assigneeId": "artdir1",
-            "programmerId": "programmer1",
             "hours": 4,
         },
     )
@@ -307,23 +352,106 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
     def upd(**kw):
         return api("/api/tasks/update", {"id": tid, "actorId": actor, "role": "manager", **kw})
 
-    code, out = upd(studioStatus="artready", fromStatus="new", note="skip to DEV")
+    code, out = upd(
+        assigneeId="artdir1",
+        programmerId="programmer1",
+        fromStatus="new",
+        note="seat AD + DEV",
+    )
+    check(
+        "seat AD + DEV",
+        code == 200
+        and (out.get("task") or {}).get("assigneeId") == "artdir1"
+        and (out.get("task") or {}).get("programmerId") == "programmer1",
+        str(out.get("error") or out.get("task")),
+    )
+    # Art delivery locks the Drive pack into storyboardUrl on to DEV.
+    code, out = upd(
+        studioStatus="wip",
+        fromStatus="new",
+        resultUrl=board,
+        note="AD board = shared Drive pack",
+    )
+    check("art WIP with Drive pack", code == 200)
+    code, out = upd(studioStatus="check", fromStatus="wip", resultUrl=board, handed=True, note="AD Send to LP")
+    check("Art · LP", code == 200 and out.get("acceptedStatus") == "check")
+    code, out = upd(studioStatus="artready", fromStatus="check", note="to DEV")
     check("to DEV", code == 200 and out.get("acceptedStatus") == "artready", str(out.get("error")))
     check("to DEV HTML lock", (out.get("task") or {}).get("playableHtml") is True)
+    check(
+        "storyboard is shared Drive pack",
+        (out.get("task") or {}).get("storyboardUrl") == board,
+        str((out.get("task") or {}).get("storyboardUrl")),
+    )
 
     code, out = upd(studioStatus="wip", fromStatus="artready", htmlWip=True, note="WIP HTML")
     check("WIP HTML", code == 200 and (out.get("task") or {}).get("playableHtml") is True)
 
+    # ConnectTunes live: DEV pastes the SAME Drive folder as storyboard, then Send to LP.
+    code, out = api("/api/logout", {})
+    code, out = api(
+        "/api/login",
+        {"door": "studio", "role": "programmer", "pin": "4429", "seatId": "programmer1"},
+    )
+    sess = out.get("session") or {}
+    check("DEV login", code == 200 and sess.get("role") == "programmer", str(out.get("error") or sess))
+    dev_actor = sess.get("personId") or sess.get("seatId") or "programmer1"
+    code, out = api(
+        "/api/tasks/update",
+        {
+            "id": tid,
+            "actorId": dev_actor,
+            "role": "programmer",
+            "fromStatus": "wip",
+            "studioStatus": "wip",
+            "resultUrl": board,
+            "htmlUrl": board,
+            "handed": False,
+            "note": "DEV paste shared Drive folder as HTML",
+        },
+    )
+    check(
+        "DEV keeps shared Drive HTML paste",
+        code == 200
+        and (out.get("task") or {}).get("htmlUrl") == board
+        and (out.get("task") or {}).get("resultUrl") == board,
+        str(out.get("error") or out.get("task")),
+    )
+    code, out = api(
+        "/api/tasks/update",
+        {
+            "id": tid,
+            "actorId": dev_actor,
+            "role": "programmer",
+            "fromStatus": "wip",
+            "studioStatus": "check",
+            "resultUrl": board,
+            "htmlUrl": board,
+            "handed": True,
+            "note": "Bohdan handed the link to LP",
+        },
+    )
+    task = out.get("task") or {}
+    check(
+        "DEV Send to LP with shared Drive folder",
+        code == 200 and out.get("acceptedStatus") == "check" and task.get("htmlUrl") == board,
+        str(out.get("error") or {k: task.get(k) for k in ("studioStatus", "htmlUrl", "resultUrl", "storyboardUrl")}),
+    )
+
+    code, out = api("/api/logout", {})
+    code, out = api("/api/login", {"door": "studio", "role": "manager", "pin": "1726"})
+    check("LP re-login", code == 200, str(out.get("error")))
+
+    # Done/Send need an HTML URL distinct from the storyboard pack (board rule).
+    html_build = "https://play.example/crash-html"
     code, out = upd(
         studioStatus="check",
-        fromStatus="wip",
-        htmlWip=True,
-        resultUrl="https://play.example/crash",
-        htmlUrl="https://play.example/crash",
-        note="Check HTML",
+        fromStatus="check",
+        resultUrl=html_build,
+        htmlUrl=html_build,
+        note="distinct HTML build for Done",
     )
-    check("Check HTML", code == 200 and out.get("acceptedStatus") == "check")
-
+    check("LP keeps distinct HTML on Check", code == 200 and (out.get("task") or {}).get("htmlUrl") == html_build)
     code, out = upd(studioStatus="done", fromStatus="check", note="Done")
     check("Done", code == 200 and out.get("acceptedStatus") == "done")
 
