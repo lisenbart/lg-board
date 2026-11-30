@@ -11,6 +11,7 @@ DIRECTIONS = (MGX, PLAYABLES)
 
 LABELS = {MGX: "SUPERPLAY MGX", PLAYABLES: "SUPERPLAY Playables"}
 SLOTOMANIA_LABEL = "SLOTOMANIA Playables"
+PLAYTICA_LABEL = "PLAYTICA MGX"
 SHORT = {MGX: "MGX", PLAYABLES: "Playables"}
 DEPT = {MGX: "MGX", PLAYABLES: "Playables"}
 CLIENT_RATE = {MGX: 35.0, PLAYABLES: 40.0}
@@ -132,8 +133,11 @@ def norm_dir(raw) -> str:
 
 
 def board_label(direction: str, client_id: str = "") -> str:
-    if client_io.norm(client_id) == client_io.SLOTOMANIA:
+    cid = client_io.norm(client_id)
+    if cid == client_io.SLOTOMANIA:
         return SLOTOMANIA_LABEL
+    if cid == client_io.PLAYTICA:
+        return PLAYTICA_LABEL
     return LABELS.get(norm_dir(direction), LABELS[MGX])
 
 
@@ -1028,6 +1032,8 @@ def ensure_crew(db: dict) -> bool:
     if client_io.ensure_people(db):
         dirty = True
     if client_io.ensure_tasks(db):
+        dirty = True
+    if client_io.ensure_meta(db):
         dirty = True
     meta = db.setdefault("meta", {})
     if meta.get("playableClientRateUsd") in (None, ""):

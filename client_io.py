@@ -1,4 +1,4 @@
-"""Studio clients: SuperPlay and Slotomania. Login is the client name, not a person's name."""
+"""Studio clients: SuperPlay, Playtica, Slotomania. Login is the client name, not a person's name."""
 from __future__ import annotations
 
 import copy
@@ -7,20 +7,21 @@ import unicodedata
 from datetime import datetime, timezone
 
 SUPERPLAY = "superplay"
+PLAYTICA = "playtica"
 SLOTOMANIA = "slotomania"
-CLIENTS = (SUPERPLAY, SLOTOMANIA)
-LABELS = {SUPERPLAY: "SuperPlay", SLOTOMANIA: "Slotomania"}
+CLIENTS = (SUPERPLAY, PLAYTICA, SLOTOMANIA)
+LABELS = {SUPERPLAY: "SuperPlay", PLAYTICA: "Playtica", SLOTOMANIA: "Slotomania"}
 EMAILS = {
     SUPERPLAY: "superplay@lg-board",
+    PLAYTICA: "playtica@lg-board",
     SLOTOMANIA: "slotomania@lg-board",
 }
-PATHS = {SUPERPLAY: "/superplay", SLOTOMANIA: "/slotomania"}
-DEFAULT_PINS = {SUPERPLAY: "3500", SLOTOMANIA: "4182"}
-RATE_USD = {SUPERPLAY: 40.0, SLOTOMANIA: 40.0}
+PATHS = {SUPERPLAY: "/superplay", PLAYTICA: "/playtica", SLOTOMANIA: "/slotomania"}
+DEFAULT_PINS = {SUPERPLAY: "3500", PLAYTICA: "3535", SLOTOMANIA: "4182"}
+RATE_USD = {SUPERPLAY: 40.0, PLAYTICA: 35.0, SLOTOMANIA: 40.0}
 
-# One record per client. A third client is another entry here — not a SuperPlay fork.
-# Mirror the same id/directions in public/assets/app.js CLIENTS so the sidebar
-# grows a new group (MGX / Playables / Finance). Login aliases stay in _ALIASES.
+# One record per client. Mirror id/directions in public/assets/app.js CLIENTS.
+# Playtica MGX is month-end at $35 (Sergey). Slotomania stays Playables quote/PO.
 SPECS = {
     SUPERPLAY: {
         "id": SUPERPLAY,
@@ -32,6 +33,20 @@ SPECS = {
         "money": "month_end",
         "lineDefault": {"mgx": "DD", "playables": "DS"},
         "excelKind": "tracker",
+    },
+    PLAYTICA: {
+        "id": PLAYTICA,
+        "label": "Playtica",
+        "boardLabel": {"mgx": "PLAYTICA MGX"},
+        "directions": ("mgx",),
+        "lines": {"mgx": ("DX", "DD")},
+        "rates": {"mgx": 35.0},
+        "money": "month_end",
+        "lineDefault": {"mgx": "DD"},
+        "excelKind": "hours",
+        "driveRoot": "https://drive.google.com/drive/folders/0AIKDkrAUwPYfUk9PVA",
+        "driveDocs": "https://drive.google.com/drive/folders/1gfeebUL5mFmbDnWCJz3KYLZhF0szm5Fc",
+        "driveCalc": "https://drive.google.com/drive/folders/1Tpup_dN5I181iQ3-HHD0tn1Vkpt7UxAd",
     },
     SLOTOMANIA: {
         "id": SLOTOMANIA,
@@ -52,6 +67,10 @@ _ALIASES = {
     "superplay": SUPERPLAY,
     "sp": SUPERPLAY,
     "суперплей": SUPERPLAY,
+    "playtica": PLAYTICA,
+    "playtika": PLAYTICA,
+    "плейтіка": PLAYTICA,
+    "плейтика": PLAYTICA,
     "slotomania": SLOTOMANIA,
     "sloto": SLOTOMANIA,
     "slm": SLOTOMANIA,
@@ -68,6 +87,19 @@ SLOTOMANIA_PERSON = {
     "jobTitle": "Client",
     "directions": ["playables"],
     "rates": {},
+    "clientId": SLOTOMANIA,
+}
+
+PLAYTICA_PERSON = {
+    "id": "client-playtica",
+    "name": "Playtica",
+    "role": "client",
+    "email": EMAILS[PLAYTICA],
+    "color": "#1d4ed8",
+    "jobTitle": "Client",
+    "directions": ["mgx"],
+    "rates": {},
+    "clientId": PLAYTICA,
 }
 
 # October 2026 board hours vs quoted hours. Quote is the Playtika money number.
@@ -242,7 +274,7 @@ def _fold_login(raw: str) -> str:
 
 
 def parse_login(raw: str) -> str:
-    """Return superplay / slotomania, or empty if the Login field is not a client name."""
+    """Return superplay / playtica / slotomania, or empty if the Login field is not a client name."""
     return _ALIASES.get(_fold_login(raw), "")
 
 
@@ -355,6 +387,10 @@ def of_task(task: dict | None) -> str:
 
 def is_slotomania(task: dict | None) -> bool:
     return of_task(task) == SLOTOMANIA
+
+
+def is_playtica(task: dict | None) -> bool:
+    return of_task(task) == PLAYTICA
 
 
 def is_superplay(task: dict | None) -> bool:
@@ -496,11 +532,31 @@ def set_crew_paid(db: dict, ids, paid: bool, at: str = "") -> int:
     return n
 
 
+def ensure_meta(db: dict) -> bool:
+    """Drive links for Playtica desk (shared drive + docs + CALC)."""
+    meta = db.setdefault("meta", {})
+    dirty = False
+    spec = SPECS[PLAYTICA]
+    for key, field in (
+        ("drivePlaytica", "driveRoot"),
+        ("drivePlayticaDocs", "driveDocs"),
+        ("drivePlayticaCalculator", "driveCalc"),
+    ):
+        want = str(spec.get(field) or "").strip()
+        if want and str(meta.get(key) or "").strip() != want:
+            meta[key] = want
+            dirty = True
+    return dirty
+
+
 def ensure_people(db: dict) -> bool:
     people = db.setdefault("people", [])
     dirty = False
     if not any(str(p.get("email") or "") == EMAILS[SLOTOMANIA] for p in people):
         people.append(dict(SLOTOMANIA_PERSON))
+        dirty = True
+    if not any(str(p.get("email") or "") == EMAILS[PLAYTICA] for p in people):
+        people.append(dict(PLAYTICA_PERSON))
         dirty = True
     for person in people:
         if person.get("role") != "client":
@@ -519,6 +575,12 @@ def ensure_people(db: dict) -> bool:
             dirty = True
         if cid == SLOTOMANIA and person.get("directions") != ["playables"]:
             person["directions"] = ["playables"]
+            dirty = True
+        if cid == PLAYTICA and person.get("name") != LABELS[PLAYTICA]:
+            person["name"] = LABELS[PLAYTICA]
+            dirty = True
+        if cid == PLAYTICA and person.get("directions") != ["mgx"]:
+            person["directions"] = ["mgx"]
             dirty = True
     return dirty
 
