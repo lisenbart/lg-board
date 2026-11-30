@@ -2021,9 +2021,14 @@ def test_playables_desk() -> None:
         )
         check(
             "Playtika card uses Hours not Shifts",
-            'canEditTime() && !play && pt' in js
-            and 'id="stHours"' in js
+            'id="stHours"' in js
             and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        check(
+            "Playtika pipeline has no Time column",
+            'const noTime = activeClientId() === "playtika"' in js
+            and "group.sheet.no-time" in css
+            and "no SuperPlay-style Time/Shifts" in js,
         )
         check(
             "Playtika Who · hours like Playables",

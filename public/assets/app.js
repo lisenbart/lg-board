@@ -3914,12 +3914,7 @@ function timeCell(t) {
     return shown ? `${shown}h` : `<span class="empty">—</span>`;
   }
   if (isPlaytika(t)) {
-    if (canEditTime()) {
-      return `<span class="time-edit">
-        ${deskNumInput("hours-in", t.id, t.hours, "Hours")}
-        <small>${hours ? hours + "h" : "—"}</small>
-      </span>`;
-    }
+    // Playtika has no pipeline Time — hours live in the card Who · hours.
     return hours ? `${hours}h` : `<span class="empty">—</span>`;
   }
   if (canEditTime()) {
@@ -5064,10 +5059,11 @@ function renderBoard() {
     mode === "ops"
       ? `<div class="frozen"><div class="cell">Line</div><div class="cell"></div><div class="cell">Project</div></div>`
       : `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
+  const noTime = activeClientId() === "playtika";
   const head = `<div class="cols ${mode}">
       ${frozenHead}
       <div class="meta">
-        <div class="cell">Time</div>
+        ${noTime ? "" : `<div class="cell">Time</div>`}
         <div class="cell">Status</div>
         <div class="cell">Brief</div>
         <div class="cell">Result</div>
@@ -5082,7 +5078,7 @@ function renderBoard() {
     : "";
   $("board").innerHTML = `
     ${ptBank}
-    <section class="group sheet" style="--name-width:${savedNameWidth()}px">
+    <section class="group sheet${noTime ? " no-time" : ""}" style="--name-width:${savedNameWidth()}px">
       <div class="col-splitter" title="Drag to move columns" role="separator" aria-orientation="vertical"></div>
       ${head}
       ${
@@ -5363,11 +5359,12 @@ function rowHtml(t, mode, gap) {
           <div class="cell"><span class="pill line-${t.line}">${t.line}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
+  const hideTime = activeClientId() === "playtika";
   return `
     <div class="row ${mode} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
-        <div class="cell">${timeCell(t)}</div>
+        ${hideTime ? "" : `<div class="cell">${timeCell(t)}</div>`}
         <div class="cell cell-status">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
         <div class="cell">${brief}</div>
         <div class="cell">${result}</div>
@@ -8054,6 +8051,12 @@ function playtikaHoursHtml(t, editable) {
       </div>`;
     })
     .join("");
+  const clientEdit = canEditTime()
+    ? `<span class="pt-client-edit">Client
+        <input id="stHours" type="number" min="0" step="0.1" value="${clientH || ""}" title="Hours billed to Playtika bank" />
+        <span class="status-hint" id="stHoursHint">h</span>
+      </span>`
+    : `<span>Client <b id="ptClient">${clientH}h</b></span>`;
   return `<section class="help-split play-crew playtika-crew">
       <label>Who · hours</label>
       ${leadRow}
@@ -8065,7 +8068,7 @@ function playtikaHoursHtml(t, editable) {
       }
       <div class="play-crew-foot">
         <span>Crew <b id="ptCrew">${crewH}h</b></span>
-        <span>Client <b id="ptClient">${clientH}h</b></span>
+        ${clientEdit}
       </div>
     </section>`;
 }
@@ -8082,12 +8085,14 @@ function refreshPlaytikaCrew(t) {
   const client = $("stHours")
     ? parseShifts($("stHours").value) || 0
     : hoursOf(t);
+  const over = crew > client + 0.001;
   if ($("ptCrew")) $("ptCrew").textContent = `${crew}h`;
   if ($("ptClient")) {
     $("ptClient").textContent = `${client}h`;
-    $("ptClient").classList.toggle("is-over", crew > client + 0.001);
+    $("ptClient").classList.toggle("is-over", over);
   }
-  leadEl?.classList.toggle("is-over", crew > client + 0.001);
+  $("stHours")?.classList.toggle("is-over", over);
+  leadEl?.classList.toggle("is-over", over);
 }
 function bindPlaytikaCrew(t) {
   const box = $("drawer")?.querySelector(".playtika-crew");
@@ -8389,11 +8394,9 @@ function openTask(id) {
           .join("")}</select>
       </div>`
     : "";
+  // Playtika: no SuperPlay-style Time/Shifts. Client hours sit in Who · hours.
   const opsTime = canEditTime() && !play && pt
-    ? `<div class="ops-item"><label>Hours</label>
-        <input id="stHours" type="number" min="0" step="0.1" value="${t.hours ?? ""}" />
-        <p class="status-hint" id="stHoursHint">${Number(t.hours) || 0} h</p></div>
-       <div class="ops-item"><label>Dead Line</label>
+    ? `<div class="ops-item"><label>Dead Line</label>
         <input id="stDeadline" type="date" value="${parseDeadlineIso(t.deadline)}" />
         </div>${monthPick}${opsUrgent}`
     : canEditTime() && !play
