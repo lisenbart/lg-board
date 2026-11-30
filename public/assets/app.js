@@ -1058,7 +1058,20 @@ function stepDeskNum(el, dir, step) {
   const next = Math.max(0, Math.round((n + dir * size) * 10) / 10);
   el.value = fmtDeskNum(next);
 }
+function playtikaPeopleHours(t) {
+  if (!t || !isPlaytika(t) || isPlayables(t)) return 0;
+  let lead = 0;
+  if (t.assigneeId && t.assigneeHours != null && t.assigneeHours !== "") {
+    lead = roundHours(t.assigneeHours);
+  }
+  return roundHours(lead + helpHoursTotal(t));
+}
 function hoursOf(t) {
+  // Playtika: billed hours = people hours (bank Used).
+  if (isPlaytika(t) && !isPlayables(t)) {
+    const people = playtikaPeopleHours(t);
+    if (people > 0 || (t.assigneeHours != null && t.assigneeHours !== "")) return people;
+  }
   return Number(t.hours) || hoursFromShifts(t.shifts || 0) || 0;
 }
 function roundHours(n) {
@@ -8028,10 +8041,14 @@ function playtikaLeadOptions(t, selectedId) {
 function playtikaHoursHtml(t, editable) {
   const help = helpEntries(t);
   const leadId = t.assigneeId || "";
-  const leadH = hoursOwned(t);
-  const clientH = hoursOf(t);
-  const crewH = roundHours(leadH + helpHoursTotal(t));
-  if (!editable && !leadId && !help.length && !clientH) return "";
+  const leadH =
+    leadId && t.assigneeHours != null && t.assigneeHours !== ""
+      ? roundHours(t.assigneeHours)
+      : leadId
+        ? hoursOwned(t)
+        : 0;
+  const totalH = roundHours(leadH + helpHoursTotal(t));
+  if (!editable && !leadId && !help.length && !totalH) return "";
   const leadRow = editable
     ? `<div class="play-seat-row playtika-lead">
         <select id="stPerson">
@@ -8056,12 +8073,6 @@ function playtikaHoursHtml(t, editable) {
       </div>`;
     })
     .join("");
-  const clientEdit = canEditTime()
-    ? `<span class="pt-client-edit">Client
-        <input id="stHours" type="number" min="0" step="0.1" value="${clientH || ""}" title="Hours billed to Playtika bank" />
-        <span class="status-hint" id="stHoursHint">h</span>
-      </span>`
-    : `<span>Client <b id="ptClient">${clientH}h</b></span>`;
   return `<section class="help-split play-crew playtika-crew">
       <label>Who · hours</label>
       ${leadRow}
@@ -8072,8 +8083,7 @@ function playtikaHoursHtml(t, editable) {
           : ""
       }
       <div class="play-crew-foot">
-        <span>Crew <b id="ptCrew">${crewH}h</b></span>
-        ${clientEdit}
+        <span>Total <b id="ptCrew">${totalH}h</b></span>
       </div>
     </section>`;
 }
@@ -8086,18 +8096,8 @@ function refreshPlaytikaCrew(t) {
   if (leadEl) leadEl.disabled = !assigneeId;
   const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
   const helpH = readHelpFromCard(assigneeId).reduce((s, row) => s + row.hours, 0);
-  const crew = roundHours(leadH + helpH);
-  const client = $("stHours")
-    ? parseShifts($("stHours").value) || 0
-    : hoursOf(t);
-  const over = crew > client + 0.001;
-  if ($("ptCrew")) $("ptCrew").textContent = `${crew}h`;
-  if ($("ptClient")) {
-    $("ptClient").textContent = `${client}h`;
-    $("ptClient").classList.toggle("is-over", over);
-  }
-  $("stHours")?.classList.toggle("is-over", over);
-  leadEl?.classList.toggle("is-over", over);
+  const total = roundHours(leadH + helpH);
+  if ($("ptCrew")) $("ptCrew").textContent = `${total}h`;
 }
 function bindPlaytikaCrew(t) {
   const box = $("drawer")?.querySelector(".playtika-crew");
@@ -8147,12 +8147,7 @@ function bindPlaytikaCrew(t) {
     if (leadEl) {
       leadEl.disabled = !who;
       if (!who) leadEl.value = "";
-      else if (!String(leadEl.value || "").trim()) {
-        const client = $("stHours") ? parseShifts($("stHours").value) || 0 : hoursOf(t);
-        const helpH = readHelpFromCard(who).reduce((s, row) => s + row.hours, 0);
-        const rest = Math.max(0, roundHours(client - helpH));
-        leadEl.value = rest ? String(rest) : "";
-      }
+      else if (!String(leadEl.value || "").trim()) leadEl.value = "";
     }
     $("helpRows")?.querySelectorAll(".help-row").forEach((row) => {
       const sel = row.querySelector(".help-person");
@@ -8166,7 +8161,6 @@ function bindPlaytikaCrew(t) {
     });
     paint();
   });
-  $("stHours")?.addEventListener("input", paint);
   paint();
 }
 function readHelpFromCard(assigneeId) {
@@ -8399,7 +8393,7 @@ function openTask(id) {
           .join("")}</select>
       </div>`
     : "";
-  // Playtika: no SuperPlay-style Time/Shifts. Client hours sit in Who · hours.
+  // Playtika: no SuperPlay-style Time/Shifts. Hours live in Who · hours.
   const opsTime = canEditTime() && !play && pt
     ? `<div class="ops-item"><label>Dead Line</label>
         <input id="stDeadline" type="date" value="${parseDeadlineIso(t.deadline)}" />
@@ -9548,27 +9542,30 @@ function openTask(id) {
     if (mayAssign) patch.assigneeId = assigneeId;
     if (!isPlayables(t) && canEditHelp()) {
       const help = readHelpFromCard(assigneeId);
-      const total =
-        patch.hours !== undefined
-          ? Number(patch.hours) || 0
-          : patch.shifts !== undefined
-            ? hoursFromShifts(patch.shifts)
-            : hoursOf(t);
       const given = help.reduce((s, row) => s + row.hours, 0);
       if (isPlaytika(t) && $("stAssigneeHours")) {
         const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
-        if (leadH + given > total + 0.001) {
-          toast("People hours cannot exceed the client hours on this task");
+        patch.assigneeHours = assigneeId ? leadH : 0;
+        // Server syncs task.hours from people hours for the prepaid bank.
+      } else {
+        const total =
+          patch.hours !== undefined
+            ? Number(patch.hours) || 0
+            : patch.shifts !== undefined
+              ? hoursFromShifts(patch.shifts)
+              : hoursOf(t);
+        if (given > total + 0.001) {
+          toast("Help hours cannot exceed the client hours on this task");
           return;
         }
-        patch.assigneeHours = assigneeId ? leadH : 0;
-      } else if (given > total + 0.001) {
-        toast("Help hours cannot exceed the client hours on this task");
-        return;
       }
       patch.help = help;
     } else if (isPlaytika(t) && (canOps() || canAssign()) && $("stAssigneeHours")) {
-      patch.assigneeHours = assigneeId ? readPlaytikaLeadHours() : 0;
+      const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
+      const help = readHelpFromCard(assigneeId);
+      patch.assigneeHours = assigneeId ? leadH : 0;
+      patch.help = help;
+      // Server syncs task.hours from people hours for the prepaid bank.
     }
     if ($("stResult")) patch.resultUrl = resultUrl;
     if ($("stHtml")) patch.htmlUrl = String($("stHtml").value || "").trim();
@@ -9580,15 +9577,7 @@ function openTask(id) {
       patch.htmlUrl = resultUrl;
     }
     if (opts.handed) patch.handed = true;
-    if (canEditTime() && $("stHours") && isPlaytika(t) && !isPlayables(t)) {
-      const hours = parseShifts($("stHours").value);
-      if (hours === null) {
-        toast("Hours must be 0 or more");
-        return;
-      }
-      patch.hours = hours;
-      patch.shifts = 0;
-    } else if (canEditTime() && $("stShifts")) {
+    if (canEditTime() && $("stShifts") && !(isPlaytika(t) && !isPlayables(t))) {
       const shifts = parseShifts($("stShifts").value);
       if (shifts === null) {
         toast("Shifts must be 0 or more");

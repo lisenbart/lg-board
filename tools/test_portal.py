@@ -2027,9 +2027,12 @@ def test_playables_desk() -> None:
             and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         check(
-            "Playtika card uses Hours not Shifts",
-            'id="stHours"' in js
-            and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8"),
+            "Playtika card uses people hours not Shifts/Client",
+            'id="stAssigneeHours"' in js
+            and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "no separate Client field" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
+            and "function playtikaPeopleHours" in js
+            and 'id="stHours"' not in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
         )
         check(
             "Playtika pipeline has no Time column",
@@ -2042,7 +2045,9 @@ def test_playables_desk() -> None:
             "function playtikaHoursHtml" in js
             and "function bindPlaytikaCrew" in js
             and 'id="stAssigneeHours"' in js
-            and "Add person" in js,
+            and "Add person" in js
+            and "Total <b id=\"ptCrew\">" in js
+            and "pt-client-edit" not in js,
         )
         check(
             "Playtika prepaid hour bank",
@@ -2072,6 +2077,34 @@ def test_playables_desk() -> None:
             "Playtika bank seeds 400h order",
             snap_bank["ordered"] == 400 and snap_bank["used"] == 30 and snap_bank["left"] == 370,
             str(snap_bank),
+        )
+        people_bank = {
+            "meta": {"month": "2026-11", "shiftHours": 9},
+            "people": [],
+            "tasks": [
+                {
+                    "name": "PT-B",
+                    "clientId": "playtika",
+                    "month": "2026-11",
+                    "hours": 0,
+                    "assigneeId": "d1",
+                    "assigneeHours": 3,
+                    "help": [{"id": "d2", "hours": 2}],
+                    "department": "MGX",
+                }
+            ],
+        }
+        playtika_bank.ensure(people_bank["meta"])
+        snap_people = playtika_bank.snapshot(people_bank, "2026-11")
+        check(
+            "Playtika bank Used = people hours on the card",
+            snap_people["used"] == 5 and snap_people["left"] == 395,
+            str(snap_people),
+        )
+        check(
+            "Playtika client_hours prefers people over stale hours field",
+            excel_io.client_hours(people_bank["tasks"][0]) == 5,
+            str(people_bank["tasks"][0]),
         )
         check(
             "Playtika client state shows hours",

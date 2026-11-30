@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30v"
+BUILD = "2026-11-30w"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3596,7 +3596,7 @@ class Handler(SimpleHTTPRequestHandler):
                 elif playable and status_after == "done" and role not in OPS_ROLES and not str(result_after or "").strip():
                     self._json(400, {"error": "paste the HTML link before Done"})
                     return
-                if "hours" in data and (playable or client_io.is_playtika(task)):
+                if "hours" in data and playable:
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only manager or finance can edit time"})
                         return
@@ -3610,6 +3610,9 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                     task["hours"] = round(hours, 1)
                     task["shifts"] = 0
+                    data.pop("hours", None)
+                if client_io.is_playtika(task) and not playable:
+                    # Playtika bank hours come from people on the card, not a Client field.
                     data.pop("hours", None)
                 if "shifts" in data:
                     if role not in {"manager", "finance"}:
@@ -3770,18 +3773,14 @@ class Handler(SimpleHTTPRequestHandler):
                         help_rows.append({"id": pid, "hours": hours})
                     who = str(task.get("assigneeId") or "")
                     given = sum(row["hours"] for row in help_rows if row["id"] != who)
-                    total = excel_io.client_hours(task)
                     if not playable and client_io.is_playtika(task):
-                        try:
-                            owned = float(task.get("assigneeHours") or 0)
-                        except (TypeError, ValueError):
-                            owned = 0.0
-                        if owned + given > total + 0.001:
-                            self._json(400, {"error": "people hours cannot exceed the client hours"})
+                        # People hours ARE the billed hours — no separate Client cap.
+                        pass
+                    elif not playable:
+                        total = excel_io.client_hours(task)
+                        if given > total + 0.001:
+                            self._json(400, {"error": "help hours cannot exceed the client hours"})
                             return
-                    elif not playable and given > total + 0.001:
-                        self._json(400, {"error": "help hours cannot exceed the client hours"})
-                        return
                     task["help"] = help_rows
                 if "programmerHelp" in data:
                     if role not in {"manager", "finance", "teamlead"}:
@@ -3810,6 +3809,10 @@ class Handler(SimpleHTTPRequestHandler):
                         if p.get("role") in direction_io.PLAY_CREW
                     }
                 excel_io.normalize_help(task, crew_ids)
+                if not playable and client_io.is_playtika(task):
+                    # Bank Used = people hours on the card (no separate Client field).
+                    task["hours"] = excel_io.client_hours(task)
+                    task["shifts"] = 0
                 if playable:
                     if role == "finance" and "studioBuffer" in data:
                         try:

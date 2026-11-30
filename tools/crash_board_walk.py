@@ -425,16 +425,19 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
                 "actorId": "manager",
                 "role": "manager",
                 "assigneeId": "designer1",
-                "hours": 12,
+                "assigneeHours": 12,
                 "fromStatus": "new",
                 "note": "Playtika hours + seat Sergey",
             },
         )
         task = out.get("task") or {}
         check(
-            "Playtika hours not shifts",
-            code == 200 and float(task.get("hours") or 0) == 12 and float(task.get("shifts") or 0) == 0,
-            str({k: task.get(k) for k in ("hours", "shifts", "error")} | {"err": out.get("error")}),
+            "Playtika people hours sync to bank",
+            code == 200
+            and float(task.get("assigneeHours") or 0) == 12
+            and float(task.get("hours") or 0) == 12
+            and float(task.get("shifts") or 0) == 0,
+            str({k: task.get(k) for k in ("hours", "assigneeHours", "shifts")} | {"err": out.get("error")}),
         )
         code, out = api(
             "/api/tasks/update",
@@ -455,8 +458,9 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
             code == 200
             and float(task.get("assigneeHours") or 0) == 8
             and len(task.get("help") or []) == 1
-            and float((task.get("help") or [{}])[0].get("hours") or 0) == 4,
-            str({k: task.get(k) for k in ("assigneeHours", "help")} | {"err": out.get("error")}),
+            and float((task.get("help") or [{}])[0].get("hours") or 0) == 4
+            and float(task.get("hours") or 0) == 12,
+            str({k: task.get(k) for k in ("hours", "assigneeHours", "help")} | {"err": out.get("error")}),
         )
         code, out = api(
             "/api/tasks/update",
@@ -467,12 +471,16 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
                 "assigneeHours": 10,
                 "help": [{"id": "designer2", "hours": 5}],
                 "fromStatus": task.get("studioStatus") or "new",
+                "note": "Playtika bank = people total",
             },
         )
+        task = out.get("task") or {}
         check(
-            "Playtika rejects over-client crew hours",
-            code == 400 and "client hours" in str(out.get("error") or "").lower(),
-            str(out.get("error")),
+            "Playtika bank hours follow people total",
+            code == 200
+            and float(task.get("assigneeHours") or 0) == 10
+            and float(task.get("hours") or 0) == 15,
+            str({k: task.get(k) for k in ("hours", "assigneeHours", "help")} | {"err": out.get("error")}),
         )
         code, out = api(
             "/api/tasks/update",

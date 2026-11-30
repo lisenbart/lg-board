@@ -375,6 +375,22 @@ def help_entries(task: dict) -> list[dict]:
 
 
 def client_hours(task: dict, shift_hours: float = 9) -> float:
+    import client_io
+    import direction_io
+
+    # Playtika prepaid bank: billed hours = sum of people hours (no separate Client field).
+    if client_io.is_playtika(task) and not direction_io.is_playables(task):
+        try:
+            owned = float(task.get("assigneeHours") or 0)
+        except (TypeError, ValueError):
+            owned = 0.0
+        if owned < 0:
+            owned = 0.0
+        given = round(sum(row["hours"] for row in help_entries(task)), 1)
+        people = round(max(0.0, owned) + given, 1)
+        if people > 0 or task.get("assigneeHours") is not None:
+            return people
+        # Legacy cards that only stored task.hours before Who · hours.
     try:
         h = float(task.get("hours") or 0)
         if h:
@@ -429,13 +445,11 @@ def normalize_help(task: dict, people_ids: set[str] | None = None) -> list[dict]
         # Playables billed hours are DL-only and often 0. Cap against the AD seat
         # (owner remainder + helpers), same pool MGX uses for client hours.
         total = round(round_hours(task.get("assigneeHours")) + sum(row["hours"] for row in help_entries(task)), 1)
+    elif client_io.is_playtika(task):
+        # People hours are the source of truth — do not clip helpers against a Client field.
+        total = None
     else:
         total = client_hours(task)
-        if client_io.is_playtika(task):
-            owned = round_hours(task.get("assigneeHours"))
-            if owned > 0:
-                # Lead hours are explicit — helpers cannot eat past client hours − lead.
-                total = max(0.0, round(total - owned, 1))
     rows = []
     used = 0.0
     for row in help_entries(task):
@@ -445,13 +459,13 @@ def normalize_help(task: dict, people_ids: set[str] | None = None) -> list[dict]
         if pid == who:
             continue
         hours = row["hours"]
-        if used + hours > total + 0.001:
+        if total is not None and used + hours > total + 0.001:
             hours = round(max(0.0, total - used), 1)
         if hours <= 0:
             continue
         rows.append({"id": pid, "hours": hours})
         used = round(used + hours, 1)
-        if used >= total:
+        if total is not None and used >= total:
             break
     task["help"] = rows
     return rows
