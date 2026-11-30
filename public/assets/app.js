@@ -1151,6 +1151,19 @@ function helpedOn(t, personId) {
   if (helpEntries(t).some((row) => row.id === id)) return true;
   return isPlayables(t) && playableDevSplits(t).some((row) => row.id === id);
 }
+/** True if this person is seated on the task (lead / help / playable seats) — hours may still be 0. */
+function assignedOnTask(t, personId) {
+  const id = String(personId || "");
+  if (!id || !t) return false;
+  if (isPlayables(t)) {
+    if (String(playableAdId(t) || "") === id) return true;
+    if (String(t.programmerId || "") === id) return true;
+    if (String(t.motionId || "") === id) return true;
+    if (playableAdSplits(t).some((row) => row.id === id)) return true;
+    return helpedOn(t, id);
+  }
+  return String(t.assigneeId || "") === id || helpedOn(t, id);
+}
 function canEditHelp() {
   return canAssign() || canOps();
 }
@@ -3971,23 +3984,36 @@ function renderLoad() {
   box.hidden = false;
   const people = boardPeople();
   const tasks = monthTasks();
-  const rows = people.map((p) => {
-    const mine = tasks.filter((t) => hoursForPerson(t, p.id) > 0);
-    const hours = mine.reduce((s, t) => s + hoursForPerson(t, p.id), 0);
-    return { person: p, mine, count: mine.length, hours };
-  });
-  const unassigned = tasks.filter((t) => (isPlayables(t) ? !playableAdId(t) && !t.programmerId : !t.assigneeId));
+  // Only people seated on a task this month — empty EMPTY cards clutter Load.
+  const rows = people
+    .map((p) => {
+      const mine = tasks.filter((t) => assignedOnTask(t, p.id));
+      const hours = mine.reduce((s, t) => s + hoursForPerson(t, p.id), 0);
+      return { person: p, mine, count: mine.length, hours };
+    })
+    .filter((r) => r.count > 0);
+  if (
+    state.designerFilter &&
+    state.designerFilter !== "unassigned" &&
+    state.designerFilter !== "done" &&
+    !rows.some((r) => r.person.id === state.designerFilter)
+  ) {
+    state.designerFilter = null;
+  }
+  const unassigned = tasks.filter((t) =>
+    isPlayables(t) ? !playableAdId(t) && !t.programmerId : !t.assigneeId
+  );
   const unHours = unassigned.reduce((s, t) => s + deskHours(t), 0);
   const assignedHours = rows.reduce((s, r) => s + r.hours, 0);
-  const fair = people.length ? assignedHours / people.length : 0;
+  const fair = rows.length ? assignedHours / rows.length : 0;
   const maxH = Math.max(fair, ...rows.map((r) => r.hours), 0.1);
   const cards = rows
     .map((r) => {
       const tone = loadTone(r.hours, fair);
       const on = state.designerFilter === r.person.id ? " on" : "";
-      const ticks = r.mine.length
-        ? r.mine.map((t) => `<i class="tick line-${t.line}" title="${escapeHtml(t.name)}"></i>`).join("")
-        : `<i class="tick none"></i>`;
+      const ticks = r.mine
+        .map((t) => `<i class="tick line-${t.line}" title="${escapeHtml(t.name)}"></i>`)
+        .join("");
       const pct = Math.round((r.hours / maxH) * 100);
       const fairPct = Math.round((fair / maxH) * 100);
       return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}">
@@ -3999,17 +4025,20 @@ function renderLoad() {
     })
     .join("");
   const unOn = state.designerFilter === "unassigned" ? " on" : "";
+  const unCard = unassigned.length
+    ? `<button type="button" class="load-card unassigned${unOn}" data-filter="unassigned">
+        <div class="load-top"><span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span><span class="load-tag">open</span></div>
+        <div class="load-nums"><b>${unassigned.length}</b> projects · <b>${unHours.toFixed(1)} h</b></div>
+        <div class="ticks">${unassigned.map((t) => `<i class="tick line-${t.line}" title="${escapeHtml(t.name)}"></i>`).join("")}</div>
+      </button>`
+    : "";
+  const empty = !cards && !unCard ? `<div class="load-empty muted">No one assigned this month.</div>` : "";
   box.innerHTML = `
     <div class="load-head">
       <strong>Load</strong>
     </div>
     <div class="load-row">
-      ${cards}
-      <button type="button" class="load-card unassigned${unOn}" data-filter="unassigned">
-        <div class="load-top"><span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span><span class="load-tag">open</span></div>
-        <div class="load-nums"><b>${unassigned.length}</b> projects · <b>${unHours.toFixed(1)} h</b></div>
-        <div class="ticks">${unassigned.map((t) => `<i class="tick line-${t.line}" title="${escapeHtml(t.name)}"></i>`).join("") || `<i class="tick none"></i>`}</div>
-      </button>
+      ${cards}${unCard}${empty}
     </div>`;
   box.querySelectorAll(".load-card").forEach((el) => {
     el.addEventListener("click", () => {

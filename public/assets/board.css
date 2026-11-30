@@ -783,7 +783,8 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 .load-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .load-head strong { font-size: 13px; font-weight: 500; }
 .load-head span { color: var(--muted); font-size: 12px; font-weight: 400; }
-.load-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.load-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
+.load-empty { padding: 10px 4px; font-size: 13px; }
 .load-card {
   border: 1px solid var(--line);
   background: #fff;

@@ -2250,6 +2250,12 @@ def test_playables_desk() -> None:
             "t.motionId !== state.designerFilter" in js.split("function visibleTasks")[1].split("function renderWho")[0],
         )
         check(
+            "Load shows only people assigned on tasks",
+            "function assignedOnTask" in js
+            and ".filter((r) => r.count > 0)" in js.split("function renderLoad")[1].split("function projectShort")[0]
+            and "assignedOnTask(t, p.id)" in js.split("function renderLoad")[1].split("function projectShort")[0],
+        )
+        check(
             "HTML Check sendable only after DEV hand",
             "playable_dev_delivered(task)" in Path("server.py").read_text(encoding="utf-8").split("def is_sendable")[1].split("def task_month")[0]
             and "!playableDevDelivered(t)" in js.split("function isSendable")[1].split("function canPasteResult")[0],
