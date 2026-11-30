@@ -2601,8 +2601,9 @@ def test_playable_card_pipeline() -> None:
         and 'label: isPlayables(t) ? "HTML · Client"' in js
         and ".status-sentart { background: #7c3aed; }" in css
         and ".status-senthtml { background: #6d28d9; }" in css
-        and "btn-send-row" in js
-        and "function sendRowLabel" in js,
+        and "btn-send-row" not in js
+        and "function sendRowLabel" not in js
+        and "data-send-id" not in js,
     )
     check(
         "LP status pop splits Art · LP and HTML · LP",

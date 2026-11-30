@@ -2634,23 +2634,6 @@ a.pack-work:hover { background: #e2e4ec; }
   gap: 6px;
   justify-content: center;
 }
-.btn-send-row {
-  appearance: none;
-  border: 0;
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 7px;
-  background: #16a34a;
-  color: #fff;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1.2;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.btn-send-row:hover { background: #15803d; }
-.drawer .meta .btn-send-row { padding: 5px 12px; font-size: 12px; }
 /* One fixed width for every status pill — same as Next step (148px). */
 .pill.status-new,
 .pill.status-wip,
