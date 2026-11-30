@@ -269,13 +269,16 @@ def test_studio_clients_registry() -> None:
     clients = {c["id"]: c for c in snap.get("byClient") or []}
     check(
         "Finance has SuperPlay, Playtika and Slotomania",
-        set(clients) >= {"superplay", "slotomania"},
+        set(clients) >= {"superplay", "playtika", "slotomania"},
         str(list(clients)),
     )
     check("SuperPlay byLine has no SL", not any(r.get("line") == "SL" for r in snap.get("byLine") or []), str(snap.get("byLine")))
+    check("SuperPlay byLine has no Playtika", not any(r.get("clientId") == "playtika" for r in snap.get("byLine") or []), str(snap.get("byLine")))
     sl = clients.get("slotomania") or {}
+    pt = clients.get("playtika") or {}
     check("Slotomania CLIENT IN is board hours × $40", sl.get("clientIn") == 1280 and sl.get("hours") == 32, str(sl))
     check("Slotomania quote sits next to CLIENT IN", sl.get("quotedHours") == 37 and sl.get("quotedIn") == 1480, str(sl))
+    check("Playtika group is empty without tasks", pt.get("hours") == 0 and pt.get("clientIn") == 0, str(pt))
     check("studio CLIENT IN is both clients", snap.get("clientIn") == 9 * 35 + 1280, str(snap.get("clientIn")))
     sp = clients.get("superplay") or {}
     lp = next((r for r in snap.get("payroll") or [] if r.get("role") == "manager"), None)
@@ -284,8 +287,62 @@ def test_studio_clients_registry() -> None:
     check("Slotomania Studio EMPL is Slotomania pay only", abs(float(sl.get("empl") or 0) - 704) < 0.05, str(sl))
     check("LP SuperPlay hours skip Slotomania", lp and abs(float(lp.get("hoursPlay") or 0)) < 0.05 and abs(float(lp.get("hoursSl") or 0) - 32) < 0.05, str(lp))
     check("Yulia hours sit on Slotomania", yulia and abs(float(yulia.get("hoursSl") or 0) - 12) < 0.05 and abs(float(yulia.get("hoursPlay") or 0)) < 0.05, str(yulia))
+    # Playtika Who·hours: lead + helper split, CLIENT IN × $35, EMPL peeled out of SuperPlay.
+    db_pt = {
+        "meta": dict(db["meta"]),
+        "people": list(db["people"])
+        + [
+            {"id": "designer1", "name": "Sergey", "role": "designer", "rateUsd": 15, "rates": {"mgx": 15}},
+            {"id": "designer2", "name": "Helper", "role": "designer", "rateUsd": 15, "rates": {"mgx": 15}},
+        ],
+        "tasks": list(db["tasks"])
+        + [
+            {
+                "name": "PT Split",
+                "line": "DD",
+                "month": "2026-10",
+                "department": "MGX",
+                "clientId": "playtika",
+                "hours": 10,
+                "assigneeId": "designer1",
+                "assigneeHours": 6,
+                "help": [{"id": "designer2", "hours": 4}],
+            }
+        ],
+    }
+    snap_pt = finance_io.snapshot(db_pt, "2026-10", {"rate": 44.8, "source": "test"})
+    clients_pt = {c["id"]: c for c in snap_pt.get("byClient") or []}
+    pt2 = clients_pt.get("playtika") or {}
+    sp2 = clients_pt.get("superplay") or {}
+    check("Playtika CLIENT IN is board hours × $35", pt2.get("clientIn") == 350 and pt2.get("hours") == 10, str(pt2))
+    check(
+        "Playtika EMPL is crew + manager share",
+        abs(float(pt2.get("empl") or 0) - (6 * 15 + 4 * 15 + 10 * 5)) < 0.05,
+        str(pt2),
+    )
+    check(
+        "SuperPlay EMPL ignores Playtika crew",
+        abs(float(sp2.get("empl") or 0) - 45) < 0.05,
+        str(sp2),
+    )
+    sergey = next((r for r in snap_pt.get("payroll") or [] if r.get("id") == "designer1"), None)
+    helper = next((r for r in snap_pt.get("payroll") or [] if r.get("id") == "designer2"), None)
+    check("Playtika lead hours land on designer", sergey and abs(float(sergey.get("hoursMgx") or 0) - 6) < 0.05, str(sergey))
+    check("Playtika helper hours land on second designer", helper and abs(float(helper.get("hoursMgx") or 0) - 4) < 0.05, str(helper))
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("Excel Slotomania is SL / PlayableADs", "PlayableADs" in js and "function boardLines" in js)
+    check(
+        "Finance UI never falls Playtika back onto SuperPlay byLine",
+        'byLine: cid === "superplay" ? fin.byLine || [] : []' in js,
+    )
+    check(
+        "Finance hides Shifts for Playtika and Slotomania",
+        'hideShifts = group.id === "playtika" || group.id === "slotomania"' in js,
+    )
+    check(
+        "Slotomania note does not say Playtika invoice",
+        "Playtika invoice is the quote" not in js,
+    )
     excel_js = js.split("function renderExcelSheet")[1].split("function excelIngestNote")[0]
     check(
         "Excel tab has no quote money",

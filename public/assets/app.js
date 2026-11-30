@@ -6182,7 +6182,7 @@ function renderClose() {
   });
 }
 
-function financeLineRow(row, fin, quote) {
+function financeLineRow(row, fin, quote, hideShifts) {
   const share = fin.totalHours ? Math.round((row.hours / fin.totalHours) * 100) : 0;
   const rate = Number(row.rate) || (row.direction === "playables" ? fin.playableClientRate || 40 : fin.clientRate);
   const label = row.label || `${row.direction === "playables" ? "Playable" : "MGX"} ${row.line}`;
@@ -6190,10 +6190,13 @@ function financeLineRow(row, fin, quote) {
     ? `<td class="num hide-sm">${row.quotedHours ? hoursLabel(row.quotedHours) : "—"}</td>
         <td class="num hide-sm">${row.quotedBill ? usd(row.quotedBill) : "—"}</td>`
     : "";
+  const shiftsCell = hideShifts
+    ? ""
+    : `<td class="num hide-sm">${Number(row.shifts || 0).toFixed(1)}</td>`;
   return `<tr>
         <td><span class="pill ${row.direction === "playables" ? "dep-playables" : "dep-MGX"}">${escapeHtml(label)}</span></td>
         <td class="num">${row.projects}</td>
-        <td class="num hide-sm">${Number(row.shifts || 0).toFixed(1)}</td>
+        ${shiftsCell}
         <td class="num">${hoursLabel(row.hours)}</td>
         <td class="num hide-sm">${usd(rate)}</td>
         <td class="num"><b>${usd(row.bill)}</b></td>
@@ -6211,7 +6214,8 @@ function financeClient(fin) {
     id: cid,
     label: clientMeta(cid).label,
     money: cid === "slotomania" ? "quote_po" : "month_end",
-    byLine: cid === "superplay" || cid === "playtika" ? fin.byLine || [] : [],
+    // Never fall back to SuperPlay byLine for Playtika / Slotomania.
+    byLine: cid === "superplay" ? fin.byLine || [] : [],
     hours: 0,
     shifts: 0,
     clientIn: 0,
@@ -6224,8 +6228,9 @@ function financeClient(fin) {
 
 function renderClientGroup(group, fin) {
   const quote = group.money === "quote_po";
+  const hideShifts = group.id === "playtika" || group.id === "slotomania";
   const lines = group.byLine || [];
-  const lineRows = lines.map((row) => financeLineRow(row, fin, quote)).join("");
+  const lineRows = lines.map((row) => financeLineRow(row, fin, quote, hideShifts)).join("");
   const quoteHead = quote ? `<th class="num hide-sm">Quote h</th><th class="num hide-sm">Quote $</th>` : "";
   const quoteFoot = quote
     ? `<td class="num hide-sm">${group.quotedHours ? hoursLabel(group.quotedHours) : "—"}</td>
@@ -6237,21 +6242,23 @@ function renderClientGroup(group, fin) {
               <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
               <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
       : group.id === "playtika"
-        ? `<span class="fin-sl-note">Playtika MGX · CLIENT IN is board hours × $35. Anastasia $5/h · Sergey $15/h. Drive: Playtika shared folder.</span>
+        ? `<span class="fin-sl-note">Playtika MGX · CLIENT IN is board hours × $35. Anastasia $5/h · designers $15/h. Drive: Playtika shared folder.</span>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
-        : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Playtika invoice is the quote after PO — put PO on the card, then Accounting@playtika.com.</span>`;
+        : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then Accounting@playtika.com.</span>`;
+  const shiftsHead = hideShifts ? "" : `<th class="num hide-sm">Shifts</th>`;
+  const shiftsFoot = hideShifts ? "" : `<td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>`;
   return `
     <section class="group fin-card">
       <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>
       <div class="fin-scroll">
         <table class="fin-table">
-          <thead><tr><th>Line</th><th class="num">Projects</th><th class="num hide-sm">Shifts</th><th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th><th class="hide-sm"></th></tr></thead>
+          <thead><tr><th>Line</th><th class="num">Projects</th>${shiftsHead}<th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th><th class="hide-sm"></th></tr></thead>
           <tbody>${lineRows || `<tr><td colspan="8" class="muted">No hours this month.</td></tr>`}</tbody>
           <tfoot><tr>
             <td>${escapeHtml((group.label || "").toUpperCase())}</td>
             <td class="num">${group.projects || 0}</td>
-            <td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>
+            ${shiftsFoot}
             <td class="num">${hoursLabel(group.hours || 0)}</td>
             <td class="hide-sm"></td>
             <td class="num">${usd(group.clientIn || 0)}</td>
@@ -6271,7 +6278,11 @@ function renderClient(fin) {
     return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
   }
   const rateNote =
-    group.id === "slotomania" ? "board hours × $40" : "MGX $35 / Playable $40";
+    group.id === "slotomania"
+      ? "board hours × $40"
+      : group.id === "playtika"
+        ? "board hours × $35"
+        : "MGX $35 / Playable $40";
   return `
     <div class="fin-kpis">
       <div class="kpi"><b>${group.projects || 0}</b><span>projects · ${escapeHtml(group.label)}</span></div>
@@ -6310,7 +6321,9 @@ function renderStudioGroup(group, fin) {
   const note =
     group.id === "slotomania"
       ? `<p class="fin-sl-note">CLIENT IN is board hours × $40. Pay this EMPL when Slotomania is closed.</p>`
-      : `<p class="fin-sl-note">Month-end SuperPlay books. Pay this EMPL when SuperPlay is closed.</p>`;
+      : group.id === "playtika"
+        ? `<p class="fin-sl-note">CLIENT IN is board hours × $35. Pay this EMPL when Playtika is closed.</p>`
+        : `<p class="fin-sl-note">Month-end SuperPlay books. Pay this EMPL when SuperPlay is closed.</p>`;
   return `
     <div class="fin-dir-block">
       <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>

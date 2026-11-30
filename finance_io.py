@@ -467,7 +467,58 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
             row["hoursSl"] += ph
             row["payUsdSl"] += ph * pay_rate
             allocated = round(allocated + ph, 1)
+    # Playtika MGX — own CLIENT IN; crew pay uses the same MGX rates as SuperPlay MGX.
+    pt_tasks = client_io.tasks_for(db, client_io.PLAYTIKA, month)
+    pt_rate = client_io.rate_of(client_io.PLAYTIKA, direction_io.MGX)
+    pt_hours = 0.0
+    pt_bill = 0.0
+    pt_crew_pay = 0.0
+    pt_buckets: dict[str, dict] = {}
+    for t in pt_tasks:
+        h = hours_of(t, shift_hours)
+        line = client_io.line_of(t) or "DD"
+        if line not in {"DD", "DX"}:
+            line = "DD"
+        pt_hours += h
+        pt_bill += h * pt_rate
+        if line not in pt_buckets:
+            pt_buckets[line] = {
+                "clientId": client_io.PLAYTIKA,
+                "direction": direction_io.MGX,
+                "label": f"MGX {line}",
+                "line": line,
+                "projects": 0,
+                "shifts": 0.0,
+                "hours": 0.0,
+                "bill": 0.0,
+                "rate": pt_rate,
+            }
+        bucket = pt_buckets[line]
+        bucket["projects"] += 1
+        bucket["hours"] += h
+        bucket["bill"] += h * pt_rate
+        mgr_hours[direction_io.MGX] += h
+        mgr_projects[direction_io.MGX] += 1
+        for pid, row in list(pay.items()):
+            if row.get("role") == "manager":
+                continue
+            ph = excel_io.hours_for_person(t, pid, shift_hours)
+            if ph <= 0:
+                continue
+            pay_rate = person_rate(
+                next((p for p in db.get("people") or [] if p.get("id") == pid), None),
+                meta=meta,
+                direction=direction_io.MGX,
+            )
+            usd = ph * pay_rate
+            row["projects"] += 1
+            row["hours"] += ph
+            row["payUsd"] += usd
+            row["hoursMgx"] += ph
+            row["payUsdMgx"] += usd
+            pt_crew_pay += usd
     people_by_id = {p["id"]: p for p in db.get("people") or []}
+    pt_mgr_pay = 0.0
     for row in pay.values():
         if row.get("role") != "manager":
             continue
@@ -484,7 +535,8 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
             + mgr_projects[direction_io.PLAYABLES]
             + mgr_projects[client_io.SLOTOMANIA]
         )
-        pay_mgx = mgx_h * person_rate(person, meta=meta, direction="mgx")
+        mgr_rate = person_rate(person, meta=meta, direction="mgx")
+        pay_mgx = mgx_h * mgr_rate
         pay_play = play_h * person_rate(person, meta=meta, direction="playables")
         pay_sl = sl_h * person_rate(person, meta=meta, direction="playables")
         row["payUsdMgx"] = pay_mgx
@@ -492,7 +544,9 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         row["payUsdSl"] = pay_sl
         row["payUsd"] = pay_mgx + pay_play + pay_sl
         row["allHours"] = True
-        row["rate"] = person_rate(person, meta=meta, direction="mgx")
+        row["rate"] = mgr_rate
+        # Managers cover all MGX hours (SP + Playtika); attribute Playtika share for byClient.
+        pt_mgr_pay += round(pt_hours, 1) * mgr_rate
     payroll = sorted(pay.values(), key=lambda r: (r.get("payOrder") or 99, r["name"]))
     for row in payroll:
         if not row.get("allHours"):
@@ -534,23 +588,41 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         "quotedBill": sl_quote_bill,
         "rate": sl_rate,
     }
+    pt_hours = round(pt_hours, 1)
+    pt_bill = round(pt_bill, 2)
+    pt_lines = []
+    for line in ("DX", "DD"):
+        row = pt_buckets.get(line)
+        if not row:
+            continue
+        row["hours"] = round(row["hours"], 1)
+        row["bill"] = round(row["bill"], 2)
+        if row["projects"]:
+            pt_lines.append(row)
     sp_hours = round(sum(r["hours"] for r in by_line), 1)
     sp_shifts = round(sum(r["shifts"] for r in by_line), 2)
     sp_in = round(sum(r["bill"] for r in by_line), 2)
-    hours = round(sp_hours + sl_hours, 1)
+    hours = round(sp_hours + sl_hours + pt_hours, 1)
     shifts = sp_shifts
-    client_in = round(sp_in + sl_bill, 2)
+    client_in = round(sp_in + sl_bill + pt_bill, 2)
     after_tax = round(client_in - client_in * tax, 2)
     empl = round(sum(r["payUsd"] for r in payroll), 2)
     studio = round(after_tax - empl, 2)
-    sp_empl = round(sum((r.get("payUsdMgx") or 0) + (r.get("payUsdPlay") or 0) for r in payroll), 2)
+    pt_empl = round(pt_crew_pay + pt_mgr_pay, 2)
+    # payUsdMgx includes Playtika crew + managers on SP+PT hours — peel PT out for SuperPlay card.
+    sp_empl = round(
+        sum((r.get("payUsdMgx") or 0) + (r.get("payUsdPlay") or 0) for r in payroll) - pt_empl,
+        2,
+    )
     sl_empl = round(sum(r.get("payUsdSl") or 0 for r in payroll), 2)
     sl_pay = slotomania_playables(db, month, meta=meta, nbu=nbu)
     sp_after = round(sp_in - sp_in * tax, 2)
     sl_after = round(sl_bill - sl_bill * tax, 2)
+    pt_after = round(pt_bill - pt_bill * tax, 2)
     sp_studio = round(sp_after - sp_empl, 2)
     sl_studio = round(sl_after - sl_empl, 2)
-    mgx_in = round(sum(r["bill"] for r in by_line if r["direction"] == direction_io.MGX), 2)
+    pt_studio = round(pt_after - pt_empl, 2)
+    mgx_in = round(sum(r["bill"] for r in by_line if r["direction"] == direction_io.MGX) + pt_bill, 2)
     play_in = round(sum(r["bill"] for r in by_line if r["direction"] == direction_io.PLAYABLES) + sl_bill, 2)
     by_client = [
         {
@@ -565,6 +637,19 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
             "empl": sp_empl,
             "studio": sp_studio,
             "projects": len(tasks),
+        },
+        {
+            "id": client_io.PLAYTIKA,
+            "label": client_io.label(client_io.PLAYTIKA),
+            "money": client_io.money_of(client_io.PLAYTIKA),
+            "byLine": pt_lines,
+            "hours": pt_hours,
+            "shifts": 0.0,
+            "clientIn": pt_bill,
+            "afterTax": pt_after,
+            "empl": pt_empl,
+            "studio": pt_studio,
+            "projects": len(pt_tasks),
         },
         {
             "id": client_io.SLOTOMANIA,
@@ -591,7 +676,7 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         "nbu": nbu,
         "hours": hours,
         "shifts": shifts,
-        "projects": len(tasks) + len(sl_tasks),
+        "projects": len(tasks) + len(sl_tasks) + len(pt_tasks),
         "byLine": by_line,
         "byClient": by_client,
         "byDirection": [
