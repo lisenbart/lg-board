@@ -3465,7 +3465,8 @@ function resultHtml(t, performer, canPaste) {
   const seatedDevWaiting = canPasteHtmlDraft(t);
   if (seatedDevWaiting) {
     const board = String(t.storyboardUrl || t.resultUrl || "").trim();
-    const htmlVal = samePlayableLink(t.htmlUrl, board) ? "" : String(t.htmlUrl || "").trim();
+    // Shared Drive pack often equals the storyboard URL — still show the HTML draft.
+    const htmlVal = String(t.htmlUrl || "").trim();
     const seq = String(t.sequenceUrl || "").trim();
     const seqRow = seq
       ? `<div class="link-sub">
@@ -5116,7 +5117,7 @@ function playableArtUrl(t) {
 function playableHtmlUrl(t) {
   const board = playableStoryboardUrl(t);
   const draft = String(t?.htmlUrl || "").trim();
-  if (!playableInHtml(t)) return samePlayableLink(draft, board) ? "" : draft;
+  if (!playableInHtml(t)) return draft;
   const result = String(t?.resultUrl || "").trim();
   if (result && !samePlayableLink(result, board)) return result;
   if (draft && !samePlayableLink(draft, board)) return draft;

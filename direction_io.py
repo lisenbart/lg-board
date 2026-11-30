@@ -283,8 +283,9 @@ def playable_html_url(task: dict | None) -> str:
     task = task or {}
     board = playable_storyboard_url(task)
     draft = str(task.get("htmlUrl") or "").strip()
+    # Shared Drive pack often equals the storyboard — still expose the HTML draft.
     if not playable_in_html(task):
-        return "" if _same_playable_link(draft, board) else draft
+        return draft
     result = str(task.get("resultUrl") or "").strip()
     if result and not _same_playable_link(result, board):
         return result
@@ -650,9 +651,8 @@ def touch_playable_html(
         if result and not story:
             task["storyboardUrl"] = result
             story = result
-        if html and _same_playable_link(html, story):
-            task["htmlUrl"] = ""
-            html = ""
+        # Keep a shared Drive HTML draft even when it matches the storyboard.
+        # Wiping it forced DEV to re-paste after every to DEV.
         if html and (not result or _same_playable_link(result, story)):
             task["resultUrl"] = html
         elif story and (not result or _same_playable_link(result, story)):

@@ -1503,6 +1503,12 @@ def test_playables_desk() -> None:
         "task=snap" in create_fn and "direction_io.of_name" in create_fn,
         create_fn[:500],
     )
+    create_api = (ROOT / "server.py").read_text(encoding="utf-8")
+    check(
+        "create API forces Playables for LINE-P- names",
+        "LINE-P- names are Playables even if LP created while MGX was selected" in create_api
+        and "if direction_io.of_name(name) == direction_io.PLAYABLES:" in create_api,
+    )
     check(
         "Playables board Drive pack ignores an MGX-looking name",
         direction_io.pack_direction({"department": "Playables"}, "DD-AIV-202-004_SettAI") == direction_io.PLAYABLES,
@@ -2964,11 +2970,28 @@ def test_playable_card_pipeline() -> None:
     }
     direction_io.touch_playable_html(leftover)
     check(
-        "Art ready drops a storyboard leftover in HTML",
+        "Art ready keeps shared Drive pack as HTML draft",
         leftover.get("storyboardUrl") == "https://drive.google.com/drive/folders/board"
-        and not str(leftover.get("htmlUrl") or "")
-        and not str(leftover.get("resultUrl") or ""),
-        str({k: leftover.get(k) for k in ("resultUrl", "htmlUrl", "storyboardUrl")}),
+        and leftover.get("htmlUrl") == "https://drive.google.com/drive/folders/board"
+        and leftover.get("resultUrl") == "https://drive.google.com/drive/folders/board"
+        and leftover.get("playableHtml") is True,
+        str({k: leftover.get(k) for k in ("resultUrl", "htmlUrl", "storyboardUrl", "playableHtml")}),
+    )
+    stale_story_only = {
+        "studioStatus": "artready",
+        "assigneeId": "artdir1",
+        "programmerId": "programmer1",
+        "storyboardUrl": "https://miro.com/app/board/story-only",
+        "resultUrl": "https://miro.com/app/board/story-only",
+    }
+    direction_io.touch_playable_html(stale_story_only)
+    check(
+        "Art ready clears storyboard-only resultUrl without inventing HTML",
+        stale_story_only.get("storyboardUrl") == "https://miro.com/app/board/story-only"
+        and not str(stale_story_only.get("htmlUrl") or "")
+        and not str(stale_story_only.get("resultUrl") or "")
+        and stale_story_only.get("playableHtml") is True,
+        str({k: stale_story_only.get(k) for k in ("resultUrl", "htmlUrl", "storyboardUrl", "playableHtml")}),
     )
     drafted = {
         "studioStatus": "artready",

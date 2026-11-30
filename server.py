@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30k"
+BUILD = "2026-11-30m"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3004,6 +3004,9 @@ class Handler(SimpleHTTPRequestHandler):
                 direction = direction_io.norm_dir(
                     data.get("direction") or data.get("department") or direction_io.of_name(name)
                 )
+                # LINE-P- names are Playables even if LP created while MGX was selected.
+                if direction_io.of_name(name) == direction_io.PLAYABLES:
+                    direction = direction_io.PLAYABLES
                 if client_id == client_io.SLOTOMANIA:
                     line = "SL"
                     direction = direction_io.PLAYABLES

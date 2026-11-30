@@ -290,6 +290,53 @@ def offline() -> None:
         d.repair_task_departments(wrong) and wrong["tasks"][0]["department"] == "Playables",
     )
 
+    # Pre–Art-ready shared Drive draft must survive display + to DEV
+    draft = card(
+        studioStatus="check",
+        playableHtml=False,
+        assigneeId="artdir1",
+        programmerId="programmer1",
+        storyboardUrl=pack,
+        htmlUrl=pack,
+        resultUrl=pack,
+    )
+    check(
+        "JS keeps shared Drive draft before Art ready",
+        "Shared Drive pack often equals the storyboard URL — still show the HTML draft" in js
+        or 'const htmlVal = String(t.htmlUrl || "").trim()' in js,
+    )
+    d.touch_playable_html(draft, prev="check")
+    draft["studioStatus"] = "artready"
+    d.touch_playable_html(draft, prev="check")
+    check(
+        "to DEV keeps shared Drive htmlUrl",
+        draft.get("htmlUrl") == pack,
+        str(draft.get("htmlUrl")),
+    )
+    check(
+        "to DEV keeps playableHtml",
+        draft.get("playableHtml") is True,
+    )
+    pre_art = card(
+        studioStatus="wip",
+        playableHtml=False,
+        assigneeId="artdir1",
+        programmerId="programmer1",
+        storyboardUrl=pack,
+        htmlUrl=pack,
+        resultUrl=pack,
+    )
+    check(
+        "playable_html_url keeps shared draft before Art ready",
+        d.playable_html_url(pre_art) == pack,
+        str(d.playable_html_url(pre_art)),
+    )
+    check(
+        "of_name forces LINE-P- to Playables",
+        d.of_name("DS-P-064_ConnectTunes") == d.PLAYABLES
+        and d.of_name("DD-MGX-001") == d.MGX,
+    )
+
     # write_month must not blank Excel crew when board seats are empty
     import playables_io
     import tempfile
@@ -528,6 +575,41 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
     check("switch Fix Art", code == 200 and (out.get("task") or {}).get("playableHtml") is False)
 
     api("/api/tasks/delete", {"id": tid, "role": "manager", "actorId": actor})
+
+    # LINE-P- create must land Playables even if MGX was selected in the UI.
+    line_p = f"DS-P-CRASH-{int(time.time()) % 100000}_ConnectTunes"
+    code, out = api(
+        "/api/tasks/create",
+        {
+            "name": line_p,
+            "direction": "mgx",
+            "department": "MGX",
+            "line": "DS",
+            "month": "2026-11",
+            "role": "manager",
+            "actorId": actor,
+            "hours": 2,
+        },
+    )
+    line_task = out.get("task") or next(
+        (t for t in (out.get("state") or {}).get("tasks") or [] if t.get("name") == line_p), None
+    )
+    line_id = (line_task or {}).get("id")
+    check(
+        "create LINE-P- forces Playables despite MGX UI",
+        code == 200
+        and bool(line_id)
+        and (line_task or {}).get("department") == "Playables",
+        str(
+            {
+                "error": out.get("error"),
+                "department": (line_task or {}).get("department"),
+                "name": line_p,
+            }
+        ),
+    )
+    if line_id:
+        api("/api/tasks/delete", {"id": line_id, "role": "manager", "actorId": actor})
 
     # MGX smoke
     name = f"DD-MGX-CRASH-{int(time.time()) % 100000}"
