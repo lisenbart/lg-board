@@ -1,0 +1,354 @@
+{
+  "title": "Team · пісочниця",
+  "note": "Не production. Посади стабільні, люди змінюються. Історія збережена.",
+  "seats": [
+    {
+      "id": "seat-finance",
+      "role": "finance",
+      "code": "DL",
+      "title": "Finance",
+      "label": "Finance",
+      "sort": 1001,
+      "directions": [
+        "mgx",
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-manager",
+      "role": "manager",
+      "code": "LP",
+      "title": "Line Producer",
+      "label": "Line Producer",
+      "sort": 2001,
+      "directions": [
+        "mgx",
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-teamlead",
+      "role": "teamlead",
+      "code": "TL",
+      "title": "Team Lead",
+      "label": "Team Lead",
+      "sort": 3001,
+      "directions": [
+        "mgx"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-designer2",
+      "role": "designer",
+      "code": "MD",
+      "title": "Motion design",
+      "label": "Motion design 1",
+      "sort": 4001,
+      "directions": [
+        "mgx"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-designer3",
+      "role": "designer",
+      "code": "MD",
+      "title": "Motion design",
+      "label": "Motion design 2",
+      "sort": 4002,
+      "directions": [
+        "mgx",
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-designer4",
+      "role": "designer",
+      "code": "MD",
+      "title": "Motion design",
+      "label": "Motion design 3",
+      "sort": 4003,
+      "directions": [
+        "mgx"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-designer5",
+      "role": "designer",
+      "code": "MD",
+      "title": "Motion design",
+      "label": "Motion design 4",
+      "sort": 4004,
+      "directions": [
+        "mgx"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-artdir1",
+      "role": "art_director",
+      "code": "AD",
+      "title": "Art Director",
+      "label": "Art Director 1",
+      "sort": 5001,
+      "directions": [
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-artdir2",
+      "role": "art_director",
+      "code": "AD",
+      "title": "Art Director",
+      "label": "Art Director 2",
+      "sort": 5002,
+      "directions": [
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-programmer1",
+      "role": "programmer",
+      "code": "DEV",
+      "title": "Programmer",
+      "label": "Programmer 1",
+      "sort": 6001,
+      "directions": [
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-client",
+      "role": "client",
+      "code": "CL",
+      "title": "Client",
+      "label": "Client 1",
+      "sort": 9001,
+      "directions": [
+        "mgx",
+        "playables"
+      ],
+      "active": true
+    },
+    {
+      "id": "seat-client-slotomania",
+      "role": "client",
+      "code": "CL",
+      "title": "Client",
+      "label": "Client 2",
+      "sort": 9002,
+      "directions": [
+        "playables"
+      ],
+      "active": true
+    }
+  ],
+  "people": [
+    {
+      "id": "finance",
+      "name": "Dmytro Lisenbart",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx",
+        "playables"
+      ]
+    },
+    {
+      "id": "manager",
+      "name": "Анастасія",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx",
+        "playables"
+      ]
+    },
+    {
+      "id": "teamlead",
+      "name": "Настя",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx"
+      ]
+    },
+    {
+      "id": "designer2",
+      "name": "Марія",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx"
+      ]
+    },
+    {
+      "id": "designer3",
+      "name": "Сергій",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx",
+        "playables"
+      ]
+    },
+    {
+      "id": "designer4",
+      "name": "Аліна",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx"
+      ]
+    },
+    {
+      "id": "designer5",
+      "name": "Олекса",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx"
+      ]
+    },
+    {
+      "id": "client",
+      "name": "SuperPlay",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "mgx",
+        "playables"
+      ]
+    },
+    {
+      "id": "client-slotomania",
+      "name": "Slotomania",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "playables"
+      ]
+    },
+    {
+      "id": "artdir1",
+      "name": "Анна",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "playables"
+      ]
+    },
+    {
+      "id": "artdir2",
+      "name": "Юля",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "playables"
+      ]
+    },
+    {
+      "id": "programmer1",
+      "name": "Богдан",
+      "active": true,
+      "archivedAt": null,
+      "directions": [
+        "playables"
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "id": "asg-finance",
+      "seatId": "seat-finance",
+      "personId": "finance",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-manager",
+      "seatId": "seat-manager",
+      "personId": "manager",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-teamlead",
+      "seatId": "seat-teamlead",
+      "personId": "teamlead",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-designer2",
+      "seatId": "seat-designer2",
+      "personId": "designer2",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-designer3",
+      "seatId": "seat-designer3",
+      "personId": "designer3",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-designer4",
+      "seatId": "seat-designer4",
+      "personId": "designer4",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-designer5",
+      "seatId": "seat-designer5",
+      "personId": "designer5",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-client",
+      "seatId": "seat-client",
+      "personId": "client",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-client-slotomania",
+      "seatId": "seat-client-slotomania",
+      "personId": "client-slotomania",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-artdir1",
+      "seatId": "seat-artdir1",
+      "personId": "artdir1",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-artdir2",
+      "seatId": "seat-artdir2",
+      "personId": "artdir2",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    },
+    {
+      "id": "asg-programmer1",
+      "seatId": "seat-programmer1",
+      "personId": "programmer1",
+      "from": "2026-11-29T22:26:20Z",
+      "to": null
+    }
+  ]
+}

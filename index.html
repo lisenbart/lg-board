@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Team · пісочниця</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div>
+        <p class="eyebrow">Пісочниця · не production</p>
+        <h1>Team — посади і люди</h1>
+        <p class="lead">Посада лишається. Людину можна зняти, пересадити або додати нову. Історія збережена.</p>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost" id="btnReset">Скинути до старту</button>
+      </div>
+    </header>
+
+    <section class="banner" id="banner">
+      Завантаження…
+    </section>
+
+    <div class="layout">
+      <section class="panel">
+        <header class="panel-h">
+          <h2>Посади</h2>
+          <span class="count" id="seatCount">0</span>
+        </header>
+        <p class="hint">Хто зараз сидить на місці в студії</p>
+        <div id="seatList" class="seat-list"></div>
+        <form class="add-row" id="addSeatForm">
+          <select id="newSeatRole" aria-label="Роль нової посади">
+            <option value="designer">MD — Motion design</option>
+            <option value="art_director">AD — Art Director</option>
+            <option value="programmer">DEV — Programmer</option>
+            <option value="teamlead">TL — Team Lead</option>
+          </select>
+          <button type="submit" class="btn">+ Посада</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <header class="panel-h">
+          <h2>Люди</h2>
+          <span class="count" id="peopleCount">0</span>
+        </header>
+        <p class="hint">Усі люди в історії. Архівні теж видно.</p>
+        <div id="peopleList" class="people-list"></div>
+        <form class="add-row" id="addPersonForm">
+          <input id="newPersonName" type="text" placeholder="Ім’я нової людини" required autocomplete="off" />
+          <button type="submit" class="btn">+ Людина</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel history">
+      <header class="panel-h">
+        <h2>Історія призначень</h2>
+        <span class="count" id="histCount">0</span>
+      </header>
+      <div id="histList" class="hist-list"></div>
+    </section>
+  </div>
+
+  <dialog id="assignDialog">
+    <form method="dialog" id="assignForm" class="dialog-card">
+      <h3 id="assignTitle">Посадити на посаду</h3>
+      <p class="muted" id="assignSeatLabel"></p>
+      <label>
+        Людина
+        <select id="assignPerson" required></select>
+      </label>
+      <div class="dialog-actions">
+        <button type="submit" class="btn primary" value="ok">Посадити</button>
+        <button type="submit" class="btn ghost" value="cancel">Скасувати</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
