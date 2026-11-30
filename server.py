@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30n"
+BUILD = "2026-11-30o"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3676,6 +3676,20 @@ class Handler(SimpleHTTPRequestHandler):
                     data.pop("crewPaidAt", None)
                 if "poNumber" in data:
                     data["poNumber"] = str(data.get("poNumber") or "").strip()
+                if "assigneeHours" in data and client_io.is_playtika(task) and not playable:
+                    if role not in {"manager", "finance", "teamlead"}:
+                        self._json(403, {"error": "only LP can set person hours"})
+                        return
+                    try:
+                        owned = float(str(data.get("assigneeHours") or "").replace(",", "."))
+                    except (TypeError, ValueError):
+                        self._json(400, {"error": "hours must be a number"})
+                        return
+                    if owned < 0:
+                        self._json(400, {"error": "hours must be 0 or more"})
+                        return
+                    task["assigneeHours"] = round(owned, 1)
+                    data.pop("assigneeHours", None)
                 brief_before = task.get("brief")
                 for key in (
                     "studioStatus",
@@ -3722,7 +3736,15 @@ class Handler(SimpleHTTPRequestHandler):
                     who = str(task.get("assigneeId") or "")
                     given = sum(row["hours"] for row in help_rows if row["id"] != who)
                     total = excel_io.client_hours(task)
-                    if not playable and given > total + 0.001:
+                    if not playable and client_io.is_playtika(task):
+                        try:
+                            owned = float(task.get("assigneeHours") or 0)
+                        except (TypeError, ValueError):
+                            owned = 0.0
+                        if owned + given > total + 0.001:
+                            self._json(400, {"error": "people hours cannot exceed the client hours"})
+                            return
+                    elif not playable and given > total + 0.001:
                         self._json(400, {"error": "help hours cannot exceed the client hours"})
                         return
                     task["help"] = help_rows

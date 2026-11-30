@@ -396,11 +396,21 @@ def hours_for_person(task: dict, person_id: str, shift_hours: float = 9) -> floa
         import playables_io
 
         return playables_io.hours_for_person(task, pid)
+    import client_io
+
     total = client_hours(task, shift_hours)
     help_rows = help_entries(task)
     given = round(sum(row["hours"] for row in help_rows), 1)
     remainder = max(0.0, round(total - given, 1))
-    if pid == str(task.get("assigneeId") or "").strip():
+    who = str(task.get("assigneeId") or "").strip()
+    if pid == who:
+        if client_io.is_playtika(task):
+            try:
+                owned = float(task.get("assigneeHours") or 0)
+            except (TypeError, ValueError):
+                owned = 0.0
+            if owned > 0:
+                return round(owned, 1)
         return remainder
     for row in help_rows:
         if row["id"] == pid:
@@ -412,6 +422,8 @@ def normalize_help(task: dict, people_ids: set[str] | None = None) -> list[dict]
     who = str(task.get("assigneeId") or "").strip()
     import direction_io
 
+    import client_io
+
     playable = direction_io.is_playables(task) or direction_io.of_name(str(task.get("name") or "")) == direction_io.PLAYABLES
     if playable:
         # Playables billed hours are DL-only and often 0. Cap against the AD seat
@@ -419,6 +431,11 @@ def normalize_help(task: dict, people_ids: set[str] | None = None) -> list[dict]
         total = round(round_hours(task.get("assigneeHours")) + sum(row["hours"] for row in help_entries(task)), 1)
     else:
         total = client_hours(task)
+        if client_io.is_playtika(task):
+            owned = round_hours(task.get("assigneeHours"))
+            if owned > 0:
+                # Lead hours are explicit — helpers cannot eat past client hours − lead.
+                total = max(0.0, round(total - owned, 1))
     rows = []
     used = 0.0
     for row in help_entries(task):

@@ -347,7 +347,8 @@ def offline() -> None:
         with tempfile.TemporaryDirectory() as tmp:
             probe = Path(tmp) / "SP_PLBL_check.xlsx"
             shutil.copy2(playables_io.XLSX_PATH, probe)
-            wb0 = load_workbook(probe, data_only=True)
+            # Read cached cell values (not data_only) — empty seats must not blank Excel.
+            wb0 = load_workbook(probe, data_only=False)
             before = wb0.active.cell(6, 5).value  # Anna hours on MemoryDice
             wb0.close()
             empty_board = {
@@ -376,12 +377,12 @@ def offline() -> None:
                 ],
             }
             playables_io.write_month(empty_board, "2026-10", path=probe)
-            wb1 = load_workbook(probe, data_only=True)
+            wb1 = load_workbook(probe, data_only=False)
             after = wb1.active.cell(6, 5).value
             wb1.close()
             check(
                 "write_month keeps Excel Anna hours when board seat empty",
-                before not in (None, 0, 0.0) and after == before,
+                before not in (None, 0, 0.0, "") and after == before,
                 f"before={before!r} after={after!r}",
             )
 

@@ -442,6 +442,44 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
                 "id": pid,
                 "actorId": "manager",
                 "role": "manager",
+                "assigneeId": "designer1",
+                "assigneeHours": 8,
+                "help": [{"id": "designer2", "hours": 4}],
+                "fromStatus": (out.get("task") or task).get("studioStatus") or "new",
+                "note": "Playtika Who · hours split",
+            },
+        )
+        task = out.get("task") or {}
+        check(
+            "Playtika Who · hours split",
+            code == 200
+            and float(task.get("assigneeHours") or 0) == 8
+            and len(task.get("help") or []) == 1
+            and float((task.get("help") or [{}])[0].get("hours") or 0) == 4,
+            str({k: task.get(k) for k in ("assigneeHours", "help")} | {"err": out.get("error")}),
+        )
+        code, out = api(
+            "/api/tasks/update",
+            {
+                "id": pid,
+                "actorId": "manager",
+                "role": "manager",
+                "assigneeHours": 10,
+                "help": [{"id": "designer2", "hours": 5}],
+                "fromStatus": task.get("studioStatus") or "new",
+            },
+        )
+        check(
+            "Playtika rejects over-client crew hours",
+            code == 400 and "client hours" in str(out.get("error") or "").lower(),
+            str(out.get("error")),
+        )
+        code, out = api(
+            "/api/tasks/update",
+            {
+                "id": pid,
+                "actorId": "manager",
+                "role": "manager",
                 "shifts": 2,
                 "fromStatus": task.get("studioStatus") or "new",
             },

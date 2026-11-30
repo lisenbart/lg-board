@@ -1969,6 +1969,13 @@ def test_playables_desk() -> None:
             and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         check(
+            "Playtika Who · hours like Playables",
+            "function playtikaHoursHtml" in js
+            and "function bindPlaytikaCrew" in js
+            and 'id="stAssigneeHours"' in js
+            and "Add person" in js,
+        )
+        check(
             "Playtika Drive packs leave SuperPlay",
             "cid == client_io.PLAYTIKA" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
             and "need_pack = client_id != client_io.SLOTOMANIA" in (ROOT / "server.py").read_text(encoding="utf-8"),
