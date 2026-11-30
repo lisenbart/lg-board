@@ -2489,14 +2489,24 @@ def test_playable_card_pipeline() -> None:
         "guide shows full MGX and Playables statuses for everyone",
         "Статуси · MGX" in guide_fn
         and "Статуси · Playables" in guide_fn
+        and guide_fn.index("Статуси · Playables") < guide_fn.index("Статуси · MGX")
+        and guide_fn.index("Пайплайн · Playables") < guide_fn.index("Пайплайн · MGX")
         and "state.direction === \"playables\"" not in guide_fn
-        and "без урізання" in guide_fn
+        and "Головний напрямок зараз — Playables" in guide_fn
         and "Need Fixing · HTML" in guide_fn
         and "WIP · Art" in guide_fn
         and "WIP · DEV" in guide_fn
         and "Art · Client" in guide_fn
         and "TL Check" in guide_fn
         and "Final art" not in guide_fn.split("Пайплайн · Playables")[0],
+    )
+    check(
+        "board defaults to Playables ahead of MGX",
+        '|| "playables"' in js.split("direction:")[1].split("}")[0]
+        and 'id: "playables"' in js.split("directions:")[1].split("directions:")[0]
+        and js.split("directions:")[1].split("directions:")[0].index('id: "playables"')
+        < js.split("directions:")[1].split("directions:")[0].index('id: "mgx"')
+        and 'return ["playables", "mgx"]' in js.split("function personDirections")[1].split("function canSeeDirection")[0],
     )
     check(
         "Playables guide lists Art and HTML status pairs",

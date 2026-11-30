@@ -98,8 +98,8 @@ const CLIENTS = [
     label: "SuperPlay",
     path: "/superplay",
     directions: [
-      { id: "mgx", label: "MGX" },
       { id: "playables", label: "Playables" },
+      { id: "mgx", label: "MGX" },
     ],
   },
   {
@@ -182,7 +182,7 @@ const state = {
   search: "",
   searchFocus: false,
   searchCaret: 0,
-  direction: localStorage.getItem("lg-direction") || "mgx",
+  direction: localStorage.getItem("lg-direction") || "playables",
 };
 const $ = (id) => document.getElementById(id);
 
@@ -912,12 +912,12 @@ function personDirections(p) {
   const raw = p?.directions;
   if (Array.isArray(raw) && raw.length) return raw.map((d) => String(d).toLowerCase());
   if (p?.role === "art_director" || p?.role === "programmer") return ["playables"];
-  if (p?.role === "finance" || p?.role === "manager" || p?.role === "client") return ["mgx", "playables"];
+  if (p?.role === "finance" || p?.role === "manager" || p?.role === "client") return ["playables", "mgx"];
   return ["mgx"];
 }
 function canSeeDirection(dir) {
   const p = me();
-  if (!p) return dir === "mgx";
+  if (!p) return dir === "playables" || dir === "mgx";
   if (p.role === "finance" || p.role === "client") return true;
   return personDirections(p).includes(dir);
 }
@@ -935,7 +935,7 @@ function syncDirection() {
   const dirs = personDirections(p);
   if (p?.role === "finance" || p?.role === "client") return;
   if (!dirs.includes(state.direction)) {
-    state.direction = dirs.includes("playables") && !dirs.includes("mgx") ? "playables" : dirs[0] || "mgx";
+    state.direction = dirs.includes("playables") ? "playables" : dirs[0] || "playables";
     localStorage.setItem(DIR_KEY, state.direction);
   }
 }
@@ -2026,8 +2026,8 @@ function pinchPhoneView() {
 function phoneDirSwitchHtml() {
   if (activeClientId() === "slotomania") return "";
   const dirs = [
-    { id: "mgx", label: "MGX" },
     { id: "playables", label: "Playables" },
+    { id: "mgx", label: "MGX" },
   ].filter((d) => canSeeDirection(d.id));
   if (dirs.length < 2) return "";
   return `<div class="phone-dirs">${dirs
@@ -4594,24 +4594,7 @@ function renderGuide() {
     <section class="guide">
       <div class="guide-intro">
         <h2>Як працює LG Board</h2>
-        <p>Один повний опис для всієї студії — LP, TL, MD, AD, DEV, DL. Нижче всі статуси MGX і Playables без урізання «лише твій крок». Меню Next step на картці лишається рольовим; цей розділ — словник для всіх.</p>
-      </div>
-      <div class="guide-block">
-        <h3>Статуси · MGX</h3>
-        <p class="guide-lead">Один чіп на проєкт. Читає вся команда однаково — не скорочена версія під одну роль.</p>
-        ${mgxStatuses}
-      </div>
-      <div class="guide-block">
-        <h3>Пайплайн · MGX</h3>
-        <p class="guide-lead">Ready → WIP · MD → TL Check → Done → Client → Closed. Відбій — Need Fixing. On Pause / Cancelled — лише LP / DL.</p>
-        <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус одразу ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")} пише одразу. Статус лишається Ready to Start.`, "ready", "Ready to Start")}
-          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP · MD")} пише одразу. Потім лінк і ${ui("TL Check")}. Не ${ui("Done")}.`, "tlcheck", "TL Check")}
-          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}.`, "done", "Done")}
-          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} з вибору рядків (Done + лінк) → ${ui("Client")}.`, "appr", "Client")}
-          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
-        </ol>
+        <p>Головний напрямок зараз — Playables. MGX ще працює, але нижче в цьому описі. Один повний словник для всієї студії — LP, TL, MD, AD, DEV, DL. Меню Next step на картці лишається рольовим.</p>
       </div>
       <div class="guide-block">
         <h3>Статуси · Playables</h3>
@@ -4632,22 +4615,39 @@ function renderGuide() {
         </ol>
       </div>
       <div class="guide-block">
+        <h3>Статуси · MGX</h3>
+        <p class="guide-lead">Ще підтримуємо. Один чіп на проєкт. Читає вся команда однаково — не скорочена версія під одну роль.</p>
+        ${mgxStatuses}
+      </div>
+      <div class="guide-block">
+        <h3>Пайплайн · MGX</h3>
+        <p class="guide-lead">Ready → WIP · MD → TL Check → Done → Client → Closed. Відбій — Need Fixing. On Pause / Cancelled — лише LP / DL.</p>
+        <ol class="guide-pipe">
+          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус одразу ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")} пише одразу. Статус лишається Ready to Start.`, "ready", "Ready to Start")}
+          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP · MD")} пише одразу. Потім лінк і ${ui("TL Check")}. Не ${ui("Done")}.`, "tlcheck", "TL Check")}
+          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}.`, "done", "Done")}
+          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} з вибору рядків (Done + лінк) → ${ui("Client")}.`, "appr", "Client")}
+          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
+        </ol>
+      </div>
+      <div class="guide-block">
         <h3>Ролі · що робить хто</h3>
         <p class="guide-lead">Короткі дії по ролі. Словник статусів — вище, повний і спільний для всіх.</p>
         <div class="guide-grid">
-          ${card("manager", "LP", "Line Producer", "Анастасія. Обидві дошки.", [
-            `MGX: ${ui("Create task")} / ${ui("Shift email")}, години, ${ui("Send to client")}, ${ui("Mark Closed")}, Pause / Cancel.`,
-            `Playables: садить AD / DEV / MD, Next step на чіпі, ${ui("to DEV")}, обидва Need Fixing, Done, Send to client.`,
+          ${card("manager", "LP", "Line Producer", "Анастасія. Обидві дошки · головне Playables.", [
+            `Playables: садить AD / DEV / MD, статус на чіпі, ${ui("to DEV")}, обидва Need Fixing, ${ui("Send · HTML")} / Client, ${ui("Mark Closed")}.`,
+            `MGX (ще живий): ${ui("Create task")} / ${ui("Shift email")}, години, ${ui("Send to client")}, Pause / Cancel.`,
             `Якщо MD / TL / AD / DEV немає — статус можна поставити самому з чіпа.`,
           ])}
           ${card("teamlead", "TL", "Team Lead", "Настя. MGX + свої таски.", [
-            `${ui("Who works this")} на нових. На ${ui("TL Check")} — ${ui("Done")} або ${ui("Need Fixing")}.`,
+            `${ui("Who works this")} на нових MGX. На ${ui("TL Check")} — ${ui("Done")} або ${ui("Need Fixing")}.`,
             `${ui("URGENT")} і ${ui("Hours split")} з картки. Send to client і Closed — у LP.`,
             `Свої таски — як MD: лінк → TL Check.`,
           ])}
-          ${card("designer", "MD", "Motion design", "MGX свої таски · на Playables — сіквенція.", [
-            `MGX: ${ui("WIP")} → лінк → ${ui("TL Check")}. Done не ставить MD.`,
+          ${card("designer", "MD", "Motion design", "Playables — сіквенція · MGX — свої таски.", [
             `Playables: Sequence → ${ui("Send to DEV")}, коли LP поставив WIP · MD або Need Fixing · HTML.`,
+            `MGX: ${ui("WIP")} → лінк → ${ui("TL Check")}. Done не ставить MD.`,
             `Fix / On you — у дзвіночку.`,
           ])}
           ${card("art_director", "AD", "Art Director", "Анна, Юля. Лише Playables.", [
