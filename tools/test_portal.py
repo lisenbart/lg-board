@@ -2036,6 +2036,9 @@ def test_playables_desk() -> None:
             and "Як працює SuperPlay" in js
             and "Як працює Slotomania" in js
             and "data-guide-client" in js
+            and "data-guide-dir" in js
+            and "Як це працює · ${clientMeta(cid).label}" in js
+            and "Не плутай з Playtika" in js
             and "Головний напрямок зараз — Playables" not in js,
         )
         check(

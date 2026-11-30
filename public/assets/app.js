@@ -2421,7 +2421,7 @@ function renderChrome() {
     });
     tabs.push({ id: "excel", label: "Excel" });
     if (canOps()) tabs.push({ id: "ready", label: "Ready to send" });
-    tabs.push({ id: "guide", label: "Як це працює" });
+    tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
   }
   if (!isClient() && !deskView && !["close", "team", "report", "inbox"].includes(state.view)) state.view = "board";
   if (tabs.length <= 1) {
@@ -5022,18 +5022,18 @@ function renderGuide() {
     body = `
       <div class="guide-intro">
         <h2>Як працює Slotomania</h2>
-        <p>Лише Playables. Quote / PO на картці після апруву годин. Папка — вставлена LP, борд сам її не створює в SuperPlay Projects.</p>
+        <p>Окрема дошка — лише Playables. Немає MGX і немає TL Check. Quote / PO на картці після апруву годин. Drive-папку вставляє LP вручну — борд не створює її в SuperPlay Projects.</p>
       </div>
       <div class="guide-block">
         <h3>Статуси · Playables</h3>
-        <p class="guide-lead">Два кола: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.</p>
+        <p class="guide-lead">Два кола: · Art і · HTML. Останнє слово на чіпі = у кого м’яч. Словник як у SuperPlay Playables.</p>
         ${playStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн</h3>
         <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.</p>
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву. Садить AD і DEV. Quote / PO на картці.`, "ready", "Ready to Start")}
+          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву. Quote / PO на картці. Садить AD і DEV. Вставляє Drive-папку.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
           ${pipeStep("3", "LP", "Line Producer", "Шле борд", `Чіп → ${ui("Art · Client")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Art · Client")}
           ${pipeStep("4", "DEV", "Programmer", "HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
@@ -5044,8 +5044,8 @@ function renderGuide() {
         <h3>Ролі на цій дошці</h3>
         <div class="guide-grid">
           ${card("manager", "LP", "Line Producer", "Анастасія · Slotomania", [
-            `Create task, Quote / PO, садить AD / DEV / MD.`,
-            `${ui("to DEV")}, Need Fixing, Client, Closed.`,
+            `Create task, Quote / PO, Drive-папка вручну.`,
+            `Садить AD / DEV / MD. ${ui("to DEV")}, Need Fixing, Client, Closed.`,
           ])}
           ${card("art_director", "AD", "Art Director", "Анна, Юля", [
             `${ui("WIP · Art")} → лінк → ${ui("Send to LP")}.`,
@@ -5057,13 +5057,28 @@ function renderGuide() {
             `Sequence → Send to DEV, коли LP поставив WIP · MD.`,
           ])}
         </div>
+      </div>
+      <div class="guide-notes">
+        <div>
+          <h3>Quote / PO</h3>
+          <p>Після апруву годин LP бачить Quote і PO на картці. Без них картка не «жива» для клієнтського флоу.</p>
+        </div>
+        <div>
+          <h3>Drive</h3>
+          <p>Папку не створює борд у SuperPlay Projects — LP вставляє посилання сама.</p>
+        </div>
+        <div>
+          <h3>Правила</h3>
+          <ol>
+            <li>Send to LP без лінка — неможливо.</li>
+            <li>Немає MGX / TL Check на цій дошці.</li>
+            <li>Не плутай Need Fixing · Art з · HTML.</li>
+          </ol>
+        </div>
       </div>`;
   } else {
-    body = `
-      <div class="guide-intro">
-        <h2>Як працює SuperPlay</h2>
-        <p>Головне зараз — Playables. MGX ще живий нижче. Словник чіпів спільний для LP, TL, MD, AD, DEV, DL.</p>
-      </div>
+    const onMgx = state.direction === "mgx";
+    const playBlocks = `
       <div class="guide-block">
         <h3>Статуси · Playables</h3>
         <p class="guide-lead">Два кола на одній картці: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.</p>
@@ -5081,10 +5096,11 @@ function renderGuide() {
           ${pipeStep("6", "LP", "Line Producer", "Приймає / шле HTML", `З HTML · LP: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, або ${ui("HTML · Client")}.`, "done", "Send · HTML")}
           ${pipeStep("7", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій HTML → ${ui("Need Fixing · HTML")}.`, "closed", "Closed")}
         </ol>
-      </div>
+      </div>`;
+    const mgxBlocks = `
       <div class="guide-block">
         <h3>Статуси · MGX</h3>
-        <p class="guide-lead">Один чіп на проєкт. Є TL Check. Читає вся команда однаково.</p>
+        <p class="guide-lead">Один чіп на проєкт. Є TL Check. Читає вся команда однаково. Не плутай з Playtika: там немає TL і після MD — Sent to LP, не Done.</p>
         ${mgxStatuses}
       </div>
       <div class="guide-block">
@@ -5098,7 +5114,15 @@ function renderGuide() {
           ${pipeStep("5", "LP", "Line Producer", "Шле клієнту", `${ui("Send to client")} (Done + лінк) → ${ui("Client")}.`, "appr", "Client")}
           ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}.`, "closed", "Closed")}
         </ol>
+      </div>`;
+    body = `
+      <div class="guide-intro">
+        <h2>Як працює SuperPlay</h2>
+        <p>${onMgx
+          ? "Зараз відкритий MGX — спочатку MGX-пайплайн з TL Check. Playables нижче. Не плутай з Playtika: там короткий ланцюг без TL."
+          : "Зараз відкриті Playables — головний напрямок. MGX з TL Check нижче. Словник чіпів спільний для LP, TL, MD, AD, DEV, DL."}</p>
       </div>
+      ${onMgx ? mgxBlocks + playBlocks : playBlocks + mgxBlocks}
       <div class="guide-block">
         <h3>Ролі · SuperPlay</h3>
         <div class="guide-grid">
@@ -5131,12 +5155,13 @@ function renderGuide() {
           <ol>
             <li>${ui("Done")} / Send to LP без лінка — неможливо.</li>
             <li>Чіп Client ставить тільки Send to client.</li>
-            <li>Не плутай Need Fixing · Art з · HTML.</li>
+            <li>Не плутай Need Fixing · Art з · HTML. MGX ≠ Playtika.</li>
           </ol>
         </div>
       </div>`;
   }
-  $("board").innerHTML = `<section class="guide" data-guide-client="${escapeHtml(cid)}" data-guide-label="${escapeHtml(clientLabel)}">${body}</section>`;
+  const guideDir = cid === "superplay" ? state.direction : cid === "playtika" ? "mgx" : "playables";
+  $("board").innerHTML = `<section class="guide" data-guide-client="${escapeHtml(cid)}" data-guide-dir="${escapeHtml(guideDir)}" data-guide-label="${escapeHtml(clientLabel)}">${body}</section>`;
 }
 
 function renderBoard() {
