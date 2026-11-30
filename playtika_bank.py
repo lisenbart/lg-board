@@ -125,14 +125,21 @@ def snapshot(db: dict, month: str = "") -> dict[str, Any]:
             ],
             "warnBelow": WARN_BELOW,
         }
-    ordered = ordered_hours(bank)
+    rows = list(bank.get("orders") or [])
+    carry = _round_h(sum(float(r.get("hours") or 0) for r in rows if str(r.get("kind") or "") == "carry"))
+    order_hours = _round_h(
+        sum(float(r.get("hours") or 0) for r in rows if str(r.get("kind") or "") != "carry")
+    )
+    ordered = _round_h(carry + order_hours)
     used_all = used_hours(db, "")
     used_month = used_hours(db, month) if month else used_all
     left = _round_h(ordered - used_all)
     warn = float(bank.get("warnBelow") or WARN_BELOW)
     return {
         "clientId": client_io.PLAYTIKA,
-        "orders": list(bank.get("orders") or []),
+        "orders": rows,
+        "carry": carry,
+        "orderHours": order_hours,
         "ordered": ordered,
         "used": used_all,
         "usedMonth": used_month,

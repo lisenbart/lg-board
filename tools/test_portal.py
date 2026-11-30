@@ -2077,12 +2077,26 @@ def test_playables_desk() -> None:
             "Playtika bank KPIs fold under top strip",
             "function playtikaBankTopKpisHtml" in js
             and "function renderPlaytikaBankPanel" in js
-            and 'id="kpiPtOrdered"' in js
+            and 'id="kpiPtCarry"' in js
+            and 'id="kpiPtOrders"' in js
             and 'id="kpiPtLeft"' in js
             and "ptBankOpen" in js
             and 'id="ptBankPanel"' in html
             and "playtikaBankKpisHtml" not in board_js
             and "playtikaBankEditHtml" not in board_js,
+        )
+        check(
+            "Playtika prefers last month with tasks over empty calendar month",
+            "function preferredBoardMonth" in js
+            and "function adoptPreferredMonth" in js
+            and "function monthsWithClientTasks" in js
+            and "months[months.length - 1]" in js,
+        )
+        check(
+            "Playtika bank snapshot splits Carry and Orders",
+            '"carry"' in (ROOT / "playtika_bank.py").read_text(encoding="utf-8")
+            and '"orderHours"' in (ROOT / "playtika_bank.py").read_text(encoding="utf-8")
+            and "orderHours" in js,
         )
         import playtika_bank
 
@@ -2103,8 +2117,22 @@ def test_playables_desk() -> None:
         snap_bank = playtika_bank.snapshot(bank_db, "2026-11")
         check(
             "Playtika bank seeds 400h order",
-            snap_bank["ordered"] == 400 and snap_bank["used"] == 30 and snap_bank["left"] == 370,
+            snap_bank["ordered"] == 400
+            and snap_bank["orderHours"] == 400
+            and snap_bank["carry"] == 0
+            and snap_bank["used"] == 30
+            and snap_bank["left"] == 370,
             str(snap_bank),
+        )
+        bank_db["meta"]["playtikaBank"]["orders"][0]["hours"] = 40
+        snap_carry = playtika_bank.snapshot(bank_db, "2026-11")
+        check(
+            "Playtika bank Carry + Orders = Ordered",
+            snap_carry["carry"] == 40
+            and snap_carry["orderHours"] == 400
+            and snap_carry["ordered"] == 440
+            and snap_carry["left"] == 410,
+            str(snap_carry),
         )
         people_bank = {
             "meta": {"month": "2026-11", "shiftHours": 9},

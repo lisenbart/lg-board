@@ -304,7 +304,8 @@ function activeClientId() {
 }
 function setBoardClient(id) {
   const next = CLIENTS.some((c) => c.id === id) ? id : "superplay";
-  if (next !== state.boardClient) state.ptBankOpen = false;
+  const switched = next !== state.boardClient;
+  if (switched) state.ptBankOpen = false;
   state.boardClient = next;
   localStorage.setItem(CLIENT_KEY, next);
   const dirs = clientDirections(clientMeta(next));
@@ -312,6 +313,7 @@ function setBoardClient(id) {
     state.direction = dirs[0]?.id || "playables";
     localStorage.setItem(DIR_KEY, state.direction);
   }
+  if (switched) adoptPreferredMonth(next);
 }
 function syncBoardClient() {
   const cur = clientMeta(activeClientId());
@@ -640,6 +642,7 @@ async function submitDoorLogin(seatId) {
   const sess = out.session || {};
   applyState(out.state, { render: false });
   state.month = calendarMonth();
+  adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
   if (!applySession(sess)) {
     if (door === "studio" && state.loginRole) {
       showStudioPin(state.loginRole, "Could not open this seat");
@@ -1994,8 +1997,30 @@ function nearbyMonths() {
   if (state.month) out.add(state.month);
   return [...out].sort();
 }
-function preferredBoardMonth() {
-  return calendarMonth();
+function monthsWithClientTasks(cid = activeClientId()) {
+  const out = new Set();
+  (state.db?.tasks || []).forEach((t) => {
+    if (clientOf(t) !== cid) return;
+    const ym = taskMonth(t);
+    if (ym) out.add(ym);
+  });
+  return [...out].sort();
+}
+function preferredBoardMonth(cid = activeClientId()) {
+  const now = calendarMonth();
+  const months = monthsWithClientTasks(cid);
+  if (!months.length) return now;
+  if (months.includes(now)) return now;
+  // Empty calendar month (e.g. Dec 1) while work still sits in November —
+  // open the latest month that actually has this client's tasks.
+  return months[months.length - 1];
+}
+function adoptPreferredMonth(cid = activeClientId()) {
+  const pick = preferredBoardMonth(cid);
+  if (!pick || pick === state.month) return false;
+  state.month = pick;
+  localStorage.setItem(MONTH_KEY, pick);
+  return true;
 }
 function fillMonthSelect(sel, picked) {
   if (!sel) return picked;
@@ -2702,8 +2727,11 @@ function playtikaBankTopKpisHtml(bank) {
   const tag = canEditPlaytikaBank() ? "button" : "div";
   const type = canEditPlaytikaBank() ? ` type="button"` : "";
   const on = open ? " on" : "";
+  const carry = bank.carry != null ? bank.carry : 0;
+  const orderHours = bank.orderHours != null ? bank.orderHours : bank.ordered;
   return `
-    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="ordered" id="kpiPtOrdered" ${press}><b>${fmtReportNum(bank.ordered, 1)}</b><span>Ordered</span></${tag}>
+    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="carry" id="kpiPtCarry" ${press}><b>${fmtReportNum(carry, 1)}</b><span>Carry</span></${tag}>
+    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="orders" id="kpiPtOrders" ${press}><b>${fmtReportNum(orderHours, 1)}</b><span>Orders</span></${tag}>
     <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="used" id="kpiPtUsed" ${press}><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></${tag}>
     <${tag}${type} class="kpi is-bank pt-bank-left${on}${low}" data-pt-bank-kpi="left" id="kpiPtLeft" ${press}><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></${tag}>`;
 }
@@ -4397,7 +4425,13 @@ function playtikaBankSnap(month = state.month) {
       { id: "pb-order-400", hours: 400, note: "New order 400h", kind: "order" },
     ];
   }
-  const ordered = roundHours(orders.reduce((s, row) => s + (Number(row.hours) || 0), 0));
+  const carry = roundHours(
+    orders.filter((row) => String(row.kind || "") === "carry").reduce((s, row) => s + (Number(row.hours) || 0), 0)
+  );
+  const orderHours = roundHours(
+    orders.filter((row) => String(row.kind || "") !== "carry").reduce((s, row) => s + (Number(row.hours) || 0), 0)
+  );
+  const ordered = roundHours(carry + orderHours);
   const allPt = (state.db?.tasks || []).filter((t) => isPlaytika(t));
   const used = roundHours(allPt.reduce((s, t) => s + hoursOf(t), 0));
   const usedMonth = roundHours(
@@ -4408,6 +4442,8 @@ function playtikaBankSnap(month = state.month) {
   const warn = Number.isFinite(warnBelow) ? warnBelow : 40;
   return {
     orders,
+    carry,
+    orderHours,
     ordered,
     used,
     usedMonth,
@@ -4422,8 +4458,11 @@ function playtikaBankSnap(month = state.month) {
 function playtikaBankKpisHtml(bank) {
   if (!bank) return "";
   const low = bank.low ? " is-low" : "";
+  const carry = bank.carry != null ? bank.carry : 0;
+  const orderHours = bank.orderHours != null ? bank.orderHours : bank.ordered;
   return `<div class="pt-bank${low}">
-      <div class="kpi"><b>${fmtReportNum(bank.ordered, 1)}</b><span>Ordered</span></div>
+      <div class="kpi"><b>${fmtReportNum(carry, 1)}</b><span>Carry</span></div>
+      <div class="kpi"><b>${fmtReportNum(orderHours, 1)}</b><span>Orders</span></div>
       <div class="kpi"><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></div>
       <div class="kpi"><b>${fmtReportNum(bank.usedMonth, 1)}</b><span>This month</span></div>
       <div class="kpi pt-bank-left"><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></div>
@@ -5017,7 +5056,7 @@ function renderGuide() {
     body = `
       <div class="guide-intro">
         <h2>Як працює Playtika</h2>
-        <p>Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours; банк Ordered / Used / Left у KPI — клік відкриває Hour bank.</p>
+        <p>Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours. Банк: Carry (старий залишок) + Orders (нові) − Used = Left. Клік по KPI відкриває Hour bank. Порожній календарний місяць не відкривається, якщо є таски в попередньому.</p>
       </div>
       <div class="guide-block">
         <h3>Статуси</h3>
@@ -5053,7 +5092,7 @@ function renderGuide() {
       <div class="guide-notes">
         <div>
           <h3>Години</h3>
-          <p>LP ставить години на виконавця в Who · hours. Total = Used у банку. Ordered / Left — у KPI; Carry і нові ордери — з кліку по KPI.</p>
+          <p>LP ставить години на виконавця в Who · hours → Used у банку (усі місяці). У KPI: Carry, Orders, Used, Left. Форма поповнень — з кліку по KPI.</p>
         </div>
         <div>
           <h3>Drive</h3>
@@ -11060,6 +11099,7 @@ probeStudioApi()
     }
     applyState(meOut.state, { render: false });
     state.month = calendarMonth();
+    adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
     if (!applySession(meOut.session)) {
       showLogin();
       return;
