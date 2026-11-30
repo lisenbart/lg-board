@@ -11,8 +11,9 @@
   --red: #bb3354;
   --purple: #a25ddc;
   --sky: #66ccff;
-  --check: #3db8f5;
-  --check-stripe: #2499d9;
+  /* LP Check stripes: wide bands; former light band darker than old dark (#2499d9). */
+  --check: #176890;
+  --check-stripe: #0c4a6e;
   --pink: #ff5ac4;
   --navy: #037f4c;
   --wip: #579bfc;
@@ -638,8 +639,8 @@ button.notice-chip.status-pop-btn:hover {
   background-color: var(--check);
   background-image: repeating-linear-gradient(
     120deg,
-    var(--check-stripe) 0 4px,
-    var(--check) 4px 10px
+    var(--check-stripe) 0 12px,
+    var(--check) 12px 30px
   );
 }
 .notice-tlcheck { background: #b39ddb; color: #fff; }
@@ -2244,12 +2245,12 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-quote { background: #eef0f5; color: #4b5563; border-color: #c5cad8; }
 .status-btn.is-on.st-check {
   color: #fff;
-  border-color: #1d8ec8;
+  border-color: #0c4a6e;
   background-color: var(--check);
   background-image: repeating-linear-gradient(
     120deg,
-    var(--check-stripe) 0 5px,
-    var(--check) 5px 12px
+    var(--check-stripe) 0 15px,
+    var(--check) 15px 36px
   );
 }
 .status-btn.is-on.st-artok { background: #5b4cdb; color: #fff; border-color: #4a3cc0; }
@@ -2723,8 +2724,8 @@ a.pack-work:hover { background: #e2e4ec; }
   background-color: var(--check);
   background-image: repeating-linear-gradient(
     120deg,
-    var(--check-stripe) 0 5px,
-    var(--check) 5px 12px
+    var(--check-stripe) 0 15px,
+    var(--check) 15px 36px
   );
 }
 .status-done { background: #00c875; } /* Done / Send · HTML */
