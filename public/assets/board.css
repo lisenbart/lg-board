@@ -2976,6 +2976,14 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .pt-bank-warn { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
 .pt-bank-warn input { width: 64px; }
+.pt-bank-keep {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.45;
+}
 @media (max-width: 720px) {
   .pt-bank-row { grid-template-columns: 1fr 1fr; }
   .pt-bank-row .pt-bank-note { grid-column: 1 / -1; }

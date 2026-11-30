@@ -69,6 +69,18 @@ def ensure(meta: dict | None) -> dict:
                 "invoice": str(row.get("invoice") or "").strip(),
             }
         )
+    if not any(r.get("kind") == "carry" for r in cleaned):
+        cleaned.insert(
+            0,
+            {
+                "id": "pb-carry",
+                "at": _utc_now(),
+                "hours": 0.0,
+                "note": "Carry left from previous order — set when known",
+                "kind": "carry",
+                "invoice": "",
+            },
+        )
     out = {"orders": cleaned, "warnBelow": _round_h(max(0.0, warn_below))}
     m["playtikaBank"] = out
     return out
@@ -144,15 +156,29 @@ def set_orders(meta: dict, orders: list, warn_below: float | None = None) -> dic
             raise ValueError("order hours must be a number") from None
         if hours < 0:
             raise ValueError("order hours must be 0 or more")
+        kind = str(row.get("kind") or "order").strip() or "order"
         rows.append(
             {
                 "id": str(row.get("id") or f"pb-{len(rows)+1}"),
                 "at": str(row.get("at") or _utc_now()),
                 "hours": _round_h(hours),
                 "note": str(row.get("note") or "").strip(),
-                "kind": str(row.get("kind") or "order").strip() or "order",
+                "kind": kind,
                 "invoice": str(row.get("invoice") or "").strip(),
             }
+        )
+    # Carry (leftover from previous order) must always exist — accidental delete restores it at 0.
+    if not any(str(r.get("kind") or "") == "carry" for r in rows):
+        rows.insert(
+            0,
+            {
+                "id": "pb-carry",
+                "at": _utc_now(),
+                "hours": 0.0,
+                "note": "Carry left from previous order — set when known",
+                "kind": "carry",
+                "invoice": "",
+            },
         )
     bank["orders"] = rows
     if warn_below is not None:

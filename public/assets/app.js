@@ -4341,22 +4341,39 @@ function canEditPlaytikaBank() {
 
 function playtikaBankEditHtml(bank) {
   if (!canEditPlaytikaBank() || !bank) return "";
-  const rows = (bank.orders || [])
-    .map(
-      (row, i) => `<div class="pt-bank-row" data-i="${i}">
+  let orders = [...(bank.orders || [])];
+  if (!orders.some((row) => row.kind === "carry")) {
+    orders = [
+      {
+        id: "pb-carry",
+        hours: 0,
+        note: "Carry left from previous order — set when known",
+        kind: "carry",
+      },
+      ...orders,
+    ];
+  }
+  const rows = orders
+    .map((row, i) => {
+      const carry = row.kind === "carry";
+      return `<div class="pt-bank-row" data-i="${i}" data-kind="${escapeHtml(row.kind || "order")}">
         <input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(row.hours) || 0}" aria-label="Order hours" />
         <input class="pt-bank-note" type="text" value="${escapeHtml(row.note || "")}" placeholder="Note / PO" aria-label="Order note" />
-        <select class="pt-bank-kind" aria-label="Order kind">
-          <option value="carry" ${row.kind === "carry" ? "selected" : ""}>Carry</option>
-          <option value="order" ${row.kind !== "carry" ? "selected" : ""}>Order</option>
+        <select class="pt-bank-kind" aria-label="Order kind" ${carry ? "disabled" : ""}>
+          <option value="carry" ${carry ? "selected" : ""}>Carry</option>
+          <option value="order" ${!carry ? "selected" : ""}>Order</option>
         </select>
-        <button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>
-      </div>`
-    )
+        ${
+          carry
+            ? `<span class="pt-bank-keep" title="Carry stays — put leftover hours here">·</span>`
+            : `<button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>`
+        }
+      </div>`;
+    })
     .join("");
   return `<section class="pt-bank-edit group">
       <h3>Hour bank</h3>
-      <p class="fin-sl-note">Carry = leftover from the previous Playtika order. New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).</p>
+      <p class="fin-sl-note">Carry = leftover from the previous Playtika order (cannot delete). New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).</p>
       <div id="ptBankRows">${rows}</div>
       <div class="pt-bank-actions">
         <button type="button" class="btn ghost" id="ptBankAdd">Add credit</button>
@@ -4370,15 +4387,21 @@ function playtikaBankEditHtml(bank) {
 }
 
 function readPlaytikaBankOrders() {
+  const snapOrders = playtikaBankSnap().orders || [];
   return [...($("ptBankRows")?.querySelectorAll(".pt-bank-row") || [])].map((row, i) => {
     const hours = roundHours(String(row.querySelector(".pt-bank-hours")?.value || "").replace(",", "."));
+    const kind =
+      row.dataset.kind === "carry"
+        ? "carry"
+        : row.querySelector(".pt-bank-kind")?.value || "order";
+    const prev = snapOrders.find((o) => o.kind === kind && kind === "carry") || snapOrders[i] || {};
     return {
-      id: (playtikaBankSnap().orders || [])[i]?.id || `pb-${i + 1}`,
-      at: (playtikaBankSnap().orders || [])[i]?.at || new Date().toISOString(),
+      id: prev.id || (kind === "carry" ? "pb-carry" : `pb-${i + 1}`),
+      at: prev.at || new Date().toISOString(),
       hours: hours || 0,
       note: String(row.querySelector(".pt-bank-note")?.value || "").trim(),
-      kind: row.querySelector(".pt-bank-kind")?.value || "order",
-      invoice: (playtikaBankSnap().orders || [])[i]?.invoice || "",
+      kind,
+      invoice: prev.invoice || "",
     };
   });
 }
@@ -4406,7 +4429,12 @@ function bindPlaytikaBankEdit() {
   box.addEventListener("click", (e) => {
     const btn = e.target.closest(".pt-bank-del");
     if (!btn) return;
-    btn.closest(".pt-bank-row")?.remove();
+    const row = btn.closest(".pt-bank-row");
+    if (row?.dataset.kind === "carry") {
+      toast("Carry stays — set leftover hours there");
+      return;
+    }
+    row?.remove();
   });
   $("ptBankSave")?.addEventListener("click", async () => {
     const orders = readPlaytikaBankOrders();
