@@ -290,6 +290,54 @@ def offline() -> None:
         d.repair_task_departments(wrong) and wrong["tasks"][0]["department"] == "Playables",
     )
 
+    # write_month must not blank Excel crew when board seats are empty
+    import playables_io
+    import tempfile
+    import shutil
+    from openpyxl import load_workbook
+
+    if playables_io.XLSX_PATH.exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = Path(tmp) / "SP_PLBL_check.xlsx"
+            shutil.copy2(playables_io.XLSX_PATH, probe)
+            wb0 = load_workbook(probe, data_only=True)
+            before = wb0.active.cell(6, 5).value  # Anna hours on MemoryDice
+            wb0.close()
+            empty_board = {
+                "meta": {"month": "2026-10"},
+                "people": [
+                    {"id": "artdir1", "name": "Анна", "role": "art_director", "color": "#92D050"},
+                    {"id": "artdir2", "name": "Юля", "role": "art_director", "color": "#92D050"},
+                    {"id": "programmer1", "name": "Богдан", "role": "programmer", "color": "#8AA2FF"},
+                    {"id": "manager", "name": "Анастасія", "role": "manager"},
+                ],
+                "tasks": [
+                    {
+                        "id": "t-empty",
+                        "name": "DD-P-000-001_MemoryDice",
+                        "department": "Playables",
+                        "clientId": "superplay",
+                        "month": "2026-10",
+                        "line": "DD",
+                        "hours": 0,
+                        "assigneeId": "",
+                        "assigneeHours": 0,
+                        "programmerId": "",
+                        "programmerHours": 0,
+                        "studioStatus": "wip",
+                    }
+                ],
+            }
+            playables_io.write_month(empty_board, "2026-10", path=probe)
+            wb1 = load_workbook(probe, data_only=True)
+            after = wb1.active.cell(6, 5).value
+            wb1.close()
+            check(
+                "write_month keeps Excel Anna hours when board seat empty",
+                before not in (None, 0, 0.0) and after == before,
+                f"before={before!r} after={after!r}",
+            )
+
 
 def live(base: str = "http://127.0.0.1:43141") -> None:
     jar = CookieJar()

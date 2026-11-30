@@ -541,6 +541,64 @@ def _apply_header_labels(ws, row: int, labels: dict[int, str], last_header: int)
         cell.alignment = CENTER
 
 
+def fill_empty_seats_from_excel(db: dict, ym: str = "") -> bool:
+    """After LINE-P- heal from MGX, board seats are empty. Pull Excel crew once so DEV can work."""
+    path = Path(XLSX_PATH)
+    if not path.exists():
+        return False
+    month = str(ym or (db.get("meta") or {}).get("month") or "").strip()
+    if not month:
+        return False
+    try:
+        parsed = parse_workbook(path, month)
+    except Exception:
+        return False
+    people = [p for p in db.get("people") or [] if p.get("role") in direction_io.PLAY_CREW]
+    by_name = excel_io.people_by_name(people)
+    dirty = False
+    by_title = {str(t.get("name") or "").strip(): t for t in db.get("tasks") or []}
+    for row in parsed.get("rows") or []:
+        name = str(row.get("name") or "").strip()
+        task = by_title.get(name)
+        if not task or not direction_io.is_playables(task) or not client_io.is_superplay(task):
+            continue
+        if hours_for_person(task, str(task.get("assigneeId") or "")) or hours_for_person(
+            task, str(task.get("programmerId") or "")
+        ):
+            continue
+        if any(hours_for_person(task, str((h or {}).get("id") or "")) for h in (task.get("help") or [])):
+            continue
+        assignee_id = _resolve_id(
+            {"id": row.get("assigneeId"), "name": row.get("assigneeName")},
+            people,
+            by_name,
+        )
+        programmer_id = _resolve_id(
+            {"id": row.get("programmerId"), "name": row.get("programmerName")},
+            people,
+            by_name,
+        )
+        excel_ad = assignee_id if assignee_id and assignee_id != programmer_id else ""
+        help_rows = []
+        for share in row.get("help") or []:
+            pid = _resolve_id(share, people, by_name)
+            hours = excel_io.round_hours(share.get("hours"))
+            if pid and hours and pid != excel_ad:
+                help_rows.append({"id": pid, "hours": hours})
+        if not excel_ad and not programmer_id and not help_rows:
+            continue
+        task["assigneeId"] = excel_ad
+        task["assigneeHours"] = row.get("assigneeHours") or 0 if excel_ad else 0
+        task["help"] = help_rows
+        task["programmerId"] = programmer_id or ""
+        task["programmerHours"] = row.get("programmerHours") or 0 if programmer_id else 0
+        if row.get("hours") and not float(task.get("hours") or 0):
+            task["hours"] = row["hours"]
+        attach_studio_buffer(task)
+        dirty = True
+    return dirty
+
+
 def write_month(db: dict, ym: str, path: Path | None = None) -> Path | None:
     path = Path(path or XLSX_PATH)
     if not path.exists():
@@ -727,9 +785,13 @@ def rewrite_existing_name(db: dict, ym: str, old_name: str, task: dict, path: Pa
 
 
 def _write_task_row(ws, row: int, task: dict, columns: list[tuple[int, dict]]) -> None:
+    """Write one Playables row. Never blank Excel crew hours when the board seat is empty —
+    that wiped SP_PLBL (ConnectTunes / MemoryDice) and broke DEV paste after a heal."""
     hours = billed_hours(task)
+    crew_total = sum(hours_for_person(task, person["id"]) for _, person in columns)
     ws.cell(row, 2, task.get("name") or "")
-    ws.cell(row, 3, hours if hours else None)
+    if hours or crew_total > 0:
+        ws.cell(row, 3, hours if hours else None)
     hour_cols = [col for col, _ in columns]
     if hour_cols:
         start = get_column_letter(min(hour_cols))
@@ -740,11 +802,14 @@ def _write_task_row(ws, row: int, task: dict, columns: list[tuple[int, dict]]) -
         last = max(last, col)
         cell = ws.cell(row, col)
         share = hours_for_person(task, person["id"])
-        cell.value = share if share else None
         if share:
+            cell.value = share
             cell.fill = excel_io._hex_fill(person.get("color") or "92D050")
-        else:
+        elif crew_total > 0:
+            # Board has seats — clear people who are not on this card.
+            cell.value = None
             cell.fill = PatternFill(fill_type=None)
+        # else: board has no crew hours yet — keep whatever Excel already has.
         cell.alignment = CENTER
         cell.border = THIN
         cell.font = CALIBRI

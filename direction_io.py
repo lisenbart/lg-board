@@ -1055,6 +1055,13 @@ def ensure_crew(db: dict) -> bool:
         dirty = True
     if repair_task_departments(db):
         dirty = True
+    try:
+        import playables_io
+
+        if playables_io.fill_empty_seats_from_excel(db, str((db.get("meta") or {}).get("month") or "")):
+            dirty = True
+    except Exception:
+        pass
     meta = db.setdefault("meta", {})
     if meta.get("playableClientRateUsd") in (None, ""):
         meta["playableClientRateUsd"] = CLIENT_RATE[PLAYABLES]
