@@ -2627,6 +2627,30 @@ a.pack-work:hover { background: #e2e4ec; }
   color: #fff;
   font-size: 12px;
 }
+.cell-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+}
+.btn-send-row {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #16a34a;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-send-row:hover { background: #15803d; }
+.drawer .meta .btn-send-row { padding: 5px 12px; font-size: 12px; }
 /* One fixed width for every status pill — same as Next step (148px). */
 .pill.status-new,
 .pill.status-wip,
@@ -2710,11 +2734,12 @@ a.pack-work:hover { background: #e2e4ec; }
     var(--check) 5px 12px
   );
 }
-.status-done { background: #00c875; } /* Done */
+.status-done { background: #00c875; } /* Done / Send · HTML */
 .status-todev { background: #5b4cdb; } /* to DEV */
-.status-approve { background: #3b82f6; } /* MGX Appr. */
-.status-sentart { background: #a855f7; } /* Sent · Art */
-.status-senthtml { background: #a855f7; } /* Sent · HTML — same family as Sent · Art */
+.status-approve { background: #7c3aed; } /* MGX Client — same family as · Client */
+/* LP wait (Art·LP / HTML·LP) keeps stripes. Client wait = solid violet family. */
+.status-sentart { background: #7c3aed; } /* Art · Client */
+.status-senthtml { background: #6d28d9; } /* HTML · Client */
 .status-finalart { background: #5b4cdb; } /* legacy Final art → to DEV */
 .status-closed { background: #16a34a; font-weight: 600; } /* Closed */
 .status-paused { background: #8b88ac; } /* On Pause — do not retune */

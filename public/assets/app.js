@@ -6,11 +6,11 @@ const STATUS = {
   tlcheck: { label: "TL Check", cls: "status-tlcheck", order: 4 },
   check: { label: "Check", cls: "status-check", order: 4 },
   done: { label: "Done", cls: "status-done", order: 7 },
-  approve: { label: "Senior Approval", cls: "status-approve", order: 9 },
+  approve: { label: "Client", cls: "status-approve", order: 9 },
   closed: { label: "Closed", cls: "status-closed", order: 10 },
   paused: { label: "On Pause", cls: "status-paused", order: 11 },
   cancelled: { label: "Cancelled", cls: "status-cancelled", order: 12 },
-  clientart: { label: "Sent · Art", cls: "status-sentart", order: 8 },
+  clientart: { label: "Art · Client", cls: "status-sentart", order: 8 },
   finalart: { label: "to DEV", cls: "status-todev", order: 6 },
   artready: { label: "to DEV", cls: "status-todev", order: 6 },
   storyboard: { label: "Check", cls: "status-check", order: 4 },
@@ -1468,18 +1468,30 @@ function statusText(key, t) {
   if (t && isPlayables(t)) {
     const playKey = playableStatusKey({ studioStatus: key, department: t.department, direction: t.direction });
     if (playKey === "new") return "Ready to Start";
-    if (playKey === "approve") return "Sent · HTML";
+    if (playKey === "approve") return "HTML · Client";
+    if (playKey === "done") return "Send · HTML";
     if (playKey === "wip") {
       if (playableMdPending(t)) return "WIP · MD";
-      return playableInHtml(t) ? "WIP · HTML" : "WIP · Art";
+      return playableInHtml(t) ? "WIP · DEV" : "WIP · Art";
     }
-    if (playKey === "check") return playableInHtml(t) ? "Check · HTML" : "Check · Art";
+    if (playKey === "check") return playableInHtml(t) ? "HTML · LP" : "Art · LP";
     if (playKey === "revision") return playableInHtml(t) ? "Need Fixing · HTML" : "Need Fixing · Art";
-    if (playKey === "clientart") return "Sent · Art";
+    if (playKey === "clientart") return "Art · Client";
+    if (playKey === "artready") return "to DEV";
     return STATUS[playKey]?.label || STATUS[key]?.label || key;
   }
   if (key === "new" || key === "quote") return "Ready to Start";
+  if (key === "wip") return "WIP · MD";
+  if (key === "approve") return "Client";
+  if (key === "tlcheck") return "TL Check";
   return STATUS[key]?.label || key;
+}
+function sendRowLabel(t) {
+  if (!t || !isSendable(t)) return "Send";
+  if (!isPlayables(t)) return "Send";
+  const st = playableStatusKey(t);
+  if (st === "check" && !playableInHtml(t)) return "Send Art";
+  return "Send HTML";
 }
 function isExecView() {
   return isDesigner() || isTeamLead() || isArtDirector() || isProgrammer();
@@ -2938,11 +2950,14 @@ function boardWhen(at) {
 }
 function statusLogLabel(row, t) {
   const raw = String(row?.label || "").trim();
-  // Old receipts before Sent · Art rename / Art·HTML split.
-  if (raw === "Client art" || raw === "Sent") return "Sent · Art";
-  if (raw === "Send" || raw === "Senior Approval") {
-    return isPlayables(t) ? "Sent · HTML" : raw;
-  }
+  // Map old receipts onto the current WHAT · WHO chip language.
+  if (raw === "Client art" || raw === "Sent" || raw === "Sent · Art") return "Art · Client";
+  if (raw === "Sent · HTML" || raw === "Send") return isPlayables(t) ? "HTML · Client" : "Client";
+  if (raw === "Senior Approval" || raw === "Appr.") return isPlayables(t) ? "HTML · Client" : "Client";
+  if (raw === "Check · Art") return "Art · LP";
+  if (raw === "Check · HTML") return "HTML · LP";
+  if (raw === "WIP · HTML") return "WIP · DEV";
+  if (raw === "Done" && isPlayables(t)) return "Send · HTML";
   if (raw === "Check" || raw === "WIP" || raw === "Need Fixing") {
     return statusText(row.to, t);
   }
@@ -3605,7 +3620,7 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
     if (st === "artready") return { tone: "wait", title: "to DEV", body: "" };
     if (st === "done") return { tone: "wait", title: "Waiting for LP", body: "" };
     if (html) return { tone: "wait", title: "Waiting for DEV / LP", body: "" };
-    if (st === "clientart") return { tone: "wait", title: "Sent · Art", body: "" };
+    if (st === "clientart") return { tone: "wait", title: "Art · Client", body: "" };
     if (st === "check") {
       if (!playableAdDelivered(t)) {
         return { tone: "do", title: "Your job", body: "" };
@@ -3693,7 +3708,7 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
         : "Storyboard is in. Send to client, or tap to DEV so HTML can start.",
     };
   }
-  if (st === "clientart") return { tone: "wait", title: "Sent · Art", body: "Waiting on the client. Need Fixing if they bounce it. to DEV when they approve the board." };
+  if (st === "clientart") return { tone: "wait", title: "Art · Client", body: "Waiting on the client. Need Fixing if they bounce it. to DEV when they approve the board." };
   if (st === "artready") {
     if (!t.programmerId) {
       return { tone: "do", title: "Assign DEV", body: "" };
@@ -4522,29 +4537,29 @@ function renderGuide() {
   const mgxStatuses = `
         <div class="guide-status-grid">
           ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · TL назначає · MD ще не стартував", `Таск новий на MGX. Після ${ui("Who works this")} чіп лишається Ready — WIP ставить сам MD. Усі в студії бачать цей чіп однаково.`)}
-          ${statusCard("wip", "WIP", "WIP", "Хто: MD у роботі · TL / LP бачать прогрес", "Виконавець уже малює. Файл ще не зданий. TL і LP не міняють на Done, поки немає лінка і здачі.")}
-          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить TL / LP · править MD", "Відбій від TL, LP або клієнта. MD править і знову здає через TL Check. Не плутай з TL Check — там здача, тут правка.")}
-          ${statusCard("tlcheck", "TL Check", "TL Check", "Хто: MD здав · далі TL (або LP, якщо TL немає)", "Лінк результату в картці. MD не ставить Done. TL: Need Fixing або Done. Якщо TL немає — LP може прийняти сам.")}
-          ${statusCard("done", "Done", "Done", "Хто: прийняв TL · далі LP", "Робота ок всередині студії. Далі лише LP: Send to client → Senior Approval, або Mark Closed. MD / TL більше не ведуть статус.")}
-          ${statusCard("appr", "Senior Approval", "Senior Approval", "Хто: LP натиснула Send · чекаємо клієнта", "Текст для Monday скопійовано. Ще не Closed. Якщо клієнт відбив — Need Fixing; якщо прийняв — Closed.")}
+          ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Виконавець уже малює. Файл ще не зданий. TL / LP не ставлять Done без лінка і здачі.")}
+          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить TL / LP · править MD", "Відбій від TL, LP або клієнта. MD править і знову здає через TL Check.")}
+          ${statusCard("tlcheck", "TL Check", "TL Check", "Хто: MD здав · м’яч у TL", "Лінк у картці. MD не ставить Done. TL: Need Fixing або Done.")}
+          ${statusCard("done", "Done", "Done", "Хто: прийняв TL · м’яч у LP", "Студія ок. Далі LP: Send → Client, або Mark Closed.")}
+          ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта", "LP натиснула Send to client. Ще не Closed. Відбій → Need Fixing; апрув → Closed.")}
           ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL після відповіді клієнта", "Клієнт прийняв. Години лишаються. Reopen → Ready to Start.")}
           ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume → Ready to Start або WIP. Інші ролі цей чіп не ставлять.")}
           ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються. Reopen → Ready to Start.")}
         </div>`;
   const playStatuses = `
         <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила · AD може брати арт · DEV може сидіти для годин", "Проєкт щойно на дошці. AD вже може WIP · Art. DEV можна посадити з Ready для годин, але HTML-чіпи — лише після to DEV.")}
-          ${statusCard("wip", "WIP · Art", "WIP · Art", "Хто: AD малює · LP бачить · DEV ще не веде статус", "Сторіборд у роботі. Лінк на борд у картці, потім Send to LP → Check · Art. HTML-коло ще закрите.")}
-          ${statusCard("mdwip", "WIP · MD", "WIP · MD", "Хто: MD (сіквенція) · далі DEV", "Потрібна сіквенція з клієнтського відео. MD вставляє Sequence і Send to DEV — не до LP і не до клієнта.")}
-          ${statusCard("htmlwip", "WIP · HTML", "WIP · HTML", "Хто: DEV збирає · LP приймає здачу", "Збірка HTML після to DEV. Лінк у полі HTML, потім Send to LP → Check · HTML. Done ставить лише LP.")}
-          ${statusCard("check", "Check · Art", "Check · Art", "Хто: AD здав · далі LP", "Сторіборд зданий. LP: Send to client → Sent · Art, або Need Fixing · Art. AD чекає рішення LP.")}
-          ${statusCard("check", "Check · HTML", "Check · HTML", "Хто: DEV здав · далі LP", "HTML зданий LP. Ще не клієнту. LP: Done, Need Fixing · HTML, або Send to client → Sent · HTML.")}
-          ${statusCard("sentart", "Sent · Art", "Sent · Art", "Хто: LP відправила · чекаємо клієнта по борду", "Сторіборд у клієнта. Відбили → Need Fixing · Art (править AD). Прийняли → LP ставить to DEV.")}
-          ${statusCard("senthtml", "Sent · HTML", "Sent · HTML", "Хто: LP відправила · чекаємо клієнта по HTML", "HTML у клієнта. Відбили → Need Fixing · HTML (править DEV / MD). Прийняли → Closed.")}
-          ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Хто: ставить LP · править AD", "Клієнт або LP відбили борд. AD новий лінк → знову Check · Art. Не плутай з Need Fixing · HTML.")}
-          ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Хто: ставить LP · править DEV (або MD, якщо сіквенція)", "Відбій по HTML. DEV править білд; якщо треба сіквенція — спочатку MD → Send to DEV, потім знову HTML.")}
-          ${statusCard("artok", "to DEV", "to DEV", "Хто: лише LP після апруву арту · далі DEV", "Борд прийнято. HTML-коло відкрито: DEV ставить WIP · HTML → Send to LP. AD більше не веде статус.")}
-          ${statusCard("done", "Done", "Done", "Хто: лише LP", "HTML прийнято всередині студії. Далі Send to client → Sent · HTML, або одразу Closed. AD / DEV Done не ставлять.")}
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила · AD може брати арт · DEV може сидіти для годин", "Проєкт щойно на дошці. AD вже може WIP · Art. DEV можна посадити з Ready для годин, але HTML — лише після to DEV.")}
+          ${statusCard("wip", "WIP · Art", "WIP · Art", "Хто: AD малює · м’яч у AD", "Сторіборд у роботі. Лінк на борд у картці, потім Send to LP → Art · LP.")}
+          ${statusCard("mdwip", "WIP · MD", "WIP · MD", "Хто: MD (сіквенція) · далі DEV", "Потрібна сіквенція з клієнтського відео. MD вставляє Sequence і Send to DEV.")}
+          ${statusCard("htmlwip", "WIP · DEV", "WIP · DEV", "Хто: DEV збирає · м’яч у DEV", "Збірка HTML після to DEV. Лінк у HTML, потім Send to LP → HTML · LP.")}
+          ${statusCard("check", "Art · LP", "Art · LP", "Хто: AD здав · м’яч у LP", "Сторіборд зданий. LP: Send Art → Art · Client, або Need Fixing · Art.")}
+          ${statusCard("check", "HTML · LP", "HTML · LP", "Хто: DEV здав · м’яч у LP", "HTML зданий. LP: Send · HTML / Send HTML → HTML · Client, або Need Fixing · HTML.")}
+          ${statusCard("sentart", "Art · Client", "Art · Client", "Хто: уже в клієнта по арту", "Відбили → Need Fixing · Art. Прийняли → to DEV.")}
+          ${statusCard("senthtml", "HTML · Client", "HTML · Client", "Хто: уже в клієнта по HTML", "Відбили → Need Fixing · HTML. Прийняли → Closed.")}
+          ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Хто: ставить LP · править AD", "Відбій борду. AD новий лінк → знову Art · LP. Не плутай з Need Fixing · HTML.")}
+          ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Хто: ставить LP · править DEV (або MD)", "Відбій HTML. DEV править білд; сіквенція — спочатку MD → Send to DEV.")}
+          ${statusCard("artok", "to DEV", "to DEV", "Хто: лише LP після апруву арту · далі DEV", "Борд прийнято. DEV ставить WIP · DEV → Send to LP.")}
+          ${statusCard("done", "Send · HTML", "Send · HTML", "Хто: лише LP · HTML прийнято всередині", "Студія ок. Далі Send HTML → HTML · Client, або Closed. AD / DEV це не ставлять.")}
           ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL", "Клієнт прийняв. Години лишаються. Reopen у Ready знову дає арт AD, не HTML.")}
           ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume — Ready to Start або WIP того кола, де зупинились.")}
           ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп на півдорозі. Години лишаються. Знову в роботу — Ready to Start.")}
@@ -4562,14 +4577,14 @@ function renderGuide() {
       </div>
       <div class="guide-block">
         <h3>Пайплайн · MGX</h3>
-        <p class="guide-lead">Ready to Start → WIP → TL Check → Done → Senior Approval → Closed. Відбій — Need Fixing. On Pause / Cancelled — лише LP / DL.</p>
+        <p class="guide-lead">Ready → WIP · MD → TL Check → Done → Client → Closed. Відбій — Need Fixing. On Pause / Cancelled — лише LP / DL.</p>
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус одразу ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
           ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")} пише одразу. Статус лишається Ready to Start.`, "ready", "Ready to Start")}
-          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP")} пише одразу. Потім лінк і ${ui("TL Check")} — теж одразу, без ${ui("Save")}. Не ${ui("Done")}. Після здачі WIP зникає.`, "tlcheck", "TL Check")}
-          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}. Відбій одразу пише MD.`, "done", "Done")}
-          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} лише з ${ui("Done")} + лінк. Це ${ui("Senior Approval")}.`, "appr", "Senior Approval")}
-          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")} з ${ui("Done")} або після ${ui("Send")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
+          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP · MD")} пише одразу. Потім лінк і ${ui("TL Check")}. Не ${ui("Done")}.`, "tlcheck", "TL Check")}
+          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `Після ${ui("TL Check")} TL ставить ${ui("Done")} або ${ui("Need Fixing")}.`, "done", "Done")}
+          ${pipeStep("5", "LP", "Line Producer", "Відправляє клієнту", `${ui("Send to client")} / ${ui("Send")} з ряду лише з ${ui("Done")} + лінк → ${ui("Client")}.`, "appr", "Client")}
+          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Якщо відбили — ${ui("Need Fixing")}, MD знову ${ui("TL Check")}.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
@@ -4579,15 +4594,15 @@ function renderGuide() {
       </div>
       <div class="guide-block">
         <h3>Пайплайн · Playables</h3>
-        <p class="guide-lead">Ready → WIP · Art → Check · Art → Sent · Art → to DEV → WIP · HTML → Check · HTML → Done → Sent · HTML → Closed. Відбій — Need Fixing · Art або · HTML. Done, Need Fixing і to DEV — жест LP.</p>
+        <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed. Відбій — Need Fixing · Art / · HTML. Останнє слово на чіпі = у кого м’яч.</p>
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV, розкладає години.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк на борд → ${ui("Send to LP")}. Статус стає ${ui("Check · Art")}.`, "check", "Check · Art")}
-          ${pipeStep("3", "LP", "Line Producer", "Шле борд", `${ui("Send to client")} з Check · Art → ${ui("Sent · Art")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Sent · Art")}
-          ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — DEV бере картку. AD більше не веде статус.`, "artok", "to DEV")}
-          ${pipeStep("5", "DEV", "Programmer", "Збирає HTML", `${ui("WIP · HTML")} → лінк у HTML → ${ui("Send to LP")} → ${ui("Check · HTML")}.`, "htmlwip", "WIP · HTML")}
-          ${pipeStep("6", "LP", "Line Producer", "Приймає HTML", `З Check · HTML: ${ui("Done")}, ${ui("Need Fixing · HTML")}, або ${ui("Send to client")} → ${ui("Sent · HTML")}.`, "done", "Done")}
-          ${pipeStep("7", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Якщо відбили HTML — знову ${ui("Need Fixing · HTML")}.`, "closed", "Closed")}
+          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
+          ${pipeStep("3", "LP", "Line Producer", "Шле борд", `${ui("Send Art")} / Send to client → ${ui("Art · Client")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Art · Client")}
+          ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — DEV бере картку.`, "artok", "to DEV")}
+          ${pipeStep("5", "DEV", "Programmer", "Збирає HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
+          ${pipeStep("6", "LP", "Line Producer", "Приймає / шле HTML", `З HTML · LP: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, або ${ui("Send HTML")} → ${ui("HTML · Client")}.`, "done", "Send · HTML")}
+          ${pipeStep("7", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій HTML → ${ui("Need Fixing · HTML")}.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
@@ -4615,7 +4630,7 @@ function renderGuide() {
             `${ui("to DEV")}, Done і Need Fixing ставить лише LP. Send to client у AD немає.`,
           ])}
           ${card("programmer", "DEV", "Programmer", "Богдан. Лише Playables.", [
-            `HTML-чіпи після ${ui("to DEV")}: ${ui("WIP · HTML")} → лінк → ${ui("Send to LP")}.`,
+            `HTML-чіпи після ${ui("to DEV")}: ${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`,
             `Done і Need Fixing — лише LP. Код-онлі без AD — HTML можна з Ready.`,
           ])}
         </div>
@@ -4633,8 +4648,8 @@ function renderGuide() {
           <h3>Правила</h3>
           <ol>
             <li>${ui("Done")} без лінка на результат — неможливо (MGX).</li>
-            <li>${ui("Send to client")} лише з ${ui("Done")} (MGX) або з Check · Art / Done (Playables).</li>
-            <li>${ui("Senior Approval")} ставить тільки Send to client, не руками зі списку.</li>
+            <li>${ui("Send to client")} / ${ui("Send Art")} / ${ui("Send HTML")} з ряду — лише коли м’яч у LP і є лінк.</li>
+            <li>Чіп ${ui("Client")} / ${ui("Art · Client")} / ${ui("HTML · Client")} ставить тільки Send, не руками зі списку.</li>
             <li>Чіпи · Art і · HTML — різні кроки; не плутай Need Fixing · Art з · HTML.</li>
           </ol>
         </div>
@@ -4723,6 +4738,7 @@ function renderBoard() {
     });
   });
   bindStatusPop($("board"));
+  bindSendRow($("board"));
   bindWhoPop($("board"));
   $("board").querySelectorAll(".chk").forEach((el) => {
     el.addEventListener("click", (e) => {
@@ -4868,24 +4884,24 @@ function statusMark(t) {
           ? playableMdPending(t)
             ? "WIP · MD"
             : html
-              ? "WIP · HTML"
+              ? "WIP · DEV"
               : "WIP · Art"
-          : "WIP",
+          : "WIP · MD",
         title,
       },
       revision: {
         cls: html ? "htmlfix" : "fix",
-        label: isPlayables(t) ? (html ? "Need Fixing · HTML" : "Need Fixing · Art") : "Fix",
+        label: isPlayables(t) ? (html ? "Need Fixing · HTML" : "Need Fixing · Art") : "Need Fixing",
         title,
       },
-      tlcheck: { cls: "tlcheck", label: "TL chk", title },
-      check: { cls: "check", label: isPlayables(t) ? (html ? "Check · HTML" : "Check · Art") : "Check", title },
-      done: { cls: "done", label: "Done", title },
-      approve: { cls: isPlayables(t) ? "senthtml" : "appr", label: isPlayables(t) ? "Sent · HTML" : "Appr.", title },
+      tlcheck: { cls: "tlcheck", label: "TL Check", title },
+      check: { cls: "check", label: isPlayables(t) ? (html ? "HTML · LP" : "Art · LP") : "Check", title },
+      done: { cls: "done", label: isPlayables(t) ? "Send · HTML" : "Done", title },
+      approve: { cls: isPlayables(t) ? "senthtml" : "appr", label: isPlayables(t) ? "HTML · Client" : "Client", title },
       closed: { cls: "closed", label: "Closed", title },
       paused: { cls: "paused", label: "On Pause", title },
       cancelled: { cls: "cancelled", label: "Cancelled", title },
-      clientart: { cls: "sentart", label: "Sent · Art", title },
+      clientart: { cls: "sentart", label: "Art · Client", title },
       finalart: { cls: "artok", label: "to DEV", title },
       artready: { cls: "artok", label: "to DEV", title },
       storyboard: { cls: "check", label: "Check", title },
@@ -4979,7 +4995,7 @@ function rowHtml(t, mode, gap) {
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
-        <div class="cell">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+        <div class="cell cell-status">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${canOps() && sendable ? `<button type="button" class="btn-send-row" data-send-id="${t.id}" title="Send to client">${escapeHtml(sendRowLabel(t))}</button>` : ""}${moneyChipHtml(t)}</div>
         <div class="cell">${brief}</div>
         <div class="cell">${result}</div>
         <div class="cell">${whoCell(t)}</div>
@@ -5231,6 +5247,7 @@ function playableLpChoices(t) {
 }
 function playableLpPopLayout() {
   // Pipeline order, Art|HTML pairs side by side. Fixed-size chips — no stretch.
+  // Labels: WIP stays; wait states = WHAT · WHO (LP / Client).
   return [
     [
       { key: "new", label: "Ready to Start" },
@@ -5238,15 +5255,15 @@ function playableLpPopLayout() {
     ],
     [
       { key: "wip", label: "WIP · MD", mdWip: true },
-      { key: "wip", label: "WIP · HTML", htmlWip: true },
+      { key: "wip", label: "WIP · DEV", htmlWip: true },
     ],
     [
-      { key: "check", label: "Check · Art", artBounce: true },
-      { key: "check", label: "Check · HTML", htmlWip: true },
+      { key: "check", label: "Art · LP", artBounce: true },
+      { key: "check", label: "HTML · LP", htmlWip: true },
     ],
     [
-      { key: "clientart", label: "Sent · Art" },
-      { key: "approve", label: "Sent · HTML" },
+      { key: "clientart", label: "Art · Client" },
+      { key: "approve", label: "HTML · Client" },
     ],
     [
       { key: "revision", label: "Need Fixing · Art", artBounce: true },
@@ -5254,7 +5271,7 @@ function playableLpPopLayout() {
     ],
     [
       { key: "artready", label: "to DEV" },
-      { key: "done", label: "Done" },
+      { key: "done", label: "Send · HTML" },
     ],
     [
       { key: "closed", label: "Closed" },
@@ -5600,18 +5617,24 @@ async function pickStatusFromPop(t, key, opts) {
   const label = mdWip
     ? "WIP · MD"
     : htmlWip && key === "wip"
-      ? "WIP · HTML"
+      ? "WIP · DEV"
       : htmlWip && key === "check"
-        ? "Check · HTML"
+        ? "HTML · LP"
         : htmlWip && key === "revision"
           ? "Need Fixing · HTML"
           : artBounce && key === "wip"
             ? "WIP · Art"
             : artBounce && key === "check"
-              ? "Check · Art"
+              ? "Art · LP"
               : artBounce && key === "revision"
                 ? "Need Fixing · Art"
-                : statusText(key, probe);
+                : key === "done" && isPlayables(t)
+                  ? "Send · HTML"
+                  : key === "approve" && isPlayables(t)
+                    ? "HTML · Client"
+                    : key === "clientart"
+                      ? "Art · Client"
+                      : statusText(key, probe);
   // Optimistic board pill so a slow desk round-trip cannot look like a no-op.
   const row = state.db?.tasks?.find((x) => x.id === t.id);
   if (row) {
@@ -5696,6 +5719,20 @@ function bindStatusPop(root) {
       e.stopPropagation();
       const t = state.db?.tasks?.find((row) => row.id === el.dataset.id);
       if (t) openStatusPop(t);
+    });
+  });
+}
+function bindSendRow(root) {
+  (root || document).querySelectorAll("[data-send-id]").forEach((el) => {
+    if (el.dataset.sendBound === "1") return;
+    el.dataset.sendBound = "1";
+    el.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = el.dataset.sendId;
+      const t = state.db?.tasks?.find((row) => row.id === id);
+      if (!t || !canOps() || !isSendable(t)) return;
+      await sendToClient([id]);
     });
   });
 }
@@ -7855,7 +7892,7 @@ function openTask(id) {
       }
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${t.line}">${t.line}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+    <div class="meta"><span class="pill line-${t.line}">${t.line}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${canOps() && isSendable(t) ? `<button type="button" class="btn-send-row" data-send-id="${escapeHtml(t.id)}" title="Send to client">${escapeHtml(sendRowLabel(t))}</button>` : ""}${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isActiveForMe(t) ? " is-turn" : " is-wait"}">
@@ -8651,6 +8688,7 @@ function openTask(id) {
   };
   bindLinkRows($("drawer"), syncDoneOption);
   bindStatusPop($("drawer"));
+  bindSendRow($("drawer"));
   $("handOff")?.addEventListener("click", () => {
     const key = handoffStatus(t);
     if (!key) return;
@@ -8975,15 +9013,15 @@ function openTask(id) {
         : opts.mdWip
           ? `${me().name} set WIP · MD`
         : opts.htmlWip && studioStatus === "wip"
-          ? `${me().name} set WIP · HTML`
+          ? `${me().name} set WIP · DEV`
         : opts.htmlWip && studioStatus === "check"
-          ? `${me().name} set Check · HTML`
+          ? `${me().name} set HTML · LP`
         : opts.htmlWip && studioStatus === "revision"
           ? `${me().name} set Need Fixing · HTML`
         : opts.artBounce && studioStatus === "wip"
           ? `${me().name} set WIP · Art`
         : opts.artBounce && studioStatus === "check"
-          ? `${me().name} set Check · Art`
+          ? `${me().name} set Art · LP`
         : opts.artBounce && studioStatus === "revision"
           ? `${me().name} set Need Fixing · Art`
         : patch.urgent !== undefined && Boolean(patch.urgent) !== Boolean(t.urgent)

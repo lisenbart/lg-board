@@ -2493,16 +2493,17 @@ def test_playable_card_pipeline() -> None:
         and "без урізання" in guide_fn
         and "Need Fixing · HTML" in guide_fn
         and "WIP · Art" in guide_fn
-        and "Senior Approval" in guide_fn
+        and "WIP · DEV" in guide_fn
+        and "Art · Client" in guide_fn
         and "TL Check" in guide_fn
         and "Final art" not in guide_fn.split("Пайплайн · Playables")[0],
     )
     check(
         "Playables guide lists Art and HTML status pairs",
-        "Check · Art" in guide_fn
-        and "Check · HTML" in guide_fn
-        and "Sent · Art" in guide_fn
-        and "Sent · HTML" in guide_fn
+        "Art · LP" in guide_fn
+        and "HTML · LP" in guide_fn
+        and "Art · Client" in guide_fn
+        and "HTML · Client" in guide_fn
         and "Не плутай з Need Fixing · HTML" in guide_fn,
     )
     check(
@@ -2550,7 +2551,7 @@ def test_playable_card_pipeline() -> None:
         "Send to LP is not offered again on Check",
         'if (st === "check" && !playableAdDelivered(t)) return "check"' not in js,
     )
-    check("Monday chips name Art vs HTML WIP", "WIP · Art" in js and "WIP · HTML" in js)
+    check("Monday chips name Art vs DEV WIP", "WIP · Art" in js and "WIP · DEV" in js)
     check(
         "MD WIP is labeled WIP · MD",
         'return "WIP · MD"' in js
@@ -2562,22 +2563,22 @@ def test_playable_card_pipeline() -> None:
         "LP/DL status pop offers WIP · MD",
         "function playableLpPopLayout" in js
         and 'label: "WIP · MD"' in js
-        and 'label: "WIP · HTML"' in js
+        and 'label: "WIP · DEV"' in js
         and 'label: "WIP · Art"' in js
-        and 'label: "Sent · Art"' in js
-        and 'label: "Sent · HTML"' in js
+        and 'label: "Art · Client"' in js
+        and 'label: "HTML · Client"' in js
         and 'patch.mdWip = true' in js
         and "md_wip = bool(data.get(\"mdWip\"))" in Path("server.py").read_text(encoding="utf-8"),
     )
     check(
-        "LP status pop groups Sent and Fix pairs",
-        'label: "Sent · Art"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
+        "LP status pop groups Client and Fix pairs",
+        'label: "Art · Client"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
         and js.split("function playableLpPopLayout")[1]
         .split("function playableStatusActions")[0]
-        .index('label: "Sent · Art"')
+        .index('label: "Art · Client"')
         < js.split("function playableLpPopLayout")[1]
         .split("function playableStatusActions")[0]
-        .index('label: "Sent · HTML"')
+        .index('label: "HTML · Client"')
         and js.split("function playableLpPopLayout")[1]
         .split("function playableStatusActions")[0]
         .index('label: "Need Fixing · Art"')
@@ -2586,26 +2587,28 @@ def test_playable_card_pipeline() -> None:
         .index('label: "Need Fixing · HTML"'),
     )
     check(
-        "board sort puts Sent after Check and Closed last",
-        'clientart: { label: "Sent · Art", cls: "status-sentart", order: 8 }' in js
+        "board sort puts Client after Check and Closed last",
+        'clientart: { label: "Art · Client", cls: "status-sentart", order: 8 }' in js
         and 'closed: { label: "Closed", cls: "status-closed", order: 10 }' in js
         and 'check: { label: "Check", cls: "status-check", order: 4 }' in js
         and 'revision: { label: "Need Fixing", cls: "status-revision", order: 1 }' in js,
     )
     check(
-        "Sent Art and Sent HTML share one Sent color",
-        'if (playKey === "clientart") return "Sent · Art"' in js
-        and 'if (playKey === "approve") return "Sent · HTML"' in js
-        and 'clientart: { cls: "sentart", label: "Sent · Art"' in js
-        and 'label: isPlayables(t) ? "Sent · HTML"' in js
-        and ".status-sentart { background: #a855f7; }" in css
-        and ".status-senthtml { background: #a855f7; }" in css,
+        "Client chips use violet family and WHAT · WHO labels",
+        'if (playKey === "clientart") return "Art · Client"' in js
+        and 'if (playKey === "approve") return "HTML · Client"' in js
+        and 'clientart: { cls: "sentart", label: "Art · Client"' in js
+        and 'label: isPlayables(t) ? "HTML · Client"' in js
+        and ".status-sentart { background: #7c3aed; }" in css
+        and ".status-senthtml { background: #6d28d9; }" in css
+        and "btn-send-row" in js
+        and "function sendRowLabel" in js,
     )
     check(
-        "LP status pop splits Check · Art and Check · HTML",
-        'label: "Check · Art"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
-        and 'label: "Check · HTML"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
-        and 'if (playKey === "check") return playableInHtml(t) ? "Check · HTML" : "Check · Art"' in js,
+        "LP status pop splits Art · LP and HTML · LP",
+        'label: "Art · LP"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
+        and 'label: "HTML · LP"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
+        and 'if (playKey === "check") return playableInHtml(t) ? "HTML · LP" : "Art · LP"' in js,
     )
     check(
         "status pop has no Now line and fixed chip size",
