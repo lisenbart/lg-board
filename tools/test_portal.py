@@ -1957,6 +1957,31 @@ def test_playables_desk() -> None:
         check("client page title is SuperPlay", "Lisenbart Board" in js and "Hours — Lisenbart Board" not in js)
         check("Slotomania client page is /slotomania", 'path: "/slotomania"' in js and 'id="boardsNav"' in html)
         check("Playtika client page is /playtika", 'path: "/playtika"' in js and 'id: "playtika"' in js)
+        check(
+            "Playtika designer handoff skips TL",
+            'return isPlaytika(t) ? "done" : "tlcheck"' in js
+            and 'if (st === "done" && isPlaytika(t) && !isPlayables(t)) return "Send to LP"' in js,
+        )
+        check(
+            "Playtika card uses Hours not Shifts",
+            'canEditTime() && !play && pt' in js
+            and 'id="stHours"' in js
+            and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        check(
+            "Playtika Drive packs leave SuperPlay",
+            "cid == client_io.PLAYTIKA" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
+            and "need_pack = client_id != client_io.SLOTOMANIA" in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        check(
+            "SuperPlay Excel write ignores Playtika",
+            "client_io.is_superplay(t)"
+            in (ROOT / "excel_io.py").read_text(encoding="utf-8").split("def _write_month_body")[1].split("def _atomic_save")[0],
+        )
+        check(
+            "Playtika hours file prefix",
+            excel_io.client_hours_filename("2026-11", "playtika") == "PLAYTIKA_hours_2026-11.xlsx",
+        )
         check("client tab is SuperPlay not Hours", '{ id: "report", label: "Hours" }' not in js)
         check("card warns if it changed while open", "This card changed while it was open" in js)
         check("card shows who is writing", "is on this card" in js and "function paintCardWatch" in js)
@@ -3863,7 +3888,9 @@ def test_lp_can_close_without_send() -> None:
     )
     check(
         "MGX chips for LP/DL are the work pipeline",
-        "const MGX_OPS_STATUSES" in js and "return MGX_OPS_STATUSES.slice()" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
+        "const MGX_OPS_STATUSES" in js
+        and "MGX_OPS_STATUSES.slice()" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0]
+        and "s !== \"tlcheck\"" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
     )
     check(
         "MD on TL Check does not get WIP",

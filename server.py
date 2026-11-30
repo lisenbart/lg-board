@@ -33,7 +33,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30m"
+BUILD = "2026-11-30n"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -552,7 +552,10 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
                 "month": ym,
                 "department": direction_io.DEPT[direction_io.of_name(name)],
             }
-        pack = drive_io.create_live_pack({"meta": {"month": ym}}, name, ym, line, task=snap)
+            meta = dict(db.get("meta") or {})
+            meta["month"] = ym
+            client_io.ensure_meta({"meta": meta})
+        pack = drive_io.create_live_pack({"meta": meta}, name, ym, line, task=snap)
         with LOCK:
             db = load_db()
             task = next((t for t in db.get("tasks") or [] if t.get("id") == task_id), None)
@@ -561,7 +564,12 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
                 if derived:
                     task["line"] = derived
                 shown = derived or line
-                root = "Playable" if direction_io.is_playables(task) else "Projects"
+                if client_io.is_playtika(task):
+                    root = "PLAYTIKA"
+                elif direction_io.is_playables(task):
+                    root = "Playable"
+                else:
+                    root = "Projects"
                 task["folderUrl"] = pack.get("folderUrl") or task.get("folderUrl") or ""
                 task["docUrl"] = pack.get("docUrl") or task.get("docUrl") or ""
                 if pack.get("folderUrl"):
@@ -3049,8 +3057,8 @@ class Handler(SimpleHTTPRequestHandler):
                 }
                 given_folder = str(data.get("folderUrl") or "").strip()
                 given_doc = str(data.get("docUrl") or "").strip()
-                # Slotomania / Playtika: LP pastes the working folder; no SuperPlay pack.
-                need_pack = client_id not in {client_io.SLOTOMANIA, client_io.PLAYTIKA}
+                # Slotomania: LP pastes the working folder. Playtika packs land in the Playtika Drive.
+                need_pack = client_id != client_io.SLOTOMANIA
                 if given_folder and given_doc:
                     pack = {
                         "folderUrl": given_folder,
@@ -3476,11 +3484,17 @@ class Handler(SimpleHTTPRequestHandler):
                 elif nxt == "approve" and nxt != task.get("studioStatus"):
                     self._json(403, {"error": "Send / Senior Approval is set only when you Send to client"})
                     return
+                playtika_mgx = (not playable) and client_io.is_playtika(task)
+                # Playtika has no Team Lead — designer handoff is Done straight to LP.
+                if playtika_mgx and role == "designer" and nxt == "tlcheck":
+                    nxt = "done"
+                    data["studioStatus"] = "done"
                 elif (
                     nxt
                     and nxt != task.get("studioStatus")
                     and role in allowed
                     and nxt not in allowed[role]
+                    and not (playtika_mgx and role == "designer" and nxt == "done")
                 ):
                     self._json(403, {"error": f"{role} cannot set {nxt}"})
                     return
@@ -3497,7 +3511,11 @@ class Handler(SimpleHTTPRequestHandler):
                 if not playable:
                     # LP/DL may set any MGX status anytime, including past months without a link.
                     if role not in OPS_ROLES:
-                        if status_after == "tlcheck" and not str(result_after or "").strip():
+                        if (
+                            status_after == "tlcheck"
+                            and not playtika_mgx
+                            and not str(result_after or "").strip()
+                        ):
                             self._json(400, {"error": "paste the result link before TL Check"})
                             return
                         if status_after == "done" and not str(result_after or "").strip():
@@ -3508,6 +3526,7 @@ class Handler(SimpleHTTPRequestHandler):
                         and nxt != task.get("studioStatus")
                         and task.get("studioStatus") != "tlcheck"
                         and role not in OPS_ROLES
+                        and not playtika_mgx
                     ):
                         self._json(403, {"error": "Done is after TL Check"})
                         return
@@ -3542,7 +3561,7 @@ class Handler(SimpleHTTPRequestHandler):
                 elif playable and status_after == "done" and role not in OPS_ROLES and not str(result_after or "").strip():
                     self._json(400, {"error": "paste the HTML link before Done"})
                     return
-                if "hours" in data and playable:
+                if "hours" in data and (playable or client_io.is_playtika(task)):
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only manager or finance can edit time"})
                         return
@@ -3560,6 +3579,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if "shifts" in data:
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only manager or finance can edit time"})
+                        return
+                    if client_io.is_playtika(task) and not playable:
+                        self._json(400, {"error": "Playtika uses hours, not shifts"})
                         return
                     try:
                         shift = float(str(data["shifts"]).replace(",", "."))

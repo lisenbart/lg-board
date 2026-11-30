@@ -1569,7 +1569,10 @@ function handoffStatus(t) {
   }
   if ((isDesigner() || isTeamLead()) && String(t.assigneeId || "") === String(me().id)) {
     const st = t.studioStatus || "new";
-    if (["new", "wip", "revision"].includes(st)) return "tlcheck";
+    if (["new", "wip", "revision"].includes(st)) {
+      // Playtika has no TL — designer Done goes straight to Anastasia (LP).
+      return isPlaytika(t) ? "done" : "tlcheck";
+    }
   }
   return "";
 }
@@ -1577,6 +1580,7 @@ function handoffLabel(t) {
   const st = handoffStatus(t);
   if (st === "check" && isDesigner() && isPlayables(t) && playableMdPending(t)) return "Send to DEV";
   if (st === "check" || st === "notify") return "Send to LP";
+  if (st === "done" && isPlaytika(t) && !isPlayables(t)) return "Send to LP";
   if (st === "tlcheck") return "Send to TL";
   return "";
 }
@@ -2515,7 +2519,7 @@ function openCreateTask() {
     lead.textContent = sl
       ? "Project name as the game (Coin Cruiser, Battle Sheep). Card lands on Slotomania Playables. Quote and PO sit on the card after the client approves hours."
       : pt
-        ? "Playtika MGX. Name the project (DD- / DX- if you have a code, or a clear title). Paste the working folder from the Playtika Drive on the card — no SuperPlay pack."
+        ? "Playtika MGX. Name the project (DD- / DX- if you have a code, or a clear title). Hours, not shifts. Drive pack lands in the Playtika shared Drive — never SuperPlay."
         : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
   }
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "DD-JPT-001_Example" : "DS-P-060_MergeSolitaire";
@@ -3582,6 +3586,7 @@ function cardJob(t) {
   const who = person(adId);
   const name = who ? displayName(who) : "";
   if (play) return playableCardJob(t, { role, mine, hasResult, name });
+  const pt = isPlaytika(t);
   if (role === "designer") {
     if (!mine && helpedOn(t, me().id)) {
       const share = hoursForPerson(t, me().id);
@@ -3597,11 +3602,17 @@ function cardJob(t) {
     if (t.studioStatus === "approve") {
       return { tone: "ok", title: "Sent to client", body: "LP already sent this. Nothing else on this card." };
     }
-    if (t.studioStatus === "tlcheck") {
+    if (t.studioStatus === "tlcheck" && !pt) {
       return { tone: "wait", title: "Waiting for TL", body: "Result is in. Team Lead checks it, then Done." };
     }
     if (t.studioStatus === "done") {
-      return { tone: "wait", title: "Waiting for LP", body: "TL already checked. Line Producer sends it to the client." };
+      return {
+        tone: "wait",
+        title: "Waiting for LP",
+        body: pt
+          ? "Anastasia has it. She sends it to the client."
+          : "TL already checked. Line Producer sends it to the client.",
+      };
     }
     if (t.studioStatus === "revision") {
       return { tone: "fix", title: "Need Fixing", body: "" };
@@ -3609,9 +3620,12 @@ function cardJob(t) {
     if (!hasResult) {
       return { tone: "do", title: "Your job", body: "" };
     }
-    return { tone: "do", title: "Send to TL", body: "" };
+    return { tone: "do", title: pt ? "Send to LP" : "Send to TL", body: "" };
   }
   if (role === "teamlead") {
+    if (pt) {
+      return { tone: "wait", title: "Playtika", body: "No Team Lead on Playtika. Anastasia (LP) owns this board." };
+    }
     if (!t.assigneeId) {
       return { tone: "do", title: "Your job", body: "Assign a designer. They see it in their queue after Save." };
     }
@@ -3651,13 +3665,21 @@ function cardJob(t) {
     return { tone: "ok", title: "Already sent", body: "Copy the Monday reply if External Weekly still needs it. Mark Closed when the client accepts." };
   }
   if (t.studioStatus === "done" && hasResult) {
-    return { tone: "do", title: "Your job", body: "Result is in. Send to client, or Mark Closed if SuperPlay already accepted." };
+    return {
+      tone: "do",
+      title: "Your job",
+      body: pt
+        ? "Result is in. Send to client, or Mark Closed if Playtika already accepted."
+        : "Result is in. Send to client, or Mark Closed if SuperPlay already accepted.",
+    };
   }
-  if (t.studioStatus === "tlcheck") {
+  if (t.studioStatus === "tlcheck" && !pt) {
     return { tone: "wait", title: "Waiting for TL", body: `${name || "Designer"} submitted for TL Check. If they are away, set Done yourself. Send only after Done.` };
   }
   if (!t.assigneeId) {
-    return { tone: "wait", title: "Waiting for TL", body: "Set hours if needed. Team Lead assigns. If MD or TL are away, set the status yourself. You send only after Done." };
+    return pt
+      ? { tone: "wait", title: "Unassigned", body: "Set hours if needed. Assign Sergey (or who works it). You send only after Done." }
+      : { tone: "wait", title: "Waiting for TL", body: "Set hours if needed. Team Lead assigns. If MD or TL are away, set the status yourself. You send only after Done." };
   }
   if (t.studioStatus === "revision") {
     return { tone: "wait", title: "In Need Fixing", body: `${name || "Designer"} is fixing. If they are away, set the status yourself. Send only after Done.` };
@@ -3873,6 +3895,15 @@ function timeCell(t) {
         ? playableDeskTotal(t)
         : playableCrewTotal(t);
     return shown ? `${shown}h` : `<span class="empty">—</span>`;
+  }
+  if (isPlaytika(t)) {
+    if (canEditTime()) {
+      return `<span class="time-edit">
+        ${deskNumInput("hours-in", t.id, t.hours, "Hours")}
+        <small>${hours ? hours + "h" : "—"}</small>
+      </span>`;
+    }
+    return hours ? `${hours}h` : `<span class="empty">—</span>`;
   }
   if (canEditTime()) {
     return `<span class="time-edit">
@@ -5393,12 +5424,19 @@ function statusActions(task) {
   const cur = task?.studioStatus || "new";
   if (isPlayables(task)) return playableStatusActions(task);
   const mine = String(task?.assigneeId || "") === String(me().id);
+  const pt = isPlaytika(task);
   if (role === "designer") {
     if (!mine || ["done", "approve", "closed"].includes(cur)) return [];
+    if (pt) {
+      if (cur === "done") return ["done"];
+      return ["wip", "done"];
+    }
     if (cur === "tlcheck") return ["tlcheck"];
     return ["wip", "tlcheck"];
   }
   if (role === "teamlead") {
+    // Playtika has no TL seat — Team Lead actions stay SuperPlay-only.
+    if (pt) return [];
     const out = [];
     if (mine && !["done", "approve", "closed", "tlcheck"].includes(cur)) {
       out.push("wip", "tlcheck");
@@ -5409,7 +5447,8 @@ function statusActions(task) {
     return out;
   }
   if (role === "manager" || role === "finance") {
-    return MGX_OPS_STATUSES.slice();
+    // Playtika MGX: no TL Check step in the chip strip.
+    return pt ? MGX_OPS_STATUSES.filter((s) => s !== "tlcheck") : MGX_OPS_STATUSES.slice();
   }
   return [];
 }
@@ -5423,6 +5462,10 @@ function statusButtonDisabled(task, key, opts) {
   if (canOps()) return !canSetStatus(key, task);
   if (isPlayables(task)) {
     if ((key === "done" || key === "check") && !hasResultLink(task, opts.typedResult)) return true;
+    return !canSetStatus(key, task);
+  }
+  if (isPlaytika(task)) {
+    if (key === "done" && !hasResultLink(task, opts.typedResult)) return true;
     return !canSetStatus(key, task);
   }
   if (key === "tlcheck" && !hasResultLink(task, opts.typedResult)) return true;
@@ -5818,6 +5861,16 @@ function canSetStatus(next, task) {
     }
     if (handoffStatus(t) === next) return true;
     return playableNextStatuses(me().role, t).includes(next);
+  }
+  if (t && isPlaytika(t) && handoffStatus(t) === next) return true;
+  if (
+    t &&
+    isPlaytika(t) &&
+    me().role === "designer" &&
+    next === "done" &&
+    String(t.assigneeId || "") === String(me().id)
+  ) {
+    return true;
   }
   return (STATUS_BY_ROLE[me().role] || []).includes(next);
 }
@@ -7681,7 +7734,11 @@ function refreshHelpRemainder(t) {
   const hint = $("helpRemainder");
   if (!hint) return;
   const assigneeId = $("stPerson")?.value || t.assigneeId;
-  const total = $("stShifts") ? hoursFromShifts(parseShifts($("stShifts").value) || 0) : hoursOf(t);
+  const total = $("stHours")
+    ? parseShifts($("stHours").value) || 0
+    : $("stShifts")
+      ? hoursFromShifts(parseShifts($("stShifts").value) || 0)
+      : hoursOf(t);
   const given = readHelpFromCard(assigneeId).reduce((s, row) => s + row.hours, 0);
   const rest = Math.max(0, roundHours(total - given) || 0);
   const name = person(assigneeId)?.name || "Unassigned";
@@ -7742,6 +7799,7 @@ function bindHelpSplit(t) {
     paint();
   });
   $("stShifts")?.addEventListener("input", paint);
+  $("stHours")?.addEventListener("input", paint);
 }
 
 function cardRemoteStamp(t) {
@@ -7846,7 +7904,8 @@ function openTask(id) {
   const play = isPlayables(t);
   const performer = mine && (isDesigner() || isTeamLead() || isArtDirector() || isProgrammer());
   const canPaste = canPasteResult(t);
-  const assignHero = isTeamLead() && !t.assigneeId && !play;
+  const pt = isPlaytika(t);
+  const assignHero = isTeamLead() && !t.assigneeId && !play && !pt;
   const mayAssign = play ? canAssignPlayable() : canAssign();
   const assignSelect = !play && mayAssign
     ? `<select id="stPerson">
@@ -7888,7 +7947,14 @@ function openTask(id) {
           .join("")}</select>
       </div>`
     : "";
-  const opsTime = canEditTime() && !play
+  const opsTime = canEditTime() && !play && pt
+    ? `<div class="ops-item"><label>Hours</label>
+        <input id="stHours" type="number" min="0" step="0.1" value="${t.hours ?? ""}" />
+        <p class="status-hint" id="stHoursHint">${Number(t.hours) || 0} h</p></div>
+       <div class="ops-item"><label>Dead Line</label>
+        <input id="stDeadline" type="date" value="${parseDeadlineIso(t.deadline)}" />
+        </div>${monthPick}${opsUrgent}`
+    : canEditTime() && !play
     ? `<div class="ops-item"><label>Shifts</label>
         <input id="stShifts" type="number" min="0" step="0.1" value="${t.shifts ?? ""}" />
         <p class="status-hint" id="stHoursHint">${hoursFromShifts(t.shifts || 0)} h</p></div>
@@ -7955,7 +8021,7 @@ function openTask(id) {
       }
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${t.line}">${t.line}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+    <div class="meta"><span class="pill line-${t.line}">${t.line}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${t.hours || 0} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isActiveForMe(t) ? " is-turn" : " is-wait"}">
@@ -8811,8 +8877,19 @@ function openTask(id) {
         toast("Paste the result link before TL Check");
         return;
       }
-      if (!isPlayables(t) && key === "done" && t.studioStatus !== "tlcheck" && $("stStatus")?.value !== "tlcheck" && !canOps()) {
+      if (
+        !isPlayables(t) &&
+        !isPlaytika(t) &&
+        key === "done" &&
+        t.studioStatus !== "tlcheck" &&
+        $("stStatus")?.value !== "tlcheck" &&
+        !canOps()
+      ) {
         toast("Done is after TL Check");
+        return;
+      }
+      if (isPlaytika(t) && !isPlayables(t) && key === "done" && !canOps() && !($("stResult")?.value || t.resultUrl || "").trim()) {
+        toast("Paste the result link, then Send to LP");
         return;
       }
       if (key !== t.studioStatus && !canSetStatus(key, t) && !(key === "closed" && canOps())) {
@@ -8832,6 +8909,16 @@ function openTask(id) {
   $("drawerBg").classList.add("show");
   document.documentElement.classList.add("card-open");
   syncDrawerKeyboard();
+  $("stHours")?.addEventListener("input", () => {
+    const hours = parseShifts($("stHours").value);
+    const hint = $("stHoursHint");
+    if (!hint) return;
+    if (hours === null) {
+      hint.textContent = "Enter a number, 0 or more.";
+      return;
+    }
+    hint.textContent = `${hours} h`;
+  });
   $("stShifts")?.addEventListener("input", () => {
     const shifts = parseShifts($("stShifts").value);
     const hint = $("stHoursHint");
@@ -8919,7 +9006,14 @@ function openTask(id) {
       toast("Paste the result link before Done");
       return;
     }
-    if (!isPlayables(t) && studioStatus === "done" && t.studioStatus !== "tlcheck" && t.studioStatus !== "done" && !canOps()) {
+    if (
+      !isPlayables(t) &&
+      !isPlaytika(t) &&
+      studioStatus === "done" &&
+      t.studioStatus !== "tlcheck" &&
+      t.studioStatus !== "done" &&
+      !canOps()
+    ) {
       toast("Done is after TL Check");
       return;
     }
@@ -8998,7 +9092,12 @@ function openTask(id) {
     if (mayAssign) patch.assigneeId = assigneeId;
     if (!isPlayables(t) && canEditHelp()) {
       const help = readHelpFromCard(assigneeId);
-      const total = patch.shifts !== undefined ? hoursFromShifts(patch.shifts) : hoursOf(t);
+      const total =
+        patch.hours !== undefined
+          ? Number(patch.hours) || 0
+          : patch.shifts !== undefined
+            ? hoursFromShifts(patch.shifts)
+            : hoursOf(t);
       const given = help.reduce((s, row) => s + row.hours, 0);
       if (given > total + 0.001) {
         toast("Help hours cannot exceed the client hours on this task");
@@ -9016,7 +9115,15 @@ function openTask(id) {
       patch.htmlUrl = resultUrl;
     }
     if (opts.handed) patch.handed = true;
-    if (canEditTime() && $("stShifts")) {
+    if (canEditTime() && $("stHours") && isPlaytika(t) && !isPlayables(t)) {
+      const hours = parseShifts($("stHours").value);
+      if (hours === null) {
+        toast("Hours must be 0 or more");
+        return;
+      }
+      patch.hours = hours;
+      patch.shifts = 0;
+    } else if (canEditTime() && $("stShifts")) {
       const shifts = parseShifts($("stShifts").value);
       if (shifts === null) {
         toast("Shifts must be 0 or more");
@@ -9068,6 +9175,8 @@ function openTask(id) {
         ? helpNote
           ? `${me().name} split hours: ${person(assigneeId)?.name || "Who"} keeps the rest · ${helpNote}`
           : `${me().name} cleared help hours`
+        : patch.hours !== undefined && patch.hours !== Number(t.hours) && isPlaytika(t)
+        ? `${me().name} set ${patch.hours} h`
         : patch.shifts !== undefined && patch.shifts !== Number(t.shifts)
         ? `${me().name} set ${patch.shifts} shifts → ${hoursFromShifts(patch.shifts)} h`
         : patch.deadline !== undefined && patch.deadline !== parseDeadlineIso(t.deadline)

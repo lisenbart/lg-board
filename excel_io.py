@@ -1192,10 +1192,14 @@ def _write_month_body(db: dict, ym: str, path: Path, wb) -> Path:
     id_index = {
         _id_key(item["name"]): item for item in scan["rows"].values() if _id_key(item["name"])
     }
+    import client_io
+
+    # SuperPlay MGX tracker only — Playtika / Slotomania never land in SP_MGX_check.
     tasks = [
         t
         for t in db.get("tasks") or []
         if (t.get("month") or ym) == ym
+        and client_io.is_superplay(t)
         and "play" not in str(t.get("department") or t.get("direction") or "").lower()
     ]
     for task in tasks:
@@ -1265,7 +1269,13 @@ def _as_float(value, default: float = 0.0) -> float:
 def client_hours_filename(ym: str, client_id: str = "", projects_only: bool = False) -> str:
     import client_io
 
-    prefix = "SLOTOMANIA" if client_io.norm(client_id) == client_io.SLOTOMANIA else "SUPERPLAY"
+    cid = client_io.norm(client_id) if client_id else client_io.SUPERPLAY
+    if cid == client_io.SLOTOMANIA:
+        prefix = "SLOTOMANIA"
+    elif cid == client_io.PLAYTIKA:
+        prefix = "PLAYTIKA"
+    else:
+        prefix = "SUPERPLAY"
     kind = "projects" if projects_only else "hours"
     return f"{prefix}_{kind}_{ym}.xlsx"
 
@@ -1371,7 +1381,12 @@ def client_hours_bytes(
         if (t.get("month") or ym) == ym and client_io.of_task(t) == cid
     ]
     sections = []
-    dirs = (("playables", "Playable"),) if cid == client_io.SLOTOMANIA else (("mgx", "MGX"), ("playables", "Playable"))
+    if cid == client_io.SLOTOMANIA:
+        dirs = (("playables", "Playable"),)
+    elif cid == client_io.PLAYTIKA:
+        dirs = (("mgx", "MGX"),)
+    else:
+        dirs = (("mgx", "MGX"), ("playables", "Playable"))
     for dept, prefix in dirs:
         bucket = [t for t in tasks if hours_direction(t) == dept]
         if cid == client_io.SLOTOMANIA:

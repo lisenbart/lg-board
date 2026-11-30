@@ -816,15 +816,35 @@ def remember_line_parent(db: dict, line: str, fid: str) -> None:
     drive_sync.save_json(drive_sync.ROOTS_PATH, cfg)
 
 
-def live_line_parent_id(db: dict, ym: str, line: str, token: str, *, playable: bool = False) -> str:
-    """Month / line folder: Playable/11_November/DM or Projects/11_November/DD."""
+def live_line_parent_id(
+    db: dict,
+    ym: str,
+    line: str,
+    token: str,
+    *,
+    playable: bool = False,
+    client_id: str = "",
+) -> str:
+    """Month / line folder: Playable/…, PLAYTIKA shared drive/…, or SuperPlay Projects/…."""
     line = (line or "DD").upper()
     if not playable and line not in {"DD", "DX", "DS"}:
         line = "DD"
     meta = db.get("meta") or {}
+    import client_io
     import drive_sync
 
     cfg = drive_sync.roots()
+    cid = client_io.norm(client_id) if client_id else ""
+    # Playtika shared drive — never SuperPlay Projects.
+    if cid == client_io.PLAYTIKA:
+        root = folder_id_from_url(meta.get("drivePlaytika") or "") or folder_id_from_url(
+            str(client_io.SPECS[client_io.PLAYTIKA].get("driveRoot") or "")
+        )
+        if not root:
+            raise DriveError("Playtika Drive root is not configured")
+        month_id = _mkdir(token, root, month_folder_name(ym))
+        fid, _ = _ensure_folder(token, month_id, line)
+        return fid
     if playable:
         projects = str(cfg.get("playableProjects") or "") or folder_id_from_url(meta.get("drivePlayableProjects") or "")
         if projects:
@@ -881,7 +901,14 @@ def ensure_live_pack(db: dict, task: dict, ym: str | None = None) -> dict:
     if missing or restored:
         import direction_io
 
-        root = "Playable" if direction_io.pack_direction(task, name) == direction_io.PLAYABLES else "Projects"
+        import client_io
+
+        if client_io.is_playtika(task):
+            root = "PLAYTIKA"
+        elif direction_io.pack_direction(task, name) == direction_io.PLAYABLES:
+            root = "Playable"
+        else:
+            root = "Projects"
         task.setdefault("activity", []).append(
             {
                 "at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -935,7 +962,10 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
 
         line = direction_io.line_from_name(name, default=(line or "DD"))
         playable = direction_io.pack_direction(task, name) == direction_io.PLAYABLES
-        parent = live_line_parent_id(db, ym, line, token, playable=playable)
+        import client_io
+
+        cid = client_io.of_task(task) if task else ""
+        parent = live_line_parent_id(db, ym, line, token, playable=playable, client_id=cid)
         hit = cached_pack(name) or {}
         candidates = _task_folder_candidates(name, task)
         found = _find_child(token, parent, name, FOLDER_MIME)
@@ -944,7 +974,9 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
         prev = _prev_ym(ym)
         if prev:
             try:
-                old_parent = live_line_parent_id(db, prev, line, token, playable=playable)
+                old_parent = live_line_parent_id(
+                    db, prev, line, token, playable=playable, client_id=cid
+                )
             except DriveError:
                 old_parent = ""
             if old_parent:
@@ -1042,11 +1074,18 @@ def rename_live_pack(db: dict, task: dict, new_name: str) -> dict:
         if new_line != old_line:
             import direction_io
 
+            import client_io
+
             playable = direction_io.pack_direction(task, new_name) == direction_io.PLAYABLES
-            new_parent = live_line_parent_id(db, ym, new_line, token, playable=playable)
+            cid = client_io.of_task(task)
+            new_parent = live_line_parent_id(
+                db, ym, new_line, token, playable=playable, client_id=cid
+            )
             meta = _api(token, "GET", f"files/{fid}", query={"fields": "parents"})
             parents = [str(p) for p in (meta.get("parents") or [])]
-            old_parent = live_line_parent_id(db, ym, old_line, token, playable=playable)
+            old_parent = live_line_parent_id(
+                db, ym, old_line, token, playable=playable, client_id=cid
+            )
             if new_parent and new_parent not in parents:
                 query["addParents"] = new_parent
                 drop = old_parent if old_parent in parents else (parents[0] if parents else "")
@@ -1184,11 +1223,16 @@ def resolve_live_folder_id(task: dict, db: dict | None = None) -> str:
 
         ym = str(task.get("month") or (db.get("meta") or {}).get("month") or "2026-10")
         line = str(task.get("line") or line_from_name(name) or "DD")
+        import client_io
+
         playable = direction_io.pack_direction(task, name) == direction_io.PLAYABLES
+        cid = client_io.of_task(task)
         other = "DX" if line == "DD" else "DD"
         for cand in (line, other):
             try:
-                pid = live_line_parent_id(db, ym, cand, token, playable=playable)
+                pid = live_line_parent_id(
+                    db, ym, cand, token, playable=playable, client_id=cid
+                )
             except DriveError:
                 continue
             if pid and pid not in parents:

@@ -396,7 +396,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     check("MGX Done", code == 200 and out.get("acceptedStatus") == "done", str(out.get("error")))
     api("/api/tasks/delete", {"id": mid, "role": "manager", "actorId": "manager"})
 
-    # --- Playtika create + MGX status ---
+    # --- Playtika: hours (not shifts), no TL, designer → LP Done ---
     code, out = api(
         "/api/tasks/create",
         {
@@ -407,6 +407,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
             "line": "DD",
             "month": "2026-11",
             "role": "manager",
+            "actorId": "manager",
         },
     )
     pt = out.get("task") or {}
@@ -417,6 +418,68 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
         str(out.get("error") or pt),
     )
     if pid:
+        code, out = api(
+            "/api/tasks/update",
+            {
+                "id": pid,
+                "actorId": "manager",
+                "role": "manager",
+                "assigneeId": "designer1",
+                "hours": 12,
+                "fromStatus": "new",
+                "note": "Playtika hours + seat Sergey",
+            },
+        )
+        task = out.get("task") or {}
+        check(
+            "Playtika hours not shifts",
+            code == 200 and float(task.get("hours") or 0) == 12 and float(task.get("shifts") or 0) == 0,
+            str({k: task.get(k) for k in ("hours", "shifts", "error")} | {"err": out.get("error")}),
+        )
+        code, out = api(
+            "/api/tasks/update",
+            {
+                "id": pid,
+                "actorId": "manager",
+                "role": "manager",
+                "shifts": 2,
+                "fromStatus": task.get("studioStatus") or "new",
+            },
+        )
+        check(
+            "Playtika rejects shifts",
+            code == 400 and "hours" in str(out.get("error") or "").lower(),
+            str(out.get("error")),
+        )
+        code, out = api(
+            "/api/tasks/update",
+            {
+                "id": pid,
+                "actorId": "designer1",
+                "role": "designer",
+                "studioStatus": "wip",
+                "fromStatus": "new",
+                "note": "Sergey WIP",
+            },
+        )
+        check("Playtika WIP", code == 200 and out.get("acceptedStatus") == "wip", str(out.get("error")))
+        code, out = api(
+            "/api/tasks/update",
+            {
+                "id": pid,
+                "actorId": "designer1",
+                "role": "designer",
+                "studioStatus": "done",
+                "fromStatus": "wip",
+                "resultUrl": "https://drive.google.com/drive/folders/playtika-pack",
+                "note": "Sergey Send to LP — no TL",
+            },
+        )
+        check(
+            "Playtika designer Done without TL",
+            code == 200 and out.get("acceptedStatus") == "done",
+            str(out.get("error")),
+        )
         api("/api/tasks/delete", {"id": pid, "role": "manager", "actorId": "manager"})
 
     # routes
