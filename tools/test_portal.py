@@ -2020,11 +2020,13 @@ def test_playables_desk() -> None:
             and 'if (st === "done" && isPlaytika(t) && !isPlayables(t)) return "Send to LP"' in js,
         )
         check(
-            "Playtika MD status chip says Send to LP not Done",
-            "function statusActionLabel" in js
+            "Playtika board shows Sent to LP not Done",
+            'if (key === "done" && t && isPlaytika(t) && !isPlayables(t)) return "Sent to LP"' in js
+            and 'label: isPlayables(t) ? "Send · HTML" : isPlaytika(t) ? "Sent to LP" : "Done"' in js
+            and "function statusActionLabel" in js
             and 'key === "done" && isPlaytika(t)' in js
-            and "never bare \"Done\" for MD on Playtika" in js
-            and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8"),
+            and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "Ready → WIP · MD → Sent to LP → Client → Closed" in js,
         )
         check(
             "Playtika card uses people hours not Shifts/Client",

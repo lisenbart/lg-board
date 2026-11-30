@@ -1547,6 +1547,8 @@ function statusText(key, t) {
   if (key === "wip") return "WIP · MD";
   if (key === "approve") return "Client";
   if (key === "tlcheck") return "TL Check";
+  // Playtika short chain (Client · LP · MD): done = MD handed to LP, not studio "Done".
+  if (key === "done" && t && isPlaytika(t) && !isPlayables(t)) return "Sent to LP";
   return STATUS[key]?.label || key;
 }
 function isExecView() {
@@ -3022,6 +3024,7 @@ function statusLogLabel(row, t) {
   if (raw === "Check · HTML") return "HTML · LP";
   if (raw === "WIP · HTML") return "WIP · DEV";
   if (raw === "Done" && isPlayables(t)) return "Send · HTML";
+  if (raw === "Done" && isPlaytika(t) && !isPlayables(t)) return "Sent to LP";
   if (raw === "Check" || raw === "WIP" || raw === "Need Fixing") {
     return statusText(row.to, t);
   }
@@ -3623,7 +3626,9 @@ function cardJob(t) {
       return {
         tone: "ok",
         title: "You helped",
-        body: `${share}h studio pay on this task. ${name || "Who"} still owns Done.`,
+        body: pt
+          ? `${share}h studio pay on this task. ${name || "Who"} still sends to LP.`
+          : `${share}h studio pay on this task. ${name || "Who"} still owns Done.`,
       };
     }
     if (t.studioStatus === "closed") {
@@ -3638,7 +3643,7 @@ function cardJob(t) {
     if (t.studioStatus === "done") {
       return {
         tone: "wait",
-        title: "Waiting for LP",
+        title: pt ? "Sent to LP" : "Waiting for LP",
         body: pt
           ? "Anastasia has it. She sends it to the client."
           : "TL already checked. Line Producer sends it to the client.",
@@ -3699,7 +3704,7 @@ function cardJob(t) {
       tone: "do",
       title: "Your job",
       body: pt
-        ? "Result is in. Send to client, or Mark Closed if Playtika already accepted."
+        ? "Sent to LP — result is in. Send to client, or Mark Closed if Playtika already accepted."
         : "Result is in. Send to client, or Mark Closed if SuperPlay already accepted.",
     };
   }
@@ -3708,16 +3713,20 @@ function cardJob(t) {
   }
   if (!t.assigneeId) {
     return pt
-      ? { tone: "wait", title: "Unassigned", body: "Set hours if needed. Assign Sergey (or who works it). You send only after Done." }
+      ? { tone: "wait", title: "Unassigned", body: "Set hours if needed. Assign Sergey (or who works it). You send only after Sent to LP." }
       : { tone: "wait", title: "Waiting for TL", body: "Set hours if needed. Team Lead assigns. If MD or TL are away, set the status yourself. You send only after Done." };
   }
   if (t.studioStatus === "revision") {
-    return { tone: "wait", title: "In Need Fixing", body: `${name || "Designer"} is fixing. If they are away, set the status yourself. Send only after Done.` };
+    return pt
+      ? { tone: "wait", title: "In Need Fixing", body: `${name || "Designer"} is fixing. You send only after Sent to LP.` }
+      : { tone: "wait", title: "In Need Fixing", body: `${name || "Designer"} is fixing. If they are away, set the status yourself. Send only after Done.` };
   }
   return {
     tone: "wait",
     title: "In progress",
-    body: `${name || "Designer"} is on this. If they are away, set the status yourself. Send only when status is Done and the result link is pasted.`,
+    body: pt
+      ? `${name || "Designer"} is on this. Send to client only after Sent to LP and the result link is pasted.`
+      : `${name || "Designer"} is on this. If they are away, set the status yourself. Send only when status is Done and the result link is pasted.`,
   };
 }
 function playableCardJob(t, { role, mine, hasResult, name }) {
@@ -4922,6 +4931,17 @@ function renderGuide() {
           ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume → Ready to Start або WIP. Інші ролі цей чіп не ставлять.")}
           ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються. Reopen → Ready to Start.")}
         </div>`;
+  const playtikaStatuses = `
+        <div class="guide-status-grid">
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · MD ще не стартував", "Короткий ланцюг: клієнт · LP · MD. Без TL.")}
+          ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Сергій (або хто на картці) малює. Лінк ще не зданий.")}
+          ${statusCard("done", "Sent to LP", "Sent to LP", "Хто: MD здав · м’яч у LP", `MD тисне ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")} — не Done. Далі LP: Send to client / Need Fixing / Closed.`)}
+          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить LP · править MD", "Відбій від LP або клієнта. MD править → знову Send to LP.")}
+          ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта", "LP натиснула Send to client. Відбій → Need Fixing; апрув → Closed.")}
+          ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL", "Клієнт прийняв. Години лишаються.")}
+          ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка.")}
+          ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються.")}
+        </div>`;
   const playStatuses = `
         <div class="guide-status-grid">
           ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила · AD може брати арт · DEV може сидіти для годин", "Проєкт щойно на дошці. AD вже може WIP · Art. DEV можна посадити з Ready для годин, але HTML — лише після to DEV.")}
@@ -4982,23 +5002,38 @@ function renderGuide() {
         </ol>
       </div>
       <div class="guide-block">
+        <h3>Статуси · Playtika</h3>
+        <p class="guide-lead">Короткий ланцюг: клієнт · LP · MD. Без TL. Усі бачать один і той самий чіп.</p>
+        ${playtikaStatuses}
+      </div>
+      <div class="guide-block">
+        <h3>Пайплайн · Playtika</h3>
+        <p class="guide-lead">Ready → WIP · MD → Sent to LP → Client → Closed. Відбій — Need Fixing.</p>
+        <ol class="guide-pipe">
+          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Статус ${ui("Ready to Start")}. Садить MD і години.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк → ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")}.`, "done", "Sent to LP")}
+          ${pipeStep("3", "LP", "Line Producer", "Шле клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
+          ${pipeStep("4", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
+        </ol>
+      </div>
+      <div class="guide-block">
         <h3>Ролі · що робить хто</h3>
         <p class="guide-lead">Короткі дії по ролі. Словник статусів — вище, повний і спільний для всіх.</p>
         <div class="guide-grid">
           ${card("manager", "LP", "Line Producer", "Анастасія. Обидві дошки · головне Playables.", [
             `Playables: садить AD / DEV / MD, статус на чіпі, ${ui("to DEV")}, обидва Need Fixing, ${ui("Send · HTML")} / Client, ${ui("Mark Closed")}.`,
-            `MGX (ще живий): ${ui("Create task")} / ${ui("Shift email")}, години, ${ui("Send to client")}, Pause / Cancel.`,
-            `Якщо MD / TL / AD / DEV немає — статус можна поставити самому з чіпа.`,
+            `Playtika: години на людину, з ${ui("Sent to LP")} — ${ui("Send to client")} / Need Fixing / Closed.`,
+            `MGX SuperPlay: ${ui("Create task")} / ${ui("Shift email")}, години, ${ui("Send to client")}, Pause / Cancel.`,
           ])}
-          ${card("teamlead", "TL", "Team Lead", "Настя. MGX + свої таски.", [
+          ${card("teamlead", "TL", "Team Lead", "Настя. MGX SuperPlay + свої таски.", [
             `${ui("Who works this")} на нових MGX. На ${ui("TL Check")} — ${ui("Done")} або ${ui("Need Fixing")}.`,
-            `${ui("URGENT")} і ${ui("Hours split")} з картки. Send to client і Closed — у LP.`,
+            `Playtika TL немає — м’яч одразу в LP після ${ui("Sent to LP")}.`,
             `Свої таски — як MD: лінк → TL Check.`,
           ])}
-          ${card("designer", "MD", "Motion design", "Playables — сіквенція · MGX — свої таски.", [
+          ${card("designer", "MD", "Motion design", "Playables — сіквенція · MGX / Playtika — свої таски.", [
             `Playables: Sequence → ${ui("Send to DEV")}, коли LP поставив WIP · MD або Need Fixing · HTML.`,
-            `MGX: ${ui("WIP")} → лінк → ${ui("TL Check")}. Done не ставить MD.`,
-            `Fix / On you — у дзвіночку.`,
+            `Playtika: ${ui("WIP · MD")} → лінк → ${ui("Send to LP")} → усі бачать ${ui("Sent to LP")}.`,
+            `SuperPlay MGX: ${ui("WIP")} → лінк → ${ui("TL Check")}. Done не ставить MD.`,
           ])}
           ${card("art_director", "AD", "Art Director", "Анна, Юля. Лише Playables.", [
             `${ui("WIP · Art")} і ${ui("Send to LP")} після лінка на сторіборд.`,
@@ -5278,7 +5313,11 @@ function statusMark(t) {
       },
       tlcheck: { cls: "tlcheck", label: "TL Check", title },
       check: { cls: "check", label: isPlayables(t) ? (html ? "HTML · LP" : "Art · LP") : "Check", title },
-      done: { cls: "done", label: isPlayables(t) ? "Send · HTML" : "Done", title },
+      done: {
+        cls: "done",
+        label: isPlayables(t) ? "Send · HTML" : isPlaytika(t) ? "Sent to LP" : "Done",
+        title,
+      },
       approve: { cls: isPlayables(t) ? "senthtml" : "appr", label: isPlayables(t) ? "HTML · Client" : "Client", title },
       closed: { cls: "closed", label: "Closed", title },
       paused: { cls: "paused", label: "On Pause", title },
@@ -5694,7 +5733,7 @@ function canUseStatusPop(t) {
   return statusPopChoices(t).length > 0;
 }
 function statusActionLabel(t, key) {
-  // Handoff chips must say Send to LP / TL / DEV — never bare "Done" for MD on Playtika.
+  // Handoff action = Send to LP; board state after that = Sent to LP (never bare Done on Playtika).
   const hand = handoffStatus(t);
   if (hand && key === hand && handoffLabel(t)) return handoffLabel(t);
   if (key === "notify") return handoffLabel(t) || "Send to LP";
