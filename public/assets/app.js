@@ -4502,6 +4502,9 @@ function renderClientReport() {
   const totalProjects = sections.reduce((s, sec) => s + sec.rows.length, 0);
   const mgxCount = reportProjectCount(mgx);
   const playCount = reportProjectCount(play);
+  // Playtika / Slotomania bill hours, not shifts — drop the Shifts column there.
+  const hideShifts =
+    !hideHours && (activeClientId() === "playtika" || activeClientId() === "slotomania");
   const sectionHtml = (sec) => {
     const rows = sec.rows
       .map((t) =>
@@ -4510,7 +4513,14 @@ function renderClientReport() {
             <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
             <td class="sp-st">${statusChip(t)}</td>
           </tr>`
-          : `<tr class="sp-row">
+          : hideShifts
+            ? `<tr class="sp-row">
+            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
+            <td class="sp-st">${statusChip(t)}</td>
+            <td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td>
+            <td class="sp-num"></td>
+          </tr>`
+            : `<tr class="sp-row">
             <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
             <td class="sp-st">${statusChip(t)}</td>
             <td class="sp-num">${fmtReportNum(t.shifts, 3)}</td>
@@ -4524,7 +4534,14 @@ function renderClientReport() {
           <th class="sp-name">${escapeHtml(sec.label)}</th>
           <th class="sp-st sp-sec-sum">${sec.rows.length}</th>
         </tr>${rows}`
-      : `<tr class="sp-sec">
+      : hideShifts
+        ? `<tr class="sp-sec">
+          <th class="sp-name">${escapeHtml(sec.label)}</th>
+          <th class="sp-st"></th>
+          <th class="sp-num"></th>
+          <th class="sp-num sp-sec-sum">${fmtReportNum(sec.hours, 1)}</th>
+        </tr>${rows}`
+        : `<tr class="sp-sec">
           <th class="sp-name">${escapeHtml(sec.label)}</th>
           <th class="sp-st"></th>
           <th class="sp-num"></th>
@@ -4538,7 +4555,14 @@ function renderClientReport() {
             <td class="sp-name">${escapeHtml(label)}</td>
             <td class="sp-st sp-hours">${reportProjectCount(block)}</td>
           </tr>`
-      : `<tr class="sp-dir-total">
+      : hideShifts
+        ? `<tr class="sp-dir-total">
+            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-st"></td>
+            <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
+            <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
+          </tr>`
+        : `<tr class="sp-dir-total">
             <td class="sp-name">${escapeHtml(label)}</td>
             <td class="sp-st"></td>
             <td class="sp-num">${fmtReportNum(block.shifts, 1)}</td>
@@ -4567,7 +4591,32 @@ function renderClientReport() {
           </table>
         </div>
       </div>`
-      : `<div class="sp-sheet sp-sheet-${kind}">
+      : hideShifts
+        ? `<div class="sp-sheet sp-sheet-${kind}">
+        <div class="sp-scroll">
+          <table class="sp-table">
+            <colgroup>
+              <col class="sp-col-name" />
+              <col class="sp-col-st" />
+              <col class="sp-col-num" />
+              <col class="sp-col-num" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="sp-name">${escapeHtml(year)} PROJECT NAME</th>
+                <th class="sp-st">STATUS</th>
+                <th class="sp-num">HOURS</th>
+                <th class="sp-num sp-sum-h"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${block.rows.map(sectionHtml).join("")}
+              ${dirTotalRow(label, block)}
+            </tbody>
+          </table>
+        </div>
+      </div>`
+        : `<div class="sp-sheet sp-sheet-${kind}">
         <div class="sp-scroll">
           <table class="sp-table">
             <colgroup>

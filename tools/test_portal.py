@@ -2085,6 +2085,17 @@ def test_playables_desk() -> None:
         check("card shows who is writing", "is on this card" in js and "function paintCardWatch" in js)
         check("presence ping is not a db save", '"/api/presence"' in js)
         check("hours tables share column widths", "table-layout: fixed" in css and "sp-col-num" in css and "sp-col-name" in js)
+        check(
+            "Hours STATUS column fits status pills",
+            "calc(var(--status-pill-w) + 12px)" in css
+            and ".sp-table td.sp-st" in css
+            and "overflow: hidden" in css.split(".sp-table td.sp-st")[1].split("}")[0],
+        )
+        check(
+            "Playtika/Slotomania Hours hide Shifts",
+            'activeClientId() === "playtika" || activeClientId() === "slotomania"' in js
+            and "hideShifts" in js,
+        )
         check("hours totals use pastel ladder", "--sp-total: #b5c9dc" in css and "--sp-total-sum: #9bb5ce" in css)
         check("hours final numbers are darker", ".sp-dir-total td.sp-hours" in css and "background: var(--sp-total-sum)" in css)
         check("hours Excel classifies by name prefix", "def hours_direction" in (ROOT / "excel_io.py").read_text(encoding="utf-8"))
