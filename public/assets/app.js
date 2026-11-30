@@ -2957,15 +2957,48 @@ function statusLogLabel(row, t) {
   if (raw === "Final art" || raw === "Art ready" || raw === "Art OK" || raw === "Build") return "to DEV";
   return raw || statusText(row.to, t);
 }
+function statusLogFromWasHtml(row, t) {
+  const from = String(row?.from || "");
+  const to = String(row?.to || "");
+  const toLabel = String(row?.label || "");
+  if (["approve", "done", "artready"].includes(from)) return true;
+  if (from === "clientart" || to === "clientart") return false;
+  if (to === "approve" || to === "done" || to === "artready") return true;
+  if (to === "revision" || to === "check" || to === "wip") {
+    if (/HTML|DEV|MD/i.test(toLabel)) return true;
+    if (/Art/i.test(toLabel)) return false;
+  }
+  return isPlayables(t) ? playableInHtml(t) : false;
+}
+function statusLogFromLabel(row, t) {
+  const key = String(row?.from || "").trim();
+  if (!key) return "";
+  if (!isPlayables(t)) {
+    if (key === "approve") return "Client";
+    return statusText(key, t);
+  }
+  const probe = {
+    ...t,
+    studioStatus: key,
+    playableHtml: statusLogFromWasHtml(row, t),
+  };
+  if (key === "wip" && /MD/i.test(String(row?.label || "")) && String(row?.to || "") === "check") {
+    probe.motionId = probe.motionId || "__md__";
+    probe.sequenceReady = false;
+  }
+  return statusText(key, probe);
+}
 function statusLogHtml(t) {
-  const rows = [...(t?.statusLog || [])].filter((row) => row && row.to).slice(-3).reverse();
+  const rows = [...(t?.statusLog || [])].filter((row) => row && row.to).slice(-6).reverse();
   if (!rows.length) return "";
-  return `<ol class="status-log">${rows
+  return `<ol class="status-log" aria-label="Status history">${rows
     .map((row) => {
       const who = String(row.actorName || "").trim() || "Board";
-      const label = statusLogLabel(row, t);
+      const toLabel = statusLogLabel(row, t);
+      const fromLabel = statusLogFromLabel(row, t);
       const when = boardWhen(row.at);
-      return `<li>${escapeHtml(label)} · ${escapeHtml(who)}${when ? ` · ${escapeHtml(when)}` : ""}</li>`;
+      const move = fromLabel && fromLabel !== toLabel ? `${fromLabel} → ${toLabel}` : toLabel;
+      return `<li><span class="status-log-move">${escapeHtml(move)}</span> · ${escapeHtml(who)}${when ? ` · ${escapeHtml(when)}` : ""}</li>`;
     })
     .join("")}</ol>`;
 }

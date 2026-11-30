@@ -3909,6 +3909,9 @@ def test_lp_can_close_without_send() -> None:
         "card shows who set the status and when",
         "function statusLogHtml" in js
         and "status-log" in js
+        and "function statusLogFromLabel" in js
+        and "Status history" in js
+        and " → " in js.split("function statusLogHtml")[1].split("function isLocalShotUrl")[0]
         and "whenOf" in (ROOT / "public" / "assets" / "notices.js").read_text(encoding="utf-8")
         and "task.wip" in (ROOT / "public" / "assets" / "notices.js").read_text(encoding="utf-8"),
     )
