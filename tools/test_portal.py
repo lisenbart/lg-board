@@ -2020,6 +2020,13 @@ def test_playables_desk() -> None:
             and 'if (st === "done" && isPlaytika(t) && !isPlayables(t)) return "Send to LP"' in js,
         )
         check(
+            "Playtika MD status chip says Send to LP not Done",
+            "function statusActionLabel" in js
+            and 'key === "done" && isPlaytika(t)' in js
+            and "never bare \"Done\" for MD on Playtika" in js
+            and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        check(
             "Playtika card uses Hours not Shifts",
             'id="stHours"' in js
             and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8"),

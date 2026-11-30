@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30u"
+BUILD = "2026-11-30v"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3545,7 +3545,16 @@ class Handler(SimpleHTTPRequestHandler):
                             self._json(400, {"error": "paste the result link before TL Check"})
                             return
                         if status_after == "done" and not str(result_after or "").strip():
-                            self._json(400, {"error": "paste the result link before Done"})
+                            self._json(
+                                400,
+                                {
+                                    "error": (
+                                        "paste the result link, then Send to LP"
+                                        if playtika_mgx
+                                        else "paste the result link before Done"
+                                    )
+                                },
+                            )
                             return
                     if (
                         nxt == "done"

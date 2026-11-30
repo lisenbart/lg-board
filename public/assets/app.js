@@ -5680,11 +5680,18 @@ function statusPopChoices(t) {
 function canUseStatusPop(t) {
   return statusPopChoices(t).length > 0;
 }
-function statusPopLabel(t, key) {
+function statusActionLabel(t, key) {
+  // Handoff chips must say Send to LP / TL / DEV — never bare "Done" for MD on Playtika.
+  const hand = handoffStatus(t);
+  if (hand && key === hand && handoffLabel(t)) return handoffLabel(t);
   if (key === "notify") return handoffLabel(t) || "Send to LP";
-  if (key === "check" && !canOps() && handoffStatus(t) === "check") return handoffLabel(t) || "Send to LP";
+  if (key === "check" && !canOps() && hand === "check") return handoffLabel(t) || "Send to LP";
   if (key === "tlcheck" && !canOps()) return "Send to TL";
+  if (key === "done" && isPlaytika(t) && !isPlayables(t) && !canOps()) return "Send to LP";
   return statusText(key, t);
+}
+function statusPopLabel(t, key) {
+  return statusActionLabel(t, key);
 }
 function popHasLink(t) {
   if (state.openId === t?.id) {
@@ -5701,10 +5708,8 @@ function statusActions(task) {
   const pt = isPlaytika(task);
   if (role === "designer") {
     if (!mine || ["done", "approve", "closed"].includes(cur)) return [];
-    if (pt) {
-      if (cur === "done") return ["done"];
-      return ["wip", "done"];
-    }
+    // Playtika: no TL — chips are WIP · MD + Send to LP (status key still "done").
+    if (pt) return ["wip", "done"];
     if (cur === "tlcheck") return ["tlcheck"];
     return ["wip", "tlcheck"];
   }
@@ -5779,7 +5784,7 @@ function statusButtonsHtml(t, canEdit, lockedStatus) {
         );
       }
       const on = current === key;
-      return paintBtn(key, statusText(key, t), { on });
+      return paintBtn(key, statusActionLabel(t, key), { on });
     })
     .join("");
   return `<div class="status-btns" role="group" aria-label="Status">${buttons}</div>
