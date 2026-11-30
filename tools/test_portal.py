@@ -2033,6 +2033,40 @@ def test_playables_desk() -> None:
             and "Add person" in js,
         )
         check(
+            "Playtika prepaid hour bank",
+            "function playtikaBankSnap" in js
+            and "function playtikaBankKpisHtml" in js
+            and 'money": "prepaid_hours"' in (ROOT / "client_io.py").read_text(encoding="utf-8")
+            and "playtika_bank" in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        import playtika_bank
+
+        bank_db = {
+            "meta": {"month": "2026-11", "shiftHours": 9},
+            "people": [],
+            "tasks": [
+                {
+                    "name": "PT-A",
+                    "clientId": "playtika",
+                    "month": "2026-11",
+                    "hours": 30,
+                    "department": "MGX",
+                }
+            ],
+        }
+        playtika_bank.ensure(bank_db["meta"])
+        snap_bank = playtika_bank.snapshot(bank_db, "2026-11")
+        check(
+            "Playtika bank seeds 400h order",
+            snap_bank["ordered"] == 400 and snap_bank["used"] == 30 and snap_bank["left"] == 370,
+            str(snap_bank),
+        )
+        check(
+            "Playtika client state shows hours",
+            "Playtika prepaid bank: client sees project hours" in (ROOT / "auth_io.py").read_text(encoding="utf-8")
+            and "out[\"playtikaBank\"]" in (ROOT / "auth_io.py").read_text(encoding="utf-8").replace("'", '"'),
+        )
+        check(
             "Playtika Drive packs leave SuperPlay",
             "cid == client_io.PLAYTIKA" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
             and "need_pack = client_id != client_io.SLOTOMANIA" in (ROOT / "server.py").read_text(encoding="utf-8"),

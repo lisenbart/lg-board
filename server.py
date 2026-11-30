@@ -25,6 +25,7 @@ import finance_io
 import mirror_io
 import notice_io
 import playables_io
+import playtika_bank
 import push_io
 
 ROOT = Path(__file__).resolve().parent
@@ -33,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30p"
+BUILD = "2026-11-30q"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -182,6 +183,11 @@ def load_db() -> dict:
     if direction_io.repair_task_lines(db):
         dirty = True
     if direction_io.repair_task_departments(db):
+        dirty = True
+    meta = db.setdefault("meta", {})
+    before_bank = json.dumps(meta.get("playtikaBank") or {}, sort_keys=True)
+    playtika_bank.ensure(meta)
+    if json.dumps(meta.get("playtikaBank") or {}, sort_keys=True) != before_bank:
         dirty = True
     if dirty:
         save_db(db)
@@ -2169,6 +2175,26 @@ class Handler(SimpleHTTPRequestHandler):
             force = (qs.get("refresh") or [""])[0] in {"1", "true", "yes"}
             self._json(200, finance_io.fetch_nbu(force=force))
             return
+        if path == "/api/playtika/bank":
+            sess = self._session()
+            if not sess:
+                self._json(401, {"error": "sign in"})
+                return
+            role = str(sess.get("role") or "")
+            cid = auth_io.client_id_of_session(sess)
+            if role == "client" and cid != client_io.PLAYTIKA:
+                self._json(403, {"error": "Playtika bank only"})
+                return
+            if role not in {"client", "finance", "manager", "teamlead", "designer", "art_director", "programmer"}:
+                self._json(403, {"error": "sign in"})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            month = (qs.get("month") or [""])[0] or peek_db().get("meta", {}).get("month") or ""
+            with LOCK:
+                db = peek_db()
+                snap = playtika_bank.snapshot(db, month)
+            self._json(200, snap)
+            return
         if path == "/api/finance/invoices":
             if not finance:
                 self._json(401, {"error": "sign in"})
@@ -4064,6 +4090,45 @@ class Handler(SimpleHTTPRequestHandler):
                         data.get("month") or db.get("meta", {}).get("month") or "2026-10",
                         True,
                     )
+                return
+            if path == "/api/playtika/bank":
+                role = data.get("role") or ""
+                if role not in {"finance", "manager"}:
+                    self._json(403, {"error": "only LP or finance can edit the Playtika hour bank"})
+                    return
+                meta = db.setdefault("meta", {})
+                try:
+                    if "orders" in data:
+                        playtika_bank.set_orders(
+                            meta,
+                            data.get("orders") or [],
+                            warn_below=data.get("warnBelow"),
+                        )
+                    elif "hours" in data:
+                        playtika_bank.add_order(
+                            meta,
+                            data.get("hours"),
+                            note=str(data.get("note") or ""),
+                            kind=str(data.get("kind") or "order"),
+                            invoice=str(data.get("invoice") or ""),
+                        )
+                        if data.get("warnBelow") is not None:
+                            playtika_bank.ensure(meta)["warnBelow"] = float(data.get("warnBelow"))
+                    else:
+                        self._json(400, {"error": "send orders[] or hours to credit the bank"})
+                        return
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                save_db(db)
+                month = data.get("month") or meta.get("month") or ""
+                self._json(
+                    200,
+                    {
+                        "playtikaBank": playtika_bank.snapshot(db, month),
+                        "state": db,
+                    },
+                )
                 return
             if path == "/api/people/update":
                 if (data.get("role") or "") != "finance":

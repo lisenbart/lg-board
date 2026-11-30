@@ -41,7 +41,8 @@ SPECS = {
         "directions": ("mgx",),
         "lines": {"mgx": ("DX", "DD")},
         "rates": {"mgx": 35.0},
-        "money": "month_end",
+        # Prepaid hour bank: client orders N hours, tasks debit the pool, Left warns when low.
+        "money": "prepaid_hours",
         "lineDefault": {"mgx": "DD"},
         "excelKind": "hours",
         "driveRoot": "https://drive.google.com/drive/folders/0AIKDkrAUwPYfUk9PVA",

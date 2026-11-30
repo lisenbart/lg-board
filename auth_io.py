@@ -913,6 +913,9 @@ def client_visits(client_id: str = "") -> list:
 
 
 def client_state(db: dict, sess: dict | None = None) -> dict:
+    import excel_io
+    import playtika_bank
+
     meta = db.get("meta") or {}
     cid = client_id_of_session(sess) or client_io.SUPERPLAY
     people = [
@@ -926,27 +929,34 @@ def client_state(db: dict, sess: dict | None = None) -> dict:
         for p in db.get("people") or []
         if p.get("role") == "client" and (client_io.of_email(p.get("email") or "") or client_io.SUPERPLAY) == cid
     ]
+    # Playtika prepaid bank: client sees project hours. SuperPlay / Slotomania stay name+status only.
+    show_hours = cid == client_io.PLAYTIKA
     tasks = []
     for t in client_io.tasks_for(db, cid):
-        tasks.append(
-            {
-                "id": t.get("id"),
-                "name": t.get("name"),
-                "line": t.get("line"),
-                "department": t.get("department") or "Playables",
-                "game": t.get("game"),
-                "month": t.get("month"),
-                "studioStatus": t.get("studioStatus") or "new",
-                "clientId": cid,
-            }
-        )
-    return {
+        row = {
+            "id": t.get("id"),
+            "name": t.get("name"),
+            "line": t.get("line"),
+            "department": t.get("department") or ("MGX" if show_hours else "Playables"),
+            "game": t.get("game"),
+            "month": t.get("month"),
+            "studioStatus": t.get("studioStatus") or "new",
+            "clientId": cid,
+        }
+        if show_hours:
+            row["hours"] = excel_io.client_hours(t)
+            row["shifts"] = 0
+        tasks.append(row)
+    out = {
         "meta": {key: meta.get(key) for key in CLIENT_META},
         "people": people,
         "tasks": tasks,
         "events": [],
         "clientId": cid,
     }
+    if show_hours:
+        out["playtikaBank"] = playtika_bank.snapshot(db, str(meta.get("month") or ""))
+    return out
 
 
 PAY_PEOPLE_KEYS = ("rates", "rateUsd", "iban", "bankCard", "taxId", "legalName", "bank", "pin")

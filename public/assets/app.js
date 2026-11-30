@@ -1265,7 +1265,7 @@ function financeSnapshot() {
   const totalShifts = tasks.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
   const groups = {
     superplay: { id: "superplay", label: "SuperPlay", money: "month_end", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, projects: 0 },
-    playtika: { id: "playtika", label: "Playtika", money: "month_end", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, projects: 0 },
+    playtika: { id: "playtika", label: "Playtika", money: "prepaid_hours", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, projects: 0 },
     slotomania: { id: "slotomania", label: "Slotomania", money: "quote_po", byLineMap: {}, hours: 0, shifts: 0, clientIn: 0, quotedHours: 0, quotedIn: 0, projects: 0 },
   };
   for (const t of tasks) {
@@ -4288,8 +4288,156 @@ function hoursKpiHtml(value, label, dir) {
 function reportProjectCount(block) {
   return (block?.rows || []).reduce((s, sec) => s + (sec.rows || []).length, 0);
 }
+function playtikaBankSnap(month = state.month) {
+  // Client login gets a ready snapshot; studio rebuilds from meta + board hours.
+  if (isClient() && state.db?.playtikaBank) {
+    const snap = state.db.playtikaBank;
+    if (!month || snap.month === month) return snap;
+  }
+  const bank = state.db?.meta?.playtikaBank || {};
+  let orders = Array.isArray(bank.orders) ? bank.orders : [];
+  if (!orders.length) {
+    orders = [
+      { id: "pb-carry", hours: 0, note: "Carry left from previous order", kind: "carry" },
+      { id: "pb-order-400", hours: 400, note: "New order 400h", kind: "order" },
+    ];
+  }
+  const ordered = roundHours(orders.reduce((s, row) => s + (Number(row.hours) || 0), 0));
+  const allPt = (state.db?.tasks || []).filter((t) => isPlaytika(t));
+  const used = roundHours(allPt.reduce((s, t) => s + hoursOf(t), 0));
+  const usedMonth = roundHours(
+    allPt.filter((t) => String(t.month || "") === String(month || "")).reduce((s, t) => s + hoursOf(t), 0)
+  );
+  const left = roundHours(ordered - used);
+  const warnBelow = Number(bank.warnBelow);
+  const warn = Number.isFinite(warnBelow) ? warnBelow : 40;
+  return {
+    orders,
+    ordered,
+    used,
+    usedMonth,
+    left,
+    warnBelow: warn,
+    low: left <= warn,
+    month: month || "",
+    rate: 35,
+  };
+}
+
+function playtikaBankKpisHtml(bank) {
+  if (!bank) return "";
+  const low = bank.low ? " is-low" : "";
+  return `<div class="pt-bank${low}">
+      <div class="kpi"><b>${fmtReportNum(bank.ordered, 1)}</b><span>Ordered</span></div>
+      <div class="kpi"><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></div>
+      <div class="kpi"><b>${fmtReportNum(bank.usedMonth, 1)}</b><span>This month</span></div>
+      <div class="kpi pt-bank-left"><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></div>
+    </div>`;
+}
+
+function canEditPlaytikaBank() {
+  return isFinance() || canOps();
+}
+
+function playtikaBankEditHtml(bank) {
+  if (!canEditPlaytikaBank() || !bank) return "";
+  const rows = (bank.orders || [])
+    .map(
+      (row, i) => `<div class="pt-bank-row" data-i="${i}">
+        <input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(row.hours) || 0}" aria-label="Order hours" />
+        <input class="pt-bank-note" type="text" value="${escapeHtml(row.note || "")}" placeholder="Note / PO" aria-label="Order note" />
+        <select class="pt-bank-kind" aria-label="Order kind">
+          <option value="carry" ${row.kind === "carry" ? "selected" : ""}>Carry</option>
+          <option value="order" ${row.kind !== "carry" ? "selected" : ""}>Order</option>
+        </select>
+        <button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>
+      </div>`
+    )
+    .join("");
+  return `<section class="pt-bank-edit group">
+      <h3>Hour bank</h3>
+      <p class="fin-sl-note">Carry = leftover from the previous Playtika order. New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).</p>
+      <div id="ptBankRows">${rows}</div>
+      <div class="pt-bank-actions">
+        <button type="button" class="btn ghost" id="ptBankAdd">Add credit</button>
+        <label class="pt-bank-warn">Warn below
+          <input id="ptBankWarn" type="number" min="0" step="1" value="${Number(bank.warnBelow) || 40}" />
+          h
+        </label>
+        <button type="button" class="btn primary" id="ptBankSave">Save bank</button>
+      </div>
+    </section>`;
+}
+
+function readPlaytikaBankOrders() {
+  return [...($("ptBankRows")?.querySelectorAll(".pt-bank-row") || [])].map((row, i) => {
+    const hours = roundHours(String(row.querySelector(".pt-bank-hours")?.value || "").replace(",", "."));
+    return {
+      id: (playtikaBankSnap().orders || [])[i]?.id || `pb-${i + 1}`,
+      at: (playtikaBankSnap().orders || [])[i]?.at || new Date().toISOString(),
+      hours: hours || 0,
+      note: String(row.querySelector(".pt-bank-note")?.value || "").trim(),
+      kind: row.querySelector(".pt-bank-kind")?.value || "order",
+      invoice: (playtikaBankSnap().orders || [])[i]?.invoice || "",
+    };
+  });
+}
+
+function bindPlaytikaBankEdit() {
+  const box = $("board")?.querySelector(".pt-bank-edit");
+  if (!box || box.dataset.bound) return;
+  box.dataset.bound = "1";
+  $("ptBankAdd")?.addEventListener("click", () => {
+    const wrap = $("ptBankRows");
+    if (!wrap) return;
+    wrap.insertAdjacentHTML(
+      "beforeend",
+      `<div class="pt-bank-row">
+        <input class="pt-bank-hours" type="number" min="0" step="0.1" value="400" aria-label="Order hours" />
+        <input class="pt-bank-note" type="text" value="New order" placeholder="Note / PO" aria-label="Order note" />
+        <select class="pt-bank-kind" aria-label="Order kind">
+          <option value="carry">Carry</option>
+          <option value="order" selected>Order</option>
+        </select>
+        <button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>
+      </div>`
+    );
+  });
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".pt-bank-del");
+    if (!btn) return;
+    btn.closest(".pt-bank-row")?.remove();
+  });
+  $("ptBankSave")?.addEventListener("click", async () => {
+    const orders = readPlaytikaBankOrders();
+    const warnBelow = Number(String($("ptBankWarn")?.value || "40").replace(",", "."));
+    const out = await api("/api/playtika/bank", {
+      role: me().role,
+      month: state.month,
+      orders,
+      warnBelow: Number.isFinite(warnBelow) ? warnBelow : 40,
+    });
+    if (out.error) {
+      toast(out.error);
+      return;
+    }
+    if (out.state) state.db = out.state;
+    else if (out.playtikaBank && state.db?.meta) {
+      state.db.meta.playtikaBank = {
+        orders: out.playtikaBank.orders,
+        warnBelow: out.playtikaBank.warnBelow,
+      };
+    }
+    toast("Playtika hour bank saved");
+    render();
+  });
+}
+
 function renderClientReport() {
-  const hideHours = isClient();
+  // SuperPlay / Slotomania clients see names only. Playtika sees hours + prepaid bank.
+  const ptClient = isClient() && activeClientId() === "playtika";
+  const hideHours = isClient() && !ptClient;
+  const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
   const q = searchQuery();
   const all = monthTasks({ all: true });
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
@@ -4301,13 +4449,19 @@ function renderClientReport() {
     .sort((a, b) => String(a.line).localeCompare(String(b.line)) || String(a.name).localeCompare(String(b.name)));
   const year = String(state.month || "").slice(0, 4) || "2026";
   if (!all.length) {
-    $("board").innerHTML = `<div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>`;
+    $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}
+      <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>
+      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+    if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
   if (!tasks.length) {
-    $("board").innerHTML = `<div class="sp-empty">${
-      hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
-    }</div>`;
+    $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}
+      <div class="sp-empty">${
+        hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
+      }</div>
+      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+    if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
   const sections = reportSections(tasks);
@@ -4425,20 +4579,26 @@ function renderClientReport() {
   const clientDoneKpi = hideHours
     ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
     : "";
+  const bankBlock = bank ? playtikaBankKpisHtml(bank) : "";
+  const topKpis = hideHours
+    ? `${hoursStampKpi()}${dirKpis}${clientDoneKpi}`
+    : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}${
+        bank
+          ? hoursKpiHtml(`${fmtReportNum(bank.usedMonth, 1)} h`, "this month")
+          : ""
+      }${hoursStampKpi()}`;
   $("board").innerHTML = `
-    <section class="sp-report${hideHours ? " is-projects" : ""}">
+    <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}">
+      ${bankBlock}
       <div class="sp-kpis">
-        ${
-          hideHours
-            ? `${hoursStampKpi()}${dirKpis}${clientDoneKpi}`
-            : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}${hoursStampKpi()}`
-        }
+        ${topKpis}
       </div>
       <div class="sp-blocks">${sheets}</div>
       <div class="sp-download">
         <button type="button" class="btn green" id="btnHoursXlsx">Download Excel</button>
       </div>
       ${isFinance() ? superplayVisitsHtml() : ""}
+      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}
     </section>`;
   $("board").querySelectorAll("[data-hours-dir]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4453,6 +4613,7 @@ function renderClientReport() {
   });
   startHoursStamp();
   bindHoursDownload();
+  if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
 }
 
 function renderExcelSheet() {
@@ -4809,7 +4970,12 @@ function renderBoard() {
       </div>
     </div>`;
 
+  const ptSnap = activeClientId() === "playtika" ? playtikaBankSnap() : null;
+  const ptBank = ptSnap
+    ? `${playtikaBankKpisHtml(ptSnap)}${canEditPlaytikaBank() ? playtikaBankEditHtml(ptSnap) : ""}`
+    : "";
   $("board").innerHTML = `
+    ${ptBank}
     <section class="group sheet" style="--name-width:${savedNameWidth()}px">
       <div class="col-splitter" title="Drag to move columns" role="separator" aria-orientation="vertical"></div>
       ${head}
@@ -4852,6 +5018,7 @@ function renderBoard() {
   });
   bindSplitter($("board").querySelector(".group"));
   bindTimeEdits();
+  if (activeClientId() === "playtika" && canEditPlaytikaBank()) bindPlaytikaBankEdit();
 }
 
 function bindNumStep(el, commit, step = 1) {
@@ -6172,6 +6339,7 @@ function renderClose() {
   if (state.finTab === "studio") bindStudioPay();
   $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
   $("btnOpenFolderPlay")?.addEventListener("click", () => openInvoiceFolder("playables"));
+  if ((isFinance() || canOps()) && activeClientId() === "playtika") bindPlaytikaBankEdit();
   $("board").querySelectorAll(".fin-copy").forEach((btn) => {
     btn.addEventListener("click", async (e) => {
       e.preventDefault();
@@ -6213,7 +6381,7 @@ function financeClient(fin) {
   return {
     id: cid,
     label: clientMeta(cid).label,
-    money: cid === "slotomania" ? "quote_po" : "month_end",
+    money: cid === "slotomania" ? "quote_po" : cid === "playtika" ? "prepaid_hours" : "month_end",
     // Never fall back to SuperPlay byLine for Playtika / Slotomania.
     byLine: cid === "superplay" ? fin.byLine || [] : [],
     hours: 0,
@@ -6242,7 +6410,7 @@ function renderClientGroup(group, fin) {
               <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
               <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
       : group.id === "playtika"
-        ? `<span class="fin-sl-note">Playtika MGX · CLIENT IN is board hours × $35. Anastasia $5/h · designers $15/h. Drive: Playtika shared folder.</span>
+        ? `<span class="fin-sl-note">Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.</span>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
         : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then Accounting@playtika.com.</span>`;
@@ -6274,23 +6442,28 @@ function renderClientGroup(group, fin) {
 function renderClient(fin) {
   const group = financeClient(fin);
   const empty = !(group.projects || (group.byLine || []).length);
+  const bank = group.id === "playtika" ? playtikaBankSnap(fin.month) : null;
   if (empty) {
-    return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
+    return `${bank ? playtikaBankKpisHtml(bank) : ""}
+      <div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>
+      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
   }
   const rateNote =
     group.id === "slotomania"
       ? "board hours × $40"
       : group.id === "playtika"
-        ? "board hours × $35"
+        ? "prepaid bank · board hours × $35"
         : "MGX $35 / Playable $40";
   return `
+    ${bank ? playtikaBankKpisHtml(bank) : ""}
     <div class="fin-kpis">
       <div class="kpi"><b>${group.projects || 0}</b><span>projects · ${escapeHtml(group.label)}</span></div>
       <div class="kpi"><b>${hoursLabel(group.hours || 0)}</b><span>hours · ${rateNote}</span></div>
       <div class="kpi"><b>${usd(group.clientIn || 0)}</b><span>CLIENT IN</span></div>
       <div class="kpi"><b>${usd(group.studio || 0)}</b><span>STUDIO</span></div>
     </div>
-    ${renderClientGroup(group, fin)}`;
+    ${renderClientGroup(group, fin)}
+    ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
 }
 
 function studioBooks(group, fin) {
