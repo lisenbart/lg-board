@@ -2549,10 +2549,10 @@ function openCreateTask() {
     lead.textContent = sl
       ? "Project name as the game (Coin Cruiser, Battle Sheep). Card lands on Slotomania Playables. Quote and PO sit on the card after the client approves hours."
       : pt
-        ? "Playtika MGX. Name the project (DD- / DX- if you have a code, or a clear title). Hours, not shifts. Drive pack lands in the Playtika shared Drive — never SuperPlay."
+        ? "Playtika MGX · SGH (default). Paste the Monday id (13580276486). Pack lands in Playtika SGH_RD — never SuperPlay, no 10_October. If the folder already exists, the board reuses it and only adds the brief."
         : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
   }
-  if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "DD-JPT-001_Example" : "DS-P-060_MergeSolitaire";
+  if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "13580276486" : "DS-P-060_MergeSolitaire";
   $("createTaskModal").classList.add("show");
   refreshCreateGo();
   $("createTaskName").focus();

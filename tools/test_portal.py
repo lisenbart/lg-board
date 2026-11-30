@@ -2116,6 +2116,23 @@ def test_playables_desk() -> None:
             "cid == client_io.PLAYTIKA" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
             and "need_pack = client_id != client_io.SLOTOMANIA" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
+        drive_pt = (ROOT / "drive_io.py").read_text(encoding="utf-8")
+        check(
+            "Playtika SGH packs land in SGH_RD with no month folder",
+            "playtika_line_folder_url" in drive_pt
+            and "Never SuperPlay, never 10_October" in drive_pt
+            and "17BSvDUQeMP-4uQ2yCBk4NQSfFAr0KhAt" in (ROOT / "client_io.py").read_text(encoding="utf-8")
+            and client_io.SPECS["playtika"]["lineDefault"]["mgx"] == "SGH"
+            and "SGH" in client_io.SPECS["playtika"]["lines"]["mgx"]
+            and client_io.playtika_line("DD") == "SGH"
+            and client_io.playtika_line_from_name("13580276486") == "SGH",
+        )
+        check(
+            "Playtika repair moves SuperPlay clones into SGH",
+            "def repair_playtika_sgh_packs" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
+            and "/api/drive/repair-playtika-sgh" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "1Sojx4lawOm8p5oOldwvNpVb7tlYzvYHa" in (ROOT / "drive_io.py").read_text(encoding="utf-8"),
+        )
         check(
             "SuperPlay Excel write ignores Playtika",
             "client_io.is_superplay(t)"

@@ -825,26 +825,31 @@ def live_line_parent_id(
     playable: bool = False,
     client_id: str = "",
 ) -> str:
-    """Month / line folder: Playable/…, PLAYTIKA shared drive/…, or SuperPlay Projects/…."""
-    line = (line or "DD").upper()
-    if not playable and line not in {"DD", "DX", "DS"}:
-        line = "DD"
+    """Line folder for packs: Playable/month/…, PLAYTIKA/SGH|JPT (no month), or SuperPlay Projects/month/…."""
     meta = db.get("meta") or {}
     import client_io
     import drive_sync
 
     cfg = drive_sync.roots()
     cid = client_io.norm(client_id) if client_id else ""
-    # Playtika shared drive — never SuperPlay Projects.
+    # Playtika: packs land in the line folder (SGH_RD / JPT). Never SuperPlay, never 10_October.
     if cid == client_io.PLAYTIKA:
+        pt_line = client_io.playtika_line(line or client_io.SPECS[client_io.PLAYTIKA]["lineDefault"]["mgx"])
+        fid = folder_id_from_url(client_io.playtika_line_folder_url(pt_line, meta))
+        if fid:
+            return fid
         root = folder_id_from_url(meta.get("drivePlaytika") or "") or folder_id_from_url(
             str(client_io.SPECS[client_io.PLAYTIKA].get("driveRoot") or "")
         )
         if not root:
             raise DriveError("Playtika Drive root is not configured")
-        month_id = _mkdir(token, root, month_folder_name(ym))
-        fid, _ = _ensure_folder(token, month_id, line)
+        # Fallback title matches the shared-drive folder names (SGH_RD, JPT).
+        title = "SGH_RD" if pt_line == "SGH" else pt_line
+        fid, _ = _ensure_folder(token, root, title)
         return fid
+    line = (line or "DD").upper()
+    if not playable and line not in {"DD", "DX", "DS"}:
+        line = "DD"
     if playable:
         projects = str(cfg.get("playableProjects") or "") or folder_id_from_url(meta.get("drivePlayableProjects") or "")
         if projects:
@@ -960,11 +965,18 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
             )
         import direction_io
 
-        line = direction_io.line_from_name(name, default=(line or "DD"))
-        playable = direction_io.pack_direction(task, name) == direction_io.PLAYABLES
         import client_io
 
         cid = client_io.of_task(task) if task else ""
+        if cid == client_io.PLAYTIKA:
+            line = client_io.playtika_line(
+                (task or {}).get("line")
+                or line
+                or client_io.playtika_line_from_name(name)
+            )
+        else:
+            line = direction_io.line_from_name(name, default=(line or "DD"))
+        playable = direction_io.pack_direction(task, name) == direction_io.PLAYABLES
         parent = live_line_parent_id(db, ym, line, token, playable=playable, client_id=cid)
         hit = cached_pack(name) or {}
         candidates = _task_folder_candidates(name, task)
@@ -1132,6 +1144,23 @@ def move_live_pack_month(db: dict, task: dict, new_ym: str) -> dict:
         raise DriveError("month must be YYYY-MM")
     if not name:
         return {"ok": True, "moved": False}
+    import client_io
+
+    # Playtika has no month folders — keep the pack in SGH/JPT and only update the card month.
+    if client_io.is_playtika(task):
+        line = client_io.line_of(task)
+        pack = create_live_pack(db, name, new_ym or old_ym or "2026-11", line, task=task)
+        return {
+            "ok": True,
+            "moved": bool(pack.get("moved")),
+            "created": bool(pack.get("created")),
+            "restored": bool(pack.get("restored")),
+            "folderId": str(pack.get("folderId") or "")
+            or folder_id_from_url(str(pack.get("folderUrl") or "")),
+            "folderUrl": pack.get("folderUrl") or "",
+            "docUrl": pack.get("docUrl") or "",
+            "month": new_ym,
+        }
     if old_ym == new_ym:
         return {"ok": True, "moved": False, "month": new_ym}
     line = str(task.get("line") or line_from_name(name) or "DD")
@@ -1278,7 +1307,13 @@ def sync_task_brief(db: dict, task: dict) -> dict:
     if not name:
         raise DriveError("task has no name")
     ym = str(task.get("month") or (db.get("meta") or {}).get("month") or "2026-10")
-    line = task.get("line") or line_from_name(name)
+    import client_io
+
+    if client_io.is_playtika(task):
+        line = client_io.line_of(task)
+        task["line"] = line
+    else:
+        line = task.get("line") or line_from_name(name)
     if not task.get("folderUrl") or not task.get("docUrl"):
         pack = create_live_pack(db, name, ym, line, task=task)
         task["folderUrl"] = pack.get("folderUrl") or ""
@@ -1289,6 +1324,123 @@ def sync_task_brief(db: dict, task: dict) -> dict:
         "folderUrl": task.get("folderUrl") or "",
         "docUrl": task.get("docUrl") or "",
     }
+
+
+# Board packs that landed under SuperPlay Projects/11_November/DD before Playtika SGH routing.
+_MISPLACED_PLAYTIKA_SGH = (
+    ("13580276486", "1Sojx4lawOm8p5oOldwvNpVb7tlYzvYHa"),
+    ("13144335412", "1ZO7J_SIAY8N2gaba4Ov6iwoSES4ipGBT"),
+    ("13069852313", "1_WnDEqrgjeF0AtUdrctoFy1E_V4x__h_"),
+)
+
+
+def repair_playtika_sgh_packs(db: dict | None = None) -> dict:
+    """Move known Playtika packs into SGH_RD. Same folder ids — share links stay valid."""
+    import client_io
+
+    token = drive_token()
+    if not token:
+        return {"ok": False, "error": "Drive is not connected", "moved": []}
+    meta = (db or {}).get("meta") or {}
+    sgh = folder_id_from_url(client_io.playtika_line_folder_url("SGH", meta))
+    if not sgh:
+        return {"ok": False, "error": "SGH Drive folder is not configured", "moved": []}
+    moved = []
+    skipped = []
+    errors = []
+    for name, fid in _MISPLACED_PLAYTIKA_SGH:
+        try:
+            before = _file_state(token, fid)
+            if not before.get("id"):
+                skipped.append({"name": name, "reason": "missing"})
+                continue
+            parents = [str(p) for p in (before.get("parents") or [])]
+            if sgh in parents:
+                skipped.append({"name": name, "reason": "already_in_sgh", "folderId": fid})
+                continue
+            # If SGH already has a real project folder with this Monday id, keep that one —
+            # trash only an empty SuperPlay clone (brief Doc alone).
+            existing = _find_child(token, sgh, name, FOLDER_MIME)
+            if existing and str(existing.get("id") or "") != fid:
+                try:
+                    only_brief = _pack_is_empty_brief_clone(token, fid, name)
+                except Exception:
+                    only_brief = False
+                if only_brief:
+                    _trash_file(token, fid)
+                    skipped.append(
+                        {
+                            "name": name,
+                            "reason": "trashed_superplay_clone",
+                            "keptId": str(existing.get("id") or ""),
+                            "folderUrl": folder_url(str(existing.get("id") or "")),
+                        }
+                    )
+                    continue
+                skipped.append(
+                    {
+                        "name": name,
+                        "reason": "name_exists_in_sgh",
+                        "existingId": str(existing.get("id") or ""),
+                        "cloneId": fid,
+                    }
+                )
+                continue
+            placed = _place_folder(token, fid, sgh)
+            if not placed.get("id"):
+                errors.append({"name": name, "error": "move failed"})
+                continue
+            remember_live_folder(name, folder_url(fid))
+            hit = cached_pack(name) or {}
+            doc_id = str(hit.get("docId") or "") or _doc_id_from_url(str(hit.get("docUrl") or ""))
+            if doc_id:
+                remember(name, fid, doc_id)
+            moved.append({"name": name, "folderId": fid, "folderUrl": folder_url(fid)})
+        except DriveError as e:
+            errors.append({"name": name, "error": str(e)})
+    known = {n for n, _ in _MISPLACED_PLAYTIKA_SGH}
+    by_name = {row["name"]: row for row in moved}
+    for row in skipped:
+        if row.get("reason") == "trashed_superplay_clone" and row.get("keptId"):
+            by_name[row["name"]] = {
+                "name": row["name"],
+                "folderId": row["keptId"],
+                "folderUrl": row.get("folderUrl") or folder_url(row["keptId"]),
+            }
+    if db is not None:
+        for task in db.get("tasks") or []:
+            name = str(task.get("name") or "").strip()
+            if name not in known and not client_io.is_playtika(task):
+                continue
+            if name in known:
+                task["clientId"] = client_io.PLAYTIKA
+                task["line"] = "SGH"
+            hit = by_name.get(name)
+            if hit:
+                task["folderUrl"] = hit["folderUrl"]
+            elif client_io.is_playtika(task) and str(task.get("line") or "").upper() in {"", "DD", "DX"}:
+                task["line"] = "SGH"
+    return {"ok": True, "moved": moved, "skipped": skipped, "errors": errors}
+
+
+def _pack_is_empty_brief_clone(token: str, fid: str, name: str) -> bool:
+    """True when the folder only has the auto brief Doc (safe to drop as a SuperPlay clone)."""
+    out = _api(
+        token,
+        "GET",
+        "files",
+        query={
+            "q": f"'{fid}' in parents and trashed = false",
+            "fields": "files(id,name,mimeType)",
+            "pageSize": "20",
+            "includeItemsFromAllDrives": "true",
+        },
+    )
+    files = out.get("files") or []
+    if len(files) != 1:
+        return False
+    one = files[0]
+    return str(one.get("mimeType") or "") == DOC_MIME and str(one.get("name") or "") == name
 
 
 def _docs_json(token: str, method: str, path: str, body: dict | None = None) -> dict:

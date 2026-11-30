@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-11-30w"
+BUILD = "2026-11-30x"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -566,16 +566,17 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
             db = load_db()
             task = next((t for t in db.get("tasks") or [] if t.get("id") == task_id), None)
             if task:
-                derived = direction_io.line_from_name(name)
-                if derived:
-                    task["line"] = derived
-                shown = derived or line
                 if client_io.is_playtika(task):
+                    derived = client_io.playtika_line(task.get("line") or line or "SGH")
+                    task["line"] = derived
                     root = "PLAYTIKA"
-                elif direction_io.is_playables(task):
-                    root = "Playable"
+                    shown = derived
                 else:
-                    root = "Projects"
+                    derived = direction_io.line_from_name(name)
+                    if derived:
+                        task["line"] = derived
+                    shown = derived or line
+                    root = "Playable" if direction_io.is_playables(task) else "Projects"
                 task["folderUrl"] = pack.get("folderUrl") or task.get("folderUrl") or ""
                 task["docUrl"] = pack.get("docUrl") or task.get("docUrl") or ""
                 if pack.get("folderUrl"):
@@ -2540,6 +2541,16 @@ class Handler(SimpleHTTPRequestHandler):
                 ]
                 save_db(db, origin=True)
             packs = fill_missing_packs(specs, month) if specs else {"ok": True, "created": 0, "errors": []}
+            sgh_fix = {}
+            try:
+                with LOCK:
+                    db = load_db()
+                    sgh_fix = drive_io.repair_playtika_sgh_packs(db)
+                    if sgh_fix.get("ok") and (sgh_fix.get("moved") or sgh_fix.get("skipped")):
+                        save_db(db)
+            except Exception as e:
+                sgh_fix = {"ok": False, "error": str(e)}
+                print(f"[drive] repair playtika sgh: {e}", flush=True)
             with LOCK:
                 db = load_db()
             self._json(
@@ -2549,6 +2560,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "added": len(fresh),
                     "fresh": [str(t.get("name") or "") for t in fresh],
                     "packs": packs,
+                    "playtikaSgh": sgh_fix,
                     "state": db,
                     "drive": drive_sync.status(),
                 },
@@ -2583,6 +2595,17 @@ class Handler(SimpleHTTPRequestHandler):
                     task["docUrl"] = out.get("docUrl") or snap.get("docUrl") or task.get("docUrl") or ""
                     save_db(db)
             self._json(200, {**out, "state": db, "task": task})
+            return
+        if path == "/api/drive/repair-playtika-sgh":
+            if data.get("role") not in OPS_ROLES:
+                self._json(403, {"error": "only DL or LP can repair Drive folders"})
+                return
+            with LOCK:
+                db = load_db()
+                out = drive_io.repair_playtika_sgh_packs(db)
+                if out.get("ok"):
+                    save_db(db)
+            self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
             return
         if path == "/api/tasks/video/start":
             if data.get("role") not in COMMENT_ROLES:
@@ -3046,8 +3069,10 @@ class Handler(SimpleHTTPRequestHandler):
                     direction = direction_io.PLAYABLES
                 elif client_id == client_io.PLAYTIKA:
                     direction = direction_io.MGX
-                    if not str(line or "").strip():
-                        line = "DD"
+                    # Playtika lines are SGH / JPT (not SuperPlay DD/DX).
+                    line = client_io.playtika_line(
+                        data.get("line") or client_io.playtika_line_from_name(name) or "SGH"
+                    )
                 used = {str(t.get("id") or "") for t in db.get("tasks") or []}
                 n = 1
                 while f"t-new-{n}" in used:
@@ -3678,6 +3703,13 @@ class Handler(SimpleHTTPRequestHandler):
                         task["name"] = new_name
                         if client_io.is_slotomania(task):
                             task["line"] = "SL"
+                        elif client_io.is_playtika(task):
+                            task["line"] = client_io.playtika_line(
+                                data.get("line")
+                                or client_io.playtika_line_from_name(new_name)
+                                or task.get("line")
+                                or "SGH"
+                            )
                         else:
                             task["line"] = drive_io.line_from_name(new_name)
                         task.setdefault("activity", []).append(
@@ -4405,15 +4437,34 @@ def _missing_playable_pack_specs(db: dict, ym: str) -> list[dict]:
             continue
         if has_folder and month != now:
             continue
+        line = task.get("line")
+        if client_io.is_playtika(task):
+            line = client_io.line_of(task)
+        else:
+            line = drive_io.line_from_name(name) or line
         specs.append(
             {
                 "id": task.get("id"),
                 "name": name,
-                "line": drive_io.line_from_name(name) or task.get("line"),
+                "line": line,
                 "month": month,
             }
         )
     return specs
+
+
+def _repair_playtika_sgh_bg() -> None:
+    try:
+        with LOCK:
+            db = load_db()
+            out = drive_io.repair_playtika_sgh_packs(db)
+            if out.get("ok") and out.get("moved"):
+                save_db(db)
+                print(f"[drive] playtika SGH repair moved {len(out.get('moved') or [])}", flush=True)
+            elif not out.get("ok"):
+                print(f"[drive] playtika SGH repair: {out.get('error')}", flush=True)
+    except Exception as e:
+        print(f"[drive] playtika SGH repair: {e}", flush=True)
 
 
 def main() -> None:
@@ -4427,6 +4478,7 @@ def main() -> None:
     start_excel_watch()
     if missing_packs:
         _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
+    _spawn(_repair_playtika_sgh_bg)
     ThreadingHTTPServer.allow_reuse_address = True
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     httpd.daemon_threads = True

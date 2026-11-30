@@ -400,11 +400,11 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     code, out = api(
         "/api/tasks/create",
         {
-            "name": f"DD-PT-WALK-{stamp}",
+            "name": f"1999{stamp[-6:].zfill(6)}",
             "direction": "mgx",
             "department": "MGX",
             "clientId": "playtika",
-            "line": "DD",
+            "line": "SGH",
             "month": "2026-11",
             "role": "manager",
             "actorId": "manager",
@@ -414,7 +414,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     pid = pt.get("id")
     check(
         "create Playtika MGX",
-        code == 200 and bool(pid) and pt.get("clientId") == "playtika",
+        code == 200 and bool(pid) and pt.get("clientId") == "playtika" and pt.get("line") == "SGH",
         str(out.get("error") or pt),
     )
     if pid:

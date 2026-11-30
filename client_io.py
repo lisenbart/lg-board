@@ -39,15 +39,21 @@ SPECS = {
         "label": "Playtika",
         "boardLabel": {"mgx": "PLAYTIKA MGX"},
         "directions": ("mgx",),
-        "lines": {"mgx": ("DX", "DD")},
+        # Real Drive lines (not SuperPlay DD/DX). Packs land straight in the line folder.
+        "lines": {"mgx": ("SGH", "JPT")},
         "rates": {"mgx": 35.0},
         # Prepaid hour bank: client orders N hours, tasks debit the pool, Left warns when low.
         "money": "prepaid_hours",
-        "lineDefault": {"mgx": "DD"},
+        "lineDefault": {"mgx": "SGH"},
         "excelKind": "hours",
         "driveRoot": "https://drive.google.com/drive/folders/0AIKDkrAUwPYfUk9PVA",
         "driveDocs": "https://drive.google.com/drive/folders/1gfeebUL5mFmbDnWCJz3KYLZhF0szm5Fc",
         "driveCalc": "https://drive.google.com/drive/folders/1Tpup_dN5I181iQ3-HHD0tn1Vkpt7UxAd",
+        # Line folder ids on the Playtika shared drive — no 10_October / DD layer.
+        "driveLines": {
+            "SGH": "https://drive.google.com/drive/folders/17BSvDUQeMP-4uQ2yCBk4NQSfFAr0KhAt",
+            "JPT": "https://drive.google.com/drive/folders/1wT_dU-5hA6m2SQu9JFbFwXhBDGDSO4Xe",
+        },
     },
     SLOTOMANIA: {
         "id": SLOTOMANIA,
@@ -301,6 +307,42 @@ def boards() -> list[dict]:
     return out
 
 
+def playtika_line(raw: str, default: str = "SGH") -> str:
+    """Normalize Playtika line markers: SGH_RD / sgh → SGH, jpt → JPT."""
+    text = str(raw or "").strip().upper().replace("-", "_")
+    if text in {"SGH", "SGH_RD", "SGHRD"} or text.startswith("SGH"):
+        return "SGH"
+    if text in {"JPT"} or text.startswith("JPT"):
+        return "JPT"
+    known = set(lines_of(PLAYTIKA, "mgx"))
+    if text in known:
+        return text
+    return str(default or "SGH").upper()
+
+
+def playtika_line_from_name(name: str, default: str = "SGH") -> str:
+    """Read SGH / JPT from a project title; Monday ids fall back to default."""
+    text = str(name or "").strip().upper()
+    if not text:
+        return playtika_line(default)
+    if text.startswith("SGH"):
+        return "SGH"
+    if text.startswith("JPT"):
+        return "JPT"
+    return playtika_line(default)
+
+
+def playtika_line_folder_url(line: str, meta: dict | None = None) -> str:
+    """Drive URL for a Playtika line folder (SGH_RD / JPT)."""
+    key = playtika_line(line)
+    meta = meta or {}
+    override = str(meta.get(f"drivePlaytika{key}") or meta.get(f"drivePlaytikaLine{key}") or "").strip()
+    if override:
+        return override
+    urls = (SPECS[PLAYTIKA].get("driveLines") or {})
+    return str(urls.get(key) or "")
+
+
 def line_of(task: dict | None) -> str:
     import direction_io
 
@@ -309,6 +351,13 @@ def line_of(task: dict | None) -> str:
     derived = direction_io.line_from_name(str((task or {}).get("name") or ""), default="")
     if cid == SLOTOMANIA:
         return "SL" if raw in {"", "PL", "SL"} else raw
+    if cid == PLAYTIKA:
+        if raw and raw not in {"DD", "DX", "DS", "DM"}:
+            return playtika_line(raw)
+        named = playtika_line_from_name(str((task or {}).get("name") or ""), default="")
+        if named:
+            return named
+        return playtika_line(spec(PLAYTIKA).get("lineDefault", {}).get("mgx") or "SGH")
     if derived:
         return derived
     if raw:

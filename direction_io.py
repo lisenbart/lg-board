@@ -161,6 +161,13 @@ def repair_task_lines(db: dict) -> bool:
     for task in db.get("tasks") or []:
         if client_io.is_slotomania(task):
             continue
+        # Playtika uses SGH / JPT (and Monday ids) — never force SuperPlay DD/DX from the name.
+        if client_io.is_playtika(task):
+            want = client_io.line_of(task)
+            if str(task.get("line") or "").upper() != want:
+                task["line"] = want
+                changed = True
+            continue
         derived = line_from_name(str(task.get("name") or ""), default="")
         if derived and str(task.get("line") or "").upper() != derived:
             task["line"] = derived
