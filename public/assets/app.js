@@ -1937,14 +1937,17 @@ function isDoneKpiStatus(t) {
   const st = doneKpiKey(t);
   return st === "done" || st === "closed";
 }
-/** Queue for Send to client — status key done only (not Closed). */
+/** True queue for Send to client (status + result link) — same gate as the green Send button. */
 function isReadySendStatus(t) {
-  return doneKpiKey(t) === "done";
+  return isSendable(t);
 }
 function readySendKpiLabel() {
   if (activeClientId() === "playtika") return "Sent to LP";
   if (activeClientId() === "slotomania" || state.direction === "playables") return "Send · HTML";
   return "Ready to send";
+}
+function isBoardMetaFilter(id) {
+  return id === "done" || id === "readySend" || id === "unassigned";
 }
 
 function visibleTasks() {
@@ -2799,10 +2802,13 @@ function renderKpis() {
   `;
   $("kpiDone")?.addEventListener("click", () => {
     state.designerFilter = state.designerFilter === "done" ? null : "done";
+    if (state.view === "excel" || state.view === "guide") state.view = "board";
     render();
   });
   $("kpiReadySend")?.addEventListener("click", () => {
+    // Pipeline filter for Send to client — not a dead chip.
     state.designerFilter = state.designerFilter === "readySend" ? null : "readySend";
+    if (state.view === "excel" || state.view === "guide") state.view = "board";
     render();
   });
   if (bank && canEditPlaytikaBank()) {
@@ -4121,8 +4127,7 @@ function renderLoad() {
     .filter((r) => r.count > 0);
   if (
     state.designerFilter &&
-    state.designerFilter !== "unassigned" &&
-    state.designerFilter !== "done" &&
+    !isBoardMetaFilter(state.designerFilter) &&
     !rows.some((r) => r.person.id === state.designerFilter)
   ) {
     state.designerFilter = null;
@@ -5353,9 +5358,11 @@ function renderBoard() {
           : `<div class="cell empty" style="padding:12px 16px">${
               isPerformer()
                 ? `Nothing assigned in ${monthLabel(state.month)}`
-                : state.designerFilter === "done"
-                  ? `No ${state.direction === "playables" ? "HTML ready" : "Ready to send"} projects in ${monthLabel(state.month)}`
-                  : `No projects in ${monthLabel(state.month)}`
+                : state.designerFilter === "readySend"
+                  ? `Nothing ready to send in ${monthLabel(state.month)} — need ${escapeHtml(readySendKpiLabel())} + result link`
+                  : state.designerFilter === "done"
+                    ? `No Done / Closed projects in ${monthLabel(state.month)}`
+                    : `No projects in ${monthLabel(state.month)}`
             }</div>`
       }
     </section>`;

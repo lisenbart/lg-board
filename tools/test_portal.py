@@ -2067,8 +2067,11 @@ def test_playables_desk() -> None:
             'id: "ready"' not in js.split("const tabs = []")[1].split('tabs.push({ id: "guide"')[0]
             and "function isReadySendStatus" in js
             and "function readySendKpiLabel" in js
+            and "function isBoardMetaFilter" in js
             and 'id="kpiReadySend"' in js
             and 'designerFilter === "readySend"' in js
+            and "return isSendable(t)" in js.split("function isReadySendStatus")[1].split("function readySendKpiLabel")[0]
+            and "!isBoardMetaFilter(state.designerFilter)" in js.split("function renderLoad")[1].split("function projectShort")[0]
             and 'state.view === "ready"' in js
             and 'state.designerFilter = "readySend"' in js,
         )
