@@ -3303,8 +3303,8 @@ function finWhoHtml(pOrId, opts = {}) {
           </div>`;
 }
 function showBoardMoneyCols() {
-  // All studio seats see Dead Line | Invoiced | Paid on Slotomania (client desk stays clean).
-  return activeClientId() === "slotomania" && !isClient() && !isHoursPage() && Boolean(me()?.role);
+  // Money columns stay with DL/LP — billing + crew pay, not the floor pipeline.
+  return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
 }
 /** @deprecated use showBoardMoneyCols */
 function showBoardCrewPaidCol() {

@@ -640,8 +640,8 @@ def test_slotomania_crew_pay() -> None:
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
     money_fn = js.split("function showBoardMoneyCols", 1)[1].split("function showBoardCrewPaidCol", 1)[0]
     check(
-        "board money cols for every studio seat, not only DL/LP",
-        "isFinance()" not in money_fn and "canOps()" not in money_fn and "!isClient()" in money_fn,
+        "board money cols only for DL/LP",
+        "isFinance()" in money_fn and "canOps()" in money_fn,
         money_fn[:200],
     )
     check(
