@@ -503,7 +503,7 @@ def test_phone_queue_mvp() -> None:
         and '.nav-group[data-client="slotomania"]' in css
         and "html:not(.hours-host) .nav-group-h" in css,
     )
-    check("Excel is not the phone home", "pinchPhoneView" in js and '"excel", "guide", "ready"' in js)
+    check("Excel is not the phone home", "pinchPhoneView" in js and '"excel", "guide"' in js)
     check("DL phone bar has Finance", 'label: "Finance"' in js and 'label: "Queue"' in js)
     check("card Close sits in the header", 'class="drawer-x" id="closeCard"' in js)
     check("phone Sign out sits in the boards menu", 'id="phoneSignOut"' in js)
@@ -2054,11 +2054,23 @@ def test_playables_desk() -> None:
             and "Як працює Playtika" in js
             and "Як працює SuperPlay" in js
             and "Як працює Slotomania" in js
+            and "data-guide-page" in js
             and "data-guide-client" in js
             and "data-guide-dir" in js
             and "Як це працює · ${clientMeta(cid).label}" in js
+            and "One guide page per client board" in js
             and "Не плутай з Playtika" in js
             and "Головний напрямок зараз — Playables" not in js,
+        )
+        check(
+            "Ready to send is a KPI filter not a tab",
+            'id: "ready"' not in js.split("const tabs = []")[1].split('tabs.push({ id: "guide"')[0]
+            and "function isReadySendStatus" in js
+            and "function readySendKpiLabel" in js
+            and 'id="kpiReadySend"' in js
+            and 'designerFilter === "readySend"' in js
+            and 'state.view === "ready"' in js
+            and 'state.designerFilter = "readySend"' in js,
         )
         check(
             "Playtika card uses people hours not Shifts/Client",

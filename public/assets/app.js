@@ -1937,6 +1937,15 @@ function isDoneKpiStatus(t) {
   const st = doneKpiKey(t);
   return st === "done" || st === "closed";
 }
+/** Queue for Send to client — status key done only (not Closed). */
+function isReadySendStatus(t) {
+  return doneKpiKey(t) === "done";
+}
+function readySendKpiLabel() {
+  if (activeClientId() === "playtika") return "Sent to LP";
+  if (activeClientId() === "slotomania" || state.direction === "playables") return "Send · HTML";
+  return "Ready to send";
+}
 
 function visibleTasks() {
   const q = searchQuery();
@@ -1947,6 +1956,8 @@ function visibleTasks() {
     if (!isPerformer() && state.designerFilter) {
       if (state.designerFilter === "done") {
         if (!isDoneKpiStatus(t)) return false;
+      } else if (state.designerFilter === "readySend") {
+        if (!isReadySendStatus(t)) return false;
       } else if (state.designerFilter === "unassigned") {
         if (isPlayables(t) ? playableAdId(t) || t.programmerId : t.assigneeId) return false;
       } else if (
@@ -2125,7 +2136,7 @@ function pinchPhoneView() {
     if (state.view === "inbox") state.view = "board";
     return;
   }
-  if (["excel", "guide", "ready"].includes(state.view)) state.view = "board";
+  if (["excel", "guide"].includes(state.view)) state.view = "board";
 }
 
 function phoneDirSwitchHtml() {
@@ -2228,9 +2239,7 @@ function renderPhoneInbox() {
 }
 
 function renderPhoneQueue() {
-  let tasks = visibleTasks();
-  if (state.view === "ready") tasks = tasks.filter((t) => t.studioStatus === "done");
-  tasks = sortedTasks(tasks);
+  let tasks = sortedTasks(visibleTasks());
   const dirs = phoneDirSwitchHtml();
   const empty = `<p class="io-empty" style="padding:16px">${
     isPerformer()
@@ -2456,8 +2465,12 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
     });
     tabs.push({ id: "excel", label: "Excel" });
-    if (canOps()) tabs.push({ id: "ready", label: "Ready to send" });
     tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
+  }
+  // Legacy Ready to send tab → Pipeline + KPI filter.
+  if (state.view === "ready") {
+    state.view = "board";
+    if (canOps()) state.designerFilter = "readySend";
   }
   if (!isClient() && !deskView && !["close", "team", "report", "inbox"].includes(state.view)) state.view = "board";
   if (tabs.length <= 1) {
@@ -2765,21 +2778,31 @@ function renderKpis() {
   }
   const month = monthTasks();
   const hours = month.reduce((s, t) => s + deskHours(t), 0);
-  const readyLabel = "Done";
-  const ready = month.filter((t) => isDoneKpiStatus(t)).length;
+  const doneCount = month.filter((t) => isDoneKpiStatus(t)).length;
+  const sendCount = month.filter((t) => isReadySendStatus(t)).length;
   const doneOn = canOps() && state.designerFilter === "done";
+  const sendOn = canOps() && state.designerFilter === "readySend";
+  const sendLabel = readySendKpiLabel();
   const doneKpi = canOps()
-    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}"><b>${ready}</b><span>${readyLabel}</span></button>`
-    : `<div class="kpi"><b>${ready}</b><span>${readyLabel}</span></div>`;
+    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
+    : `<div class="kpi"><b>${doneCount}</b><span>Done</span></div>`;
+  const sendKpi = canOps()
+    ? `<button type="button" class="kpi${sendOn ? " on" : ""}" id="kpiReadySend" aria-pressed="${sendOn ? "true" : "false"}" title="Filter: waiting for Send to client"><b>${sendCount}</b><span>${escapeHtml(sendLabel)}</span></button>`
+    : "";
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
   $("kpis").innerHTML = `
     <div class="kpi"><b>${month.length}</b><span>projects</span></div>
     <div class="kpi"><b>${hours.toFixed(1)} h</b><span>hours</span></div>
     ${doneKpi}
+    ${sendKpi}
     ${bank ? playtikaBankTopKpisHtml(bank) : ""}
   `;
   $("kpiDone")?.addEventListener("click", () => {
     state.designerFilter = state.designerFilter === "done" ? null : "done";
+    render();
+  });
+  $("kpiReadySend")?.addEventListener("click", () => {
+    state.designerFilter = state.designerFilter === "readySend" ? null : "readySend";
     render();
   });
   if (bank && canEditPlaytikaBank()) {
@@ -5260,7 +5283,8 @@ function renderGuide() {
       </div>`;
   }
   const guideDir = cid === "superplay" ? state.direction : cid === "playtika" ? "mgx" : "playables";
-  $("board").innerHTML = `<section class="guide" data-guide-client="${escapeHtml(cid)}" data-guide-dir="${escapeHtml(guideDir)}" data-guide-label="${escapeHtml(clientLabel)}">${body}</section>`;
+  // One guide page per client board — no cross-client tabs/filters inside.
+  $("board").innerHTML = `<section class="guide" data-guide-page="${escapeHtml(cid)}" data-guide-client="${escapeHtml(cid)}" data-guide-dir="${escapeHtml(guideDir)}" data-guide-label="${escapeHtml(clientLabel)}" aria-label="Як це працює · ${escapeHtml(clientLabel)}">${body}</section>`;
 }
 
 function renderBoard() {
@@ -5294,9 +5318,7 @@ function renderBoard() {
     return;
   }
   const exec = isExecView();
-  let tasks = visibleTasks();
-  if (state.view === "ready") tasks = tasks.filter((t) => t.studioStatus === "done");
-  tasks = sortedTasks(tasks);
+  let tasks = sortedTasks(visibleTasks());
   const mode = exec ? "exec" : "ops";
   const frozenHead =
     mode === "ops"
