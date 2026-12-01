@@ -28,6 +28,7 @@ import direction_io
 import drive_io
 import excel_io
 import finance_io
+import mirror_io
 import notice_io
 import playables_io
 import server
@@ -2238,7 +2239,10 @@ def test_playables_desk() -> None:
             'return ["wip", "done", "preview"]' in js
             and 'next === "done" || next === "wip" || next === "preview"' in js
             and "paste the result link before Preview · Client" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and 'nxt in {"done", "preview"}' in (ROOT / "server.py").read_text(encoding="utf-8"),
+            and 'nxt in {"done", "preview"}' in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "Paste the result link before Preview · Client" in js
+            and '["tlcheck", "check", "done", "preview"]' in js
+            and "_status_err" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         check(
             "Як це працює is per client board",
@@ -4817,6 +4821,59 @@ def test_finance_reads_board_not_xlsx() -> None:
         excel_io.parse_workbook = orig
 
 
+def test_playtika_preview_stays() -> None:
+    """Preview · Client must not fall back to WIP · MD on Excel seed / mirror attach."""
+    task = {
+        "id": "t-pt-preview",
+        "name": "131 Preview Stay",
+        "line": "SGH",
+        "clientId": "playtika",
+        "department": "MGX",
+        "month": "2026-11",
+        "studioStatus": "preview",
+        "mondayStatus": "Preview · Client",
+        "excelStatus": "wip",
+        "assigneeId": "designer3",
+        "resultUrl": "https://miro.com/app/board/preview",
+        "help": [],
+        "source": "portal",
+    }
+    check(
+        "Preview · Client monday label",
+        direction_io.studio_monday_label(task, "preview") == "Preview · Client",
+        direction_io.studio_monday_label(task, "preview"),
+    )
+    parsed = {
+        "people": [],
+        "rows": [
+            {
+                "name": task["name"],
+                "line": "SGH",
+                "shifts": 0,
+                "hours": 4,
+                "excelStatus": "wip",
+                "assigneeId": "designer3",
+                "deadline": "",
+            }
+        ],
+        "sheet": "November 26",
+    }
+    db = {"meta": {"month": "2026-11"}, "people": [], "tasks": [dict(task)]}
+    excel_io.apply_to_db(db, parsed, "2026-11")
+    held = db["tasks"][0]
+    check(
+        "Excel apply keeps Preview · Client",
+        held.get("studioStatus") == "preview" and held.get("mondayStatus") == "Preview · Client",
+        str({k: held.get(k) for k in ("studioStatus", "mondayStatus", "excelStatus")}),
+    )
+    mirror_io.attach_live(held, {}, {})
+    check(
+        "mirror attach_live does not demote Preview · Client",
+        held.get("studioStatus") == "preview",
+        held.get("studioStatus"),
+    )
+
+
 def test_status_receipt() -> None:
     import notice_io
 
@@ -6559,6 +6616,7 @@ def main() -> int:
         test_card_folder_buttons,
         test_superplay_visits_and_status,
         test_lp_can_close_without_send,
+        test_playtika_preview_stays,
         test_status_receipt,
         test_comment_shots,
         test_card_videos,

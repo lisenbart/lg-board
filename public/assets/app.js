@@ -6840,6 +6840,18 @@ async function pickStatusFromPop(t, key, opts) {
     toast(handoffLabel(t) === "Send to TL" ? "Paste the link, then Send to TL" : "Paste the link, then Send to LP");
     return;
   }
+  // Preview · Client needs the result link (same gate as Send to LP). Status pop used to
+  // skip the check → optimistic Preview, server 400, long-poll snaps back to WIP · MD.
+  if (
+    key === "preview" &&
+    isPlaytika(t) &&
+    !isPlayables(t) &&
+    !canOps() &&
+    !popHasLink(t)
+  ) {
+    toast("Paste the result link before Preview · Client");
+    return;
+  }
   if (state.openId === t.id && typeof state.commitCard === "function") {
     if (isHand && handoffLeavesStatus(t, key)) {
       state.commitCard({ fromChip: true, handed: true, notifyLp: true });
@@ -6874,6 +6886,12 @@ async function pickStatusFromPop(t, key, opts) {
   if (artBounce) patch.artBounce = true;
   if (mdWip) patch.mdWip = true;
   if (htmlWip) patch.htmlWip = true;
+  // Carry a freshly typed result link from the open card so Preview · Client does not
+  // race the autosave and bounce back to WIP · MD.
+  if (state.openId === t.id && $("stResult")) {
+    const typed = String($("stResult").value || "").trim();
+    if (typed) patch.resultUrl = typed;
+  }
   const probe = {
     ...t,
     studioStatus: key,
@@ -6904,6 +6922,9 @@ async function pickStatusFromPop(t, key, opts) {
                       : statusText(key, probe);
   // Optimistic board pill so a slow desk round-trip cannot look like a no-op.
   const row = state.db?.tasks?.find((x) => x.id === t.id);
+  const prevStatus = row ? row.studioStatus : null;
+  const prevHtml = row ? row.playableHtml : null;
+  const prevSeq = row ? row.sequenceReady : null;
   if (row) {
     row.studioStatus = key;
     if (artBounce) row.playableHtml = false;
@@ -6917,11 +6938,22 @@ async function pickStatusFromPop(t, key, opts) {
     }
     render();
   }
-  await updateTask(
+  const ok = await updateTask(
     t.id,
     { ...patch, note: `${me().name} set ${label}` },
     { toast: label },
   );
+  // Failed save with no state in the body left the optimistic Preview · Client chip up
+  // until the next poll restored WIP · MD — felt like the status "auto-changed".
+  if (ok === false && row && prevStatus != null) {
+    const live = state.db?.tasks?.find((x) => x.id === t.id);
+    if (live && live.studioStatus === key) {
+      live.studioStatus = prevStatus;
+      if (prevHtml != null) live.playableHtml = prevHtml;
+      if (prevSeq != null) live.sequenceReady = prevSeq;
+      render();
+    }
+  }
 }
 function openStatusPop(t) {
   if (!t || !canUseStatusPop(t)) return;
@@ -10801,7 +10833,8 @@ function openTask(id) {
     const hint = $("stDoneHint");
     const typed = $("stResult")?.value || $("stHtml")?.value || "";
     const hasResult = hasResultLink(t, typed);
-    ["tlcheck", "check", "done"].forEach((key) => {
+    // Preview · Client also needs the result link — keep the chip in sync when pasting.
+    ["tlcheck", "check", "done", "preview"].forEach((key) => {
       const btn = $("drawer")?.querySelector(`.status-btn[data-status="${key}"]`);
       if (btn && (t.studioStatus || "new") !== key) {
         btn.disabled = statusButtonDisabled(t, key, {
@@ -10895,6 +10928,16 @@ function openTask(id) {
       }
       if (isPlaytika(t) && !isPlayables(t) && key === "done" && !canOps() && !($("stResult")?.value || t.resultUrl || "").trim()) {
         toast("Paste the result link, then Send to LP");
+        return;
+      }
+      if (
+        isPlaytika(t) &&
+        !isPlayables(t) &&
+        key === "preview" &&
+        !canOps() &&
+        !($("stResult")?.value || t.resultUrl || "").trim()
+      ) {
+        toast("Paste the result link before Preview · Client");
         return;
       }
       if (key !== t.studioStatus && !canSetStatus(key, t) && !(key === "closed" && canOps())) {
@@ -11024,6 +11067,16 @@ function openTask(id) {
       !canOps()
     ) {
       toast("Done is after TL Check");
+      return;
+    }
+    if (
+      isPlaytika(t) &&
+      !isPlayables(t) &&
+      studioStatus === "preview" &&
+      !resultUrl &&
+      !canOps()
+    ) {
+      toast("Paste the result link before Preview · Client");
       return;
     }
     const mayAssign = isPlayables(t) ? canAssignPlayable() : canAssign();
@@ -11440,10 +11493,17 @@ async function updateTask(id, patch, opts = {}) {
     { timeout: opts.timeout || (wantedStatus != null ? 25000 : 12000) },
   );
   if (out.error || !out.state) {
-    if (out.state) applyState(out.state);
+    if (out.state) {
+      applyState(out.state);
+    } else if (wantedStatus != null) {
+      // Status chip was painted optimistically; pull the desk so Preview · Client
+      // cannot sit on the board until the next long-poll snaps it back to WIP · MD.
+      const fresh = await api("/api/me");
+      if (fresh?.state) applyState(fresh.state);
+    }
     toast(out.error || "Could not save");
     if (
-      out.state &&
+      (out.state || state.db) &&
       state.openId === id &&
       $("drawerBg")?.classList.contains("show") &&
       !uploadsBusy()

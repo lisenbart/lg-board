@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02l"
+BUILD = "2026-12-02m"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3664,10 +3664,24 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json(403, {"error": "Client is set only when you Send to client"})
                     return
                 playtika_mgx = (not playable) and client_io.is_playtika(task)
+                def _status_err(code: int, error: str):
+                    # Always return state so an optimistic Preview · Client chip cannot
+                    # linger on the board until the next long-poll snaps it back to WIP.
+                    sess = self._session()
+                    self._json(
+                        code,
+                        {
+                            "error": error,
+                            "task": _clone(task),
+                            "acceptedStatus": task.get("studioStatus"),
+                            "state": auth_io.view_state(db, sess) if sess else db,
+                        },
+                    )
+
                 if nxt == "preview" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     # Playtika MD may set Preview · Client himself (result link required below).
                     if not (playtika_mgx and role == "designer"):
-                        self._json(403, {"error": "Preview · Client is for Playtika MD or LP Send preview"})
+                        _status_err(403, "Preview · Client is for Playtika MD or LP Send preview")
                         return
                 # Playtika has no Team Lead — designer handoff is Done straight to LP.
                 if playtika_mgx and role == "designer" and nxt == "tlcheck":
@@ -3685,7 +3699,7 @@ class Handler(SimpleHTTPRequestHandler):
                     and nxt not in role_statuses
                     and not (playtika_mgx and role == "designer" and nxt in {"done", "preview"})
                 ):
-                    self._json(403, {"error": f"{role} cannot set {nxt}"})
+                    _status_err(403, f"{role} cannot set {nxt}")
                     return
                 status_after = data["studioStatus"] if "studioStatus" in data else task.get("studioStatus")
                 result_after = data["resultUrl"] if "resultUrl" in data else task.get("resultUrl")
@@ -3705,22 +3719,20 @@ class Handler(SimpleHTTPRequestHandler):
                             and not playtika_mgx
                             and not str(result_after or "").strip()
                         ):
-                            self._json(400, {"error": "paste the result link before TL Check"})
+                            _status_err(400, "paste the result link before TL Check")
                             return
                         if status_after == "done" and not str(result_after or "").strip():
-                            self._json(
+                            _status_err(
                                 400,
-                                {
-                                    "error": (
-                                        "paste the result link, then Send to LP"
-                                        if playtika_mgx
-                                        else "paste the result link before Done"
-                                    )
-                                },
+                                (
+                                    "paste the result link, then Send to LP"
+                                    if playtika_mgx
+                                    else "paste the result link before Done"
+                                ),
                             )
                             return
                         if status_after == "preview" and not str(result_after or "").strip():
-                            self._json(400, {"error": "paste the result link before Preview · Client"})
+                            _status_err(400, "paste the result link before Preview · Client")
                             return
                     if (
                         nxt == "done"
