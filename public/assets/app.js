@@ -3302,12 +3302,29 @@ function finWhoHtml(pOrId, opts = {}) {
             ${under ? `<div class="fin-legal">${escapeHtml(under)}</div>` : ""}
           </div>`;
 }
-function showBoardCrewPaidCol() {
+function showBoardMoneyCols() {
   return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
 }
+/** @deprecated use showBoardMoneyCols */
+function showBoardCrewPaidCol() {
+  return showBoardMoneyCols();
+}
+function invoiceCellHtml(t) {
+  if (!showBoardMoneyCols() || !isSlotomania(t)) {
+    return showBoardMoneyCols() ? `<span class="empty">—</span>` : "";
+  }
+  const st = String(t.invoiceStatus || "").toLowerCase();
+  const on = st === "invoiced" || st === "paid";
+  const title = on
+    ? t.invoiceNumber
+      ? `Invoice ${t.invoiceNumber}`
+      : "Invoice on Drive"
+    : "No invoice file on Drive yet";
+  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" title="${escapeHtml(title)}">Invoiced</span>`;
+}
 function crewPayCellHtml(t) {
-  if (!showBoardCrewPaidCol() || !isSlotomania(t)) {
-    return showBoardCrewPaidCol() ? `<span class="empty">—</span>` : "";
+  if (!showBoardMoneyCols() || !isSlotomania(t)) {
+    return showBoardMoneyCols() ? `<span class="empty">—</span>` : "";
   }
   const st = crewPayStatus(t);
   if (st === "waiting") {
@@ -5933,14 +5950,16 @@ function renderBoard() {
   const exec = isExecView();
   let tasks = sortedTasks(visibleTasks());
   const mode = exec ? "exec" : "ops";
-  const paidCol = showBoardCrewPaidCol();
-  const paidCls = paidCol ? " sl-crew-paid" : "";
-  const paidHead = paidCol ? `<div class="cell cell-paid">Paid</div>` : "";
+  const moneyCols = showBoardMoneyCols();
+  const moneyCls = moneyCols ? " sl-money-cols" : "";
+  const moneyHead = moneyCols
+    ? `<div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
+    : "";
   const frozenHead =
     mode === "ops"
-      ? `<div class="frozen"><div class="cell">Line</div>${paidHead}<div class="cell"></div><div class="cell">Project</div></div>`
-      : `<div class="frozen"><div class="cell">Line</div>${paidHead}<div class="cell">Project</div></div>`;
-  const head = `<div class="cols ${mode}${paidCls}">
+      ? `<div class="frozen"><div class="cell">Line</div><div class="cell"></div><div class="cell">Project</div></div>`
+      : `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
+  const head = `<div class="cols ${mode}${moneyCls}">
       ${frozenHead}
       <div class="meta">
         <div class="cell">Time</div>
@@ -5949,12 +5968,13 @@ function renderBoard() {
         <div class="cell">Result</div>
         <div class="cell">Who</div>
         <div class="cell">Dead Line</div>
+        ${moneyHead}
       </div>
     </div>`;
-  const nameW = savedNameWidth() + (paidCol ? 56 : 0);
+  const nameW = savedNameWidth();
 
   $("board").innerHTML = `
-    <section class="group sheet${paidCls}" style="--name-width:${nameW}px">
+    <section class="group sheet${moneyCls}" style="--name-width:${nameW}px">
       <div class="col-splitter" title="Drag to move columns" role="separator" aria-orientation="vertical"></div>
       ${head}
       ${
@@ -6252,32 +6272,35 @@ function rowHtml(t, mode, gap) {
   const flag = urgentMark(t);
   const nameTitle = escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name);
   const line = taskLine(t) || t.line || "";
-  const paidCol = showBoardCrewPaidCol();
-  const paidCls = paidCol ? " sl-crew-paid" : "";
-  const paidCell = paidCol ? `<div class="cell cell-paid">${crewPayCellHtml(t)}</div>` : "";
+  const moneyCols = showBoardMoneyCols();
+  const moneyCls = moneyCols ? " sl-money-cols" : "";
+  const moneyCells = moneyCols
+    ? `<div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
+    : "";
   const frozen =
     mode === "ops"
       ? `<div class="frozen">
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
-          ${paidCell}
           <div class="cell">${pick}</div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`
       : `<div class="frozen">
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
-          ${paidCell}
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
+  // Money markers live in Dead Line | Invoiced | Paid — not inside Status.
+  const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
-    <div class="row ${mode}${paidCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
+    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
-        <div class="cell cell-status">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+        <div class="cell cell-status">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${statusMoney}</div>
         <div class="cell">${brief}</div>
         <div class="cell">${result}</div>
         <div class="cell">${whoCell(t)}</div>
         <div class="cell">${dueCell(t)}</div>
+        ${moneyCells}
       </div>
     </div>`;
 }

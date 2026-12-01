@@ -1170,6 +1170,173 @@ SLOTOMANIA_MONEY_AUDIT = {
 }
 
 
+# Filename tags → board task name (casefold). Newer files use full game name.
+SLOTOMANIA_INVOICE_ALIASES = {
+    "snl": "snakes and ladders",
+    "bs": "battle ship",
+    "bship": "battle ship",
+    "coin cruiser": "coin cruiser",
+    "characters": "characters playable",
+    "char": "characters playable",
+    "char pl": "characters playable",
+}
+_INVOICE_NAME_RE = re.compile(
+    r"^SLM_PA_invoice_(\d{4})\.(\d{2})\.(\d{2})(?:_(.+))?$",
+    re.I,
+)
+_INVOICE_SYNC_GAP_SEC = 300
+
+
+def parse_slotomania_invoice_filename(name: str) -> dict | None:
+    """Parse SLM_PA_invoice_YYYY.MM.DD[_tag].pdf|docx → date + project tag."""
+    raw = str(name or "").strip()
+    if not raw:
+        return None
+    stem, _, ext = raw.rpartition(".")
+    if not stem or ext.lower() not in {"pdf", "docx", "doc"}:
+        return None
+    m = _INVOICE_NAME_RE.match(stem)
+    if not m:
+        return None
+    year, month, day, tag = m.group(1), m.group(2), m.group(3), (m.group(4) or "").strip()
+    seq = ""
+    if tag:
+        seq_m = re.search(r"_(\d+)$", tag)
+        if seq_m:
+            seq = seq_m.group(1)
+            tag = tag[: seq_m.start()].strip(" _-")
+    return {
+        "date": f"{year}-{month}-{day}",
+        "tag": tag,
+        "seq": seq,
+        "ext": ext.lower(),
+        "invoiceNumber": f"{month}/{day}_{seq}" if seq else f"{month}/{day}",
+    }
+
+
+def _norm_invoice_key(text: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(text or "")).casefold()).strip()
+
+
+def resolve_slotomania_invoice_task(db: dict, tag: str) -> dict | None:
+    """Match a Drive invoice tag/alias to a live Slotomania board card."""
+    key = _norm_invoice_key(tag)
+    if not key:
+        return None
+    mapped = SLOTOMANIA_INVOICE_ALIASES.get(key) or key
+    mapped = _norm_invoice_key(mapped)
+    tasks = [t for t in (db.get("tasks") or []) if isinstance(t, dict) and is_slotomania(t)]
+    for task in tasks:
+        name = _norm_invoice_key(task.get("name") or task.get("game") or "")
+        if not name:
+            continue
+        if name == mapped or mapped in name or name in mapped:
+            return task
+    # Loose: every word of the tag appears in the task name.
+    parts = [p for p in re.split(r"[\s_\-]+", mapped) if p]
+    if len(parts) >= 2:
+        for task in tasks:
+            name = _norm_invoice_key(task.get("name") or task.get("game") or "")
+            if name and all(p in name for p in parts):
+                return task
+    return None
+
+
+def apply_slotomania_drive_invoices(db: dict, files: list[dict] | None) -> bool:
+    """Set invoiceStatus=invoiced when a matching invoice file is on Drive.
+
+    Prefers PDF over Word for the same game. One-way: appearing files mark
+    Invoiced; removing a file does not clear the stamp.
+    """
+    dirty = False
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    best: dict[str, dict] = {}
+    for row in files or []:
+        if not isinstance(row, dict):
+            continue
+        parsed = parse_slotomania_invoice_filename(row.get("name") or "")
+        if not parsed or not parsed.get("tag"):
+            continue
+        task = resolve_slotomania_invoice_task(db, parsed["tag"])
+        if not task:
+            continue
+        tid = str(task.get("id") or "")
+        if not tid:
+            continue
+        score = 2 if parsed["ext"] == "pdf" else 1
+        prev = best.get(tid)
+        if prev and prev["score"] > score:
+            continue
+        if prev and prev["score"] == score and str(prev["parsed"]["date"]) >= str(parsed["date"]):
+            continue
+        best[tid] = {"task": task, "row": row, "parsed": parsed, "score": score}
+    for pack in best.values():
+        task = pack["task"]
+        row = pack["row"]
+        parsed = pack["parsed"]
+        link = str(row.get("webViewLink") or "").strip()
+        file_id = str(row.get("id") or "").strip()
+        if not link and file_id:
+            if parsed["ext"] == "pdf":
+                link = f"https://drive.google.com/file/d/{file_id}/view"
+            else:
+                link = f"https://docs.google.com/document/d/{file_id}/edit"
+        changed = False
+        if str(task.get("invoiceStatus") or "").strip().lower() not in {"invoiced", "paid"}:
+            task["invoiceStatus"] = "invoiced"
+            changed = True
+        if parsed["date"] and task.get("invoiceDate") != parsed["date"]:
+            task["invoiceDate"] = parsed["date"]
+            changed = True
+        if parsed["invoiceNumber"] and task.get("invoiceNumber") != parsed["invoiceNumber"]:
+            task["invoiceNumber"] = parsed["invoiceNumber"]
+            changed = True
+        if link:
+            if parsed["ext"] == "pdf":
+                if task.get("invoiceUrl") != link:
+                    task["invoiceUrl"] = link
+                    changed = True
+            else:
+                if task.get("invoiceDocUrl") != link:
+                    task["invoiceDocUrl"] = link
+                    changed = True
+        if changed:
+            dirty = True
+            note = f"Drive invoice · {row.get('name')}"
+            activity = task.setdefault("activity", [])
+            if not any(str(r.get("text") or "") == note for r in activity if isinstance(r, dict)):
+                activity.append({"at": stamp, "text": note})
+    return dirty
+
+
+def sync_slotomania_invoices_from_drive(db: dict, *, force: bool = False) -> bool:
+    """Throttled Drive pull of Slotomania invoice files → board Invoiced stamps."""
+    meta = db.setdefault("meta", {})
+    now = datetime.now(timezone.utc)
+    if not force:
+        raw = str(meta.get("slotomaniaInvoiceSyncAt") or "").strip()
+        if raw:
+            try:
+                prev = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                if (now - prev).total_seconds() < _INVOICE_SYNC_GAP_SEC:
+                    return False
+            except ValueError:
+                pass
+    try:
+        import drive_io
+
+        if not drive_io.drive_token():
+            return False
+        files = drive_io.list_slotomania_invoices()
+    except Exception as e:
+        print(f"[slotomania] invoice list: {e}", flush=True)
+        return False
+    before = str(meta.get("slotomaniaInvoiceSyncAt") or "")
+    meta["slotomaniaInvoiceSyncAt"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    applied = apply_slotomania_drive_invoices(db, files)
+    return applied or before != meta["slotomaniaInvoiceSyncAt"]
+
+
 def actualize_slotomania(db: dict) -> bool:
     """Idempotent Slotomania board heal from the Drive invoice audit.
 
@@ -1222,6 +1389,8 @@ def actualize_slotomania(db: dict) -> bool:
             activity = task.setdefault("activity", [])
             if not any(str(row.get("text") or "") == note for row in activity if isinstance(row, dict)):
                 activity.append({"at": stamp, "text": note})
+    if sync_slotomania_invoices_from_drive(db):
+        dirty = True
     return dirty
 
 

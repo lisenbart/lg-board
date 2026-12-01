@@ -626,14 +626,23 @@ def test_slotomania_crew_pay() -> None:
     check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
     check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
-    check("board Paid column after Line", "cell-paid" in js and "sl-crew-paid" in css and "crewPayCellHtml" in js)
+    check(
+        "board Dead Line | Invoiced | Paid columns",
+        "cell-invoiced" in js
+        and "invoiceCellHtml" in js
+        and "sl-money-cols" in css
+        and "inv-pay-chip.invoiced" in css
+        and "inv-pay-chip.unpaid" in css
+        and ">Dead Line</div>\n        ${moneyHead}" in js
+        and "crewPayCellHtml" in js,
+    )
     check(
         "Employeers who order is job → monogram → name",
         "function finWhoHtml" in js and "fin-who-main" in js and "fin-who-main" in css,
         "jobBadge before avatar in finWhoHtml",
     )
     # finWhoHtml must put job badge before avatar (not personCell order).
-    who_fn = js.split("function finWhoHtml", 1)[1].split("function showBoardCrewPaidCol", 1)[0]
+    who_fn = js.split("function finWhoHtml", 1)[1].split("function showBoardMoneyCols", 1)[0]
     check(
         "finWhoHtml renders job then avatar then name",
         who_fn.find("jobBadgeHtml") < who_fn.find("avatarHtml") < who_fn.find("fin-who-name"),
@@ -679,6 +688,66 @@ def test_slotomania_crew_pay() -> None:
         str(snakes),
     )
     check("actualize is idempotent", client_io.actualize_slotomania(stale) is False)
+    parsed = client_io.parse_slotomania_invoice_filename("SLM_PA_invoice_2026.11.02_SNL_01.pdf")
+    check(
+        "parses SNL invoice filename",
+        parsed == {"date": "2026-11-02", "tag": "SNL", "seq": "01", "ext": "pdf", "invoiceNumber": "11/02_01"},
+        str(parsed),
+    )
+    coin_name = client_io.parse_slotomania_invoice_filename("SLM_PA_invoice_2026.11.25_Coin Cruiser.pdf")
+    check("parses Coin Cruiser invoice filename", (coin_name or {}).get("tag") == "Coin Cruiser", str(coin_name))
+    drive_db = {
+        "meta": {"month": "2026-11"},
+        "tasks": [
+            {"id": "t-new", "name": "Fresh Game", "clientId": "slotomania", "line": "SL", "department": "Playables"},
+            {"id": "t-bs", "name": "Battle Ship", "clientId": "slotomania", "line": "SL", "department": "Playables"},
+        ],
+    }
+    check(
+        "Drive invoice file stamps Invoiced on the matching card",
+        client_io.apply_slotomania_drive_invoices(
+            drive_db,
+            [
+                {
+                    "id": "file-bs",
+                    "name": "SLM_PA_invoice_2026.11.02_BS_02.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/file-bs/view",
+                },
+                {
+                    "id": "file-fresh",
+                    "name": "SLM_PA_invoice_2026.12.01_Fresh Game.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/file-fresh/view",
+                },
+            ],
+        )
+        is True,
+    )
+    bs = next(t for t in drive_db["tasks"] if t["id"] == "t-bs")
+    fresh = next(t for t in drive_db["tasks"] if t["id"] == "t-new")
+    check(
+        "Battle Ship becomes Invoiced from BS invoice PDF",
+        bs.get("invoiceStatus") == "invoiced" and bs.get("invoiceNumber") == "11/02_02",
+        str(bs),
+    )
+    check(
+        "Fresh Game becomes Invoiced from full-name invoice PDF",
+        fresh.get("invoiceStatus") == "invoiced" and fresh.get("invoiceUrl", "").endswith("file-fresh/view"),
+        str(fresh),
+    )
+    check(
+        "Drive invoice apply is idempotent",
+        client_io.apply_slotomania_drive_invoices(
+            drive_db,
+            [
+                {
+                    "id": "file-bs",
+                    "name": "SLM_PA_invoice_2026.11.02_BS_02.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/file-bs/view",
+                }
+            ],
+        )
+        is False,
+    )
 
 
 def test_phone_queue_mvp() -> None:

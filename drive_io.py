@@ -824,6 +824,36 @@ def drop_comment_from_drive(task: dict | None, comment: dict | None) -> str | No
         return str(e)
 
 
+def list_slotomania_invoices() -> list[dict]:
+    """Files in LLC Slotomania invoice folder (PDF / Word). Empty when Drive is off."""
+    token = drive_token()
+    if not token:
+        return []
+    import drive_sync
+
+    parent = str((drive_sync.roots() or {}).get("slotomaniaInvoice") or "").strip()
+    if not parent:
+        return []
+    rows = []
+    for row in _list_children(token, parent, page_size=200):
+        name = str(row.get("name") or "").strip()
+        low = name.lower()
+        if not (low.endswith(".pdf") or low.endswith(".docx") or low.endswith(".doc")):
+            continue
+        if "how to invoice" in low:
+            continue
+        rows.append(
+            {
+                "id": str(row.get("id") or ""),
+                "name": name,
+                "mimeType": str(row.get("mimeType") or ""),
+                "webViewLink": str(row.get("webViewLink") or ""),
+                "size": row.get("size"),
+            }
+        )
+    return rows
+
+
 def ensure_invoice_month_folder(ym: str, direction: str = "mgx") -> dict:
     """LLC/docs/_clients/SUPERPLAY/invoice/MGX|Playable / 10_October."""
     token = drive_token()
