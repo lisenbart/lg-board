@@ -2028,10 +2028,12 @@ def test_playables_desk() -> None:
             and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "Ready → WIP · MD → Sent to LP → Client → Closed" in js,
         )
+        pop_js = js.split("function statusPopChoices")[1].split("function canUseStatusPop")[0]
         check(
             "Playtika/MGX LP Next step offers Send to client",
             'const SEND_CLIENT = "send_client"' in js
-            and "if (canOps() && isSendable(t)) add(SEND_CLIENT)" in js
+            and "add(SEND_CLIENT)" in pop_js
+            and '(t.studioStatus || "new") === "done"' in pop_js
             and 'if (key === SEND_CLIENT) return "Send to client"' in js
             and "await sendToClient([t.id])"
             in js.split("function pickStatusFromPop")[1].split("function openStatusPop")[0]
