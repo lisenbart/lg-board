@@ -8,6 +8,8 @@ const STATUS = {
   // Never show bare "Done" on a chip — one label = one action per board.
   done: { label: "Ready to send", cls: "status-done", order: 7 },
   approve: { label: "Client", cls: "status-approve", order: 9 },
+  preview: { label: "Preview · Client", cls: "status-preview", order: 8 },
+  finalize: { label: "Finalize · MD", cls: "status-finalize", order: 5 },
   closed: { label: "Closed", cls: "status-closed", order: 10 },
   paused: { label: "On Pause", cls: "status-paused", order: 11 },
   cancelled: { label: "Cancelled", cls: "status-cancelled", order: 12 },
@@ -61,8 +63,12 @@ const NAME_WIDTH_MIN = 240;
 
 // LP/DL override list — full MGX vocabulary including Client (approve).
 const MGX_OPS_STATUSES = ["new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"];
+// Playtika: no TL Check; Preview · Client + Finalize · MD for one-pass approve before rest.
+const PT_OPS_STATUSES = ["new", "wip", "revision", "done", "preview", "finalize", "approve", "closed", "paused", "cancelled"];
 /** Pseudo next-step: runs sendToClient (sets Client + copy). Not a studioStatus key. */
 const SEND_CLIENT = "send_client";
+/** Playtika only: send one-pass preview → Preview · Client (not final Client). */
+const SEND_PREVIEW = "send_preview";
 const STATUS_BY_ROLE = {
   designer: ["wip", "tlcheck"],
   teamlead: ["wip", "revision", "tlcheck", "done"],
@@ -1905,6 +1911,8 @@ function statusText(key, t) {
   if (key === "new" || key === "quote") return "Ready to Start";
   if (key === "wip") return "WIP · MD";
   if (key === "approve") return "Client";
+  if (key === "preview") return "Preview · Client";
+  if (key === "finalize") return "Finalize · MD";
   if (key === "tlcheck") return "TL Check";
   // One chip = one action. Never bare "Done":
   // Playtika → Sent to LP (MD handed). SuperPlay MGX → Ready to send (TL accepted).
@@ -4154,6 +4162,20 @@ function cardJob(t) {
     if (t.studioStatus === "approve") {
       return { tone: "ok", title: "Sent to client", body: "LP already sent this. Nothing else on this card." };
     }
+    if (t.studioStatus === "preview") {
+      return {
+        tone: "wait",
+        title: "Preview · Client",
+        body: "One pass is with the client. After they ok it, LP sets Finalize · MD — then you put WIP · MD and finish.",
+      };
+    }
+    if (t.studioStatus === "finalize") {
+      return {
+        tone: "do",
+        title: "Finalize · MD",
+        body: "Preview is approved. Set WIP · MD, finish the rest, paste the link, then Send to LP.",
+      };
+    }
     if (t.studioStatus === "tlcheck" && !pt) {
       return { tone: "wait", title: "Waiting for TL", body: "Result is in. Team Lead checks it, then Done." };
     }
@@ -4162,7 +4184,7 @@ function cardJob(t) {
         tone: "wait",
         title: pt ? "Sent to LP" : "Waiting for LP",
         body: pt
-          ? "Anastasia has it. She sends it to the client."
+          ? "Anastasia has it. She can Send preview or Send to client."
           : "TL already checked. Line Producer sends it to the client.",
       };
     }
@@ -4216,12 +4238,26 @@ function cardJob(t) {
   if (t.studioStatus === "approve") {
     return { tone: "ok", title: "Already sent", body: "Copy the Monday reply if External Weekly still needs it. Mark Closed when the client accepts." };
   }
+  if (t.studioStatus === "preview") {
+    return {
+      tone: "do",
+      title: "Preview · Client",
+      body: "Client has the first pass. If they ok it → Finalize · MD (Sergey then sets WIP · MD). Bounce → Need Fixing. Full accept with nothing left → Closed.",
+    };
+  }
+  if (t.studioStatus === "finalize") {
+    return {
+      tone: "wait",
+      title: "Finalize · MD",
+      body: `${name || "Designer"} must set WIP · MD and finish. You send again only after Sent to LP.`,
+    };
+  }
   if (t.studioStatus === "done" && hasResult) {
     return {
       tone: "do",
       title: "Your job",
       body: pt
-        ? "Sent to LP — result is in. Send to client, or Mark Closed if Playtika already accepted."
+        ? "Sent to LP — result is in. Send preview (one pass) or Send to client (final). Mark Closed if Playtika already accepted."
         : "Ready to send — result is in. Send to client, or Mark Closed if SuperPlay already accepted.",
     };
   }
@@ -4242,7 +4278,7 @@ function cardJob(t) {
     tone: "wait",
     title: "In progress",
     body: pt
-      ? `${name || "Designer"} is on this. Send to client only after Sent to LP and the result link is pasted.`
+      ? `${name || "Designer"} is on this. Send preview / Send to client only after Sent to LP and the result link is pasted.`
       : `${name || "Designer"} is on this. If they are away, set the status yourself. Send only when status is Ready to send and the result link is pasted.`,
   };
 }
@@ -5545,10 +5581,12 @@ function renderGuide() {
   const playtikaStatuses = `
         <div class="guide-status-grid">
           ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · MD ще не стартував", "Короткий ланцюг: клієнт · LP · MD. Без TL.")}
-          ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Сергій (або хто на картці) малює. Лінк ще не зданий.")}
-          ${statusCard("done", "Sent to LP", "Sent to LP", "Хто: MD здав · м’яч у LP", `MD тисне ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")} — не Done. Далі LP: Send to client / Need Fixing / Closed.`)}
+          ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Сергій (або хто на картці) малює. Лінк ще не зданий. Після Finalize · MD цей чіп ставить сам MD.")}
+          ${statusCard("done", "Sent to LP", "Sent to LP", "Хто: MD здав · м’яч у LP", `MD тисне ${ui("Send to LP")}. Далі LP: ${ui("Send preview")} або ${ui("Send to client")} / Need Fixing / Closed.`)}
+          ${statusCard("preview", "Preview · Client", "Preview · Client", "Хто: уже в клієнта · один прохід", `LP натиснула ${ui("Send preview")}. Ок клієнта → ${ui("Finalize · MD")}. Відбій → Need Fixing. Нічого більше не треба → Closed.`)}
+          ${statusCard("final", "Finalize · MD", "Finalize · MD", "Хто: LP після апруву preview · далі MD", "Прев’ю ок. LP не ставить WIP. MD сам → WIP · MD → добити → знову Send to LP.")}
           ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить LP · править MD", "Відбій від LP або клієнта. MD править → знову Send to LP.")}
-          ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта", "LP натиснула Send to client. Відбій → Need Fixing; апрув → Closed.")}
+          ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта · фінал", "LP натиснула Send to client. Відбій → Need Fixing; апрув → Closed.")}
           ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL", "Клієнт прийняв. Години лишаються.")}
           ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка.")}
           ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються.")}
@@ -5582,17 +5620,19 @@ function renderGuide() {
       </div>
       <div class="guide-block">
         <h3>Статуси</h3>
-        <p class="guide-lead">Ready → WIP · MD → Sent to LP → Client → Closed. Відбій — Need Fixing. Останнє слово на чіпі = у кого м’яч.</p>
+        <p class="guide-lead">Ready → WIP · MD → Sent to LP → (Preview · Client → Finalize · MD → WIP · MD → Sent to LP) → Client → Closed. Відбій — Need Fixing. Останнє слово на чіпі = у кого м’яч.</p>
         ${playtikaStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн</h3>
-        <p class="guide-lead">MD здає кнопкою Send to LP — на дошці стає Sent to LP. Далі хід LP.</p>
+        <p class="guide-lead">MD здає кнопкою Send to LP. LP обирає Send preview (один прохід) або Send to client (фінал).</p>
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD у Who · hours. Якщо є різні хронометражі — + length під тим MD (60/30/15…). Інший MD — Add MD. Billed = сума всіх.`, "ready", "Ready to Start")}
           ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк результату → ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")}.`, "done", "Sent to LP")}
-          ${pipeStep("3", "LP", "Line Producer", "Шле клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
-          ${pipeStep("4", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
+          ${pipeStep("3", "LP", "Line Producer", "Preview клієнту", `З ${ui("Sent to LP")}: ${ui("Send preview")} → ${ui("Preview · Client")}. Ок → ${ui("Finalize · MD")}. Відбій → Need Fixing.`, "preview", "Preview · Client")}
+          ${pipeStep("4", "MD", "Motion design", "Добиває після preview", `Після ${ui("Finalize · MD")} сам ставить ${ui("WIP · MD")}, доробляє, знову ${ui("Send to LP")}.`, "final", "Finalize · MD")}
+          ${pipeStep("5", "LP", "Line Producer", "Фінал клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
+          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
@@ -5601,12 +5641,13 @@ function renderGuide() {
         <div class="guide-grid">
           ${card("manager", "LP", "Line Producer", "Анастасія · Playtika", [
             `${ui("Create task")}, Who · hours (MD + optional lengths), банк.`,
-            `З ${ui("Sent to LP")} — ${ui("Send to client")} / Need Fixing / Closed.`,
+            `З ${ui("Sent to LP")} — ${ui("Send preview")} / ${ui("Send to client")} / Need Fixing / Closed.`,
+            `Після preview ок — ${ui("Finalize · MD")} (не WIP · MD).`,
             `Папки SGH на Playtika Drive — без SuperPlay і без 10_October.`,
           ])}
           ${card("designer", "MD", "Motion design", "Сергій · Playtika", [
             `${ui("WIP · MD")} → лінк → ${ui("Send to LP")}.`,
-            `Усі бачать ${ui("Sent to LP")} — не Done.`,
+            `Після ${ui("Finalize · MD")} — сам ${ui("WIP · MD")}, добити, знову Send to LP.`,
             `Після Need Fixing — новий лінк і знову Send to LP.`,
           ])}
         </div>
@@ -5624,7 +5665,8 @@ function renderGuide() {
           <h3>Правила</h3>
           <ol>
             <li>${ui("Send to LP")} без лінка на результат — неможливо.</li>
-            <li>Чіп ${ui("Client")} ставить тільки Send to client, не руками зі списку.</li>
+            <li>${ui("Preview · Client")} — тільки ${ui("Send preview")}; ${ui("Client")} — тільки ${ui("Send to client")}.</li>
+            <li>Після preview ок LP ставить ${ui("Finalize · MD")}; WIP · MD ставить MD.</li>
             <li>Немає TL Check і немає Done на цій дошці — після MD завжди ${ui("Sent to LP")}.</li>
           </ol>
         </div>
@@ -6041,6 +6083,8 @@ function statusMark(t) {
         title,
       },
       approve: { cls: isPlayables(t) ? "senthtml" : "appr", label: isPlayables(t) ? "HTML · Client" : "Client", title },
+      preview: { cls: "preview", label: "Preview · Client", title },
+      finalize: { cls: "final", label: "Finalize · MD", title },
       closed: { cls: "closed", label: "Closed", title },
       paused: { cls: "paused", label: "On Pause", title },
       cancelled: { cls: "cancelled", label: "Cancelled", title },
@@ -6079,6 +6123,9 @@ function statusTonePill(tone) {
     sent: "status-senthtml",
     appr: "status-approve",
     approve: "status-approve",
+    preview: "status-preview",
+    final: "status-finalize",
+    finalize: "status-finalize",
     closed: "status-closed",
     paused: "status-paused",
     cancelled: "status-cancelled",
@@ -6315,8 +6362,8 @@ function isActiveForMe(t) {
   if (st === "closed" || st === "cancelled" || st === "paused") return false;
   if (role === "manager" || role === "finance") return true;
   const mine = String(t.assigneeId || "") === id;
-  if (st === "approve") return false;
-  if (role === "designer") return mine && ["new", "wip", "revision"].includes(st);
+  if (st === "approve" || st === "preview") return false;
+  if (role === "designer") return mine && ["new", "wip", "revision", "finalize"].includes(st);
   if (role === "teamlead") {
     if (st === "tlcheck") return true;
     return mine && ["new", "wip", "revision"].includes(st);
@@ -6453,8 +6500,11 @@ function statusPopChoices(t) {
     if (hand && (hand === "notify" || hand !== playableStatusKey(t) || handoffLeavesStatus(t, hand))) add(hand);
     return keys;
   }
-  // LP/DL: full board vocabulary (override), plus Send to client when ball is with LP.
-  if (canOps() && (t.studioStatus || "new") === "done") add(SEND_CLIENT);
+  // LP/DL: full board vocabulary (override), plus Send preview / Send to client when ball is with LP.
+  if (canOps() && (t.studioStatus || "new") === "done") {
+    if (isPlaytika(t) && !isPlayables(t)) add(SEND_PREVIEW);
+    add(SEND_CLIENT);
+  }
   statusActions(t)
     .filter((key) => key !== (t.studioStatus || "new"))
     .forEach(add);
@@ -6467,6 +6517,7 @@ function canUseStatusPop(t) {
 function statusActionLabel(t, key) {
   // Handoff action = Send to LP; board state after that = Sent to LP (never bare Done on Playtika).
   if (key === SEND_CLIENT) return "Send to client";
+  if (key === SEND_PREVIEW) return "Send preview";
   const hand = handoffStatus(t);
   if (hand && key === hand && handoffLabel(t)) return handoffLabel(t);
   if (key === "notify") return handoffLabel(t) || "Send to LP";
@@ -6492,8 +6543,10 @@ function statusActions(task) {
   const mine = String(task?.assigneeId || "") === String(me().id);
   const pt = isPlaytika(task);
   if (role === "designer") {
-    if (!mine || ["done", "approve", "closed"].includes(cur)) return [];
+    // Waiting on LP / client — MD does not touch the chip.
+    if (!mine || ["done", "approve", "preview", "closed"].includes(cur)) return [];
     // Playtika: no TL — chips are WIP · MD + Send to LP (status key still "done").
+    // From Finalize · MD Sergey starts with WIP · MD himself (LP never sets WIP).
     if (pt) return ["wip", "done"];
     // MGX: MD may pull TL Check back to WIP if they spotted a fix before TL acts.
     if (cur === "tlcheck") return ["wip", "tlcheck"];
@@ -6513,7 +6566,7 @@ function statusActions(task) {
   }
   if (role === "manager" || role === "finance") {
     // LP/DL override: every status on this board. Playtika has no TL Check.
-    return pt ? MGX_OPS_STATUSES.filter((s) => s !== "tlcheck") : MGX_OPS_STATUSES.slice();
+    return pt ? PT_OPS_STATUSES.slice() : MGX_OPS_STATUSES.slice();
   }
   return [];
 }
@@ -6709,7 +6762,7 @@ function handoffLeavesStatus(t, key) {
 }
 async function pickStatusFromPop(t, key, opts) {
   closeStatusPop();
-  if (key === SEND_CLIENT) {
+  if (key === SEND_CLIENT || key === SEND_PREVIEW) {
     if (!canOps()) {
       toast("Only Line Producer can send to the client");
       return;
@@ -6719,12 +6772,16 @@ async function pickStatusFromPop(t, key, opts) {
         isPlayables(t)
           ? "Send to client needs Art · LP / HTML · LP / Send · HTML and the right link"
           : isPlaytika(t)
-            ? "Send to client needs Sent to LP and a result link"
+            ? "Send needs Sent to LP and a result link"
             : "Send to client needs Ready to send and a result link",
       );
       return;
     }
-    await sendToClient([t.id]);
+    if (key === SEND_PREVIEW && !(isPlaytika(t) && !isPlayables(t))) {
+      toast("Send preview is Playtika only");
+      return;
+    }
+    await sendToClient([t.id], { preview: key === SEND_PREVIEW });
     return;
   }
   const flags = opts && typeof opts === "object" ? opts : { artBounce: Boolean(opts) };
@@ -6864,7 +6921,8 @@ function openStatusPop(t) {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
     const probe = {
       ...t,
-      studioStatus: key === SEND_CLIENT ? "approve" : key === "notify" ? "check" : key,
+      studioStatus:
+        key === SEND_CLIENT ? "approve" : key === SEND_PREVIEW ? "preview" : key === "notify" ? "check" : key,
       playableHtml: opts.artBounce ? false : opts.mdWip || opts.htmlWip ? true : t.playableHtml,
       sequenceReady: opts.mdWip ? false : opts.htmlWip && key === "wip" ? true : t.sequenceReady,
       motionId: opts.mdWip ? t.motionId || "__md__" : t.motionId,
@@ -6937,7 +6995,7 @@ function paintStatusButtons(key) {
 
 function canSetStatus(next, task) {
   const t = task || state.db?.tasks?.find((x) => x.id === state.openId);
-  if (next === SEND_CLIENT) return canOps();
+  if (next === SEND_CLIENT || next === SEND_PREVIEW) return canOps();
   if (t && isPlayables(t)) {
     if (next === (t.studioStatus || "new")) return true;
     if (next === "closed") return canOps();
@@ -6948,9 +7006,7 @@ function canSetStatus(next, task) {
   }
   // LP/DL: any MGX / Playtika status on that board.
   if (canOps()) {
-    const allowed = isPlaytika(t)
-      ? MGX_OPS_STATUSES.filter((s) => s !== "tlcheck")
-      : MGX_OPS_STATUSES;
+    const allowed = isPlaytika(t) ? PT_OPS_STATUSES : MGX_OPS_STATUSES;
     return allowed.includes(next);
   }
   if (t && isPlaytika(t) && handoffStatus(t) === next) return true;
@@ -6958,7 +7014,7 @@ function canSetStatus(next, task) {
     t &&
     isPlaytika(t) &&
     me().role === "designer" &&
-    next === "done" &&
+    (next === "done" || next === "wip") &&
     String(t.assigneeId || "") === String(me().id)
   ) {
     return true;
@@ -11477,11 +11533,12 @@ async function copyForClient(text) {
   return false;
 }
 
-async function sendToClient(ids) {
+async function sendToClient(ids, opts = {}) {
   if (!canOps()) {
     toast("Only Line Producer can send to the client");
     return;
   }
+  const preview = Boolean(opts.preview);
   const picked = state.db.tasks.filter((t) => ids.includes(t.id));
   const ready = picked.filter(isSendable);
   if (!ready.length) {
@@ -11492,7 +11549,16 @@ async function sendToClient(ids) {
     );
     return;
   }
-  const out = await api("/api/export-monday", { ids: ready.map((t) => t.id), role: me().role, actorId: me().id });
+  if (preview && ready.some((t) => !isPlaytika(t) || isPlayables(t))) {
+    toast("Send preview is Playtika only");
+    return;
+  }
+  const out = await api("/api/export-monday", {
+    ids: ready.map((t) => t.id),
+    role: me().role,
+    actorId: me().id,
+    preview,
+  });
   if (out.error || !out.state) {
     toast(out.error || "Could not send");
     return;
@@ -11500,6 +11566,7 @@ async function sendToClient(ids) {
   applyState(out.state);
   const pack = (out.exported || []).map((row) => row.reply).join("\n\n");
   await copyForClient(pack);
+  if (preview) toast("Preview · Client");
 }
 async function exportMonday() {
   await sendToClient([...state.selected]);

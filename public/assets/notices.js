@@ -82,6 +82,24 @@
       skipActor: true,
       channels: ["portal"],
     },
+    "task.preview": {
+      label: "Preview · Client",
+      title: "{name}",
+      detail: "Preview · Client · waiting on reply",
+      mark: "preview",
+      audience: { assignee: true },
+      skipActor: true,
+      channels: ["portal"],
+    },
+    "task.finalize": {
+      label: "Finalize · MD",
+      title: "{name}",
+      detail: "Finalize · MD · set WIP · MD and finish",
+      mark: "finalize",
+      audience: { assignee: true },
+      skipActor: true,
+      channels: ["portal"],
+    },
     "task.handed": {
       label: "Send to LP",
       title: "{name}",
@@ -318,7 +336,15 @@
       }
       if (newS === "approve") {
         emit(db, "task.sent", { actorId, task });
-        ack(db, actorId, { taskId: task.id, kinds: ["task.ready", "task.check"] });
+        ack(db, actorId, { taskId: task.id, kinds: ["task.ready", "task.check", "task.preview"] });
+      }
+      if (newS === "preview") {
+        emit(db, "task.preview", { actorId, task });
+        ack(db, actorId, { taskId: task.id, kinds: ["task.ready"] });
+      }
+      if (newS === "finalize") {
+        emit(db, "task.finalize", { actorId, task });
+        ack(db, actorId, { taskId: task.id, kinds: ["task.preview"] });
       }
       if (newS === "closed") {
         emit(db, "task.closed", { actorId, task });

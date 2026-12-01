@@ -65,8 +65,25 @@ MGX_STATUS = {
 PLAYTIKA_STATUS = {
     **MGX_STATUS,
     "done": "Sent to LP",
+    # Preview one pass → client; after OK LP unlocks Finalize · MD (MD then sets WIP).
+    "preview": "Preview · Client",
+    "finalize": "Finalize · MD",
     # Playtika has no TL Check seat.
 }
+
+# Playtika LP/DL override — no TL Check; adds preview / finalize cycle.
+PLAYTIKA_OPS_STATUSES = (
+    "new",
+    "wip",
+    "revision",
+    "done",
+    "preview",
+    "finalize",
+    "approve",
+    "closed",
+    "paused",
+    "cancelled",
+)
 
 PLAY_OPS_STATUSES = (
     "new",

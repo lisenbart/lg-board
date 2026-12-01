@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02i"
+BUILD = "2026-12-02j"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1062,6 +1062,8 @@ def apply_person_job(db: dict, person: dict, job: str, *, check_last: bool = Tru
 OPS_ROLES = {"manager", "finance"}
 # LP/DL override includes Client (approve) — preferred path is still Send to client.
 MGX_OPS_STATUSES = {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
+# Playtika: no TL Check; Preview · Client + Finalize · MD for one-pass approve before rest.
+PLAYTIKA_OPS_STATUSES = set(direction_io.PLAYTIKA_OPS_STATUSES)
 STATUS_BY_ROLE = {
     "designer": {"wip", "tlcheck"},
     "teamlead": {"wip", "revision", "tlcheck", "done"},
@@ -3489,6 +3491,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if task["id"] not in ids or not is_sendable(task):
                         continue
                     before = {"studioStatus": task.get("studioStatus"), "assigneeId": task.get("assigneeId")}
+                    as_preview = bool(data.get("preview") or data.get("asPreview"))
                     if direction_io.is_playables(task):
                         st = direction_io.playable_norm_status(task.get("studioStatus"))
                         # Check + art → Art · Client. Check + HTML (or Send · HTML) → HTML · Client.
@@ -3501,6 +3504,10 @@ class Handler(SimpleHTTPRequestHandler):
                             task["playableHtml"] = True
                         direction_io.touch_playable_html(task, prev=st)
                         sent_as = task["mondayStatus"]
+                    elif client_io.is_playtika(task) and as_preview:
+                        task["studioStatus"] = "preview"
+                        task["mondayStatus"] = direction_io.studio_monday_label(task, "preview")
+                        sent_as = task["mondayStatus"]
                     else:
                         task["studioStatus"] = "approve"
                         task["mondayStatus"] = direction_io.studio_monday_label(task, "approve")
@@ -3508,7 +3515,11 @@ class Handler(SimpleHTTPRequestHandler):
                     task.setdefault("activity", []).append(
                         {
                             "at": utc_now(),
-                            "text": f"Sent to client: check it please + link → {sent_as}",
+                            "text": (
+                                f"Sent preview: check it please + link → {sent_as}"
+                                if as_preview and client_io.is_playtika(task)
+                                else f"Sent to client: check it please + link → {sent_as}"
+                            ),
                         }
                     )
                     notice_io.on_task_change(db, task, before, actor_id)
@@ -3652,16 +3663,24 @@ class Handler(SimpleHTTPRequestHandler):
                 elif nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     self._json(403, {"error": "Client is set only when you Send to client"})
                     return
+                elif nxt == "preview" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
+                    self._json(403, {"error": "Preview · Client is set only when you Send preview"})
+                    return
                 playtika_mgx = (not playable) and client_io.is_playtika(task)
                 # Playtika has no Team Lead — designer handoff is Done straight to LP.
                 if playtika_mgx and role == "designer" and nxt == "tlcheck":
                     nxt = "done"
                     data["studioStatus"] = "done"
-                elif (
+                role_statuses = (
+                    PLAYTIKA_OPS_STATUSES
+                    if playtika_mgx and role in OPS_ROLES
+                    else (allowed.get(role) or set())
+                )
+                if (
                     nxt
                     and nxt != task.get("studioStatus")
                     and role in allowed
-                    and nxt not in allowed[role]
+                    and nxt not in role_statuses
                     and not (playtika_mgx and role == "designer" and nxt == "done")
                 ):
                     self._json(403, {"error": f"{role} cannot set {nxt}"})

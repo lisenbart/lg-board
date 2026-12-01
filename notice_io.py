@@ -94,6 +94,24 @@ KINDS = {
         "skip_actor": True,
         "channels": ["portal"],
     },
+    "task.preview": {
+        "label": "Preview · Client",
+        "title": "{name}",
+        "detail": "Preview · Client · waiting on reply",
+        "mark": "preview",
+        "audience": {"assignee": True},
+        "skip_actor": True,
+        "channels": ["portal"],
+    },
+    "task.finalize": {
+        "label": "Finalize · MD",
+        "title": "{name}",
+        "detail": "Finalize · MD · set WIP · MD and finish",
+        "mark": "finalize",
+        "audience": {"assignee": True},
+        "skip_actor": True,
+        "channels": ["portal"],
+    },
     "task.handed": {
         "label": "Send to LP",
         "title": "{name}",
@@ -151,6 +169,8 @@ STATUS_LABELS = {
     "tlcheck": "TL Check",
     "done": "Ready to send",
     "approve": "Client",
+    "preview": "Preview · Client",
+    "finalize": "Finalize · MD",
     "closed": "Closed",
     "paused": "On Pause",
     "cancelled": "Cancelled",
@@ -476,7 +496,13 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.revision", "task.assigned", "task.tlcheck", "task.check"])
         elif new_status == "approve":
             emit(db, "task.sent", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.sent"))
-            ack(db, actor_id, task_id=task.get("id"), kinds=["task.ready", "task.check"])
+            ack(db, actor_id, task_id=task.get("id"), kinds=["task.ready", "task.check", "task.preview"])
+        elif new_status == "preview":
+            emit(db, "task.preview", actor_id=actor_id, task=task)
+            ack(db, actor_id, task_id=task.get("id"), kinds=["task.ready"])
+        elif new_status == "finalize":
+            emit(db, "task.finalize", actor_id=actor_id, task=task)
+            ack(db, actor_id, task_id=task.get("id"), kinds=["task.preview"])
         elif new_status == "closed":
             emit(db, "task.closed", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.closed"))
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.sent", "task.ready", "task.handed"])

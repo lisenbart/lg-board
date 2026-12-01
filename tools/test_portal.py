@@ -2200,7 +2200,7 @@ def test_playables_desk() -> None:
             and "function statusActionLabel" in js
             and 'key === "done" && isPlaytika(t)' in js
             and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "Ready → WIP · MD → Sent to LP → Client → Closed" in js,
+            and "Ready → WIP · MD → Sent to LP → (Preview · Client → Finalize · MD → WIP · MD → Sent to LP) → Client → Closed" in js,
         )
         check(
             "No bare Done chip — one label one action",
@@ -2217,9 +2217,21 @@ def test_playables_desk() -> None:
             and "add(SEND_CLIENT)" in pop_js
             and '(t.studioStatus || "new") === "done"' in pop_js
             and 'if (key === SEND_CLIENT) return "Send to client"' in js
-            and "await sendToClient([t.id])"
+            and "await sendToClient([t.id], { preview: key === SEND_PREVIEW })"
             in js.split("function pickStatusFromPop")[1].split("function openStatusPop")[0]
             and 'key === SEND_CLIENT ? "approve"' in js,
+        )
+        check(
+            "Playtika preview → Finalize · MD cycle",
+            'const SEND_PREVIEW = "send_preview"' in js
+            and 'if (key === SEND_PREVIEW) return "Send preview"' in js
+            and 'preview: { label: "Preview · Client"' in js
+            and 'finalize: { label: "Finalize · MD"' in js
+            and "PT_OPS_STATUSES" in js
+            and 'PLAYTIKA_STATUS' in (ROOT / "direction_io.py").read_text(encoding="utf-8")
+            and '"preview": "Preview · Client"' in (ROOT / "direction_io.py").read_text(encoding="utf-8")
+            and '"finalize": "Finalize · MD"' in (ROOT / "direction_io.py").read_text(encoding="utf-8")
+            and "as_preview" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         check(
             "Як це працює is per client board",
