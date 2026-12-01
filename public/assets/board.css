@@ -620,6 +620,104 @@ html.hours-host .sp-blocks {
 html.hours-host .sp-download {
   padding-top: 4px;
 }
+html.hours-host .sp-head h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #000;
+}
+html.hours-host .sp-head p {
+  font-size: 15px;
+  color: var(--ios-secondary);
+}
+/* Client Excel sheet → Apple grouped list, not Calibri grid */
+html.hours-host .xl-wrap {
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+html.hours-host .xl-caption {
+  padding: 0 4px 10px;
+  border-bottom: 0;
+  background: transparent;
+}
+html.hours-host .xl-caption strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ios-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+html.hours-host .xl-caption span {
+  font-size: 13px;
+  color: var(--ios-secondary);
+}
+html.hours-host .xl-scroll {
+  max-height: none;
+  border-radius: var(--ios-radius);
+  background: var(--ios-card);
+  border: 0.5px solid var(--ios-sep);
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+html.hours-host .xl-table {
+  font-family: var(--ios-font);
+  font-size: 15px;
+}
+html.hours-host .xl-table th,
+html.hours-host .xl-table td {
+  border-color: var(--ios-sep);
+  border-width: 0 0 0.5px;
+  padding: 10px 12px;
+  height: auto;
+  min-height: 44px;
+}
+html.hours-host .xl-table thead th,
+html.hours-host .xl-sec th {
+  background: rgba(242, 242, 247, 0.92);
+  color: var(--ios-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+html.hours-host .xl-st-h,
+html.hours-host .xl-sec th.xl-line,
+html.hours-host .xl-table tfoot td:first-child {
+  background: rgba(242, 242, 247, 0.92);
+}
+html.hours-host .xl-table td.xl-name,
+html.hours-host .xl-table td.xl-st {
+  background: var(--ios-card);
+}
+html.hours-host .xl-row:hover td.xl-name {
+  background: rgba(0, 122, 255, 0.06);
+}
+html.hours-host .xl-hit:hover {
+  background: rgba(0, 122, 255, 0.08);
+}
+html.hours-host .xl-table tfoot td {
+  background: rgba(242, 242, 247, 0.96);
+  font-weight: 600;
+}
+html.hours-host .xl-row.is-closed td.xl-name,
+html.hours-host .xl-row.is-closed td.xl-st {
+  background: #f7f7fa;
+}
+html.hours-host .xl-row.is-closed:hover td.xl-name {
+  background: #eef0f5;
+}
+html.hours-host .btn.green {
+  background: var(--ios-blue);
+  color: #fff;
+  border: 0;
+  border-radius: var(--ios-radius);
+  min-height: 44px;
+  font-weight: 600;
+}
+html.hours-host .btn.green:hover {
+  background: var(--ios-blue-hover);
+}
 html.hours-host .main,
 html.hours-host .topbar,
 html.hours-host .toolbar,
@@ -839,38 +937,58 @@ button.notice-chip.status-pop-btn:hover {
 }
 html:not(.in-app) .app { display: none; }
 html.hours-host #soundWrap { display: none !important; }
+/* Login door — Apple Settings language (shared Client + Studio entry) */
 .login-gate {
   display: none;
   flex: 1;
   align-items: center;
   justify-content: center;
   padding: 32px 16px;
-  background:
-    radial-gradient(1200px 400px at 50% -10%, rgba(0, 115, 234, 0.12), transparent 60%),
-    var(--bg);
+  background: var(--ios-bg);
+  font-family: var(--ios-font);
+  color: #1c1c1e;
 }
 .login-gate:not([hidden]) { display: flex; }
 html.in-app .login-gate { display: none !important; }
 .login-card {
   width: min(440px, 100%);
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 28px 24px 22px;
-  box-shadow: var(--shadow);
+  background: var(--ios-card);
+  border: 0.5px solid var(--ios-sep);
+  border-radius: var(--ios-radius);
+  padding: 28px 22px 22px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 .login-card.is-home {
   width: min(520px, 100%);
   text-align: center;
-  padding: 36px 28px 28px;
+  padding: 36px 24px 28px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
-.login-card h1 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.03em; }
-.login-card > p, .login-lead { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+.login-card h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #000;
+}
+.login-card > p,
+.login-lead {
+  margin: 0 0 18px;
+  color: var(--ios-secondary);
+  font-size: 15px;
+  line-height: 1.35;
+}
 .home-logo {
   display: block;
   width: min(280px, 72%);
   height: auto;
   margin: 0 auto 28px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 .home-doors {
   display: grid;
@@ -882,51 +1000,99 @@ html.in-app .login-gate { display: none !important; }
   align-items: center;
   justify-content: center;
   text-align: center;
-  border: 1.5px solid var(--line);
-  background: #fff;
-  border-radius: 12px;
+  border: 0;
+  background: var(--ios-card);
+  border-radius: var(--ios-radius);
   padding: 22px 16px;
   cursor: pointer;
   min-height: 88px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+  transition: transform 0.12s ease, background 0.12s ease;
 }
-.home-door:hover { border-color: var(--blue); background: #f4f8ff; }
-.home-door.is-studio { border-color: #0073ea; background: #f3f8ff; }
-.home-door.is-studio:hover { background: #eaf3ff; }
-.home-door strong { font-size: 20px; font-weight: 600; letter-spacing: -0.03em; }
+.home-door:hover { background: #fff; }
+.home-door:active { transform: scale(0.98); }
+.home-door.is-studio { background: var(--ios-card); }
+.home-door.is-studio:hover { background: #fff; }
+.home-door strong {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ios-blue);
+}
 .login-acc, .login-seat {
   display: block;
   width: 100%;
   text-align: left;
-  border: 1px solid var(--line);
-  background: #fff;
-  border-radius: 8px;
-  padding: 12px 14px;
+  border: 0;
+  background: var(--ios-card);
+  border-radius: 12px;
+  padding: 14px 16px;
   margin: 0 0 8px;
   cursor: pointer;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
+  transition: background 0.12s ease, transform 0.12s ease;
 }
-.login-acc:hover, .login-seat:hover { border-color: var(--blue); background: #f4f8ff; }
-.login-acc strong, .login-seat strong { display: block; font-size: 14px; font-weight: 500; }
-.login-acc span, .login-seat span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-.login-acc small { display: block; color: var(--blue); font-size: 11px; margin-top: 4px; }
+.login-acc:hover, .login-seat:hover { background: #fff; }
+.login-acc:active, .login-seat:active { transform: scale(0.99); }
+.login-acc strong, .login-seat strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: #000;
+}
+.login-acc span, .login-seat span {
+  display: block;
+  color: var(--ios-secondary);
+  font-size: 13px;
+  margin-top: 2px;
+}
+.login-acc small {
+  display: block;
+  color: var(--ios-blue);
+  font-size: 12px;
+  margin-top: 4px;
+  font-weight: 600;
+}
 .login-form { margin: 0; }
-.login-back { margin-bottom: 12px; }
+.login-back { margin-bottom: 12px; border-radius: 10px; }
 .login-pin-lab {
   display: block;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--ios-secondary);
   margin: 10px 0 6px;
 }
 .login-pin {
   width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 16px;
+  border: 0.5px solid var(--ios-sep);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 17px;
   box-sizing: border-box;
+  background: var(--ios-fill);
+  color: #1c1c1e;
+}
+.login-pin:focus {
+  outline: 0;
+  background: #fff;
+  border-color: var(--ios-blue);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16);
 }
 .login-pin.login-email { letter-spacing: 0; }
-.login-err { margin: 10px 0 0; color: #d83a52; font-size: 13px; }
-.login-go { width: 100%; margin-top: 16px; }
+.login-err { margin: 10px 0 0; color: var(--ios-red); font-size: 13px; }
+button.login-go,
+.btn.primary.login-go {
+  width: 100%;
+  margin-top: 16px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--ios-radius);
+  background: var(--ios-blue);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+button.login-go:hover,
+.btn.primary.login-go:hover { background: var(--ios-blue-hover); }
 @media (max-width: 560px) {
   .home-doors { grid-template-columns: 1fr; }
   .home-door { min-height: 76px; }

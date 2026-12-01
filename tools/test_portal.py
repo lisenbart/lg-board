@@ -432,6 +432,15 @@ def test_studio_clients_registry() -> None:
         and "font-family: var(--ios-font);" in css.split("html.hours-host {")[1].split("}")[0],
     )
     check(
+        "Client desk Excel and login door use Apple Settings tokens",
+        "html.hours-host .xl-table {" in css
+        and "font-family: var(--ios-font);" in css.split("html.hours-host .xl-table {")[1].split("}")[0]
+        and "Calibri, Figtree" in css
+        and "Login door — Apple Settings language" in css
+        and "background: var(--ios-bg);" in css.split(".login-gate {")[1].split("}")[0]
+        and "background: var(--ios-blue);" in css.split("button.login-go,")[1].split("}")[0],
+    )
+    check(
         "Team page groups people by role with filters",
         "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
