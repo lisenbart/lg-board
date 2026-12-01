@@ -34,18 +34,38 @@ POSITIONS = (
 PERFORMERS = {"designer", "teamlead", "art_director", "programmer"}
 PLAY_CREW = {"art_director", "programmer", "designer"}
 
+# Board chip language — mondayStatus / receipts / Excel must match chips.
+# Legacy Monday strings (Sent · Art, Sent · HTML, Senior Approval, Done) heal on load.
 PLAY_STATUS = {
     "new": "Ready to Start",
     "wip": "WIP",
     "check": "Check",
     "revision": "Need Fixing",
-    "clientart": "Sent · Art",
+    "clientart": "Art · Client",
     "artready": "to DEV",
-    "done": "Done",
-    "approve": "Sent · HTML",
+    "done": "Send · HTML",
+    "approve": "HTML · Client",
     "closed": "Closed",
     "paused": "On Pause",
     "cancelled": "Cancelled",
+}
+
+MGX_STATUS = {
+    "new": "Ready to Start",
+    "wip": "WIP · MD",
+    "revision": "Need Fixing",
+    "tlcheck": "TL Check",
+    "done": "Ready to send",
+    "approve": "Client",
+    "closed": "Closed",
+    "paused": "On Pause",
+    "cancelled": "Cancelled",
+}
+
+PLAYTIKA_STATUS = {
+    **MGX_STATUS,
+    "done": "Sent to LP",
+    # Playtika has no TL Check seat.
 }
 
 PLAY_OPS_STATUSES = (
@@ -241,12 +261,56 @@ def playable_status_receipt_label(task: dict | None, st) -> str:
     if key == "wip":
         if playable_md_pending(snap):
             return "WIP · MD"
-        return "WIP · HTML" if html else "WIP · Art"
+        return "WIP · DEV" if html else "WIP · Art"
     if key == "check":
-        return "Check · HTML" if html else "Check · Art"
+        return "HTML · LP" if html else "Art · LP"
     if key == "revision":
         return "Need Fixing · HTML" if html else "Need Fixing · Art"
     return PLAY_STATUS.get(key) or str(st or "")
+
+
+def studio_status_label(task: dict | None, st=None) -> str:
+    """One vocabulary with the board chips (MGX / Playtika / Playables)."""
+    task = task or {}
+    if is_playables(task):
+        key = playable_norm_status(st if st is not None else task.get("studioStatus"))
+        return playable_status_receipt_label(task, key)
+    key = str(st if st is not None else task.get("studioStatus") or "new")
+    if client_io.is_playtika(task):
+        return PLAYTIKA_STATUS.get(key) or MGX_STATUS.get(key) or key
+    return MGX_STATUS.get(key) or key
+
+
+def studio_monday_label(task: dict | None, st=None) -> str:
+    """Stored mondayStatus string — same words as the chip (no bare Done / Senior Approval)."""
+    task = task or {}
+    if is_playables(task):
+        key = playable_norm_status(st if st is not None else task.get("studioStatus"))
+        return PLAY_STATUS.get(key) or str(key)
+    key = str(st if st is not None else task.get("studioStatus") or "new")
+    if client_io.is_playtika(task):
+        return PLAYTIKA_STATUS.get(key) or MGX_STATUS.get(key) or key
+    return MGX_STATUS.get(key) or key
+
+
+# Old Monday / Excel strings still heal onto the board vocabulary.
+_LEGACY_PLAY_MONDAY = {
+    "Sent · HTML": "HTML · Client",
+    "Send": "HTML · Client",
+    "Sent · Art": "Art · Client",
+    "Client art": "Art · Client",
+    "Sent": "Art · Client",
+    "Done": "Send · HTML",
+    "Art ready": "to DEV",
+    "Art OK": "to DEV",
+    "Build": "to DEV",
+}
+_LEGACY_MGX_MONDAY = {
+    "Senior Approval": "Client",
+    "Appr.": "Client",
+    "Done": "Ready to send",
+    "WIP": "WIP · MD",
+}
 
 
 def playable_has_ad(task: dict | None) -> bool:
@@ -769,17 +833,6 @@ def undo_client_note_bounce(task: dict | None) -> bool:
     task = task or {}
     if _open_client_notes(task):
         return False
-    mgx_status = {
-        "new": "Ready to Start",
-        "wip": "WIP",
-        "revision": "Need Fixing",
-        "tlcheck": "TL Check",
-        "done": "Done",
-        "approve": "Senior Approval",
-        "closed": "Closed",
-        "paused": "On Pause",
-        "cancelled": "Cancelled",
-    }
     if is_playables(task):
         st = playable_norm_status(task.get("studioStatus"))
         if st != "revision":
@@ -793,7 +846,7 @@ def undo_client_note_bounce(task: dict | None) -> bool:
         elif prev == "approve":
             prev = "done"
         task["studioStatus"] = prev
-        task["mondayStatus"] = PLAY_STATUS.get(prev, task.get("mondayStatus"))
+        task["mondayStatus"] = studio_monday_label(task, prev)
         touch_playable_html(task, prev="revision")
         if prev == "wip":
             task["playableHtml"] = True if html else False
@@ -809,7 +862,7 @@ def undo_client_note_bounce(task: dict | None) -> bool:
     if not prev or prev == "revision":
         prev = "new"
     task["studioStatus"] = prev
-    task["mondayStatus"] = mgx_status.get(prev, task.get("mondayStatus"))
+    task["mondayStatus"] = studio_monday_label(task, prev)
     return True
 
 
@@ -1128,17 +1181,21 @@ def ensure_crew(db: dict) -> bool:
             if st == "quote" and playable_has_ad(task):
                 task["programmerId"] = ""
             task["studioStatus"] = nxt
-            task["mondayStatus"] = PLAY_STATUS.get(nxt, task.get("mondayStatus"))
+            task["mondayStatus"] = studio_monday_label(task, nxt)
             dirty = True
         wanted = PLAY_STATUS.get(nxt)
-        if wanted and str(task.get("mondayStatus") or "") in {"Art ready", "Art OK", "Build"}:
+        raw_mon = str(task.get("mondayStatus") or "")
+        if wanted and raw_mon in _LEGACY_PLAY_MONDAY:
+            task["mondayStatus"] = _LEGACY_PLAY_MONDAY[raw_mon]
+            dirty = True
+        elif wanted and raw_mon != wanted and raw_mon in {"Art ready", "Art OK", "Build", "Done", "WIP", "Check"}:
             task["mondayStatus"] = wanted
             dirty = True
         before_html = bool(task.get("playableHtml"))
         touch_playable_html(task)
         if bool(task.get("playableHtml")) != before_html:
             dirty = True
-        # Heal: HTML already on the card but stuck on Sent · Art (Send from HTML Check).
+        # Heal: HTML already on the card but stuck on Art · Client / Sent · Art (Send from HTML Check).
         if nxt == "clientart" and playable_html_url(task):
             story = playable_storyboard_url(task)
             result = str(task.get("resultUrl") or "").strip()
@@ -1152,9 +1209,18 @@ def ensure_crew(db: dict) -> bool:
             nxt = "approve"
         if nxt == "approve":
             wanted_html = PLAY_STATUS["approve"]
-            if str(task.get("mondayStatus") or "") in {"Send", "Client art", "Sent", "Sent · Art"}:
-                task["mondayStatus"] = wanted_html
-                dirty = True
+            if str(task.get("mondayStatus") or "") in {
+                "Send",
+                "Client art",
+                "Sent",
+                "Sent · Art",
+                "Art · Client",
+                "Sent · HTML",
+                "Done",
+            }:
+                if str(task.get("mondayStatus") or "") != wanted_html:
+                    task["mondayStatus"] = wanted_html
+                    dirty = True
             if not task.get("playableHtml"):
                 task["playableHtml"] = True
                 dirty = True
@@ -1170,7 +1236,10 @@ def ensure_crew(db: dict) -> bool:
                 dirty = True
         elif nxt == "clientart":
             wanted_art = PLAY_STATUS["clientart"]
-            if str(task.get("mondayStatus") or "") in {"Client art", "Sent", "Send"}:
+            if str(task.get("mondayStatus") or "") in {"Client art", "Sent", "Send", "Sent · Art"}:
                 task["mondayStatus"] = wanted_art
                 dirty = True
+        elif nxt == "done" and str(task.get("mondayStatus") or "") == "Done":
+            task["mondayStatus"] = PLAY_STATUS["done"]
+            dirty = True
     return dirty

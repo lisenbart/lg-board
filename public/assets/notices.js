@@ -94,7 +94,7 @@
     "task.ready": {
       label: "Ready to send",
       title: "{name}",
-      detail: "Done · result link in",
+      detail: "Ready to send · result link in",
       mark: "send",
       audience: { roles: ["manager"] },
       skipActor: true,
@@ -103,7 +103,7 @@
     "task.sent": {
       label: "Sent to client",
       title: "{name}",
-      detail: "Senior Approval",
+      detail: "Client",
       mark: "",
       audience: { assignee: true, roles: ["teamlead"] },
       skipActor: true,

@@ -1313,32 +1313,66 @@ def client_hours_filename(ym: str, client_id: str = "", projects_only: bool = Fa
 
 CLIENT_STATUS_LABEL = {
     "new": "Ready to Start",
-    "wip": "WIP",
+    "wip": "WIP · MD",
     "revision": "Need Fixing",
     "tlcheck": "TL Check",
     "check": "Check",
-    "done": "Done",
-    "approve": "Sent · HTML",
+    "done": "Ready to send",
+    "approve": "Client",
     "closed": "Closed",
     "paused": "On Pause",
     "cancelled": "Cancelled",
-    "clientart": "Sent · Art",
-    "finalart": "Final art",
+    "clientart": "Art · Client",
+    "finalart": "to DEV",
     "artready": "to DEV",
     "quote": "Ready to Start",
     "storyboard": "Check",
-    "htmlready": "Done",
+    "htmlready": "Send · HTML",
     "build": "to DEV",
+}
+
+# Old Excel / mondayStatus strings → board chip words (client file stays readable).
+_CLIENT_STATUS_HEAL = {
+    "Done": "Ready to send",
+    "Senior Approval": "Client",
+    "Appr.": "Client",
+    "Sent · HTML": "HTML · Client",
+    "Send": "HTML · Client",
+    "Sent · Art": "Art · Client",
+    "Client art": "Art · Client",
+    "Sent": "Art · Client",
+    "WIP": "WIP · MD",
+    "Final art": "to DEV",
+    "Art ready": "to DEV",
+    "Art OK": "to DEV",
+    "Build": "to DEV",
 }
 
 
 def client_status_label(task: dict | None) -> str:
+    import client_io
+    import direction_io
+
     task = task or {}
     raw = str(task.get("mondayStatus") or "").strip()
     if raw:
+        if raw in _CLIENT_STATUS_HEAL:
+            healed = _CLIENT_STATUS_HEAL[raw]
+            # Playables Done / Sent · HTML mean Send · HTML / HTML · Client, not MGX words.
+            if direction_io.is_playables(task):
+                if raw == "Done":
+                    return "Send · HTML"
+                if raw in {"Senior Approval", "Appr."}:
+                    return "HTML · Client"
+            if (not direction_io.is_playables(task)) and client_io.is_playtika(task) and raw == "Done":
+                return "Sent to LP"
+            return healed
         return raw
     st = str(task.get("studioStatus") or "new")
-    return CLIENT_STATUS_LABEL.get(st, st)
+    try:
+        return direction_io.studio_monday_label(task, st)
+    except Exception:
+        return CLIENT_STATUS_LABEL.get(st, st)
 
 
 TZ_NAME = re.compile(r"^[A-Za-z0-9_+\-/]{1,64}$")

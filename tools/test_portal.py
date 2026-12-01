@@ -3162,7 +3162,7 @@ def test_playable_card_pipeline() -> None:
     check("HTML Check with playable is sendable", server.is_sendable(html_check) and direction_io.playable_in_html(html_check))
     html_check_waiting = {**html_check, "handedToLp": False, "handedBy": ""}
     check("HTML Check waiting on DEV is not sendable", not server.is_sendable(html_check_waiting))
-    # Send to client from HTML Check must land on Sent · HTML, not Sent · Art.
+    # Send to client from HTML Check must land on HTML · Client, not Art · Client.
     html_send = {
         "direction": "playables",
         "studioStatus": "check",
@@ -3184,8 +3184,8 @@ def test_playable_card_pipeline() -> None:
         html_send["mondayStatus"] = direction_io.PLAY_STATUS["approve"]
         html_send["playableHtml"] = True
     check(
-        "HTML Check Send becomes Sent · HTML",
-        html_send["studioStatus"] == "approve" and html_send["mondayStatus"] == "Sent · HTML",
+        "HTML Check Send becomes HTML · Client",
+        html_send["studioStatus"] == "approve" and html_send["mondayStatus"] == "HTML · Client",
         str(html_send.get("studioStatus")),
     )
     art_send = {
@@ -3202,8 +3202,8 @@ def test_playable_card_pipeline() -> None:
     else:
         art_send["studioStatus"] = "approve"
     check(
-        "Art Check Send stays Sent · Art",
-        art_send["studioStatus"] == "clientart" and art_send["mondayStatus"] == "Sent · Art",
+        "Art Check Send stays Art · Client",
+        art_send["studioStatus"] == "clientart" and art_send["mondayStatus"] == "Art · Client",
         str(art_send.get("studioStatus")),
     )
     stuck = {
@@ -3218,14 +3218,14 @@ def test_playable_card_pipeline() -> None:
     healed = {"people": [], "tasks": [stuck], "meta": {}}
     direction_io.ensure_crew(healed)
     check(
-        "clientart with HTML heals to Sent · HTML",
-        stuck["studioStatus"] == "approve" and stuck["mondayStatus"] == "Sent · HTML" and stuck.get("playableHtml") is True,
+        "clientart with HTML heals to HTML · Client",
+        stuck["studioStatus"] == "approve" and stuck["mondayStatus"] == "HTML · Client" and stuck.get("playableHtml") is True,
         str({k: stuck.get(k) for k in ("studioStatus", "mondayStatus", "playableHtml")}),
     )
     lost_art = {
         "direction": "playables",
         "studioStatus": "approve",
-        "mondayStatus": "Sent · HTML",
+        "mondayStatus": "HTML · Client",
         "playableHtml": True,
         "resultUrl": "https://drive.google.com/drive/folders/pack",
         "htmlUrl": "https://drive.google.com/drive/folders/pack",
@@ -3234,12 +3234,12 @@ def test_playable_card_pipeline() -> None:
     }
     direction_io.ensure_crew({"people": [], "tasks": [lost_art], "meta": {}})
     check(
-        "Sent · HTML backfills storyboard from resultUrl",
+        "HTML · Client backfills storyboard from resultUrl",
         lost_art.get("storyboardUrl") == "https://drive.google.com/drive/folders/pack",
         str(lost_art.get("storyboardUrl")),
     )
     check(
-        "Sent · HTML still shows HTML when it shares the pack folder",
+        "HTML · Client still shows HTML when it shares the pack folder",
         direction_io.playable_html_url(lost_art) == "https://drive.google.com/drive/folders/pack",
         direction_io.playable_html_url(lost_art),
     )
@@ -3253,8 +3253,8 @@ def test_playable_card_pipeline() -> None:
     }
     direction_io.ensure_crew({"people": [], "tasks": [art_only], "meta": {}})
     check(
-        "clientart without HTML stays Sent · Art",
-        art_only["studioStatus"] == "clientart" and art_only["mondayStatus"] == "Sent · Art",
+        "clientart without HTML stays Art · Client",
+        art_only["studioStatus"] == "clientart" and art_only["mondayStatus"] == "Art · Client",
         str({k: art_only.get(k) for k in ("studioStatus", "mondayStatus")}),
     )
     art = {"studioStatus": "artready", "assigneeId": "artdir1", "programmerId": "programmer1", "resultUrl": "https://board.example/story"}

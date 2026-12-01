@@ -104,7 +104,7 @@ KINDS = {
     "task.ready": {
         "label": "Ready to send",
         "title": "{name}",
-        "detail": "Done · result link in",
+        "detail": "Ready to send · result link in",
         "mark": "send",
         "audience": {"roles": ["manager"]},
         "skip_actor": True,
@@ -113,7 +113,7 @@ KINDS = {
     "task.sent": {
         "label": "Sent to client",
         "title": "{name}",
-        "detail": "Senior Approval",
+        "detail": "Client",
         "mark": "",
         "audience": {"assignee": True, "roles": ["teamlead"]},
         "skip_actor": True,
@@ -143,7 +143,7 @@ KEEP = 400
 STATUS_LOG_KEEP = 12
 STATUS_LABELS = {
     "new": "Ready to Start",
-    "wip": "WIP",
+    "wip": "WIP · MD",
     "revision": "Need Fixing",
     "tlcheck": "TL Check",
     "done": "Ready to send",
@@ -152,14 +152,15 @@ STATUS_LABELS = {
     "paused": "On Pause",
     "cancelled": "Cancelled",
     "check": "Check",
-    "clientart": "Sent · Art",
+    "clientart": "Art · Client",
     "finalart": "to DEV",
     "artready": "to DEV",
 }
 PLAY_STATUS_LABELS = {
     **STATUS_LABELS,
-    "approve": "Sent · HTML",
-    "clientart": "Sent · Art",
+    "done": "Send · HTML",
+    "approve": "HTML · Client",
+    "clientart": "Art · Client",
     "new": "Ready to Start",
 }
 WIP_REVERT_FROM = {"tlcheck", "done", "approve", "check", "artready", "clientart"}
@@ -351,10 +352,7 @@ def stamp_status(db: dict, task: dict, prev: str, nxt: str, actor_id: str = "", 
     """Who set which status, and when. Last write is the receipt on the card."""
     import direction_io
 
-    if direction_io.is_playables(task):
-        label = direction_io.playable_status_receipt_label(task, nxt)
-    else:
-        label = STATUS_LABELS.get(str(nxt or ""), str(nxt or ""))
+    label = direction_io.studio_status_label(task, nxt)
     row = {
         "at": at or utc_now(),
         "actorId": actor_id or "",

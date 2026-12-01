@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01g"
+BUILD = "2026-12-01h"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3385,24 +3385,24 @@ class Handler(SimpleHTTPRequestHandler):
                     before = {"studioStatus": task.get("studioStatus"), "assigneeId": task.get("assigneeId")}
                     if direction_io.is_playables(task):
                         st = direction_io.playable_norm_status(task.get("studioStatus"))
-                        # Check + art → Sent · Art. Check + HTML (or Done) → Sent · HTML.
+                        # Check + art → Art · Client. Check + HTML (or Send · HTML) → HTML · Client.
                         if st == "check" and not direction_io.playable_in_html(task):
                             task["studioStatus"] = "clientart"
-                            task["mondayStatus"] = direction_io.PLAY_STATUS["clientart"]
+                            task["mondayStatus"] = direction_io.studio_monday_label(task, "clientart")
                         else:
                             task["studioStatus"] = "approve"
-                            task["mondayStatus"] = direction_io.PLAY_STATUS["approve"]
+                            task["mondayStatus"] = direction_io.studio_monday_label(task, "approve")
                             task["playableHtml"] = True
                         direction_io.touch_playable_html(task, prev=st)
                         sent_as = task["mondayStatus"]
                     else:
                         task["studioStatus"] = "approve"
-                        task["mondayStatus"] = "Senior Approval"
+                        task["mondayStatus"] = direction_io.studio_monday_label(task, "approve")
                         sent_as = task["mondayStatus"]
                     task.setdefault("activity", []).append(
                         {
                             "at": utc_now(),
-                            "text": f"Sent to Monday: check it please + link → {sent_as}",
+                            "text": f"Sent to client: check it please + link → {sent_as}",
                         }
                     )
                     notice_io.on_task_change(db, task, before, actor_id)
@@ -3410,7 +3410,7 @@ class Handler(SimpleHTTPRequestHandler):
                         {
                             "name": task["name"],
                             "reply": monday_reply(task),
-                            "mondayStatus": task.get("mondayStatus") or "Senior Approval",
+                            "mondayStatus": task.get("mondayStatus") or "Client",
                         }
                     )
                 if not exported:
@@ -3427,7 +3427,7 @@ class Handler(SimpleHTTPRequestHandler):
                     0,
                     {
                         "at": utc_now(),
-                        "text": f"Sent {len(exported)} tasks to Monday Senior Approval",
+                        "text": f"Sent {len(exported)} tasks to client",
                     },
                 )
                 save_db(db)
@@ -3862,7 +3862,7 @@ class Handler(SimpleHTTPRequestHandler):
                     st = direction_io.playable_norm_status(task.get("studioStatus"))
                     task["studioStatus"] = st
                     if st in direction_io.PLAY_STATUS:
-                        task["mondayStatus"] = direction_io.PLAY_STATUS[st]
+                        task["mondayStatus"] = direction_io.studio_monday_label(task, st)
                     art_bounce = bool(data.get("artBounce")) and role in {"manager", "finance"}
                     md_wip = bool(data.get("mdWip")) and role in {"manager", "finance"}
                     html_wip = bool(data.get("htmlWip")) and role in {"manager", "finance"}
@@ -3888,22 +3888,11 @@ class Handler(SimpleHTTPRequestHandler):
                         task["playableHtml"] = True
                         if st == "wip":
                             direction_io.mark_playable_sequence_ready(task)
-                elif task.get("studioStatus") == "closed":
-                    task["mondayStatus"] = "Closed"
-                elif task.get("studioStatus") == "paused":
-                    task["mondayStatus"] = "On Pause"
-                elif task.get("studioStatus") == "cancelled":
-                    task["mondayStatus"] = "Cancelled"
-                elif nxt == "revision":
-                    task["mondayStatus"] = "Need Fixing"
-                elif nxt == "tlcheck":
-                    task["mondayStatus"] = "TL Check"
-                elif nxt == "wip":
-                    task["mondayStatus"] = "WIP"
-                elif nxt == "done":
-                    task["mondayStatus"] = "Done"
-                elif nxt == "new":
-                    task["mondayStatus"] = "Ready to Start"
+                elif nxt or task.get("studioStatus"):
+                    # MGX / Playtika — same chip words as the board (no bare Done / Senior Approval).
+                    mon = direction_io.studio_monday_label(task, task.get("studioStatus"))
+                    if mon:
+                        task["mondayStatus"] = mon
                 direction_io.touch_link_stamps(
                     task,
                     before,

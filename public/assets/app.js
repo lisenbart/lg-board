@@ -3149,6 +3149,7 @@ function statusLogLabel(row, t) {
   if (raw === "Check · Art") return "Art · LP";
   if (raw === "Check · HTML") return "HTML · LP";
   if (raw === "WIP · HTML") return "WIP · DEV";
+  if (raw === "WIP" && !isPlayables(t)) return "WIP · MD";
   if (raw === "Done" && isPlayables(t)) return "Send · HTML";
   if (raw === "Done" && isPlaytika(t) && !isPlayables(t)) return "Sent to LP";
   if (raw === "Done") return "Ready to send";
@@ -9590,7 +9591,7 @@ function openTask(id) {
       const key = btn.dataset.status;
       if (!key || btn.disabled) return;
       if (key === "approve" && !(isPlayables(t) && canOps())) {
-        toast(isPlayables(t) ? "Send is set only when you Send to client" : "Senior Approval is set only when you Send to client");
+        toast(isPlayables(t) ? "HTML · Client is set only when you Send to client" : "Client is set only when you Send to client");
         return;
       }
       if (key === "closed" && t.studioStatus !== "closed" && !canOps()) {
