@@ -946,6 +946,9 @@ def client_state(db: dict, sess: dict | None = None) -> dict:
         if show_hours:
             row["hours"] = excel_io.client_hours(t)
             row["shifts"] = 0
+            lengths = excel_io.length_hours_entries(t)
+            if lengths:
+                row["lengthHours"] = lengths
         tasks.append(row)
     out = {
         "meta": {key: meta.get(key) for key in CLIENT_META},

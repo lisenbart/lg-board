@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01x"
+BUILD = "2026-12-01y"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3848,6 +3848,32 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                     task["assigneeHours"] = round(owned, 1)
                     data.pop("assigneeHours", None)
+                length_hours_touched = False
+                if "lengthHours" in data and client_io.is_playtika(task) and not playable:
+                    if role not in {"manager", "finance"}:
+                        self._json(403, {"error": "only LP can set length hours"})
+                        return
+                    length_rows = []
+                    seen_sec: set[int] = set()
+                    for row in data.get("lengthHours") or []:
+                        sec = excel_io.parse_length_sec(
+                            (row or {}).get("sec")
+                            if (row or {}).get("sec") is not None
+                            else (row or {}).get("length")
+                        )
+                        try:
+                            hours = float(str((row or {}).get("hours") or "").replace(",", "."))
+                        except (TypeError, ValueError):
+                            self._json(400, {"error": "length hours must be a number"})
+                            return
+                        if sec is None or hours <= 0 or sec in seen_sec:
+                            continue
+                        seen_sec.add(sec)
+                        length_rows.append({"sec": sec, "hours": round(hours, 1)})
+                    length_rows.sort(key=lambda row: (-row["sec"], row["hours"]))
+                    task["lengthHours"] = length_rows
+                    data.pop("lengthHours", None)
+                    length_hours_touched = True
                 brief_before = task.get("brief")
                 for key in (
                     "studioStatus",
@@ -3894,7 +3920,7 @@ class Handler(SimpleHTTPRequestHandler):
                     who = str(task.get("assigneeId") or "")
                     given = sum(row["hours"] for row in help_rows if row["id"] != who)
                     if not playable and client_io.is_playtika(task):
-                        # People hours ARE the billed hours — no separate Client cap.
+                        # Playtika helpers are not capped against a Client field.
                         pass
                     elif not playable:
                         total = excel_io.client_hours(task)
@@ -3930,7 +3956,7 @@ class Handler(SimpleHTTPRequestHandler):
                     }
                 excel_io.normalize_help(task, crew_ids)
                 if not playable and client_io.is_playtika(task):
-                    # Bank Used = people hours on the card (no separate Client field).
+                    # Bank Used = Length · hours when set, else Who · hours.
                     task["hours"] = excel_io.client_hours(task)
                     task["shifts"] = 0
                 if playable:
@@ -3998,7 +4024,7 @@ class Handler(SimpleHTTPRequestHandler):
                     data.get("actorId") or "",
                     handed=bool(data.get("handed")),
                 )
-                money = any(
+                money = length_hours_touched or any(
                     key in data
                     for key in (
                         "assigneeId",

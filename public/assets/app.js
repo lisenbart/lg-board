@@ -1148,9 +1148,43 @@ function playtikaPeopleHours(t) {
   }
   return roundHours(lead + helpHoursTotal(t));
 }
+function parseLengthSec(raw) {
+  let text = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(",", ".");
+  if (!text) return null;
+  text = text.replace(/seconds?|secs?/g, "").replace(/s$/i, "").trim();
+  const n = Number(text);
+  if (!Number.isFinite(n) || n <= 0 || n > 3600) return null;
+  return Math.round(n);
+}
+function lengthHoursEntries(t) {
+  const out = [];
+  const seen = new Set();
+  for (const row of t?.lengthHours || []) {
+    const sec = parseLengthSec(row?.sec != null ? row.sec : row?.length);
+    const hours = roundHours(row?.hours);
+    if (sec == null || hours <= 0 || seen.has(sec)) continue;
+    seen.add(sec);
+    out.push({ sec, hours });
+  }
+  out.sort((a, b) => b.sec - a.sec || a.hours - b.hours);
+  return out;
+}
+function lengthHoursTotal(t) {
+  return roundHours(lengthHoursEntries(t).reduce((s, row) => s + row.hours, 0));
+}
+function lengthHoursHint(t) {
+  const rows = lengthHoursEntries(t);
+  if (!rows.length) return "";
+  return rows.map((row) => `${row.sec}s ${row.hours}h`).join(" · ");
+}
 function hoursOf(t) {
-  // Playtika: billed hours = people hours (bank Used).
+  // Playtika: Length · hours (chronometry) wins for bank Used; else Who · hours.
   if (isPlaytika(t) && !isPlayables(t)) {
+    const lengths = lengthHoursEntries(t);
+    if (lengths.length) return lengthHoursTotal(t);
     const people = playtikaPeopleHours(t);
     if (people > 0 || (t.assigneeHours != null && t.assigneeHours !== "")) return people;
   }
@@ -4893,7 +4927,11 @@ function renderClientReport() {
             ? `<tr class="sp-row">
             <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
             <td class="sp-st">${statusChip(t)}</td>
-            <td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td>
+            <td class="sp-num" title="${escapeHtml(lengthHoursHint(t))}">${fmtReportNum(hoursOf(t), 1)}${
+                lengthHoursEntries(t).length
+                  ? `<div class="sp-length-hint">${escapeHtml(lengthHoursHint(t))}</div>`
+                  : ""
+              }</td>
             <td class="sp-num"></td>
           </tr>`
             : `<tr class="sp-row">
@@ -5317,7 +5355,7 @@ function renderGuide() {
         <h3>Пайплайн</h3>
         <p class="guide-lead">MD здає кнопкою Send to LP — на дошці стає Sent to LP. Далі хід LP.</p>
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD, ставить години.`, "ready", "Ready to Start")}
+          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD. Length · hours — рядки на 60/30/15/10/5 (або інший хронометраж); Who · hours — хто робив.`, "ready", "Ready to Start")}
           ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк результату → ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")}.`, "done", "Sent to LP")}
           ${pipeStep("3", "LP", "Line Producer", "Шле клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
           ${pipeStep("4", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
@@ -5328,7 +5366,7 @@ function renderGuide() {
         <p class="guide-lead">Лише LP і MD. TL / AD / DEV на Playtika немає.</p>
         <div class="guide-grid">
           ${card("manager", "LP", "Line Producer", "Анастасія · Playtika", [
-            `${ui("Create task")}, Who · hours, банк годин.`,
+            `${ui("Create task")}, Length · hours (хронометраж), Who · hours, банк.`,
             `З ${ui("Sent to LP")} — ${ui("Send to client")} / Need Fixing / Closed.`,
             `Папки SGH на Playtika Drive — без SuperPlay і без 10_October.`,
           ])}
@@ -8916,6 +8954,39 @@ function playtikaLeadOptions(t, selectedId) {
     )
     .join("");
 }
+function playtikaLengthRowHtml(row, editable) {
+  const sec = row?.sec != null ? row.sec : "";
+  const hours = row?.hours != null && row.hours !== "" ? row.hours : "";
+  if (!editable) {
+    return `<div class="play-seat-row">
+        <span class="length-sec-label">${escapeHtml(String(sec))}s</span>
+        <span class="help-h">${roundHours(hours)}h</span>
+      </div>`;
+  }
+  return `<div class="help-row play-seat-row length-row">
+      <input class="length-sec" type="text" inputmode="numeric" spellcheck="false" placeholder="30" value="${escapeHtml(String(sec))}" aria-label="Length seconds" />
+      <span class="length-unit">s</span>
+      <input class="length-hours help-hours" type="number" min="0.1" step="0.1" value="${hours}" aria-label="Hours for length" />
+      <button type="button" class="btn ghost help-del length-del" title="Remove">×</button>
+    </div>`;
+}
+function playtikaLengthHtml(t, editable) {
+  const rows = lengthHoursEntries(t);
+  const total = lengthHoursTotal(t);
+  if (!editable && !rows.length) return "";
+  const body = editable
+    ? rows.map((row) => playtikaLengthRowHtml(row, true)).join("")
+    : rows.map((row) => playtikaLengthRowHtml(row, false)).join("");
+  return `<section class="help-split play-crew playtika-lengths">
+      <label>Length · hours</label>
+      <p class="status-hint">Add a row per chronometry the client asked for (60 / 30 / 15 / 10 / 5 — or any other).</p>
+      <div id="lengthRows">${body}</div>
+      ${editable ? `<button type="button" class="btn ghost" id="lengthAdd">Add length</button>` : ""}
+      <div class="play-crew-foot">
+        <span>Lengths <b id="ptLengths">${total}h</b></span>
+      </div>
+    </section>`;
+}
 function playtikaHoursHtml(t, editable) {
   const help = helpEntries(t);
   const leadId = t.assigneeId || "";
@@ -8925,8 +8996,9 @@ function playtikaHoursHtml(t, editable) {
       : leadId
         ? hoursOwned(t)
         : 0;
-  const totalH = roundHours(leadH + helpHoursTotal(t));
-  if (!editable && !leadId && !help.length && !totalH) return "";
+  const crewH = roundHours(leadH + helpHoursTotal(t));
+  const billH = hoursOf(t);
+  if (!editable && !leadId && !help.length && !crewH && !lengthHoursEntries(t).length) return "";
   const leadRow = editable
     ? `<div class="play-seat-row playtika-lead">
         <select id="stPerson">
@@ -8951,7 +9023,8 @@ function playtikaHoursHtml(t, editable) {
       </div>`;
     })
     .join("");
-  return `<section class="help-split play-crew playtika-crew">
+  return `${playtikaLengthHtml(t, editable)}
+    <section class="help-split play-crew playtika-crew">
       <label>Who · hours</label>
       ${leadRow}
       <div id="helpRows">${rows}</div>
@@ -8961,12 +9034,26 @@ function playtikaHoursHtml(t, editable) {
           : ""
       }
       <div class="play-crew-foot">
-        <span>Total <b id="ptCrew">${totalH}h</b></span>
+        <span>Crew <b id="ptCrew">${crewH}h</b></span>
+        <span>Billed <b id="ptBilled">${billH}h</b></span>
       </div>
     </section>`;
 }
 function readPlaytikaLeadHours() {
   return roundHours(String($("stAssigneeHours")?.value || "").replace(",", "."));
+}
+function readLengthHoursFromCard() {
+  const out = [];
+  const seen = new Set();
+  $("lengthRows")?.querySelectorAll(".length-row").forEach((row) => {
+    const sec = parseLengthSec(row.querySelector(".length-sec")?.value);
+    const hours = roundHours(String(row.querySelector(".length-hours")?.value || "").replace(",", "."));
+    if (sec == null || hours <= 0 || seen.has(sec)) return;
+    seen.add(sec);
+    out.push({ sec, hours });
+  });
+  out.sort((a, b) => b.sec - a.sec || a.hours - b.hours);
+  return out;
 }
 function refreshPlaytikaCrew(t) {
   const assigneeId = $("stPerson")?.value || t.assigneeId || "";
@@ -8974,8 +9061,39 @@ function refreshPlaytikaCrew(t) {
   if (leadEl) leadEl.disabled = !assigneeId;
   const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
   const helpH = readHelpFromCard(assigneeId).reduce((s, row) => s + row.hours, 0);
-  const total = roundHours(leadH + helpH);
-  if ($("ptCrew")) $("ptCrew").textContent = `${total}h`;
+  const crew = roundHours(leadH + helpH);
+  const lengths = readLengthHoursFromCard();
+  const lengthTotal = roundHours(lengths.reduce((s, row) => s + row.hours, 0));
+  if ($("ptCrew")) $("ptCrew").textContent = `${crew}h`;
+  if ($("ptLengths")) $("ptLengths").textContent = `${lengthTotal}h`;
+  if ($("ptBilled")) $("ptBilled").textContent = `${lengths.length ? lengthTotal : crew}h`;
+}
+function bindPlaytikaLengths(t) {
+  const box = $("drawer")?.querySelector(".playtika-lengths");
+  if (!box) return;
+  if (!(canOps() || canEditHelp())) return;
+  const paint = () => {
+    refreshPlaytikaCrew(t);
+    $("drawer")?.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  box.addEventListener("input", paint);
+  box.addEventListener("change", paint);
+  $("lengthAdd")?.addEventListener("click", () => {
+    const taken = new Set(readLengthHoursFromCard().map((row) => row.sec));
+    const pick = [60, 30, 15, 10, 5].find((sec) => !taken.has(sec)) || 30;
+    const wrap = $("lengthRows");
+    if (!wrap) return;
+    wrap.insertAdjacentHTML("beforeend", playtikaLengthRowHtml({ sec: pick, hours: "" }, true));
+    const last = wrap.querySelector(".length-row:last-child .length-hours");
+    last?.focus();
+    paint();
+  });
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".length-del");
+    if (!btn) return;
+    btn.closest(".length-row")?.remove();
+    paint();
+  });
 }
 function bindPlaytikaCrew(t) {
   const box = $("drawer")?.querySelector(".playtika-crew");
@@ -10437,7 +10555,8 @@ function openTask(id) {
       if (isPlaytika(t) && $("stAssigneeHours")) {
         const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
         patch.assigneeHours = assigneeId ? leadH : 0;
-        // Server syncs task.hours from people hours for the prepaid bank.
+        if ($("lengthRows")) patch.lengthHours = readLengthHoursFromCard();
+        // Server syncs task.hours from Length · hours (else Who · hours) for the bank.
       } else {
         const total =
           patch.hours !== undefined
@@ -10456,7 +10575,10 @@ function openTask(id) {
       const help = readHelpFromCard(assigneeId);
       patch.assigneeHours = assigneeId ? leadH : 0;
       patch.help = help;
-      // Server syncs task.hours from people hours for the prepaid bank.
+      if ($("lengthRows")) patch.lengthHours = readLengthHoursFromCard();
+      // Server syncs task.hours from Length · hours (else Who · hours) for the bank.
+    } else if (isPlaytika(t) && canOps() && $("lengthRows")) {
+      patch.lengthHours = readLengthHoursFromCard();
     }
     if ($("stResult")) patch.resultUrl = resultUrl;
     if ($("stHtml")) patch.htmlUrl = String($("stHtml").value || "").trim();
@@ -10619,7 +10741,10 @@ function openTask(id) {
     );
   });
   if (isPlayables(t)) bindPlayableCrew(t);
-  else if (isPlaytika(t)) bindPlaytikaCrew(t);
+  else if (isPlaytika(t)) {
+    bindPlaytikaLengths(t);
+    bindPlaytikaCrew(t);
+  }
   else bindHelpSplit(t);
   const writeAssign = () => commitCard({ fromChip: true });
   $("stPerson")?.addEventListener("change", writeAssign);

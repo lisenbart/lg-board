@@ -2247,7 +2247,39 @@ def test_playables_desk() -> None:
             and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "no separate Client field" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
             and "function playtikaPeopleHours" in js
-            and 'id="stHours"' not in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
+            and 'id="stHours"' not in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0]
+            and "playtikaLengthHtml(t, editable)" in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
+        )
+        check(
+            "Playtika Length · hours rows on the card",
+            "function playtikaLengthHtml" in js
+            and "function readLengthHoursFromCard" in js
+            and 'id="lengthAdd"' in js
+            and "Length · hours" in js
+            and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "def length_hours_entries" in (ROOT / "excel_io.py").read_text(encoding="utf-8"),
+        )
+        length_task = {
+            "clientId": "playtika",
+            "name": "13143544985",
+            "line": "SGH",
+            "assigneeId": "designer3",
+            "assigneeHours": 8,
+            "lengthHours": [{"sec": 30, "hours": 4}, {"sec": "15s", "hours": 2}, {"sec": 10, "hours": 1}],
+        }
+        check(
+            "Playtika chronometry wins over Who · hours for bank",
+            excel_io.client_hours(length_task) == 7.0,
+            str(excel_io.client_hours(length_task)),
+        )
+        check(
+            "Playtika payroll stays on Who · hours",
+            excel_io.hours_for_person(length_task, "designer3") == 8.0,
+            str(excel_io.hours_for_person(length_task, "designer3")),
+        )
+        check(
+            "Playtika length parse accepts 60s",
+            excel_io.parse_length_sec("60s") == 60 and excel_io.length_hours_total({"lengthHours": [{"sec": 5, "hours": 0.5}]}) == 0.5,
         )
         check(
             "Playtika pipeline has no Time column",
@@ -2259,9 +2291,12 @@ def test_playables_desk() -> None:
             "Playtika Who · hours like Playables",
             "function playtikaHoursHtml" in js
             and "function bindPlaytikaCrew" in js
+            and "function bindPlaytikaLengths" in js
             and 'id="stAssigneeHours"' in js
             and "Add person" in js
-            and "Total <b id=\"ptCrew\">" in js
+            and "Add length" in js
+            and 'id="ptCrew"' in js
+            and 'id="ptBilled"' in js
             and "pt-client-edit" not in js,
         )
         check(

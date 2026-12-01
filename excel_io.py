@@ -374,20 +374,63 @@ def help_entries(task: dict) -> list[dict]:
     return out
 
 
+def parse_length_sec(raw) -> int | None:
+    """Accept 30, 30s, 60 sec → integer seconds. Empty / junk → None."""
+    text = str(raw or "").strip().lower().replace(",", ".")
+    if not text:
+        return None
+    text = text.replace("seconds", "").replace("second", "").replace("secs", "").replace("sec", "")
+    text = text.replace("s", "").strip()
+    try:
+        n = float(text)
+    except (TypeError, ValueError):
+        return None
+    if n <= 0 or n > 3600:
+        return None
+    return int(round(n))
+
+
+def length_hours_entries(task: dict) -> list[dict]:
+    """Playtika chronometry rows: [{sec, hours}, ...] — LP adds any lengths needed."""
+    out: list[dict] = []
+    seen: set[int] = set()
+    for row in task.get("lengthHours") or []:
+        sec = parse_length_sec((row or {}).get("sec") if (row or {}).get("sec") is not None else (row or {}).get("length"))
+        hours = round_hours((row or {}).get("hours"))
+        if sec is None or hours <= 0 or sec in seen:
+            continue
+        seen.add(sec)
+        out.append({"sec": sec, "hours": hours})
+    out.sort(key=lambda row: (-row["sec"], row["hours"]))
+    return out
+
+
+def length_hours_total(task: dict) -> float:
+    return round(sum(row["hours"] for row in length_hours_entries(task)), 1)
+
+
+def playtika_people_hours(task: dict) -> float:
+    try:
+        owned = float(task.get("assigneeHours") or 0)
+    except (TypeError, ValueError):
+        owned = 0.0
+    if owned < 0:
+        owned = 0.0
+    given = round(sum(row["hours"] for row in help_entries(task)), 1)
+    return round(max(0.0, owned) + given, 1)
+
+
 def client_hours(task: dict, shift_hours: float = 9) -> float:
     import client_io
     import direction_io
 
-    # Playtika prepaid bank: billed hours = sum of people hours (no separate Client field).
+    # Playtika prepaid bank: chronometry (Length · hours) wins when present;
+    # else people hours (Who · hours). no separate Client field.
     if client_io.is_playtika(task) and not direction_io.is_playables(task):
-        try:
-            owned = float(task.get("assigneeHours") or 0)
-        except (TypeError, ValueError):
-            owned = 0.0
-        if owned < 0:
-            owned = 0.0
-        given = round(sum(row["hours"] for row in help_entries(task)), 1)
-        people = round(max(0.0, owned) + given, 1)
+        lengths = length_hours_total(task)
+        if lengths > 0 or length_hours_entries(task):
+            return lengths
+        people = playtika_people_hours(task)
         if people > 0 or task.get("assigneeHours") is not None:
             return people
         # Legacy cards that only stored task.hours before Who · hours.
@@ -414,19 +457,26 @@ def hours_for_person(task: dict, person_id: str, shift_hours: float = 9) -> floa
         return playables_io.hours_for_person(task, pid)
     import client_io
 
-    total = client_hours(task, shift_hours)
     help_rows = help_entries(task)
     given = round(sum(row["hours"] for row in help_rows), 1)
-    remainder = max(0.0, round(total - given, 1))
     who = str(task.get("assigneeId") or "").strip()
-    if pid == who:
-        if client_io.is_playtika(task):
+    if client_io.is_playtika(task):
+        # Payroll stays on Who · hours — chronometry is client/bank only.
+        if pid == who:
             try:
                 owned = float(task.get("assigneeHours") or 0)
             except (TypeError, ValueError):
                 owned = 0.0
-            if owned > 0:
-                return round(owned, 1)
+            if owned > 0 or task.get("assigneeHours") is not None:
+                return round(max(0.0, owned), 1)
+            return 0.0
+        for row in help_rows:
+            if row["id"] == pid:
+                return row["hours"]
+        return 0.0
+    total = client_hours(task, shift_hours)
+    remainder = max(0.0, round(total - given, 1))
+    if pid == who:
         return remainder
     for row in help_rows:
         if row["id"] == pid:

@@ -2393,6 +2393,34 @@ body.col-resizing * { cursor: col-resize !important; }
   text-align: right;
 }
 .play-seat-row .help-del { min-width: 0; padding: 5px; }
+.playtika-lengths .length-row {
+  grid-template-columns: 4.6rem auto 4.6rem 1.85rem;
+}
+.playtika-lengths .length-sec {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.playtika-lengths .length-unit {
+  color: var(--muted);
+  font-size: 13px;
+}
+.playtika-lengths .length-sec-label {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sp-length-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.25;
+  white-space: normal;
+}
 .play-seat-add {
   border: 0;
   background: transparent;
@@ -2407,9 +2435,10 @@ body.col-resizing * { cursor: col-resize !important; }
 .play-seat-add:hover { text-decoration: underline; }
 .play-crew-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 14px;
   margin-top: 10px;
   padding: 8px 12px;
   border-radius: 8px;
