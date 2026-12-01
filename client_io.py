@@ -1,6 +1,7 @@
 """Studio clients: SuperPlay, Playtika, Slotomania. Login is the client name, not a person's name."""
 from __future__ import annotations
 
+import copy
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -66,6 +67,28 @@ SPECS = {
         "excelKind": "hours",
     },
 }
+
+# Live overlays from db.meta.clientCabinets (DL Finance Client cabinet).
+_CABINETS: dict[str, dict] = {}
+MONEY_KINDS = ("month_end", "prepaid_hours", "quote_po")
+CABINET_FIELDS = (
+    "label",
+    "money",
+    "excelKind",
+    "driveRoot",
+    "driveDocs",
+    "driveCalc",
+    "login",
+    "pin",
+    "archived",
+    "directions",
+    "rates",
+    "lines",
+    "lineDefault",
+    "boardLabel",
+    "aliases",
+    "driveLines",
+)
 
 # Fold spaces / hyphens. Keep letters so "SuperPlay" and "слотоманія" both match.
 _LOGIN_KEEP = re.compile(r"[^\w]+", re.UNICODE)
@@ -281,29 +304,241 @@ def _fold_login(raw: str) -> str:
 
 def parse_login(raw: str) -> str:
     """Return superplay / playtika / slotomania, or empty if the Login field is not a client name."""
-    return _ALIASES.get(_fold_login(raw), "")
+    folded = _fold_login(raw)
+    hit = _ALIASES.get(folded, "")
+    if hit:
+        return hit
+    for cid, row in _CABINETS.items():
+        login = _fold_login(row.get("login") or row.get("label") or "")
+        if login and login == folded:
+            return str(cid)
+        for alias in row.get("aliases") or []:
+            if _fold_login(alias) == folded:
+                return str(cid)
+    return ""
+
+
+def load_cabinets(db: dict | None) -> dict:
+    """Refresh in-memory client cabinet overlays from db.meta.clientCabinets."""
+    global _CABINETS
+    raw = ((db or {}).get("meta") or {}).get("clientCabinets")
+    _CABINETS = {str(k).strip().lower(): dict(v) for k, v in (raw or {}).items() if str(k).strip() and isinstance(v, dict)}
+    return _CABINETS
+
+
+def known_ids() -> set[str]:
+    return set(CLIENTS) | set(_CABINETS)
+
+
+def visible_ids() -> list[str]:
+    """Client cabinets that still show in the studio sidebar / boards."""
+    out: list[str] = []
+    for cid in CLIENTS:
+        if not (_CABINETS.get(cid) or {}).get("archived"):
+            out.append(cid)
+    for cid in sorted(_CABINETS):
+        if cid in out:
+            continue
+        if (_CABINETS.get(cid) or {}).get("archived"):
+            continue
+        out.append(cid)
+    return out
+
+
+def _blank_spec(cid: str, label: str = "") -> dict:
+    name = str(label or cid).strip() or str(cid).title()
+    return {
+        "id": cid,
+        "label": name,
+        "boardLabel": {"mgx": f"{name.upper()} MGX"},
+        "directions": ("mgx",),
+        "lines": {"mgx": ("DD",)},
+        "rates": {"mgx": 35.0},
+        "money": "month_end",
+        "lineDefault": {"mgx": "DD"},
+        "excelKind": "hours",
+    }
+
+
+def _slug_client_id(label: str) -> str:
+    text = _fold_login(label)
+    text = re.sub(r"[^a-z0-9]+", "", text)
+    return text[:32] or "client"
 
 
 def spec(client_id: str) -> dict:
-    return SPECS.get(norm(client_id), SPECS[SUPERPLAY])
+    cid = str(client_id or "").strip().lower()
+    if cid not in known_ids():
+        cid = norm(client_id)
+    if cid in SPECS:
+        out = copy.deepcopy(SPECS[cid])
+    else:
+        cab = _CABINETS.get(cid) or {}
+        out = _blank_spec(cid, str(cab.get("label") or cid))
+    overlay = _CABINETS.get(cid) or {}
+    if not overlay:
+        return out
+    for key in ("label", "money", "excelKind", "driveRoot", "driveDocs", "driveCalc", "login", "pin"):
+        if overlay.get(key) not in (None, ""):
+            out[key] = overlay[key]
+    if "archived" in overlay:
+        out["archived"] = bool(overlay.get("archived"))
+    if overlay.get("directions"):
+        dirs = tuple(str(d).strip().lower() for d in overlay["directions"] if str(d).strip())
+        if dirs:
+            out["directions"] = dirs
+    if isinstance(overlay.get("rates"), dict) and overlay["rates"]:
+        rates = dict(out.get("rates") or {})
+        for d, n in overlay["rates"].items():
+            try:
+                rates[str(d)] = float(n)
+            except (TypeError, ValueError):
+                continue
+        out["rates"] = rates
+    if isinstance(overlay.get("lines"), dict) and overlay["lines"]:
+        lines = {k: tuple(v) for k, v in (out.get("lines") or {}).items()}
+        for d, rows in overlay["lines"].items():
+            lines[str(d)] = tuple(str(x).strip().upper() for x in (rows or []) if str(x).strip())
+        out["lines"] = lines
+    if isinstance(overlay.get("lineDefault"), dict) and overlay["lineDefault"]:
+        out["lineDefault"] = {**dict(out.get("lineDefault") or {}), **overlay["lineDefault"]}
+    if isinstance(overlay.get("boardLabel"), dict) and overlay["boardLabel"]:
+        out["boardLabel"] = {**dict(out.get("boardLabel") or {}), **overlay["boardLabel"]}
+    if isinstance(overlay.get("driveLines"), dict) and overlay["driveLines"]:
+        out["driveLines"] = {**dict(out.get("driveLines") or {}), **overlay["driveLines"]}
+    if overlay.get("aliases"):
+        out["aliases"] = list(overlay["aliases"])
+    out["id"] = cid
+    return out
 
 
 def boards() -> list[dict]:
-    """Studio sidebar: one row per client × direction. Add a client → add SPECS + aliases + PIN."""
+    """Studio sidebar: one row per client × direction."""
     out = []
-    for cid in CLIENTS:
-        item = SPECS[cid]
-        for direction in item["directions"]:
+    for cid in visible_ids():
+        item = spec(cid)
+        for direction in item.get("directions") or ():
             out.append(
                 {
                     "clientId": cid,
                     "direction": direction,
-                    "label": item["boardLabel"].get(direction) or item["label"],
-                    "money": item["money"],
-                    "lines": list(item["lines"].get(direction) or ()),
+                    "label": (item.get("boardLabel") or {}).get(direction) or item.get("label"),
+                    "money": item.get("money"),
+                    "lines": list((item.get("lines") or {}).get(direction) or ()),
                 }
             )
     return out
+
+
+def cabinet_list() -> list[dict]:
+    """DL Finance Client cabinet: every client including archived."""
+    ids = list(CLIENTS) + [cid for cid in sorted(_CABINETS) if cid not in CLIENTS]
+    rows = []
+    for cid in ids:
+        item = spec(cid)
+        overlay = _CABINETS.get(cid) or {}
+        rows.append(
+            {
+                "id": cid,
+                "label": item.get("label") or cid,
+                "archived": bool(item.get("archived") or overlay.get("archived")),
+                "builtin": cid in CLIENTS,
+                "money": item.get("money") or "month_end",
+                "directions": list(item.get("directions") or ()),
+                "rates": dict(item.get("rates") or {}),
+                "lines": {k: list(v) for k, v in (item.get("lines") or {}).items()},
+                "lineDefault": dict(item.get("lineDefault") or {}),
+                "driveRoot": item.get("driveRoot") or "",
+                "driveDocs": item.get("driveDocs") or "",
+                "driveCalc": item.get("driveCalc") or "",
+                "login": item.get("login") or item.get("label") or cid,
+                "pin": item.get("pin") or pin_default(cid) or "",
+                "excelKind": item.get("excelKind") or "hours",
+                "aliases": list(item.get("aliases") or []),
+            }
+        )
+    return rows
+
+
+def save_cabinet(db: dict, payload: dict | None) -> dict:
+    """Create/update one client cabinet. Finance-only caller."""
+    data = dict(payload or {})
+    load_cabinets(db)
+    raw_id = str(data.get("id") or "").strip().lower()
+    label = str(data.get("label") or "").strip()
+    if raw_id and raw_id in known_ids():
+        cid = raw_id
+    elif raw_id and re.fullmatch(r"[a-z][a-z0-9_-]{1,31}", raw_id):
+        cid = raw_id
+    else:
+        cid = _slug_client_id(label or raw_id)
+        if not cid or cid in known_ids():
+            n = 2
+            base = cid or "client"
+            while f"{base}{n}" in known_ids():
+                n += 1
+            cid = f"{base}{n}"
+    meta = db.setdefault("meta", {})
+    cabinets = dict(meta.get("clientCabinets") or {})
+    row = dict(cabinets.get(cid) or {})
+    if label:
+        row["label"] = label
+    money = str(data.get("money") or row.get("money") or "month_end").strip()
+    if money in MONEY_KINDS:
+        row["money"] = money
+    dirs = data.get("directions")
+    if isinstance(dirs, (list, tuple)) and dirs:
+        clean = [str(d).strip().lower() for d in dirs if str(d).strip().lower() in {"mgx", "playables"}]
+        if clean:
+            row["directions"] = clean
+    rates = data.get("rates")
+    if isinstance(rates, dict):
+        cleaned = {}
+        for d, n in rates.items():
+            key = str(d).strip().lower()
+            if key not in {"mgx", "playables"}:
+                continue
+            try:
+                cleaned[key] = float(n)
+            except (TypeError, ValueError):
+                continue
+        if cleaned:
+            row["rates"] = {**(row.get("rates") or {}), **cleaned}
+    lines = data.get("lines")
+    if isinstance(lines, dict):
+        cleaned_lines = {}
+        for d, rows in lines.items():
+            key = str(d).strip().lower()
+            vals = [str(x).strip().upper() for x in (rows or []) if str(x).strip()]
+            if key in {"mgx", "playables"} and vals:
+                cleaned_lines[key] = vals
+        if cleaned_lines:
+            row["lines"] = {**(row.get("lines") or {}), **cleaned_lines}
+    for key in ("driveRoot", "driveDocs", "driveCalc", "login", "pin", "excelKind"):
+        if key in data and data.get(key) is not None:
+            row[key] = str(data.get(key) or "").strip()
+    if "archived" in data:
+        row["archived"] = bool(data.get("archived"))
+    aliases = data.get("aliases")
+    if isinstance(aliases, list):
+        row["aliases"] = [str(a).strip() for a in aliases if str(a).strip()]
+    row["id"] = cid
+    row["updatedAt"] = _utc_stamp()
+    cabinets[cid] = row
+    meta["clientCabinets"] = cabinets
+    load_cabinets(db)
+    # Keep board rates in sync when SuperPlay MGX / Playable rates change.
+    if cid == SUPERPLAY:
+        rates_now = spec(SUPERPLAY).get("rates") or {}
+        if "mgx" in rates_now:
+            meta["clientRateUsd"] = float(rates_now["mgx"])
+        if "playables" in rates_now:
+            meta["playableClientRateUsd"] = float(rates_now["playables"])
+    return next(r for r in cabinet_list() if r["id"] == cid)
+
+
+def set_cabinet_archived(db: dict, client_id: str, archived: bool) -> dict:
+    return save_cabinet(db, {"id": client_id, "archived": bool(archived)})
 
 
 def playtika_line(raw: str, default: str = "SGH") -> str:
@@ -390,25 +625,36 @@ def money_of(client_id: str) -> str:
 
 
 def label(client_id: str) -> str:
-    return LABELS.get(norm(client_id), LABELS[SUPERPLAY])
+    cid = norm(client_id)
+    return str(spec(cid).get("label") or LABELS.get(cid) or cid)
 
 
 def email_of(client_id: str) -> str:
-    return EMAILS.get(norm(client_id), EMAILS[SUPERPLAY])
+    cid = norm(client_id)
+    if cid in EMAILS:
+        return EMAILS[cid]
+    return f"{cid}@lg-board"
 
 
 def path_of(client_id: str) -> str:
-    return PATHS.get(norm(client_id), PATHS[SUPERPLAY])
+    cid = norm(client_id)
+    return PATHS.get(cid) or f"/{cid}"
 
 
 def pin_default(client_id: str) -> str:
-    return DEFAULT_PINS.get(norm(client_id), "")
+    cid = norm(client_id)
+    cab = _CABINETS.get(cid) or {}
+    if cab.get("pin"):
+        return str(cab.get("pin"))
+    return DEFAULT_PINS.get(cid, "")
 
 
 def norm(client_id: str) -> str:
     raw = str(client_id or "").strip().lower()
-    if raw in CLIENTS:
+    if raw in known_ids():
         return raw
+    if raw in {"playtica"}:
+        return PLAYTIKA
     parsed = parse_login(raw)
     return parsed or SUPERPLAY
 
@@ -420,11 +666,16 @@ def of_email(email: str) -> str:
     for cid, addr in EMAILS.items():
         if addr == want:
             return cid
+    # Custom cabinets: name@lg-board
+    if want.endswith("@lg-board"):
+        cid = want.split("@", 1)[0]
+        if cid in known_ids():
+            return cid
     return ""
 
 
 def is_client_email(email: str) -> bool:
-    return of_email(email) in CLIENTS
+    return bool(of_email(email))
 
 
 def of_task(task: dict | None) -> str:
@@ -433,7 +684,7 @@ def of_task(task: dict | None) -> str:
     raw = str(task.get("clientId") or "").strip().lower()
     if raw in {"playtica", PLAYTIKA}:
         return PLAYTIKA
-    if raw in CLIENTS:
+    if raw in known_ids():
         return raw
     return SUPERPLAY
 
@@ -586,16 +837,20 @@ def set_crew_paid(db: dict, ids, paid: bool, at: str = "") -> int:
 
 
 def ensure_meta(db: dict) -> bool:
-    """Drive links for Playtika desk (shared drive + docs + CALC)."""
+    """Drive links for Playtika desk (shared drive + docs + CALC) + load cabinets."""
+    load_cabinets(db)
     meta = db.setdefault("meta", {})
     dirty = False
-    spec = SPECS[PLAYTIKA]
+    if not isinstance(meta.get("clientCabinets"), dict):
+        meta["clientCabinets"] = {}
+        dirty = True
+    pt = spec(PLAYTIKA)
     for key, field in (
         ("drivePlaytika", "driveRoot"),
         ("drivePlaytikaDocs", "driveDocs"),
         ("drivePlaytikaCalculator", "driveCalc"),
     ):
-        want = str(spec.get(field) or "").strip()
+        want = str(pt.get(field) or "").strip()
         if want and str(meta.get(key) or "").strip() != want:
             meta[key] = want
             dirty = True

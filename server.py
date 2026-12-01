@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01o"
+BUILD = "2026-12-01p"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2201,6 +2201,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             self._json(200, snap)
             return
+        if path == "/api/clients/cabinets":
+            # Client cabinet is DL Finance only — nobody else may see or edit conditions.
+            if not finance:
+                self._json(403, {"error": "only DL Finance can open Client cabinets"})
+                return
+            with LOCK:
+                db = peek_db()
+                client_io.load_cabinets(db)
+            self._json(200, {"ok": True, "cabinets": client_io.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
+            return
         if path == "/api/nbu":
             if not finance:
                 self._json(401, {"error": "sign in"})
@@ -2910,6 +2920,35 @@ class Handler(SimpleHTTPRequestHandler):
                     "state": db,
                 },
             )
+            return
+        if path == "/api/clients/cabinets/save":
+            if (data.get("role") or sess.get("role") or "") != "finance":
+                self._json(403, {"error": "only DL Finance can edit Client cabinets"})
+                return
+            with LOCK:
+                db = peek_db()
+                try:
+                    row = client_io.save_cabinet(db, data)
+                except Exception as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                save_db(db)
+            self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
+            return
+        if path == "/api/clients/cabinets/archive":
+            if (data.get("role") or sess.get("role") or "") != "finance":
+                self._json(403, {"error": "only DL Finance can archive Client cabinets"})
+                return
+            cid = str(data.get("id") or "").strip().lower()
+            if not cid:
+                self._json(400, {"error": "client id required"})
+                return
+            archived = data.get("archived") not in (False, 0, "0", "false", "no")
+            with LOCK:
+                db = peek_db()
+                row = client_io.set_cabinet_archived(db, cid, archived)
+                save_db(db)
+            self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
         if path == "/api/finance/invoice/reveal":
             if (data.get("role") or "") != "finance":

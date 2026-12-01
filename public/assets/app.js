@@ -256,8 +256,52 @@ function boardLines(tasks) {
 function studioMonthTasks() {
   return (state.db.tasks || []).filter((t) => taskMonth(t) === state.month);
 }
+function liveClients() {
+  // Seed cabinets + DL Finance overlays from db.meta.clientCabinets. Archived hide.
+  const cabinets = state.db?.meta?.clientCabinets || {};
+  const out = [];
+  const seen = new Set();
+  for (const seed of CLIENTS) {
+    const cab = cabinets[seed.id] || {};
+    if (cab.archived) continue;
+    seen.add(seed.id);
+    const dirs = Array.isArray(cab.directions) && cab.directions.length
+      ? cab.directions.map((d) =>
+          typeof d === "string" ? { id: d, label: d === "mgx" ? "MGX" : "Playables" } : d
+        )
+      : seed.directions;
+    out.push({
+      ...seed,
+      label: cab.label || seed.label,
+      directions: dirs,
+      driveRoot: cab.driveRoot || seed.driveRoot || "",
+      driveDocs: cab.driveDocs || seed.driveDocs || "",
+      driveCalc: cab.driveCalc || seed.driveCalc || "",
+      money: cab.money || seed.money || "",
+      path: seed.path || `/${seed.id}`,
+    });
+  }
+  for (const [id, cab] of Object.entries(cabinets)) {
+    if (seen.has(id) || cab?.archived) continue;
+    const dirs = (cab.directions || ["mgx"]).map((d) => {
+      const key = String(d || "").toLowerCase();
+      return { id: key, label: key === "playables" ? "Playables" : "MGX" };
+    });
+    out.push({
+      id,
+      label: cab.label || id,
+      path: `/${id}`,
+      directions: dirs,
+      driveRoot: cab.driveRoot || "",
+      driveDocs: cab.driveDocs || "",
+      driveCalc: cab.driveCalc || "",
+      money: cab.money || "month_end",
+    });
+  }
+  return out.length ? out : CLIENTS.slice();
+}
 function clientMeta(id) {
-  return CLIENTS.find((c) => c.id === id) || CLIENTS[0];
+  return liveClients().find((c) => c.id === id) || CLIENTS.find((c) => c.id === id) || CLIENTS[0];
 }
 function clientDirections(c) {
   return (c?.directions || []).map((d) =>
@@ -271,6 +315,7 @@ function canSeeClient(c) {
 function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Team names";
+  if (state.view === "cabinets") return "Client cabinets";
   if (state.view === "close") return `${c.label} Finance`;
   if (state.view === "report") return c.label;
   if (state.view === "inbox") return "For you";
@@ -294,7 +339,10 @@ function sessionClientId() {
 }
 function knownClientId(raw) {
   const id = String(raw || "").toLowerCase();
-  return CLIENTS.some((c) => c.id === id) ? id : "superplay";
+  if (liveClients().some((c) => c.id === id) || CLIENTS.some((c) => c.id === id)) return id;
+  const cabinets = state.db?.meta?.clientCabinets || {};
+  if (cabinets[id] && !cabinets[id].archived) return id;
+  return "superplay";
 }
 function activeClientId() {
   if (isClient() && !isFinance()) return knownClientId(sessionClientId() || pathClientId());
@@ -302,7 +350,7 @@ function activeClientId() {
   return knownClientId(state.boardClient);
 }
 function setBoardClient(id) {
-  const next = CLIENTS.some((c) => c.id === id) ? id : "superplay";
+  const next = knownClientId(id);
   const switched = next !== state.boardClient;
   if (switched) {
     state.ptBankOpen = false;
@@ -332,7 +380,7 @@ function syncBoardClient() {
     }
     return;
   }
-  const first = CLIENTS.find(canSeeClient);
+  const first = liveClients().find(canSeeClient);
   if (!first) return;
   state.boardClient = first.id;
   localStorage.setItem(CLIENT_KEY, first.id);
@@ -2107,7 +2155,8 @@ function renderBoardsNav() {
   syncBoardClient();
   const cid = activeClientId();
   const onBoard = state.view !== "close" && state.view !== "team" && state.view !== "report";
-  root.innerHTML = CLIENTS.filter(canSeeClient)
+  root.innerHTML = liveClients()
+    .filter(canSeeClient)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
       const dirBtns = dirs
@@ -2131,6 +2180,7 @@ function renderBoardsNav() {
   if (studio) {
     studio.hidden = !isFinance();
     $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
+    $("navCabinets")?.classList.toggle("active", isFinance() && state.view === "cabinets");
   }
 }
 
@@ -2140,7 +2190,7 @@ function openClientNav(btn) {
   const nav = btn.dataset.nav;
   const dir = btn.dataset.dir;
   if (nav === "board") {
-    if (state.view === "close" || state.view === "team" || state.view === "report") state.view = "board";
+    if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "report") state.view = "board";
     setNavOpen(false);
     setBoardClient(cid);
     setDirection(dir);
@@ -2479,7 +2529,7 @@ function renderChrome() {
     const play = state.direction === "playables";
     pill.className = play ? "pill dep-playables" : "pill dep-MGX";
     pill.textContent = play ? "Playables" : "MGX";
-    pill.hidden = isPhone() || isHoursView() || state.view === "close" || state.view === "team";
+    pill.hidden = isPhone() || isHoursView() || state.view === "close" || state.view === "team" || state.view === "cabinets";
   }
   renderBoardsNav();
   renderMonth();
@@ -2525,7 +2575,7 @@ function renderChrome() {
 }
 
 function renderToolbar() {
-  if (state.view === "team" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
+  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
     $("toolbar").innerHTML = "";
     return;
   }
@@ -2790,7 +2840,7 @@ function playtikaBankTopKpisHtml(bank) {
 }
 
 function renderKpis() {
-  if (state.view === "close" || state.view === "team" || state.view === "guide" || state.view === "report" || state.view === "inbox") {
+  if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "guide" || state.view === "report" || state.view === "inbox") {
     $("kpis").innerHTML = "";
     renderPlaytikaBankPanel();
     return;
@@ -4141,6 +4191,7 @@ function renderLoad() {
     isProgrammer() ||
     state.view === "close" ||
     state.view === "team" ||
+    state.view === "cabinets" ||
     state.view === "excel" ||
     state.view === "guide" ||
     state.view === "report"
@@ -5340,6 +5391,10 @@ function renderBoard() {
   }
   if (state.view === "team") {
     renderTeam();
+    return;
+  }
+  if (state.view === "cabinets") {
+    renderCabinets();
     return;
   }
   if (state.view === "excel") {
@@ -7722,6 +7777,215 @@ async function flushTeamNames() {
   }
   applyState(out.state);
   return out;
+}
+
+function moneyKindLabel(kind) {
+  if (kind === "prepaid_hours") return "Prepaid hours bank";
+  if (kind === "quote_po") return "Quote → PO → invoice";
+  return "Month-end invoice";
+}
+
+function cabinetCardHtml(row) {
+  const dirs = row.directions || [];
+  const rates = row.rates || {};
+  const lines = row.lines || {};
+  const mgxLines = (lines.mgx || []).join(", ");
+  const playLines = (lines.playables || []).join(", ");
+  return `<article class="cabinet-card${row.archived ? " is-archived" : ""}" data-id="${escapeHtml(row.id)}">
+      <header class="cabinet-head">
+        <div>
+          <h3>${escapeHtml(row.label || row.id)}</h3>
+          <p class="cabinet-id">${escapeHtml(row.id)}${row.builtin ? " · built-in" : " · custom"}${row.archived ? " · archived" : ""}</p>
+        </div>
+        <div class="cabinet-actions">
+          <button type="button" class="btn ghost cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
+          <button type="button" class="btn primary cab-save">Save</button>
+        </div>
+      </header>
+      <div class="cabinet-grid">
+        <label>Name <input class="cab-label" value="${escapeHtml(row.label || "")}" /></label>
+        <label>Login <input class="cab-login" value="${escapeHtml(row.login || row.label || "")}" /></label>
+        <label>PIN <input class="cab-pin" value="${escapeHtml(row.pin || "")}" inputmode="numeric" maxlength="8" /></label>
+        <label>Money
+          <select class="cab-money">
+            <option value="month_end"${row.money === "month_end" ? " selected" : ""}>Month-end invoice</option>
+            <option value="prepaid_hours"${row.money === "prepaid_hours" ? " selected" : ""}>Prepaid hours bank</option>
+            <option value="quote_po"${row.money === "quote_po" ? " selected" : ""}>Quote → PO → invoice</option>
+          </select>
+        </label>
+        <label class="cab-check"><input type="checkbox" class="cab-dir-mgx"${dirs.includes("mgx") ? " checked" : ""} /> MGX</label>
+        <label class="cab-check"><input type="checkbox" class="cab-dir-play"${dirs.includes("playables") ? " checked" : ""} /> Playables</label>
+        <label>MGX $/h <input class="cab-rate-mgx" type="number" min="0" step="0.5" value="${rates.mgx != null ? rates.mgx : ""}" /></label>
+        <label>Playable $/h <input class="cab-rate-play" type="number" min="0" step="0.5" value="${rates.playables != null ? rates.playables : ""}" /></label>
+        <label>MGX lines <input class="cab-lines-mgx" value="${escapeHtml(mgxLines)}" placeholder="DX, DD" /></label>
+        <label>Playable lines <input class="cab-lines-play" value="${escapeHtml(playLines)}" placeholder="DS, DM" /></label>
+        <label class="cab-wide">Drive root <input class="cab-drive-root" value="${escapeHtml(row.driveRoot || "")}" /></label>
+        <label class="cab-wide">Drive docs <input class="cab-drive-docs" value="${escapeHtml(row.driveDocs || "")}" /></label>
+        <label class="cab-wide">Drive CALC <input class="cab-drive-calc" value="${escapeHtml(row.driveCalc || "")}" /></label>
+      </div>
+      <p class="cabinet-note">${escapeHtml(moneyKindLabel(row.money))} · conditions apply to this client cabinet only.</p>
+    </article>`;
+}
+
+function cabinetPayloadFromCard(card) {
+  const directions = [];
+  if (card.querySelector(".cab-dir-mgx")?.checked) directions.push("mgx");
+  if (card.querySelector(".cab-dir-play")?.checked) directions.push("playables");
+  const rates = {};
+  const mgxRate = card.querySelector(".cab-rate-mgx")?.value;
+  const playRate = card.querySelector(".cab-rate-play")?.value;
+  if (mgxRate !== "" && mgxRate != null) rates.mgx = Number(mgxRate);
+  if (playRate !== "" && playRate != null) rates.playables = Number(playRate);
+  const lines = {};
+  const mgxLines = String(card.querySelector(".cab-lines-mgx")?.value || "")
+    .split(/[,\s]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+  const playLines = String(card.querySelector(".cab-lines-play")?.value || "")
+    .split(/[,\s]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+  if (mgxLines.length) lines.mgx = mgxLines;
+  if (playLines.length) lines.playables = playLines;
+  return {
+    id: card.dataset.id,
+    label: String(card.querySelector(".cab-label")?.value || "").trim(),
+    login: String(card.querySelector(".cab-login")?.value || "").trim(),
+    pin: String(card.querySelector(".cab-pin")?.value || "").trim(),
+    money: card.querySelector(".cab-money")?.value || "month_end",
+    directions,
+    rates,
+    lines,
+    driveRoot: String(card.querySelector(".cab-drive-root")?.value || "").trim(),
+    driveDocs: String(card.querySelector(".cab-drive-docs")?.value || "").trim(),
+    driveCalc: String(card.querySelector(".cab-drive-calc")?.value || "").trim(),
+    role: "finance",
+  };
+}
+
+function renderCabinets() {
+  if (!isFinance()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  const rows = state.cabinetList || [];
+  if (!state.cabinetsLoading && !rows.length) {
+    state.cabinetsLoading = true;
+    fetch("/api/clients/cabinets", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((out) => {
+        state.cabinetsLoading = false;
+        if (out.error) {
+          toast(out.error);
+          state.view = "board";
+          render();
+          return;
+        }
+        state.cabinetList = out.cabinets || [];
+        if (state.view === "cabinets") renderCabinets();
+      })
+      .catch(() => {
+        state.cabinetsLoading = false;
+        toast("Could not load Client cabinets");
+      });
+  }
+  const body = rows.length
+    ? rows.map(cabinetCardHtml).join("")
+    : `<p class="io-empty">${state.cabinetsLoading ? "Loading cabinets…" : "No cabinets yet."}</p>`;
+  $("board").innerHTML = `
+    <section class="group cabinet-wrap">
+      <h2 style="margin:0 0 8px">Client cabinets</h2>
+      <p class="team-hint">Only DL Finance can see and change this. One shared studio team · each client keeps its own rates, lines, money rules, and Drive links. Archive hides a cabinet from the boards without deleting history.</p>
+      <div class="cabinet-toolbar">
+        <button type="button" class="btn primary" id="cabAdd">Add client cabinet</button>
+        <button type="button" class="btn ghost" id="cabRefresh">Refresh</button>
+      </div>
+      <div class="cabinet-list">${body}</div>
+    </section>`;
+  $("cabRefresh")?.addEventListener("click", () => {
+    state.cabinetList = null;
+    renderCabinets();
+  });
+  $("cabAdd")?.addEventListener("click", async () => {
+    const label = window.prompt("New client name");
+    if (!label || !String(label).trim()) return;
+    const go = $("cabAdd");
+    setBusy(go, true, "Adding…");
+    try {
+      const out = await api("/api/clients/cabinets/save", {
+        label: String(label).trim(),
+        directions: ["mgx"],
+        money: "month_end",
+        rates: { mgx: 35 },
+        role: "finance",
+      });
+      if (out.error) {
+        toast(out.error);
+        return;
+      }
+      if (out.state) applyState(out.state);
+      state.cabinetList = out.cabinets || state.cabinetList;
+      toast("Cabinet added");
+      renderCabinets();
+    } finally {
+      setBusy(go, false);
+    }
+  });
+  $("board").querySelectorAll(".cab-save").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const card = btn.closest(".cabinet-card");
+      if (!card) return;
+      const payload = cabinetPayloadFromCard(card);
+      if (!payload.label) {
+        toast("Name cannot be empty");
+        return;
+      }
+      if (!payload.directions.length) {
+        toast("Pick MGX and/or Playables");
+        return;
+      }
+      setBusy(btn, true, "Saving…");
+      try {
+        const out = await api("/api/clients/cabinets/save", payload);
+        if (out.error) {
+          toast(out.error);
+          return;
+        }
+        if (out.state) applyState(out.state);
+        state.cabinetList = out.cabinets || state.cabinetList;
+        toast("Cabinet saved");
+        renderCabinets();
+      } finally {
+        setBusy(btn, false);
+      }
+    });
+  });
+  $("board").querySelectorAll(".cab-archive").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const card = btn.closest(".cabinet-card");
+      if (!card) return;
+      const archived = !card.classList.contains("is-archived");
+      setBusy(btn, true, archived ? "Archiving…" : "Restoring…");
+      try {
+        const out = await api("/api/clients/cabinets/archive", {
+          id: card.dataset.id,
+          archived,
+          role: "finance",
+        });
+        if (out.error) {
+          toast(out.error);
+          return;
+        }
+        if (out.state) applyState(out.state);
+        state.cabinetList = out.cabinets || state.cabinetList;
+        toast(archived ? "Cabinet archived" : "Cabinet restored");
+        renderCabinets();
+      } finally {
+        setBusy(btn, false);
+      }
+    });
+  });
 }
 
 function renderTeam() {
@@ -11069,6 +11333,13 @@ $("navTeam")?.addEventListener("click", () => {
   if (!isFinance()) return;
   setNavOpen(false);
   state.view = "team";
+  render();
+});
+$("navCabinets")?.addEventListener("click", () => {
+  if (!isFinance()) return;
+  setNavOpen(false);
+  state.view = "cabinets";
+  state.cabinetList = null;
   render();
 });
 $("pushAllow")?.addEventListener("click", async () => {

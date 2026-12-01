@@ -391,6 +391,24 @@ def test_studio_clients_registry() -> None:
         "Inbox notices filter to the open client",
         "noticeBoardOpts" in js and "taskClient" in js,
     )
+    check(
+        "Client cabinets UI is DL Finance only",
+        "navCabinets" in js and "function renderCabinets" in js and "Only DL Finance can see and change this" in js,
+    )
+    html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+    check("Client cabinets nav sits under Studio", 'id="navCabinets"' in html and "Client cabinets" in html)
+    cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
+    client_io.load_cabinets(cab_db)
+    saved = client_io.save_cabinet(cab_db, {"id": "playtika", "rates": {"mgx": 35}, "label": "Playtika"})
+    check("Client cabinet save keeps Playtika id", saved.get("id") == "playtika", str(saved))
+    client_io.set_cabinet_archived(cab_db, "playtika", True)
+    check("Archived client leaves visible boards", "playtika" not in client_io.visible_ids(), str(client_io.visible_ids()))
+    client_io.set_cabinet_archived(cab_db, "playtika", False)
+    custom = client_io.save_cabinet(
+        cab_db,
+        {"label": "Nova Soft", "directions": ["mgx"], "money": "prepaid_hours", "rates": {"mgx": 30}},
+    )
+    check("DL can add a custom client cabinet", custom.get("id") and custom.get("money") == "prepaid_hours", str(custom))
     excel_js = js.split("function renderExcelSheet")[1].split("function excelIngestNote")[0]
     check(
         "Excel tab has no quote money",
