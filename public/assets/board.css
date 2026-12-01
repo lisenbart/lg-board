@@ -3902,6 +3902,35 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 
 .fin { display: flex; flex-direction: column; gap: 12px; }
+.fin-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f8fc;
+}
+.fin-mode-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.fin-mode-btn:hover { color: var(--text); }
+.fin-mode-btn.active {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.fin-kpis-inline { margin-top: 8px; }
 .fin-tabs {
   display: flex;
   flex-wrap: wrap;

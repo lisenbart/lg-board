@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 from urllib.request import urlopen, Request
@@ -46,6 +46,19 @@ PLAYABLE_MANAGER_RATE = 7.0
 DESIGNER_RATE = 15.0
 FALLBACK_NBU = 41.2
 _NBU_CACHE: dict = {"at": 0.0, "data": None}
+
+# SuperPlay Playables fixed pack (from 2026-11-15). Hourly stays for comparison.
+PLAYABLE_FIXED_FROM = date(2026, 11, 15)
+PLAYABLE_FIXED_CLIENT = 1100.0
+PLAYABLE_FIXED_LP = 100.0
+PLAYABLE_FIXED_AD = 120.0
+PLAYABLE_FIXED_DEV = 160.0
+PLAYABLE_FIXED_SOUND = 15.0  # 1h × $15 → Anna
+PLAYABLE_SOUND_PERSON_ID = "artdir1"
+PLAYABLE_MD_RATE = 15.0
+FOP_PCT = 0.06
+# Bohdan (DEV), Yulia (AD), Anastasiia (LP) — tax top-up on monthly payout.
+FOP_PERSON_IDS = frozenset({"programmer1", "artdir2", "manager"})
 
 ONES = [
     "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
@@ -213,6 +226,256 @@ def combine_playables(packs: list, ids) -> list[dict]:
             cur["payUsd"] = round(float(cur.get("payUsd") or 0) + float(row.get("payUsd") or 0), 2)
             cur["payUah"] = round(float(cur.get("payUah") or 0) + float(row.get("payUah") or 0), 2)
     return sorted(merged.values(), key=lambda r: (r.get("payOrder") or 99, r.get("name") or ""))
+
+
+def _parse_day(raw) -> date | None:
+    if raw is None or raw == "":
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        pass
+    for fmt in ("%d.%m.%Y", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(text[:10], fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def task_board_day(task: dict | None) -> date | None:
+    """Best available calendar day on a playable card for fixed cutover."""
+    task = task or {}
+    for key in ("createdAt", "openedAt", "created", "deadline", "due", "dueDate"):
+        day = _parse_day(task.get(key))
+        if day:
+            return day
+    return None
+
+
+def playable_billing_mode(task: dict | None) -> str:
+    """hourly | fixed — SuperPlay Playables only; Slotomania / pre-cutover stay hourly."""
+    task = task or {}
+    flag = str(task.get("playableBilling") or task.get("billing") or "").strip().lower()
+    if flag in {"hourly", "hour", "h"}:
+        return "hourly"
+    if flag in {"fixed", "fix", "f", "pack"}:
+        return "fixed"
+    if not direction_io.is_playables(task):
+        return "hourly"
+    if not client_io.is_superplay(task):
+        return "hourly"
+    ym = str(task.get("month") or "")
+    if ym and ym < "2026-11":
+        return "hourly"
+    if ym and ym > "2026-11":
+        return "fixed"
+    day = task_board_day(task)
+    if day is None:
+        # Nov 2026 without a day: current packs after the deal → fixed.
+        return "fixed" if (not ym or ym >= "2026-11") else "hourly"
+    return "fixed" if day >= PLAYABLE_FIXED_FROM else "hourly"
+
+
+def _seat_row(
+    person: dict | None,
+    *,
+    pid: str,
+    seat: str,
+    pay_usd: float,
+    hours: float = 0.0,
+    rate: float | None = None,
+    fx: float = FALLBACK_NBU,
+) -> dict:
+    person = person or {}
+    pay = round(float(pay_usd or 0), 2)
+    return {
+        "id": pid,
+        "name": person.get("name") or pid,
+        "role": person.get("role") or "",
+        "seat": seat,
+        "hours": round(float(hours or 0), 1),
+        "rate": rate,
+        "payUsd": pay,
+        "payUah": round(pay * float(fx or FALLBACK_NBU), 2),
+        "payOrder": person.get("payOrder") or 99,
+        "bankCard": person.get("bankCard") or "",
+        "iban": person.get("iban") or "",
+        "legalName": person.get("legalName") or "",
+        "jobTitle": person.get("jobTitle") or "",
+        "fop": pid in FOP_PERSON_IDS,
+    }
+
+
+def superplay_fixed_pack_seats(task: dict, people: list[dict] | None = None, fx: float = FALLBACK_NBU) -> list[dict]:
+    """Fixed seats on one SuperPlay playable: LP / AD / DEV / sound→Anna / MD hourly extras."""
+    people = people or []
+    by_id = {str(p.get("id") or ""): p for p in people}
+    seats: list[dict] = []
+
+    lp_id = str(task.get("producerId") or "manager").strip() or "manager"
+    seats.append(
+        _seat_row(by_id.get(lp_id), pid=lp_id, seat="LP", pay_usd=PLAYABLE_FIXED_LP, fx=fx)
+    )
+
+    ad = playables_io.ad_id(task, people)
+    if ad:
+        seats.append(
+            _seat_row(by_id.get(ad), pid=ad, seat="AD", pay_usd=PLAYABLE_FIXED_AD, fx=fx)
+        )
+
+    dev = str(task.get("programmerId") or "").strip()
+    if dev:
+        seats.append(
+            _seat_row(by_id.get(dev), pid=dev, seat="DEV", pay_usd=PLAYABLE_FIXED_DEV, fx=fx)
+        )
+
+    sound_id = PLAYABLE_SOUND_PERSON_ID
+    seats.append(
+        _seat_row(
+            by_id.get(sound_id),
+            pid=sound_id,
+            seat="Sound",
+            pay_usd=PLAYABLE_FIXED_SOUND,
+            hours=1.0,
+            rate=PLAYABLE_MD_RATE,
+            fx=fx,
+        )
+    )
+
+    motion_id = str(task.get("motionId") or "").strip()
+    motion_h = excel_io.round_hours(task.get("motionHours"))
+    if motion_id and motion_h > 0:
+        seats.append(
+            _seat_row(
+                by_id.get(motion_id),
+                pid=motion_id,
+                seat="MD",
+                pay_usd=round(motion_h * PLAYABLE_MD_RATE, 2),
+                hours=motion_h,
+                rate=PLAYABLE_MD_RATE,
+                fx=fx,
+            )
+        )
+
+    # Same person can hold AD + Sound (Anna): keep separate seat rows for clarity.
+    return seats
+
+
+def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu: dict | None = None) -> dict:
+    """Fixed-pack SuperPlay Playables for Finance page 2 + FOP 6% on monthly payout."""
+    meta = meta or db.get("meta") or {}
+    shift_hours = float(meta.get("shiftHours") or 9)
+    nbu = _nbu_from(db, nbu)
+    fx = float(nbu.get("rate") or FALLBACK_NBU)
+    people = pay_people(db)
+    by_id = {str(p.get("id") or ""): p for p in people}
+    play_rate = direction_io.client_rate(direction_io.PLAYABLES, meta)
+
+    packs: list[dict] = []
+    hourly_only = 0
+    pay_acc: dict[str, dict] = {}
+
+    for task in excel_io.tasks_for_finance(db, month):
+        if not direction_io.is_playables(task) or not client_io.is_superplay(task):
+            continue
+        if playable_billing_mode(task) != "fixed":
+            hourly_only += 1
+            continue
+        seats = superplay_fixed_pack_seats(task, people, fx=fx)
+        empl = round(sum(float(s.get("payUsd") or 0) for s in seats), 2)
+        hours = round(hours_of(task, shift_hours), 1)
+        hourly_client = round(hours * play_rate, 2)
+        pack = {
+            "id": task.get("id"),
+            "name": task.get("name") or task.get("game") or task.get("id"),
+            "game": task.get("game") or "",
+            "line": client_io.line_of(task),
+            "hours": hours,
+            "billing": "fixed",
+            "clientIn": PLAYABLE_FIXED_CLIENT,
+            "hourlyClientIn": hourly_client,
+            "deltaClientIn": round(PLAYABLE_FIXED_CLIENT - hourly_client, 2),
+            "emplUsd": empl,
+            "emplUah": round(empl * fx, 2),
+            "people": seats,
+        }
+        packs.append(pack)
+        for seat in seats:
+            pid = str(seat.get("id") or "")
+            if not pid:
+                continue
+            cur = pay_acc.get(pid)
+            if not cur:
+                person = by_id.get(pid) or {}
+                pay_acc[pid] = {
+                    "id": pid,
+                    "name": seat.get("name") or person.get("name") or pid,
+                    "role": seat.get("role") or person.get("role") or "",
+                    "payOrder": seat.get("payOrder") or person.get("payOrder") or 99,
+                    "bankCard": seat.get("bankCard") or person.get("bankCard") or "",
+                    "iban": seat.get("iban") or person.get("iban") or "",
+                    "legalName": seat.get("legalName") or person.get("legalName") or "",
+                    "jobTitle": seat.get("jobTitle") or person.get("jobTitle") or "",
+                    "packs": 0,
+                    "hours": 0.0,
+                    "payUsd": 0.0,
+                    "seats": [],
+                    "fop": pid in FOP_PERSON_IDS,
+                }
+                cur = pay_acc[pid]
+            cur["packs"] += 1
+            cur["hours"] = round(float(cur["hours"]) + float(seat.get("hours") or 0), 1)
+            cur["payUsd"] = round(float(cur["payUsd"]) + float(seat.get("payUsd") or 0), 2)
+            cur["seats"].append(seat.get("seat") or "")
+
+    payroll = []
+    for row in pay_acc.values():
+        base = round(float(row.get("payUsd") or 0), 2)
+        fop = round(base * FOP_PCT, 2) if row.get("fop") else 0.0
+        row["payUsd"] = base
+        row["fopUsd"] = fop
+        row["payWithFopUsd"] = round(base + fop, 2)
+        row["payUah"] = round(base * fx, 2)
+        row["fopUah"] = round(fop * fx, 2)
+        row["payWithFopUah"] = round((base + fop) * fx, 2)
+        row["seats"] = sorted({s for s in row.get("seats") or [] if s})
+        payroll.append(row)
+    payroll.sort(key=lambda r: (r.get("payOrder") or 99, r.get("name") or ""))
+
+    client_in = round(len(packs) * PLAYABLE_FIXED_CLIENT, 2)
+    empl_base = round(sum(float(r.get("payUsd") or 0) for r in payroll), 2)
+    empl_fop = round(sum(float(r.get("fopUsd") or 0) for r in payroll), 2)
+    empl = round(empl_base + empl_fop, 2)
+    hourly_client = round(sum(float(p.get("hourlyClientIn") or 0) for p in packs), 2)
+    return {
+        "from": PLAYABLE_FIXED_FROM.isoformat(),
+        "clientPerPack": PLAYABLE_FIXED_CLIENT,
+        "seats": {
+            "LP": PLAYABLE_FIXED_LP,
+            "AD": PLAYABLE_FIXED_AD,
+            "DEV": PLAYABLE_FIXED_DEV,
+            "Sound": PLAYABLE_FIXED_SOUND,
+            "MD": PLAYABLE_MD_RATE,
+        },
+        "fopPct": FOP_PCT,
+        "fopPersonIds": sorted(FOP_PERSON_IDS),
+        "packs": packs,
+        "payroll": payroll,
+        "packCount": len(packs),
+        "hourlyOnlyCount": hourly_only,
+        "clientIn": client_in,
+        "hourlyClientIn": hourly_client,
+        "deltaClientIn": round(client_in - hourly_client, 2),
+        "emplBase": empl_base,
+        "emplFop": empl_fop,
+        "empl": empl,
+        "emplUah": round(empl * fx, 2),
+        "clientInUah": round(client_in * fx, 2),
+    }
 
 
 def hours_of(task: dict, shift_hours: float = 9) -> float:
@@ -623,6 +886,18 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     sp_empl = round(sum((r.get("payUsdMgx") or 0) + (r.get("payUsdPlay") or 0) for r in payroll), 2)
     sl_empl = round(sum(r.get("payUsdSl") or 0 for r in payroll), 2)
     sl_pay = slotomania_playables(db, month, meta=meta, nbu=nbu)
+    sp_fixed = superplay_playable_fixed(db, month, meta=meta, nbu=nbu)
+    mgx_only_in = round(sum(r["bill"] for r in by_line if r["direction"] == direction_io.MGX), 2)
+    mgx_only_hours = round(sum(r["hours"] for r in by_line if r["direction"] == direction_io.MGX), 1)
+    mgx_only_projects = sum(r["projects"] for r in by_line if r["direction"] == direction_io.MGX)
+    mgx_only_shifts = round(sum(r["shifts"] for r in by_line if r["direction"] == direction_io.MGX), 2)
+    mgx_empl = round(sum(r.get("payUsdMgx") or 0 for r in payroll), 2)
+    sp_fixed_client_in = round(mgx_only_in + float(sp_fixed.get("clientIn") or 0), 2)
+    sp_fixed_empl = round(mgx_empl + float(sp_fixed.get("empl") or 0), 2)
+    sp_fixed_after = round(sp_fixed_client_in - sp_fixed_client_in * tax, 2)
+    sp_fixed_studio = round(sp_fixed_after - sp_fixed_empl, 2)
+    sp_fixed_hours = round(mgx_only_hours + sum(float(p.get("hours") or 0) for p in sp_fixed.get("packs") or []), 1)
+    sp_fixed_projects = mgx_only_projects + int(sp_fixed.get("packCount") or 0)
     sp_after = round(sp_in - sp_in * tax, 2)
     sl_after = round(sl_bill - sl_bill * tax, 2)
     pt_after = round(pt_bill - pt_bill * tax, 2)
@@ -706,6 +981,28 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         "studioUah": round(studio * fx, 2),
         "slPlayables": sl_pay.get("playables") or [],
         "slPay": {key: val for key, val in sl_pay.items() if key != "playables"},
+        "spPlayableFixed": {
+            **sp_fixed,
+            "mgx": {
+                "hours": mgx_only_hours,
+                "shifts": mgx_only_shifts,
+                "projects": mgx_only_projects,
+                "clientIn": mgx_only_in,
+                "empl": mgx_empl,
+            },
+            "books": {
+                "clientIn": sp_fixed_client_in,
+                "afterTax": sp_fixed_after,
+                "empl": sp_fixed_empl,
+                "studio": sp_fixed_studio,
+                "hours": sp_fixed_hours,
+                "projects": sp_fixed_projects,
+                "clientInUah": round(sp_fixed_client_in * fx, 2),
+                "afterTaxUah": round(sp_fixed_after * fx, 2),
+                "emplUah": round(sp_fixed_empl * fx, 2),
+                "studioUah": round(sp_fixed_studio * fx, 2),
+            },
+        },
     }
 
 

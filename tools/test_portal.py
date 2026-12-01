@@ -4664,6 +4664,102 @@ def test_lp_can_close_without_send() -> None:
     check("Mark Closed is not locked to Appr.", 't.studioStatus === "approve" ? `<button type="button" class="btn" id="closeOne">' not in js)
 
 
+def test_superplay_playable_fixed_and_fop() -> None:
+    db = {
+        "meta": {
+            "month": "2026-11",
+            "nbuRate": 40,
+            "clientRateUsd": 35,
+            "playableClientRateUsd": 40,
+            "taxPct": 0.06,
+            "shiftHours": 9,
+        },
+        "people": [
+            {"id": "manager", "name": "Анастасія", "role": "manager", "payOrder": 1},
+            {"id": "artdir1", "name": "Анна", "role": "art_director", "payOrder": 2},
+            {"id": "artdir2", "name": "Юля", "role": "art_director", "payOrder": 3},
+            {"id": "programmer1", "name": "Богдан", "role": "programmer", "payOrder": 4},
+            {"id": "designer3", "name": "Сергій", "role": "designer", "payOrder": 5},
+        ],
+        "tasks": [
+            {
+                "id": "p-fixed",
+                "name": "DD-P-100_FixedPack",
+                "month": "2026-11",
+                "line": "DD",
+                "department": "Playables",
+                "clientId": "superplay",
+                "hours": 20,
+                "assigneeId": "artdir2",
+                "assigneeHours": 2,
+                "programmerId": "programmer1",
+                "programmerHours": 10,
+                "motionId": "designer3",
+                "motionHours": 2,
+                "createdAt": "2026-11-16",
+            },
+            {
+                "id": "p-early",
+                "name": "DD-P-101_EarlyHourly",
+                "month": "2026-11",
+                "line": "DD",
+                "department": "Playables",
+                "clientId": "superplay",
+                "hours": 10,
+                "assigneeId": "artdir1",
+                "assigneeHours": 2,
+                "programmerId": "programmer1",
+                "programmerHours": 8,
+                "createdAt": "2026-11-10",
+            },
+            {
+                "id": "mgx-1",
+                "name": "DD-MGX-1",
+                "month": "2026-11",
+                "line": "DD",
+                "department": "MGX",
+                "clientId": "superplay",
+                "hours": 9,
+                "shifts": 1,
+                "assigneeId": "designer3",
+            },
+        ],
+    }
+    check(
+        "Nov 16 playable is fixed",
+        finance_io.playable_billing_mode(db["tasks"][0]) == "fixed",
+    )
+    check(
+        "Nov 10 playable stays hourly",
+        finance_io.playable_billing_mode(db["tasks"][1]) == "hourly",
+    )
+    fixed = finance_io.superplay_playable_fixed(db, "2026-11", nbu={"rate": 40, "source": "test"})
+    check("one fixed pack", fixed.get("packCount") == 1, str(fixed.get("packCount")))
+    check("one hourly-only pack counted", fixed.get("hourlyOnlyCount") == 1, str(fixed.get("hourlyOnlyCount")))
+    check("fixed client in $1100", fixed.get("clientIn") == 1100, str(fixed.get("clientIn")))
+    by_id = {r["id"]: r for r in fixed.get("payroll") or []}
+    # LP 100 + AD 120 + DEV 160 + Sound 15 + MD 2×15 = 425
+    check("pack EMPL base 425", fixed.get("emplBase") == 425, str(fixed.get("emplBase")))
+    bohdan = by_id.get("programmer1") or {}
+    yulia = by_id.get("artdir2") or {}
+    anna = by_id.get("artdir1") or {}
+    nastya = by_id.get("manager") or {}
+    sergey = by_id.get("designer3") or {}
+    check("Bohdan base 160", bohdan.get("payUsd") == 160, str(bohdan))
+    check("Bohdan FOP 9.6", bohdan.get("fopUsd") == 9.6, str(bohdan))
+    check("Yulia FOP on 120", yulia.get("fopUsd") == 7.2, str(yulia))
+    check("Anastasiia FOP on 100", nastya.get("fopUsd") == 6.0, str(nastya))
+    check("Anna sound only no FOP", anna.get("payUsd") == 15 and anna.get("fopUsd") == 0, str(anna))
+    check("Sergey MD 30 no FOP", sergey.get("payUsd") == 30 and sergey.get("fopUsd") == 0, str(sergey))
+    check("EMPL with FOP 447.8", fixed.get("empl") == 447.8, str(fixed.get("empl")))
+    snap = finance_io.snapshot(db, "2026-11", {"rate": 40, "source": "test"})
+    sp = snap.get("spPlayableFixed") or {}
+    check("snapshot exposes spPlayableFixed packs", sp.get("packCount") == 1, str(sp.get("packCount")))
+    books = sp.get("books") or {}
+    # MGX 9×35=315 + playable 1100 = 1415
+    check("fixed books CLIENT IN includes MGX", books.get("clientIn") == 1415, str(books.get("clientIn")))
+
+
 def test_finance_reads_board_not_xlsx() -> None:
     called = {"n": 0}
     orig = excel_io.parse_workbook
@@ -6445,6 +6541,7 @@ def main() -> int:
         test_comment_shots,
         test_card_videos,
         test_finance_reads_board_not_xlsx,
+        test_superplay_playable_fixed_and_fop,
     ):
         try:
             fn()

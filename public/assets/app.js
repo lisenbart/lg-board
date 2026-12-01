@@ -196,6 +196,7 @@ const state = {
   commitCard: null,
   session: null,
   finTab: "client",
+  finPayMode: localStorage.getItem("lg-fin-pay-mode") || "hourly",
   nbu: null,
   invoiceFolder: null,
   excelMonth: null,
@@ -1605,8 +1606,204 @@ function financeSnapshot() {
     playableClientRate: playRate,
     byClient,
     nbu: state.nbu || { rate: fx, source: state.db?.meta?.nbuRate ? "manual" : "fallback" },
+    spPlayableFixed: superplayFixedFromTasks(tasks, fx, tax, payroll),
     ...slotomaniaPayFromTasks(tasks, payroll, fx),
   };
+}
+
+const SP_FIXED_FROM = "2026-11-15";
+const SP_FIXED_CLIENT = 1100;
+const SP_FIXED_LP = 100;
+const SP_FIXED_AD = 120;
+const SP_FIXED_DEV = 160;
+const SP_FIXED_SOUND = 15;
+const SP_SOUND_ID = "artdir1";
+const SP_MD_RATE = 15;
+const SP_FOP_PCT = 0.06;
+const SP_FOP_IDS = new Set(["programmer1", "artdir2", "manager"]);
+
+function playableBillingMode(t) {
+  const flag = String(t?.playableBilling || t?.billing || "")
+    .trim()
+    .toLowerCase();
+  if (flag === "hourly" || flag === "hour" || flag === "h") return "hourly";
+  if (flag === "fixed" || flag === "fix" || flag === "f" || flag === "pack") return "fixed";
+  if (!isPlayables(t) || clientOf(t) !== "superplay") return "hourly";
+  const ym = String(t.month || "");
+  if (ym && ym < "2026-11") return "hourly";
+  if (ym && ym > "2026-11") return "fixed";
+  const raw = t.createdAt || t.openedAt || t.created || t.deadline || t.due || t.dueDate || "";
+  const day = String(raw).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return !ym || ym >= "2026-11" ? "fixed" : "hourly";
+  return day >= SP_FIXED_FROM ? "fixed" : "hourly";
+}
+
+function superplayFixedSeats(t, fx) {
+  const seats = [];
+  const push = (pid, seat, payUsd, hours = 0, rate = null) => {
+    if (!pid) return;
+    const p = person(pid) || { id: pid, name: pid };
+    seats.push({
+      id: pid,
+      name: p.name || pid,
+      role: p.role || "",
+      seat,
+      hours,
+      rate,
+      payUsd: roundMoney(payUsd),
+      payUah: roundMoney(payUsd * fx),
+      payOrder: p.payOrder || 99,
+      bankCard: p.bankCard || "",
+      iban: p.iban || "",
+      legalName: p.legalName || "",
+      jobTitle: p.jobTitle || "",
+      fop: SP_FOP_IDS.has(pid),
+    });
+  };
+  push(String(t.producerId || "manager").trim() || "manager", "LP", SP_FIXED_LP);
+  const ad = String(t.assigneeId || "").trim();
+  if (ad && ad !== String(t.programmerId || "").trim()) push(ad, "AD", SP_FIXED_AD);
+  const dev = String(t.programmerId || "").trim();
+  if (dev) push(dev, "DEV", SP_FIXED_DEV);
+  push(SP_SOUND_ID, "Sound", SP_FIXED_SOUND, 1, SP_MD_RATE);
+  const motionId = String(t.motionId || "").trim();
+  const motionH = roundHours(t.motionHours);
+  if (motionId && motionH > 0) push(motionId, "MD", motionH * SP_MD_RATE, motionH, SP_MD_RATE);
+  return seats;
+}
+
+function roundMoney(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function superplayFixedFromTasks(tasks, fx, tax, payroll) {
+  const playRate = Number(state.db?.meta?.playableClientRateUsd) || 40;
+  const packs = [];
+  let hourlyOnly = 0;
+  const payAcc = new Map();
+  for (const t of tasks || []) {
+    if (clientOf(t) !== "superplay" || !isPlayables(t)) continue;
+    if (playableBillingMode(t) !== "fixed") {
+      hourlyOnly += 1;
+      continue;
+    }
+    const seats = superplayFixedSeats(t, fx);
+    const empl = roundMoney(seats.reduce((s, row) => s + row.payUsd, 0));
+    const hours = hoursOf(t);
+    const hourlyClient = roundMoney(hours * playRate);
+    packs.push({
+      id: t.id,
+      name: t.name || t.game || t.id,
+      game: t.game || "",
+      line: taskLine(t),
+      hours,
+      billing: "fixed",
+      clientIn: SP_FIXED_CLIENT,
+      hourlyClientIn: hourlyClient,
+      deltaClientIn: roundMoney(SP_FIXED_CLIENT - hourlyClient),
+      emplUsd: empl,
+      emplUah: roundMoney(empl * fx),
+      people: seats,
+    });
+    for (const seat of seats) {
+      const cur = payAcc.get(seat.id) || {
+        id: seat.id,
+        name: seat.name,
+        role: seat.role,
+        payOrder: seat.payOrder,
+        bankCard: seat.bankCard,
+        iban: seat.iban,
+        legalName: seat.legalName,
+        jobTitle: seat.jobTitle,
+        packs: 0,
+        hours: 0,
+        payUsd: 0,
+        seats: [],
+        fop: SP_FOP_IDS.has(seat.id),
+      };
+      cur.packs += 1;
+      cur.hours = roundHours(cur.hours + (seat.hours || 0));
+      cur.payUsd = roundMoney(cur.payUsd + seat.payUsd);
+      cur.seats.push(seat.seat);
+      payAcc.set(seat.id, cur);
+    }
+  }
+  const fixedPayroll = [...payAcc.values()]
+    .map((row) => {
+      const base = roundMoney(row.payUsd);
+      const fop = row.fop ? roundMoney(base * SP_FOP_PCT) : 0;
+      return {
+        ...row,
+        payUsd: base,
+        fopUsd: fop,
+        payWithFopUsd: roundMoney(base + fop),
+        payUah: roundMoney(base * fx),
+        fopUah: roundMoney(fop * fx),
+        payWithFopUah: roundMoney((base + fop) * fx),
+        seats: [...new Set(row.seats.filter(Boolean))],
+      };
+    })
+    .sort((a, b) => (a.payOrder || 99) - (b.payOrder || 99) || String(a.name).localeCompare(String(b.name)));
+  const clientIn = roundMoney(packs.length * SP_FIXED_CLIENT);
+  const emplBase = roundMoney(fixedPayroll.reduce((s, r) => s + r.payUsd, 0));
+  const emplFop = roundMoney(fixedPayroll.reduce((s, r) => s + r.fopUsd, 0));
+  const empl = roundMoney(emplBase + emplFop);
+  const hourlyClient = roundMoney(packs.reduce((s, p) => s + p.hourlyClientIn, 0));
+  const mgxRows = (payroll || []).filter(Boolean);
+  const mgxEmpl = roundMoney(mgxRows.reduce((s, r) => s + (Number(r.payUsdMgx) || 0), 0));
+  const mgxTasks = (tasks || []).filter((t) => clientOf(t) === "superplay" && !isPlayables(t));
+  const mgxHours = mgxTasks.reduce((s, t) => s + hoursOf(t), 0);
+  const mgxIn = roundMoney(mgxHours * (Number(state.db?.meta?.clientRateUsd) || 35));
+  const booksIn = roundMoney(mgxIn + clientIn);
+  const booksEmpl = roundMoney(mgxEmpl + empl);
+  const booksAfter = roundMoney(booksIn - booksIn * (Number(tax) || 0));
+  const booksStudio = roundMoney(booksAfter - booksEmpl);
+  return {
+    from: SP_FIXED_FROM,
+    clientPerPack: SP_FIXED_CLIENT,
+    seats: { LP: SP_FIXED_LP, AD: SP_FIXED_AD, DEV: SP_FIXED_DEV, Sound: SP_FIXED_SOUND, MD: SP_MD_RATE },
+    fopPct: SP_FOP_PCT,
+    fopPersonIds: [...SP_FOP_IDS],
+    packs,
+    payroll: fixedPayroll,
+    packCount: packs.length,
+    hourlyOnlyCount: hourlyOnly,
+    clientIn,
+    hourlyClientIn: hourlyClient,
+    deltaClientIn: roundMoney(clientIn - hourlyClient),
+    emplBase,
+    emplFop,
+    empl,
+    emplUah: roundMoney(empl * fx),
+    clientInUah: roundMoney(clientIn * fx),
+    mgx: {
+      hours: roundHours(mgxHours),
+      shifts: mgxTasks.reduce((s, t) => s + (Number(t.shifts) || 0), 0),
+      projects: mgxTasks.length,
+      clientIn: mgxIn,
+      empl: mgxEmpl,
+    },
+    books: {
+      clientIn: booksIn,
+      afterTax: booksAfter,
+      empl: booksEmpl,
+      studio: booksStudio,
+      hours: roundHours(mgxHours + packs.reduce((s, p) => s + (p.hours || 0), 0)),
+      projects: mgxTasks.length + packs.length,
+      clientInUah: roundMoney(booksIn * fx),
+      afterTaxUah: roundMoney(booksAfter * fx),
+      emplUah: roundMoney(booksEmpl * fx),
+      studioUah: roundMoney(booksStudio * fx),
+    },
+  };
+}
+
+function isSpFinFixed() {
+  return activeClientId() === "superplay" && state.finPayMode === "fixed";
+}
+
+function spFixed(fin) {
+  return fin?.spPlayableFixed || null;
 }
 
 function slotomaniaPayFromTasks(tasks, payroll, fx) {
@@ -6898,6 +7095,7 @@ function financeFromApi(snap) {
     nbu: snap.nbu,
     slPlayables: snap.slPlayables,
     slPay: snap.slPay,
+    spPlayableFixed: snap.spPlayableFixed || null,
   };
 }
 
@@ -7036,6 +7234,7 @@ function renderClose() {
   ensureExcelHours();
   ensureFinanceSnapshot();
   ensureDriveStatus();
+  if (activeClientId() !== "superplay" && state.finPayMode === "fixed") state.finPayMode = "hourly";
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
   const tabs = [
@@ -7051,10 +7250,24 @@ function renderClose() {
         `<button type="button" class="fin-tab ${state.finTab === t.id ? "active" : ""}" data-tab="${t.id}" role="tab" aria-selected="${state.finTab === t.id ? "true" : "false"}">${t.label}</button>`
     )
     .join("")}</div>`;
-  $("board").innerHTML = `<section class="fin">${driveStrip()}${tabBar}${pane}</section>`;
+  const modeBar =
+    activeClientId() === "superplay"
+      ? `<div class="fin-mode" role="tablist" aria-label="SuperPlay pay mode">
+          <button type="button" class="fin-mode-btn ${state.finPayMode !== "fixed" ? "active" : ""}" data-pay-mode="hourly">Hourly</button>
+          <button type="button" class="fin-mode-btn ${state.finPayMode === "fixed" ? "active" : ""}" data-pay-mode="fixed">Fixed</button>
+        </div>`
+      : "";
+  $("board").innerHTML = `<section class="fin">${driveStrip()}${modeBar}${tabBar}${pane}</section>`;
   $("board").querySelectorAll(".fin-tab").forEach((el) => {
     el.addEventListener("click", () => {
       state.finTab = el.dataset.tab;
+      render();
+    });
+  });
+  $("board").querySelectorAll(".fin-mode-btn").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.finPayMode = el.dataset.payMode === "fixed" ? "fixed" : "hourly";
+      localStorage.setItem("lg-fin-pay-mode", state.finPayMode);
       render();
     });
   });
@@ -7166,6 +7379,7 @@ function renderClientGroup(group, fin) {
 }
 
 function renderClient(fin) {
+  if (isSpFinFixed()) return renderSuperPlayFixedClient(fin);
   const group = financeClient(fin);
   const empty = !(group.projects || (group.byLine || []).length);
   const bank = group.id === "playtika" ? playtikaBankSnap(fin.month) : null;
@@ -7190,6 +7404,69 @@ function renderClient(fin) {
     </div>
     ${renderClientGroup(group, fin)}
     ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+}
+
+function renderSuperPlayFixedClient(fin) {
+  const fixed = spFixed(fin) || {};
+  const books = fixed.books || {};
+  const packs = fixed.packs || [];
+  const mgx = fixed.mgx || {};
+  const packRows = packs
+    .map((pack) => {
+      const seats = (pack.people || []).map((s) => s.seat).filter(Boolean).join(" · ");
+      return `<tr>
+        <td><span class="pill dep-playables">${escapeHtml(pack.name || pack.id)}</span></td>
+        <td class="num">${hoursLabel(pack.hours || 0)}</td>
+        <td class="num hide-sm">${usd(pack.hourlyClientIn || 0)}</td>
+        <td class="num"><b>${usd(pack.clientIn || SP_FIXED_CLIENT)}</b></td>
+        <td class="num hide-sm">${usd(pack.deltaClientIn || 0)}</td>
+        <td class="muted hide-sm">${escapeHtml(seats)}</td>
+      </tr>`;
+    })
+    .join("");
+  const empty = !packs.length && !(mgx.projects || mgx.clientIn);
+  if (empty) {
+    return `<div class="fin-empty">No SuperPlay fixed packs in ${escapeHtml(fin.month)} (from ${escapeHtml(fixed.from || SP_FIXED_FROM)}).</div>`;
+  }
+  return `
+    <div class="fin-kpis">
+      <div class="kpi"><b>${fixed.packCount || packs.length || 0}</b><span>fixed packs · $1100</span></div>
+      <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>Playable CLIENT IN</span></div>
+      <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX CLIENT IN (hourly)</span></div>
+      <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL CLIENT IN</span></div>
+    </div>
+    <section class="group fin-card">
+      <h3 class="fin-client-h">SuperPlay · Fixed Playables</h3>
+      <p class="fin-sl-note">From ${escapeHtml(fixed.from || SP_FIXED_FROM)}: 1 pack = $1100. Hourly shadow stays for Δ. ${
+        fixed.hourlyOnlyCount ? `${fixed.hourlyOnlyCount} pack(s) still hourly-only this month.` : "MD extras = $15/h · sound $15 → Anna."
+      }</p>
+      <div class="fin-scroll">
+        <table class="fin-table">
+          <thead><tr><th>Playable</th><th class="num">Hours</th><th class="num hide-sm">Hourly $</th><th class="num">Fixed $</th><th class="num hide-sm">Δ</th><th class="hide-sm">Seats</th></tr></thead>
+          <tbody>${packRows || `<tr><td colspan="6" class="muted">No fixed packs this month.</td></tr>`}</tbody>
+          <tfoot><tr>
+            <td>PLAYABLES FIXED</td>
+            <td class="num">${hoursLabel(packs.reduce((s, p) => s + (Number(p.hours) || 0), 0))}</td>
+            <td class="num hide-sm">${usd(fixed.hourlyClientIn || 0)}</td>
+            <td class="num">${usd(fixed.clientIn || 0)}</td>
+            <td class="num hide-sm">${usd(fixed.deltaClientIn || 0)}</td>
+            <td class="hide-sm"></td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </section>
+    ${
+      mgx.projects || mgx.clientIn
+        ? `<section class="group fin-card">
+      <h3 class="fin-client-h">SuperPlay · MGX (still hourly)</h3>
+      <div class="fin-kpis fin-kpis-inline">
+        <div class="kpi"><b>${mgx.projects || 0}</b><span>projects</span></div>
+        <div class="kpi"><b>${hoursLabel(mgx.hours || 0)}</b><span>hours × $35</span></div>
+        <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>CLIENT IN</span></div>
+      </div>
+    </section>`
+        : ""
+    }`;
 }
 
 function studioBooks(group, fin) {
@@ -7237,6 +7514,7 @@ function renderStudioGroup(group, fin) {
 }
 
 function renderStudio(fin) {
+  if (isSpFinFixed()) return renderSuperPlayFixedStudio(fin);
   const pct = taxPercent(fin.tax);
   const group = financeClient(fin);
   const empty = !(group.projects || group.clientIn) ? `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>` : "";
@@ -7249,6 +7527,31 @@ function renderStudio(fin) {
       </div>
       ${empty}
       ${blocks}
+    </section>`;
+}
+
+function renderSuperPlayFixedStudio(fin) {
+  const pct = taxPercent(fin.tax);
+  const fixed = spFixed(fin) || {};
+  const books = fixed.books || {};
+  const group = {
+    id: "superplay",
+    label: "SuperPlay · Fixed",
+    clientIn: books.clientIn || 0,
+    afterTax: books.afterTax || 0,
+    empl: books.empl || 0,
+    studio: books.studio || 0,
+  };
+  const empty = !(books.clientIn || fixed.packCount) ? `<div class="fin-empty">No fixed books in ${escapeHtml(fin.month)}.</div>` : "";
+  return `
+    <section class="group fin-card">
+      <div class="fin-rates">
+        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" /><span>%</span></span></label>
+      </div>
+      <p class="fin-sl-note">Fixed Playables + MGX hourly. EMPL includes FOP 6% for Bohdan / Yulia / Anastasiia.</p>
+      ${empty}
+      ${renderStudioGroup(group, fin)}
     </section>`;
 }
 
@@ -7393,6 +7696,7 @@ function employeeTable(title, rows, unRow, emplUsd, emplUah, dir) {
 }
 function renderEmployees(fin) {
   if (activeClientId() === "slotomania") return renderSlotomaniaEmployees(fin);
+  if (isSpFinFixed()) return renderSuperPlayFixedEmployees(fin);
   const cid = activeClientId();
   // Playtika is MGX-only; SuperPlay keeps MGX + Playables. Never mix clients.
   const buckets =
@@ -7428,6 +7732,73 @@ function renderEmployees(fin) {
         <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
       </div>
       ${blocks}
+    </section>`;
+}
+
+function renderSuperPlayFixedEmployees(fin) {
+  const fixed = spFixed(fin) || {};
+  const fx = fin.fx || nbuRate();
+  const mgxRows = (fin.payroll || []).filter((row) => employeeInDirection(row, "mgx"));
+  const mgxUsd = mgxRows.reduce((s, row) => s + employeeDirHours(row, "mgx") * employeeDirRate(row, "mgx"), 0);
+  const mgxBlock = mgxRows.length
+    ? employeeTable("MGX (hourly)", mgxRows, "", mgxUsd, mgxUsd * fx, "mgx")
+    : `<div class="fin-dir-block"><h3 class="fin-dir-title">MGX (hourly)</h3><p class="io-empty">No MGX hours this month.</p></div>`;
+  const people = fixed.payroll || [];
+  const body = people
+    .map((row) => {
+      const p = person(row.id) || row;
+      const copy = payCopy({ person: p });
+      const card = normalizeCard(p.bankCard || row.bankCard);
+      const iban = normalizeIban(p.iban || row.iban);
+      const fopNote = row.fop ? "FOP 6%" : "card";
+      return `<tr class="fin-pay-row" data-id="${escapeHtml(row.id)}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
+        <td>
+          <div class="fin-who">
+            ${personCell(row.id)}
+            <div class="fin-legal">${escapeHtml((row.seats || []).join(" · ") || row.role || "")}${
+              row.legalName ? ` · ${escapeHtml(row.legalName)}` : ""
+            } · ${escapeHtml(fopNote)}</div>
+          </div>
+        </td>
+        <td class="num">${row.packs || 0}</td>
+        <td class="num">${usd(row.payUsd || 0)}</td>
+        <td class="num">${row.fop ? usd(row.fopUsd || 0) : "—"}</td>
+        <td class="num"><b>${usd(row.payWithFopUsd || row.payUsd || 0)}</b></td>
+        <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
+        <td><div class="fin-pay sl-copy-only">
+          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card"}</span>
+          <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
+        </div></td>
+      </tr>`;
+    })
+    .join("");
+  const playBlock = `
+      <div class="fin-dir-block">
+        <h3 class="fin-dir-title">Playables · Fixed</h3>
+        <p class="fin-sl-note">LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% on monthly payout for Bohdan / Yulia / Anastasiia.</p>
+        <div class="fin-scroll">
+          <table class="fin-table">
+            <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Card / IBAN</th></tr></thead>
+            <tbody>${body || `<tr><td colspan="7" class="muted">No fixed pack seats this month.</td></tr>`}</tbody>
+            <tfoot><tr>
+              <td>EMPL</td>
+              <td class="num">${fixed.packCount || 0}</td>
+              <td class="num">${usd(fixed.emplBase || 0)}</td>
+              <td class="num">${usd(fixed.emplFop || 0)}</td>
+              <td class="num">${usd(fixed.empl || 0)}</td>
+              <td class="num">${uah((fixed.empl || 0) * fx)}</td>
+              <td></td>
+            </tr></tfoot>
+          </table>
+        </div>
+      </div>`;
+  return `
+    <section class="group fin-card">
+      <div class="fin-rates">
+        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fx}" /></label>
+      </div>
+      ${mgxBlock}
+      ${playBlock}
     </section>`;
 }
 
