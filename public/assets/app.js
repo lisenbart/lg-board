@@ -4255,8 +4255,9 @@ function timeCell(t) {
     return shown ? `${shown}h` : `<span class="empty">—</span>`;
   }
   if (isPlaytika(t)) {
-    // Playtika has no pipeline Time — hours live in the card Who · hours.
-    return hours ? `${hours}h` : `<span class="empty">—</span>`;
+    // Pipeline Time = billed Who · hours (lengths roll into each MD).
+    const people = hoursOf(t);
+    return people ? `${people}h` : `<span class="empty">—</span>`;
   }
   if (canEditTime()) {
     return `<span class="time-edit">
@@ -5612,11 +5613,10 @@ function renderBoard() {
     mode === "ops"
       ? `<div class="frozen"><div class="cell">Line</div><div class="cell"></div><div class="cell">Project</div></div>`
       : `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
-  const noTime = activeClientId() === "playtika";
   const head = `<div class="cols ${mode}">
       ${frozenHead}
       <div class="meta">
-        ${noTime ? "" : `<div class="cell">Time</div>`}
+        <div class="cell">Time</div>
         <div class="cell">Status</div>
         <div class="cell">Brief</div>
         <div class="cell">Result</div>
@@ -5626,7 +5626,7 @@ function renderBoard() {
     </div>`;
 
   $("board").innerHTML = `
-    <section class="group sheet${noTime ? " no-time" : ""}" style="--name-width:${savedNameWidth()}px">
+    <section class="group sheet" style="--name-width:${savedNameWidth()}px">
       <div class="col-splitter" title="Drag to move columns" role="separator" aria-orientation="vertical"></div>
       ${head}
       ${
@@ -5930,12 +5930,11 @@ function rowHtml(t, mode, gap) {
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
-  const hideTime = activeClientId() === "playtika";
   return `
     <div class="row ${mode} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
-        ${hideTime ? "" : `<div class="cell">${timeCell(t)}</div>`}
+        <div class="cell">${timeCell(t)}</div>
         <div class="cell cell-status">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
         <div class="cell">${brief}</div>
         <div class="cell">${result}</div>

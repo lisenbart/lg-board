@@ -2303,10 +2303,11 @@ def test_playables_desk() -> None:
             excel_io.parse_length_sec("60s") == 60 and excel_io.length_hours_total({"lengthHours": [{"sec": 5, "hours": 0.5}]}) == 0.5,
         )
         check(
-            "Playtika pipeline has no Time column",
-            'const noTime = activeClientId() === "playtika"' in js
-            and "group.sheet.no-time" in css
-            and "no SuperPlay-style Time/Shifts" in js,
+            "Playtika pipeline shows Time as Who · hours",
+            "Pipeline Time = billed Who · hours" in js
+            and 'const noTime = activeClientId() === "playtika"' not in js
+            and "no SuperPlay-style Time/Shifts" in js
+            and "<div class=\"cell\">Time</div>" in js,
         )
         check(
             "Playtika Who · hours like Playables",
