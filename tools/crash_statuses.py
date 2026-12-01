@@ -146,8 +146,9 @@ def offline() -> None:
         ("new", False, False, "Ready"),
         ("wip", False, False, "WIP · Art"),
         ("wip", True, True, "WIP · DEV"),
-        ("check", False, False, "Art · LP"),
-        ("check", True, True, "HTML · LP"),
+        # check without handoff: ball still with AD/DEV — not LP inbox labels.
+        ("check", False, False, "WIP · Art"),
+        ("check", True, True, "WIP · DEV"),
         ("revision", False, False, "Need Fixing · Art"),
         ("revision", True, True, "Need Fixing · HTML"),
         ("clientart", False, False, "Art · Client"),
@@ -168,6 +169,19 @@ def offline() -> None:
         check(f"playable_in_html {st} html={html}", got is expect, f"got {got}")
         receipt = d.playable_status_receipt_label(t, st)
         check(f"receipt {st}", label in receipt, f"got {receipt!r}")
+
+    art_lp = card(studioStatus="check", playableHtml=False, handedToLp=True, handedBy="artdir1", resultUrl="https://miro/a")
+    check("receipt Art · LP after AD handoff", d.playable_status_receipt_label(art_lp, "check") == "Art · LP")
+    html_lp = card(
+        studioStatus="check",
+        playableHtml=True,
+        handedToLp=True,
+        handedBy="programmer1",
+        storyboardUrl="https://miro/a",
+        htmlUrl="https://play/h",
+        resultUrl="https://play/h",
+    )
+    check("receipt HTML · LP after DEV handoff", d.playable_status_receipt_label(html_lp, "check") == "HTML · LP")
 
     md = card(studioStatus="wip", playableHtml=True, motionId="designer3", sequenceReady=False)
     check("WIP · MD pending", d.playable_md_pending(md))

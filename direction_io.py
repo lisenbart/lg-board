@@ -263,7 +263,14 @@ def playable_status_receipt_label(task: dict | None, st) -> str:
             return "WIP · MD"
         return "WIP · DEV" if html else "WIP · Art"
     if key == "check":
-        return "HTML · LP" if html else "Art · LP"
+        if html:
+            # Sequence handed by MD / DEV still building — not LP inbox yet.
+            if str(snap.get("programmerId") or "").strip() and not playable_dev_delivered(snap):
+                return "WIP · DEV"
+            return "HTML · LP"
+        if playable_has_ad(snap) and not playable_ad_delivered(snap):
+            return "WIP · Art"
+        return "Art · LP"
     if key == "revision":
         return "Need Fixing · HTML" if html else "Need Fixing · Art"
     return PLAY_STATUS.get(key) or str(st or "")
@@ -938,6 +945,9 @@ def playable_handoff_status(role: str, task: dict | None) -> str:
         if playable_md_pending(task):
             return ""
         if st in {"artready", "wip", "revision"} and html:
+            return "check"
+        # MD→DEV lands on check before DEV builds — DEV still Send to LP (handed) from here.
+        if st == "check" and html and not playable_dev_delivered(task):
             return "check"
         if not playable_has_ad(task) and st in {"new", "wip", "revision"}:
             return "check"

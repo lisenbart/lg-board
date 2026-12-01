@@ -1546,7 +1546,15 @@ function statusText(key, t) {
       if (playableMdPending(t)) return "WIP · MD";
       return playableInHtml(t) ? "WIP · DEV" : "WIP · Art";
     }
-    if (playKey === "check") return playableInHtml(t) ? "HTML · LP" : "Art · LP";
+    if (playKey === "check") {
+      if (playableInHtml(t)) {
+        // MD→DEV (or DEV not handed yet): ball is with DEV, not LP.
+        if (String(t.programmerId || "").trim() && !playableDevDelivered(t)) return "WIP · DEV";
+        return "HTML · LP";
+      }
+      if (playableAdId(t) && !playableAdDelivered(t)) return "WIP · Art";
+      return "Art · LP";
+    }
     if (playKey === "revision") return playableInHtml(t) ? "Need Fixing · HTML" : "Need Fixing · Art";
     if (playKey === "clientart") return "Art · Client";
     if (playKey === "artready") return "to DEV";
@@ -5542,7 +5550,24 @@ function statusMark(t) {
         title,
       },
       tlcheck: { cls: "tlcheck", label: "TL Check", title },
-      check: { cls: "check", label: isPlayables(t) ? (html ? "HTML · LP" : "Art · LP") : "Check", title },
+      check: {
+        cls:
+          isPlayables(t) && html && String(t.programmerId || "").trim() && !playableDevDelivered(t)
+            ? "htmlwip"
+            : isPlayables(t) && !html && playableAdId(t) && !playableAdDelivered(t)
+              ? "wip"
+              : "check",
+        label: isPlayables(t)
+          ? html
+            ? String(t.programmerId || "").trim() && !playableDevDelivered(t)
+              ? "WIP · DEV"
+              : "HTML · LP"
+            : playableAdId(t) && !playableAdDelivered(t)
+              ? "WIP · Art"
+              : "Art · LP"
+          : "Check",
+        title,
+      },
       done: {
         cls: "done",
         label: isPlayables(t) ? "Send · HTML" : isPlaytika(t) ? "Sent to LP" : "Ready to send",
@@ -5856,6 +5881,8 @@ function playableHandoffStatus(role, t) {
   if (role === "programmer") {
     if (playableMdPending(t)) return "";
     if (["artready", "wip", "revision"].includes(st) && html) return "check";
+    // After MD Send to DEV the card sits on check — DEV still Send to LP (handed).
+    if (st === "check" && html && !playableDevDelivered(t)) return "check";
     if (!playableAdId(t) && ["new", "wip", "revision"].includes(st)) return "check";
     return "";
   }
@@ -5943,14 +5970,20 @@ function statusPopChoices(t) {
     keys.push(key);
   };
   if (isPlayables(t)) {
-    if (canOps()) return playableLpChoices(t);
+    if (canOps()) {
+      // Parity with MGX: Send to client on the pop when the card is actually sendable.
+      if (isSendable(t)) add(SEND_CLIENT);
+      playableLpChoices(t).forEach(add);
+      return keys;
+    }
     const role = me().role;
     if (role === "art_director" && playableAdId(t) !== me().id) return [];
     if (role === "programmer" && String(t.programmerId || "") !== String(me().id)) return [];
     if (role === "designer" && String(t.motionId || "") !== String(me().id)) return [];
     playableNextStatuses(role, t).forEach(add);
     const hand = playableHandoffStatus(role, t);
-    if (hand && (hand === "notify" || hand !== playableStatusKey(t))) add(hand);
+    // Same-key handoff (DEV Send to LP while already on check after MD) still needs the action.
+    if (hand && (hand === "notify" || hand !== playableStatusKey(t) || handoffLeavesStatus(t, hand))) add(hand);
     return keys;
   }
   // LP/DL: full board vocabulary (override), plus Send to client when ball is with LP.
@@ -6215,9 +6248,11 @@ async function pickStatusFromPop(t, key, opts) {
     }
     if (!isSendable(t)) {
       toast(
-        isPlaytika(t)
-          ? "Send to client needs Sent to LP and a result link"
-          : "Send to client needs Done and a result link",
+        isPlayables(t)
+          ? "Send to client needs Art · LP / HTML · LP / Send · HTML and the right link"
+          : isPlaytika(t)
+            ? "Send to client needs Sent to LP and a result link"
+            : "Send to client needs Ready to send and a result link",
       );
       return;
     }
@@ -6379,6 +6414,7 @@ function openStatusPop(t) {
   };
   if (isPlayables(t) && canOps()) {
     const allowed = new Set(keys);
+    if (allowed.has(SEND_CLIENT)) paint(SEND_CLIENT, "Send to client");
     playableLpPopLayout().forEach((row) => {
       row.forEach((cell) => {
         if (!allowed.has(cell.key)) return;
@@ -9719,7 +9755,7 @@ function openTask(id) {
     }
     // Non-ops cannot force Client. LP/DL may set Client as override; preferred path is Send to client.
     if (studioStatus === "approve" && !canOps()) {
-      toast(isPlayables(t) ? "Send is set only when you Send to client" : "Client is set only when you Send to client");
+      toast(isPlayables(t) ? "HTML · Client is set only when you Send to client" : "Client is set only when you Send to client");
       return;
     }
     if (studioStatus === "closed" && t.studioStatus !== "closed" && !canOps()) {
@@ -9732,11 +9768,14 @@ function openTask(id) {
       !canOps() &&
       handoffLabel(t) !== "Send to DEV"
     ) {
-      const handLink = playableInHtml(t)
-        ? hrefOf(resultUrl || htmlTyped || playableHtmlUrl(t))
+      // HTML loop must have a build link (html/result). Storyboard alone is not enough.
+      const htmlLoop =
+        playableInHtml(t) || ["artready", "done", "approve"].includes(playableStatusKey(t));
+      const handLink = htmlLoop
+        ? hrefOf(htmlTyped || playableHtmlUrl({ ...t, htmlUrl: htmlTyped || t.htmlUrl, resultUrl }))
         : hrefOf(resultUrl || playableArtUrl(t));
       if (!handLink) {
-        toast(playableInHtml(t) ? "Paste the HTML link, then Send to LP" : "Paste the storyboard link before Check");
+        toast(htmlLoop ? "Paste the HTML link, then Send to LP" : "Paste the storyboard link before Check");
         return;
       }
     }

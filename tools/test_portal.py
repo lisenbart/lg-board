@@ -2966,7 +2966,9 @@ def test_playable_card_pipeline() -> None:
         "LP status pop splits Art · LP and HTML · LP",
         'label: "Art · LP"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
         and 'label: "HTML · LP"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
-        and 'if (playKey === "check") return playableInHtml(t) ? "HTML · LP" : "Art · LP"' in js,
+        and 'return "HTML · LP"' in js.split("function statusText")[1].split("function isExecView")[0]
+        and 'return "Art · LP"' in js.split("function statusText")[1].split("function isExecView")[0]
+        and 'return "WIP · DEV"' in js.split("function statusText")[1].split("function isExecView")[0],
     )
     check(
         "status pop has no Now line and fixed chip size",
@@ -3556,6 +3558,15 @@ def test_playable_team_scenarios() -> None:
     check("MD Send to DEV pings Bohdan", audience(board, "task.sequence") == [bohdan], str(audience(board, "task.sequence")))
     check("MD Send to DEV keeps sequence link", t.get("sequenceUrl") == "https://drive.google.com/open?id=seq-new")
     check("MD Send to DEV Check is not client-sendable yet", not server.is_sendable(t))
+    check(
+        "MD Send to DEV chip is WIP · DEV not HTML · LP",
+        direction_io.playable_status_receipt_label(t, "check") == "WIP · DEV",
+        direction_io.playable_status_receipt_label(t, "check"),
+    )
+    check(
+        "DEV can Send to LP from MD check",
+        direction_io.playable_handoff_status("programmer", t) == "check",
+    )
 
     # --- Client bounces HTML back to art
     board = db()

@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01h"
+BUILD = "2026-12-01i"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3602,18 +3602,24 @@ class Handler(SimpleHTTPRequestHandler):
                 ):
                     html_after = data["htmlUrl"] if "htmlUrl" in data else task.get("htmlUrl")
                     story_after = task.get("storyboardUrl")
-                    have_link = (
-                        str(result_after or "").strip()
-                        or str(html_after or "").strip()
-                        or str(story_after or "").strip()
-                    )
+                    # HTML loop: need html/result (storyboard alone is art, not a build).
+                    # Art loop: storyboard or result. Shared Drive pack may equal storyboard.
+                    html_loop = direction_io.playable_in_html(task) or direction_io.playable_norm_status(
+                        task.get("studioStatus")
+                    ) in {"artready", "done", "approve"}
+                    if html_loop:
+                        have_link = bool(str(result_after or "").strip() or str(html_after or "").strip())
+                    else:
+                        have_link = bool(
+                            str(result_after or "").strip() or str(story_after or "").strip()
+                        )
                     if not have_link:
                         self._json(
                             400,
                             {
                                 "error": (
                                     "paste the HTML link, then Send to LP"
-                                    if direction_io.playable_in_html(task)
+                                    if html_loop
                                     else "paste the storyboard link before Check"
                                 )
                             },
