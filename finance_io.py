@@ -216,16 +216,12 @@ def combine_playables(packs: list, ids) -> list[dict]:
 
 
 def hours_of(task: dict, shift_hours: float = 9) -> float:
-    try:
-        h = float(task.get("hours") or 0)
-    except (TypeError, ValueError):
-        h = 0
-    if h:
-        return h
-    try:
-        return round(float(task.get("shifts") or 0) * shift_hours, 1)
-    except (TypeError, ValueError):
-        return 0.0
+    """Board / bank / CLIENT IN hours — same as excel_io.client_hours.
+
+    Playtika: people hours (assigneeHours + help), not a stale task.hours field.
+    SuperPlay / Slotomania: task.hours, else shifts × shiftHours.
+    """
+    return excel_io.client_hours(task, shift_hours)
 
 
 def default_pay_rate(person: dict | None, meta: dict | None = None, direction: str = "mgx") -> float:
@@ -476,9 +472,7 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     pt_buckets: dict[str, dict] = {}
     for t in pt_tasks:
         h = hours_of(t, shift_hours)
-        line = client_io.line_of(t) or "DD"
-        if line not in {"DD", "DX"}:
-            line = "DD"
+        line = client_io.line_of(t) or client_io.playtika_line(t.get("line") or "SGH") or "SGH"
         pt_hours += h
         pt_bill += h * pt_rate
         if line not in pt_buckets:
@@ -591,10 +585,7 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     pt_hours = round(pt_hours, 1)
     pt_bill = round(pt_bill, 2)
     pt_lines = []
-    for line in ("DX", "DD"):
-        row = pt_buckets.get(line)
-        if not row:
-            continue
+    for line, row in sorted(pt_buckets.items(), key=lambda item: item[0]):
         row["hours"] = round(row["hours"], 1)
         row["bill"] = round(row["bill"], 2)
         if row["projects"]:
@@ -1334,22 +1325,29 @@ def _write_playable_month_body(db, ym, path, wb, nbu_rate) -> Path:
         ws.cell(row, 1).fill = LINE_FILL.get(line, HEADER_FILL)
 
     def write_task(row: int, task: dict) -> None:
+        # HOURS / CLIENT IN = billed (crew + studioBuffer) — same as Finance snapshot.
+        # LP EMPL stays on crew hours only (producer_hours), not the buffer margin.
         crew_h = playables_io.crew_hours(task)
+        billed = hours_of(task)
         ws.cell(row, 2, task.get("name") or "")
         ws.cell(row, 3, None)
-        ws.cell(row, 4, crew_h if crew_h else None)
+        ws.cell(row, 4, billed if billed else None)
         hours_ref = f"D{row}"
         for i, person in enumerate(crew):
             cell = ws.cell(row, empl_start + i)
             rate = person_rate(person, meta=meta, direction=direction_io.PLAYABLES)
             if person.get("role") == "manager":
-                cell.value = f"={hours_ref}*{rate:g}"
-                on_row = True
+                on_row = crew_h > 0
+                if crew_h > 0:
+                    if billed and abs(crew_h - billed) < 0.05:
+                        cell.value = f"={hours_ref}*{rate:g}"
+                    else:
+                        cell.value = f"={crew_h:g}*{rate:g}"
             else:
                 share = excel_io.hours_for_person(task, person["id"])
                 on_row = share > 0
                 if share > 0:
-                    if crew_h and abs(share - crew_h) < 0.05:
+                    if billed and abs(share - billed) < 0.05:
                         cell.value = f"={hours_ref}*{rate:g}"
                     else:
                         cell.value = f"={share:g}*{rate:g}"
@@ -1615,10 +1613,13 @@ def write_month(db: dict, ym: str, nbu_rate: float | None = None, path: Path | N
         [p for p in db.get("people") or [] if p.get("role") == "manager"]
         + [p for p in db.get("people") or [] if p.get("role") in {"teamlead", "designer"}]
     )
+    # SuperPlay MGX calculator only — Playtika has its own books / Drive CALC.
     tasks = [
         t
         for t in db.get("tasks") or []
-        if (t.get("month") or ym) == ym and direction_io.is_mgx(t)
+        if (t.get("month") or ym) == ym
+        and direction_io.is_mgx(t)
+        and client_io.is_superplay(t)
     ]
     by_line = {k: [] for k in ("DX", "DD", "DS")}
     for t in tasks:

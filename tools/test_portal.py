@@ -329,6 +329,37 @@ def test_studio_clients_registry() -> None:
     helper = next((r for r in snap_pt.get("payroll") or [] if r.get("id") == "designer2"), None)
     check("Playtika lead hours land on designer", sergey and abs(float(sergey.get("hoursMgx") or 0) - 6) < 0.05, str(sergey))
     check("Playtika helper hours land on second designer", helper and abs(float(helper.get("hoursMgx") or 0) - 4) < 0.05, str(helper))
+    # Stale task.hours must not inflate CLIENT IN — people hours win.
+    db_stale = {
+        "meta": dict(db_pt["meta"]),
+        "people": list(db_pt["people"]),
+        "tasks": [
+            {
+                "name": "PT Stale Hours",
+                "line": "SGH",
+                "month": "2026-10",
+                "department": "MGX",
+                "clientId": "playtika",
+                "hours": 99,
+                "assigneeId": "designer1",
+                "assigneeHours": 6,
+                "help": [{"id": "designer2", "hours": 4}],
+            }
+        ],
+    }
+    snap_stale = finance_io.snapshot(db_stale, "2026-10", {"rate": 44.8, "source": "test"})
+    pt_stale = next((c for c in snap_stale.get("byClient") or [] if c.get("id") == "playtika"), {})
+    check(
+        "Playtika CLIENT IN ignores stale task.hours",
+        pt_stale.get("clientIn") == 350 and pt_stale.get("hours") == 10,
+        str(pt_stale),
+    )
+    pt_group = next((c for c in snap_stale.get("byClient") or [] if c.get("id") == "playtika"), {})
+    check(
+        "Playtika byLine keeps real line (SGH)",
+        any(r.get("line") == "SGH" for r in (pt_group.get("byLine") or [])),
+        str(pt_group.get("byLine")),
+    )
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("Excel Slotomania is SL / PlayableADs", "PlayableADs" in js and "function boardLines" in js)
     check(
@@ -2565,13 +2596,13 @@ def test_playables_desk() -> None:
                 str(seats),
             )
             check(
-                "Playables calculator HOURS are crew without buffer",
-                abs(float(hours or 0) - 29) < 0.05,
+                "Playables calculator HOURS are billed (crew + buffer)",
+                abs(float(hours or 0) - 30) < 0.05,
                 str(hours),
             )
             check(
-                "Playables calculator LP pay is HOURS cell × rate",
-                lp_formula.replace(" ", "") == f"=D{row_n}*7",
+                "Playables calculator LP pay is crew hours × rate (not buffer)",
+                lp_formula.replace(" ", "") == "=29*7",
                 lp_formula,
             )
             check(
