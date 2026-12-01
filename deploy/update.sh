@@ -88,10 +88,14 @@ rm -f "$PRESERVE_FLAG"
 "$PY" - <<'PY' || true
 import json
 from pathlib import Path
+import client_io
 import excel_io
 import finance_io
 db = json.loads(Path("data/db.json").read_text(encoding="utf-8"))
 ym = str((db.get("meta") or {}).get("month") or "2026-10")
+if client_io.actualize_slotomania(db):
+    Path("data/db.json").write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print("[update] Slotomania audit applied (Characters dropped · invoices linked)", flush=True)
 excel_io.write_month(db, ym)
 print("[update] MGX check seats rewritten", flush=True)
 try:
@@ -99,6 +103,11 @@ try:
     print("[update] MGX calculator seats rewritten", flush=True)
 except Exception as e:
     print(f"[update] calculator seats: {e}", flush=True)
+try:
+    finance_io.write_slotomania_month(db, ym)
+    print("[update] Slotomania calculator rewritten", flush=True)
+except Exception as e:
+    print(f"[update] slotomania calculator: {e}", flush=True)
 PY
 
 "$PY" -m pip install -q -r "$ROOT/requirements.txt" || true

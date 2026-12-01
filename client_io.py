@@ -169,9 +169,19 @@ OCTOBER_TASKS = (
         "quoteDate": "2026-10-01",
         "quoteStatus": "sent",
         "hoursApproved": True,
-        "poNumber": "",
-        "invoiceStatus": "",
-        "activity": [{"at": "2026-10-01T09:00:00Z", "text": "Quote 46296 sent · 37 h × $40 = $1480. Board hours 32."}],
+        "poNumber": "PO12020628",
+        "invoiceStatus": "invoiced",
+        "invoiceNumber": "11/02_01",
+        "invoiceDate": "2026-11-02",
+        "invoiceAmount": 1480.0,
+        "invoiceHours": 37.0,
+        "quoteUrl": "https://drive.google.com/file/d/1DOmxWHBP8o8HS-hlFROGqOg4I0G23MPE/view",
+        "invoiceUrl": "https://drive.google.com/file/d/1tRAE-Qo24lebDxAnlVw23YOCiNuF40P8/view",
+        "invoiceDocUrl": "https://docs.google.com/document/d/1s36dFrX2wtDMsBeMSqzTXA0QIgyP_d7O/edit",
+        "activity": [
+            {"at": "2026-10-01T09:00:00Z", "text": "Quote 46296 sent · 37 h × $40 = $1480. Board hours 32."},
+            {"at": "2026-11-02T12:00:00Z", "text": "Invoice 11/02_01 · PO12020628 · $1480 / 37 h"},
+        ],
     },
     {
         "id": "t-sl-2",
@@ -209,9 +219,19 @@ OCTOBER_TASKS = (
         "quoteDate": "2026-09-29",
         "quoteStatus": "sent",
         "hoursApproved": True,
-        "poNumber": "",
-        "invoiceStatus": "",
-        "activity": [{"at": "2026-09-29T09:00:00Z", "text": "Quote 46324 sent · 49 h × $40 = $1960. Board hours 44."}],
+        "poNumber": "PO12020627",
+        "invoiceStatus": "invoiced",
+        "invoiceNumber": "11/02_02",
+        "invoiceDate": "2026-11-02",
+        "invoiceAmount": 1960.0,
+        "invoiceHours": 49.0,
+        "quoteUrl": "https://drive.google.com/file/d/1VxlBXPAcQU1sCRHGgubMfZScNYedyK64/view",
+        "invoiceUrl": "https://drive.google.com/file/d/1_ATo6w5qo_BWx5UFnTVYeSVUOZb8BfiZ/view",
+        "invoiceDocUrl": "https://docs.google.com/document/d/1Yq_tOss6TGlJ4PKPSCAYmbA-JYokQREz/edit",
+        "activity": [
+            {"at": "2026-09-29T09:00:00Z", "text": "Quote 46324 sent · 49 h × $40 = $1960. Board hours 44."},
+            {"at": "2026-11-02T12:00:00Z", "text": "Invoice 11/02_02 · PO12020627 · $1960 / 49 h"},
+        ],
     },
     {
         "id": "t-sl-3",
@@ -249,9 +269,19 @@ OCTOBER_TASKS = (
         "quoteDate": "2026-10-29",
         "quoteStatus": "sent",
         "hoursApproved": True,
-        "poNumber": "",
-        "invoiceStatus": "",
-        "activity": [{"at": "2026-10-29T09:00:00Z", "text": "Quote 46324 sent · 43 h × $40 = $1720."}],
+        "poNumber": "PO12020940",
+        "invoiceStatus": "invoiced",
+        "invoiceNumber": "11/25",
+        "invoiceDate": "2026-11-25",
+        "invoiceAmount": 1720.0,
+        "invoiceHours": 43.0,
+        "quoteUrl": "https://drive.google.com/file/d/1v-a0QbbLwDbE_BRoBfV1eqT3QKQ_vLR-/view",
+        "invoiceUrl": "https://drive.google.com/file/d/1RVa_bWc_hz-Jcp6txOd96hZXdkX7D3xd/view",
+        "invoiceDocUrl": "https://docs.google.com/document/d/1mHx5PqLdsT5gV7_M-uFeD6nLQ0mJmALd/edit",
+        "activity": [
+            {"at": "2026-10-29T09:00:00Z", "text": "Quote 46324 sent · 43 h × $40 = $1720."},
+            {"at": "2026-11-25T12:00:00Z", "text": "Invoice 11/25 · PO12020940 · $1720 / 43 h"},
+        ],
     },
     {
         "id": "t-sl-4",
@@ -908,6 +938,101 @@ def ensure_people(db: dict) -> bool:
     return dirty
 
 
+# Drive audit (2026-12-01): invoice PDF filename / hours / amount beat wrong subject lines.
+# Characters Playable is cancelled — never re-seed; keep off the live board via droppedNames.
+CANCELLED_SLOTOMANIA = ("Characters Playable",)
+SLOTOMANIA_MONEY_AUDIT = {
+    "snakes and ladders": {
+        "poNumber": "PO12020628",
+        "invoiceStatus": "invoiced",
+        "invoiceNumber": "11/02_01",
+        "invoiceDate": "2026-11-02",
+        "invoiceAmount": 1480.0,
+        "invoiceHours": 37.0,
+        "quoteUrl": "https://drive.google.com/file/d/1DOmxWHBP8o8HS-hlFROGqOg4I0G23MPE/view",
+        "invoiceUrl": "https://drive.google.com/file/d/1tRAE-Qo24lebDxAnlVw23YOCiNuF40P8/view",
+        "invoiceDocUrl": "https://docs.google.com/document/d/1s36dFrX2wtDMsBeMSqzTXA0QIgyP_d7O/edit",
+    },
+    "battle ship": {
+        "poNumber": "PO12020627",
+        "invoiceStatus": "invoiced",
+        "invoiceNumber": "11/02_02",
+        "invoiceDate": "2026-11-02",
+        "invoiceAmount": 1960.0,
+        "invoiceHours": 49.0,
+        "quoteUrl": "https://drive.google.com/file/d/1VxlBXPAcQU1sCRHGgubMfZScNYedyK64/view",
+        "invoiceUrl": "https://drive.google.com/file/d/1_ATo6w5qo_BWx5UFnTVYeSVUOZb8BfiZ/view",
+        "invoiceDocUrl": "https://docs.google.com/document/d/1Yq_tOss6TGlJ4PKPSCAYmbA-JYokQREz/edit",
+    },
+    "coin cruiser": {
+        "poNumber": "PO12020940",
+        "invoiceStatus": "invoiced",
+        "invoiceNumber": "11/25",
+        "invoiceDate": "2026-11-25",
+        "invoiceAmount": 1720.0,
+        "invoiceHours": 43.0,
+        "quoteUrl": "https://drive.google.com/file/d/1v-a0QbbLwDbE_BRoBfV1eqT3QKQ_vLR-/view",
+        "invoiceUrl": "https://drive.google.com/file/d/1RVa_bWc_hz-Jcp6txOd96hZXdkX7D3xd/view",
+        "invoiceDocUrl": "https://docs.google.com/document/d/1mHx5PqLdsT5gV7_M-uFeD6nLQ0mJmALd/edit",
+    },
+}
+
+
+def actualize_slotomania(db: dict) -> bool:
+    """Idempotent Slotomania board heal from the Drive invoice audit.
+
+    Drops cancelled Characters Playable (and remembers the name), then fills
+    PO / invoice / quote PDF links on the three live October cards when those
+    fields are missing or stale vs the audited Drive files. Never creates cards.
+    """
+    dirty = False
+    tasks = db.setdefault("tasks", [])
+    cancelled = {n.strip().lower() for n in CANCELLED_SLOTOMANIA}
+    kept: list[dict] = []
+    dropped = db.setdefault("droppedNames", [])
+    for task in tasks:
+        name = str(task.get("name") or "").strip()
+        if of_task(task) == SLOTOMANIA and name.lower() in cancelled:
+            if name and name not in dropped:
+                dropped.append(name)
+                dirty = True
+            dirty = True
+            continue
+        kept.append(task)
+    if len(kept) != len(tasks):
+        db["tasks"] = kept
+        tasks = kept
+        dirty = True
+    for name in CANCELLED_SLOTOMANIA:
+        if name not in dropped:
+            dropped.append(name)
+            dirty = True
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for task in tasks:
+        if of_task(task) != SLOTOMANIA:
+            continue
+        key = str(task.get("name") or "").strip().lower()
+        patch = SLOTOMANIA_MONEY_AUDIT.get(key)
+        if not patch:
+            continue
+        changed = False
+        for field, value in patch.items():
+            cur = task.get(field)
+            if cur != value:
+                task[field] = value
+                changed = True
+        if changed:
+            dirty = True
+            note = (
+                f"Audit sync · invoice {patch['invoiceNumber']} · {patch['invoiceDate']} · "
+                f"PO {patch['poNumber']} · ${int(patch['invoiceAmount'])}"
+            )
+            activity = task.setdefault("activity", [])
+            if not any(str(row.get("text") or "") == note for row in activity if isinstance(row, dict)):
+                activity.append({"at": stamp, "text": note})
+    return dirty
+
+
 def ensure_tasks(db: dict) -> bool:
     """Normalize live Slotomania cards. Never re-seed deleted ones.
 
@@ -915,8 +1040,8 @@ def ensure_tasks(db: dict) -> bool:
     fixture/history data for tests — not an auto-create list. Deletes stick via
     droppedNames; load_db must not put those names back on the board.
     """
+    dirty = actualize_slotomania(db)
     tasks = db.setdefault("tasks", [])
-    dirty = False
     sl_names = {
         str(t.get("name") or "").strip().lower()
         for t in tasks
@@ -934,9 +1059,10 @@ def ensure_tasks(db: dict) -> bool:
                 dirty = True
                 continue
             kept.append(task)
-        if dirty:
+        if len(kept) != len(tasks):
             db["tasks"] = kept
             tasks = kept
+            dirty = True
     for task in tasks:
         cid = of_task(task)
         if cid == SLOTOMANIA:

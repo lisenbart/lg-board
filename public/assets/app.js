@@ -8484,9 +8484,25 @@ function slotomaniaMoneyHtml(t) {
   const amount = Number(t.quoteAmount) || hours * 40;
   const po = escapeHtml(t.poNumber || "");
   const status = moneyLabelOf(t);
+  const invUrl = hrefOf(t.invoiceUrl || "");
+  const quoteUrl = hrefOf(t.quoteUrl || "");
+  const invMeta = [
+    t.invoiceNumber ? `№ ${t.invoiceNumber}` : "",
+    t.invoiceDate || "",
+    t.invoiceAmount != null && t.invoiceAmount !== "" ? `$${Number(t.invoiceAmount)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const links = [
+    quoteUrl ? `<a class="linkish" href="${escapeHtml(quoteUrl)}" target="_blank" rel="noreferrer">Quote PDF</a>` : "",
+    invUrl ? `<a class="linkish" href="${escapeHtml(invUrl)}" target="_blank" rel="noreferrer">Invoice PDF</a>` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
-      <p class="status-hint">${escapeHtml(status)}${hours ? ` · quoted ${hours} h × $40 = $${amount}` : " · quote hours come from the board / Excel"}. PO only here.</p>
+      <p class="status-hint">${escapeHtml(status)}${hours ? ` · quoted ${hours} h × $40 = $${amount}` : " · quote hours come from the board / Excel"}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
+      ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stPoNumber">PO</label>
         <input id="stPoNumber" type="text" spellcheck="false" placeholder="PO12020151" value="${po}" />

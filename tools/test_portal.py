@@ -595,6 +595,27 @@ def test_slotomania_crew_pay() -> None:
         not any(str(t.get("name") or "") == "Characters Playable" for t in seed_db["tasks"]),
         str([t.get("name") for t in seed_db["tasks"] if client_io.is_slotomania(t)]),
     )
+    stale = {
+        "meta": {"month": "2026-10"},
+        "tasks": [
+            {"id": "t-sl-1", "name": "Snakes and Ladders", "clientId": "slotomania", "line": "SL", "department": "Playables"},
+            {"id": "t-sl-4", "name": "Characters Playable", "clientId": "slotomania", "line": "SL", "department": "Playables"},
+            {"id": "t-sl-2", "name": "Battle Ship", "clientId": "slotomania", "line": "SL", "department": "Playables"},
+            {"id": "t-sl-3", "name": "Coin Cruiser", "clientId": "slotomania", "line": "SL", "department": "Playables"},
+        ],
+        "droppedNames": [],
+    }
+    check("actualize_slotomania heals money + drops Characters", client_io.actualize_slotomania(stale) is True)
+    names = [str(t.get("name") or "") for t in stale["tasks"]]
+    check("actualize leaves three live Slotomania cards", names == ["Snakes and Ladders", "Battle Ship", "Coin Cruiser"], str(names))
+    check("actualize remembers cancelled Characters", "Characters Playable" in stale["droppedNames"], str(stale["droppedNames"]))
+    snakes = next(t for t in stale["tasks"] if t["name"] == "Snakes and Ladders")
+    check(
+        "actualize links Snakes invoice + PO",
+        snakes.get("poNumber") == "PO12020628" and snakes.get("invoiceStatus") == "invoiced" and snakes.get("invoiceNumber") == "11/02_01",
+        str(snakes),
+    )
+    check("actualize is idempotent", client_io.actualize_slotomania(stale) is False)
 
 
 def test_phone_queue_mvp() -> None:

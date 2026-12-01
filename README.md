@@ -116,4 +116,4 @@ python3 tools/test_portal.py
 4. Same mailbox → a designer — own queue, Excel is the month picture.
 5. Back to Anastasiia: pick Done rows → **Send to client**.
 6. **SuperPlay** — `/superplay` for the month. Login `SuperPlay`, PIN `3500`. Switch months with the arrows.
-7. **Slotomania** — `/slotomania`. Login `Slotomania`, PIN `4182`. October: Snakes and Ladders, Battle Ship, Coin Cruiser, Characters Playable.
+7. **Slotomania** — `/slotomania`. Login `Slotomania`, PIN `4182`. Live October cards: Snakes and Ladders, Battle Ship, Coin Cruiser (all invoiced). Characters Playable is cancelled and stays off the board.
