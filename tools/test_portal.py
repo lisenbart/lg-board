@@ -2071,7 +2071,12 @@ def test_playables_desk() -> None:
             and 'id="kpiReadySend"' in js
             and 'designerFilter === "readySend"' in js
             and 'return "To Client"' in js.split("function readySendKpiLabel")[1].split("function isBoardMetaFilter")[0]
-            and "return isSendable(t)" in js.split("function isReadySendStatus")[1].split("function readySendKpiLabel")[0]
+            and 'playableStatusKey(t) === "done"'
+            in js.split("function isReadySendStatus")[1].split("function readySendKpiLabel")[0]
+            and 'studioStatus === "done"'
+            in js.split("function isReadySendStatus")[1].split("function readySendKpiLabel")[0]
+            and "isSendable(t)"
+            not in js.split("function isReadySendStatus")[1].split("function readySendKpiLabel")[0]
             and "!isBoardMetaFilter(state.designerFilter)" in js.split("function renderLoad")[1].split("function projectShort")[0]
             and 'state.view === "ready"' in js
             and 'state.designerFilter = "readySend"' in js,

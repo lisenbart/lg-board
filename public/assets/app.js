@@ -1941,9 +1941,18 @@ function doneKpiKey(t) {
 function isDoneKpiStatus(t) {
   return doneKpiKey(t) === "closed";
 }
-/** To Client KPI = same gate as green Send to client (one action, one name). */
+/**
+ * To Client KPI = studio accepted, waiting for LP send.
+ * Status key "done" + result/HTML link only:
+ *   Playtika → Sent to LP · MGX → Ready to send · Playables → Send · HTML.
+ * Not Art · LP / HTML · LP (LP inbox — still sendable via green button, not this filter).
+ */
 function isReadySendStatus(t) {
-  return isSendable(t);
+  if (!t) return false;
+  if (isPlayables(t)) {
+    return playableStatusKey(t) === "done" && Boolean(hrefOf(playableHtmlUrl(t)));
+  }
+  return t.studioStatus === "done" && Boolean(String(t.resultUrl || "").trim());
 }
 function readySendKpiLabel() {
   return "To Client";
