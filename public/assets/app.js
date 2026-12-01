@@ -3286,6 +3286,38 @@ function personCell(id) {
   if (!p) return `<span class="empty">unassigned</span>`;
   return `<span class="person">${avatarHtml(p)}${escapeHtml(displayName(p))}${jobBadgeHtml(p)}</span>`;
 }
+/** Employeers row: job → monogram → name (legal name under when present). */
+function finWhoHtml(pOrId, opts = {}) {
+  const p = typeof pOrId === "string" ? person(pOrId) : pOrId;
+  if (!p) return `<span class="empty">unassigned</span>`;
+  const legal = String(opts.legal != null ? opts.legal : p.legalName || "").trim();
+  const seatNote = String(opts.seatNote || "").trim();
+  const under = [seatNote, legal].filter(Boolean).join(" · ");
+  return `<div class="fin-who">
+            <div class="fin-who-main">
+              ${jobBadgeHtml(p)}
+              ${avatarHtml(p)}
+              <span class="fin-who-name">${escapeHtml(displayName(p))}</span>
+            </div>
+            ${under ? `<div class="fin-legal">${escapeHtml(under)}</div>` : ""}
+          </div>`;
+}
+function showBoardCrewPaidCol() {
+  return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
+}
+function crewPayCellHtml(t) {
+  if (!showBoardCrewPaidCol() || !isSlotomania(t)) {
+    return showBoardCrewPaidCol() ? `<span class="empty">—</span>` : "";
+  }
+  const st = crewPayStatus(t);
+  if (st === "waiting") {
+    return `<span class="crew-pay-chip waiting" title="Hours not approved">Waiting</span>`;
+  }
+  if (st === "paid") {
+    return `<span class="crew-pay-chip paid" title="Crew fully paid">Paid</span>`;
+  }
+  return `<span class="crew-pay-chip unpaid" title="Crew not paid yet">Paid</span>`;
+}
 function whoFaceHtml(id) {
   const p = person(id);
   const name = p ? displayName(p) : String(id || "?");
@@ -5901,11 +5933,14 @@ function renderBoard() {
   const exec = isExecView();
   let tasks = sortedTasks(visibleTasks());
   const mode = exec ? "exec" : "ops";
+  const paidCol = showBoardCrewPaidCol();
+  const paidCls = paidCol ? " sl-crew-paid" : "";
+  const paidHead = paidCol ? `<div class="cell cell-paid">Paid</div>` : "";
   const frozenHead =
     mode === "ops"
-      ? `<div class="frozen"><div class="cell">Line</div><div class="cell"></div><div class="cell">Project</div></div>`
-      : `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
-  const head = `<div class="cols ${mode}">
+      ? `<div class="frozen"><div class="cell">Line</div>${paidHead}<div class="cell"></div><div class="cell">Project</div></div>`
+      : `<div class="frozen"><div class="cell">Line</div>${paidHead}<div class="cell">Project</div></div>`;
+  const head = `<div class="cols ${mode}${paidCls}">
       ${frozenHead}
       <div class="meta">
         <div class="cell">Time</div>
@@ -5916,9 +5951,10 @@ function renderBoard() {
         <div class="cell">Dead Line</div>
       </div>
     </div>`;
+  const nameW = savedNameWidth() + (paidCol ? 56 : 0);
 
   $("board").innerHTML = `
-    <section class="group sheet" style="--name-width:${savedNameWidth()}px">
+    <section class="group sheet${paidCls}" style="--name-width:${nameW}px">
       <div class="col-splitter" title="Drag to move columns" role="separator" aria-orientation="vertical"></div>
       ${head}
       ${
@@ -6216,19 +6252,24 @@ function rowHtml(t, mode, gap) {
   const flag = urgentMark(t);
   const nameTitle = escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name);
   const line = taskLine(t) || t.line || "";
+  const paidCol = showBoardCrewPaidCol();
+  const paidCls = paidCol ? " sl-crew-paid" : "";
+  const paidCell = paidCol ? `<div class="cell cell-paid">${crewPayCellHtml(t)}</div>` : "";
   const frozen =
     mode === "ops"
       ? `<div class="frozen">
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
+          ${paidCell}
           <div class="cell">${pick}</div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`
       : `<div class="frozen">
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
+          ${paidCell}
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
   return `
-    <div class="row ${mode} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
+    <div class="row ${mode}${paidCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
@@ -7814,12 +7855,7 @@ function employeePayRow(row, dir, fin) {
             <input class="fin-pay-input fin-iban-input" data-id="${row.person.id}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
             <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
           </div>`;
-  const legal = String(row.person.legalName || "").trim();
-  const title = jobMeta(row.person).title;
-  const who = `<div class="fin-who">
-            ${personCell(row.person.id)}
-            <div class="fin-legal">${escapeHtml(title)}${legal ? ` · ${escapeHtml(legal)}` : ""}</div>
-          </div>`;
+  const who = finWhoHtml(row.person);
   return `<tr class="fin-pay-row" data-id="${row.person.id}" data-dir="${dir}" data-hours="${hours}" data-fallback="${rate}" data-all-hours="${row.allHours ? "1" : "0"}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
@@ -7902,15 +7938,9 @@ function renderSuperPlayFixedEmployees(fin) {
       const iban = normalizeIban(p.iban || row.iban);
       const fopNote = row.fop ? "FOP 6%" : "card";
       const paid = employeePaidLookup(fin, row.id, "playables");
+      const seatNote = [(row.seats || []).join(" · ") || row.role || "", fopNote].filter(Boolean).join(" · ");
       return `<tr class="fin-pay-row" data-id="${escapeHtml(row.id)}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
-        <td>
-          <div class="fin-who">
-            ${personCell(row.id)}
-            <div class="fin-legal">${escapeHtml((row.seats || []).join(" · ") || row.role || "")}${
-              row.legalName ? ` · ${escapeHtml(row.legalName)}` : ""
-            } · ${escapeHtml(fopNote)}</div>
-          </div>
-        </td>
+        <td>${finWhoHtml(p, { legal: row.legalName || p.legalName || "", seatNote })}</td>
         <td class="num">${row.packs || 0}</td>
         <td class="num">${usd(row.payUsd || 0)}</td>
         <td class="num">${row.fop ? usd(row.fopUsd || 0) : "—"}</td>
@@ -8012,10 +8042,7 @@ function slCrewRow(row, opts = {}) {
   const rateCell = opts.rateInput
     ? `<input class="fin-person-rate" data-id="${p.id}" data-dir="slotomania" type="number" min="0" step="0.5" value="${fallback}" />`
     : `${fallback}`;
-  const who = `<div class="fin-who">
-            ${personCell(p.id)}
-            <div class="fin-legal">${escapeHtml(jobMeta(p).title)}${p.legalName ? ` · ${escapeHtml(p.legalName)}` : ""}</div>
-          </div>`;
+  const who = finWhoHtml(p);
   const payCell = `<div class="fin-pay sl-copy-only">
             <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card"}</span>
             <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
@@ -8158,7 +8185,7 @@ function renderSlotomaniaEmployees(fin) {
                 const card = normalizeCard(p.bankCard);
                 const iban = normalizeIban(p.iban);
                 return `<tr class="fin-pay-row sl-bank-row" data-id="${p.id}">
-            <td><div class="fin-who">${personCell(p.id)}</div></td>
+            <td>${finWhoHtml(p)}</td>
             <td><div class="fin-pay">
               <input class="fin-pay-input fin-card-input" data-id="${p.id}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
               <input class="fin-pay-input fin-iban-input" data-id="${p.id}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
@@ -9161,22 +9188,8 @@ function moneyChipHtml(t) {
   if (!isSlotomania(t) || isClient() || isHoursPage()) return "";
   const key = moneyStatusOf(t);
   const label = moneyLabelOf(t);
-  const money =
-    key && label ? `<span class="money-chip ${escapeHtml(key)}">${escapeHtml(label)}</span>` : "";
-  // Finance / LP see crew Paid marker on the board: pale = not paid, green = fully paid.
-  let crew = "";
-  if (isFinance() || canOps()) {
-    const st = crewPayStatus(t);
-    if (st === "waiting") {
-      crew = `<span class="crew-pay-chip waiting" title="Hours not approved">Waiting</span>`;
-    } else if (st === "paid") {
-      crew = `<span class="crew-pay-chip paid" title="Crew fully paid">Paid</span>`;
-    } else if (st === "due") {
-      crew = `<span class="crew-pay-chip unpaid" title="Crew not paid yet">Paid</span>`;
-    }
-  }
-  if (!money && !crew) return "";
-  return `${money}${crew}`;
+  if (!key || !label) return "";
+  return `<span class="money-chip ${escapeHtml(key)}">${escapeHtml(label)}</span>`;
 }
 function slotomaniaMoneyHtml(t) {
   if (!isSlotomania(t) || !canOps()) return "";

@@ -626,6 +626,19 @@ def test_slotomania_crew_pay() -> None:
     check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
     check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
+    check("board Paid column after Line", "cell-paid" in js and "sl-crew-paid" in css and "crewPayCellHtml" in js)
+    check(
+        "Employeers who order is job → monogram → name",
+        "function finWhoHtml" in js and "fin-who-main" in js and "fin-who-main" in css,
+        "jobBadge before avatar in finWhoHtml",
+    )
+    # finWhoHtml must put job badge before avatar (not personCell order).
+    who_fn = js.split("function finWhoHtml", 1)[1].split("function showBoardCrewPaidCol", 1)[0]
+    check(
+        "finWhoHtml renders job then avatar then name",
+        who_fn.find("jobBadgeHtml") < who_fn.find("avatarHtml") < who_fn.find("fin-who-name"),
+        who_fn[:240],
+    )
     check("SuperPlay Employeers is still person tables", "function renderEmployees" in js and "function employeeTable" in js)
     # Board is master: deleted Slotomania cards must not come back from OCTOBER_TASKS seed.
     gone = next(t for t in tasks if t.get("id") == "t-sl-4")
