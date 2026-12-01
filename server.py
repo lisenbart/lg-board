@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01a"
+BUILD = "2026-12-01b"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1024,7 +1024,8 @@ def apply_person_job(db: dict, person: dict, job: str, *, check_last: bool = Tru
     return None
 
 OPS_ROLES = {"manager", "finance"}
-MGX_OPS_STATUSES = {"new", "wip", "revision", "tlcheck", "done", "closed", "paused", "cancelled"}
+# LP/DL override includes Client (approve) — preferred path is still Send to client.
+MGX_OPS_STATUSES = {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
 STATUS_BY_ROLE = {
     "designer": {"wip", "tlcheck"},
     "teamlead": {"wip", "revision", "tlcheck", "done"},
@@ -3532,8 +3533,8 @@ class Handler(SimpleHTTPRequestHandler):
                     if not ok:
                         self._json(403, {"error": err})
                         return
-                elif nxt == "approve" and nxt != task.get("studioStatus"):
-                    self._json(403, {"error": "Send / Senior Approval is set only when you Send to client"})
+                elif nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
+                    self._json(403, {"error": "Client is set only when you Send to client"})
                     return
                 playtika_mgx = (not playable) and client_io.is_playtika(task)
                 # Playtika has no Team Lead — designer handoff is Done straight to LP.

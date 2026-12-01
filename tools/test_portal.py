@@ -2021,12 +2021,20 @@ def test_playables_desk() -> None:
         )
         check(
             "Playtika board shows Sent to LP not Done",
-            'if (key === "done" && t && isPlaytika(t) && !isPlayables(t)) return "Sent to LP"' in js
-            and 'label: isPlayables(t) ? "Send · HTML" : isPlaytika(t) ? "Sent to LP" : "Done"' in js
+            'if (t && isPlaytika(t) && !isPlayables(t)) return "Sent to LP"' in js
+            and 'label: isPlayables(t) ? "Send · HTML" : isPlaytika(t) ? "Sent to LP" : "Ready to send"' in js
             and "function statusActionLabel" in js
             and 'key === "done" && isPlaytika(t)' in js
             and "paste the result link, then Send to LP" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "Ready → WIP · MD → Sent to LP → Client → Closed" in js,
+        )
+        check(
+            "No bare Done chip — one label one action",
+            'done: { label: "Ready to send"' in js
+            and 'return "Ready to send"' in js.split("function statusText")[1].split("function isExecView")[0]
+            and 'return "Sent to LP"' in js.split("function statusText")[1].split("function isExecView")[0]
+            and 'return "Send · HTML"' in js.split("function statusText")[1].split("function isExecView")[0]
+            and 'label: isPlayables(t) ? "Send · HTML" : isPlaytika(t) ? "Sent to LP" : "Ready to send"' in js,
         )
         pop_js = js.split("function statusPopChoices")[1].split("function canUseStatusPop")[0]
         check(
@@ -2969,7 +2977,7 @@ def test_playable_card_pipeline() -> None:
         and "function playableLpPopLayout" in js
         and '"approve"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
         and '"clientart"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
-        and 'if (studioStatus === "approve" && !(isPlayables(t) && canOps()))' in js
+        and 'if (studioStatus === "approve" && !canOps())' in js
         and direction_io.playable_can_set(
             "manager",
             {"department": "Playables", "studioStatus": "wip", "assigneeId": "artdir1"},
@@ -4127,14 +4135,23 @@ def test_lp_can_close_without_send() -> None:
     check("LP role may set closed", "closed" in server.STATUS_BY_ROLE["manager"] and "closed" in server.STATUS_BY_ROLE["finance"])
     check(
         "LP/DL may set any MGX work status",
-        {"new", "wip", "revision", "tlcheck", "done", "closed"} <= set(server.STATUS_BY_ROLE["manager"])
-        and {"new", "wip", "revision", "tlcheck", "done", "closed"} <= set(server.STATUS_BY_ROLE["finance"]),
+        {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
+        <= set(server.STATUS_BY_ROLE["manager"])
+        and {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
+        <= set(server.STATUS_BY_ROLE["finance"]),
     )
     check(
         "MGX chips for LP/DL are the work pipeline",
         "const MGX_OPS_STATUSES" in js
+        and '"approve"' in js.split("const MGX_OPS_STATUSES")[1].split("const SEND_CLIENT")[0]
         and "MGX_OPS_STATUSES.slice()" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0]
         and "s !== \"tlcheck\"" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
+    )
+    check(
+        "LP/DL may force Client status as override",
+        'nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES'
+        in (ROOT / "server.py").read_text(encoding="utf-8")
+        and "if (studioStatus === \"approve\" && !canOps())" in js,
     )
     check(
         "MD on TL Check does not get WIP",
@@ -4230,10 +4247,10 @@ def test_lp_can_close_without_send() -> None:
     check(
         "new tasks default to the calendar month",
         "function preferredBoardMonth" in js
+        and "function adoptPreferredMonth" in js
         and "createTaskMonth" in js
         and 'id="stMonth"' in js
         and "/api/tasks/move-month" in js
-        and "function preferredBoardMonth() {\n  return calendarMonth();\n}" in js
         and "state.month = calendarMonth();" in js
         and js.count("state.month = calendarMonth();") >= 2
         and 'fillMonthSelect($("createTaskMonth"), now)' in js
