@@ -2027,6 +2027,26 @@ def test_playables_desk() -> None:
             "Drive push writes Playables calculator like MGX",
             "SUPERPLAY_Playable_Calculator.xlsx" in push_body and "playableCalculator" in push_body,
         )
+        roots = json.loads((ROOT / "data" / "drive_roots.json").read_text(encoding="utf-8"))
+        check(
+            "Drive BOARD folder is configured for db.json backup",
+            roots.get("board") == "1Q1fk_VIHCB4kP8fTvog5sKNcVHht9vfY",
+            str(roots.get("board")),
+        )
+        check("push_board_backup exists", "def push_board_backup" in drive_py)
+        import drive_sync as _drive_sync
+
+        skipped = _drive_sync.push_board_backup(force=True, stamp=True)
+        check(
+            "board backup skips cleanly without Drive token",
+            skipped.get("skipped") is True or skipped.get("ok") is True,
+            str(skipped),
+        )
+        backup_sh = (ROOT / "deploy" / "backup.sh").read_text(encoding="utf-8")
+        check(
+            "local backup also pushes db.json to Drive BOARD",
+            "push_board_backup" in backup_sh and "force=True" in backup_sh,
+        )
         check("Playables rename rewrites the Excel row", "playables_io.rewrite_existing_name" in py)
         check("LP/DL skip Art-ready DEV assign gate", "playable_may_assign_dev(trial, role)" in py)
         css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")

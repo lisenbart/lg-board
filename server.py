@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01m"
+BUILD = "2026-12-01n"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -335,7 +335,29 @@ def presence_view(self_token: str = "") -> dict:
     return by_task
 
 
-def save_db(db: dict, origin: bool = False) -> None:
+def _backup_board_bg(force: bool = False, stamp: bool | None = None) -> None:
+    """Push db.json to Drive BOARD folder. Never hold LOCK."""
+    try:
+        out = drive_sync.push_board_backup(DB_PATH, force=force, stamp=stamp)
+    except Exception as e:
+        print(f"[drive] board backup: {e}", flush=True)
+        return
+    if not out or not out.get("ok") or out.get("skipped"):
+        return
+    try:
+        with LOCK:
+            live = _read_db_file()
+            meta = live.setdefault("meta", {})
+            meta["driveBoardBackup"] = out.get("folder") or meta.get("driveBoardBackup") or ""
+            meta["driveBoardBackupAt"] = out.get("at") or drive_sync.utc_now()
+            if out.get("latest"):
+                meta["driveBoardBackupFile"] = (out.get("latest") or {}).get("url") or meta.get("driveBoardBackupFile") or ""
+            save_db(live, backup=False)
+    except Exception as e:
+        print(f"[drive] board backup meta: {e}", flush=True)
+
+
+def save_db(db: dict, origin: bool = False, *, backup: bool = True) -> None:
     meta = db.setdefault("meta", {})
     if origin:
         meta["bufferDirty"] = False
@@ -352,6 +374,9 @@ def save_db(db: dict, origin: bool = False) -> None:
         except OSError:
             pass
     tmp.replace(DB_PATH)
+    # Disaster copy on Drive BOARD — throttled inside push_board_backup.
+    if backup:
+        _spawn(_backup_board_bg)
 
 
 def hours_from_shift(shift: float) -> float:
@@ -380,6 +405,12 @@ def combat_status() -> dict:
         "calculator": finance_io.CALC_PATH.exists(),
         "playableCalculator": finance_io.PLAY_CALC_PATH.exists(),
         "backup": latest_backup(),
+        "boardDriveBackup": {
+            "folder": drive_sync.folder_url(drive_sync.board_backup_folder_id())
+            if drive_sync.board_backup_folder_id()
+            else "",
+            "folderId": drive_sync.board_backup_folder_id(),
+        },
         "excelWatch": dict(_EXCEL_WATCH),
         "push": push_io.ready(),
     }
@@ -463,6 +494,7 @@ def _sync_files_bg(ym: str | None, calculator: bool = False) -> None:
             with LOCK:
                 snapshot = _clone(_read_db_file())
             drive = sync_excel(snapshot, ym, calculator=calculator)
+            _backup_board_bg(force=True, stamp=True)
             if not drive.get("ok"):
                 return
             with LOCK:
@@ -473,7 +505,7 @@ def _sync_files_bg(ym: str | None, calculator: bool = False) -> None:
                     meta["drivePushedAt"] = snap_meta["drivePushedAt"]
                 if snap_meta.get("mirrorSource"):
                     meta["mirrorSource"] = snap_meta["mirrorSource"]
-                save_db(live)
+                save_db(live, backup=False)
     except Exception as e:
         print(f"[excel] background: {e}", flush=True)
 

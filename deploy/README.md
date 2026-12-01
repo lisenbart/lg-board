@@ -51,3 +51,5 @@ See `site/README.md`. Public face is **https://lisenbart.games** on Netlify: Stu
 PDF needs LibreOffice on the VPS. `board-update` installs `libreoffice-writer-nogui` if `soffice` is missing. `/api/version` shows `"pdf": {"ready": true, "soffice": "/usr/bin/soffice"}`. If `pdf.ready` is false, invoice Word still goes to Drive and PDF is skipped.
 
 Backups land in `~/lg-board-backups/<UTC stamp>/` (last 20 kept).
+
+Off-box board copy: each backup / Excel sync also pushes `data/db.json` into the Google Drive folder **BOARD** (`drive_roots.json` → `board`). Latest file is always `db.json`; stamped `db-YYYYMMDDTHHMMSSZ.json` snapshots are kept (last 20). To rebuild a dead server: install code → put Drive `BOARD/db.json` into `data/db.json` → connect Drive secrets → `board-update`.

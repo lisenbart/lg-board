@@ -38,3 +38,19 @@ fi
 
 echo "backup $DEST"
 ls -la "$DEST/data" 2>/dev/null || ls -la "$DEST"
+
+# Off-box disaster copy: live db.json → Google Drive folder BOARD.
+PY="${ROOT}/.venv/bin/python"
+if [[ ! -x "$PY" ]]; then
+  PY="$(command -v python3 || true)"
+fi
+if [[ -n "${PY}" ]]; then
+  "$PY" - <<'PY' || true
+from pathlib import Path
+import drive_sync
+root = Path.home() / "lg-board"
+db = root / "data" / "db.json"
+out = drive_sync.push_board_backup(db, force=True, stamp=True)
+print("drive board backup", out)
+PY
+fi

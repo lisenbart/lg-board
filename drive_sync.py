@@ -36,9 +36,15 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 DOC_MIME = "application/vnd.google-apps.document"
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+JSON_MIME = "application/json"
+BOARD_BACKUP_LATEST = "db.json"
+BOARD_BACKUP_KEEP = 20
+BOARD_BACKUP_MIN_SEC = 120
+BOARD_STAMP_MIN_SEC = 1800
 NAME_ID = re.compile(r"^([A-Z]{2}-[A-Z0-9]+-\d+(?:-\d+)?)", re.I)
 INVOICE_DOC = re.compile(r"^invoice(DD|DX)_\d{4}\.\d{2}\.\d{2}\.(docx|pdf)$", re.I)
 _TOKEN_MEM: dict = {"at": 0.0, "value": ""}
+_BACKUP_MEM: dict = {"at": 0.0, "stamp_at": 0.0}
 _EXCEL_FINGERPRINT = ""
 
 
@@ -546,6 +552,120 @@ def push_workbooks(*, excel: bool = True, calculator: bool = False) -> dict:
     return {"ok": True, "uploaded": uploaded, "count": len(uploaded)}
 
 
+def board_backup_folder_id() -> str:
+    return str(roots().get("board") or "").strip()
+
+
+def _trash_drive_file(token: str, file_id: str) -> None:
+    fid = str(file_id or "").strip()
+    if not token or not fid:
+        return
+    url = f"{API}/files/{urllib.parse.quote(fid)}?supportsAllDrives=true"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"trashed": True}).encode("utf-8"),
+        method="PATCH",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as res:
+            res.read()
+    except urllib.error.HTTPError as e:
+        err = e.read().decode("utf-8", errors="replace")
+        raise DriveSyncError(f"Drive trash {e.code}: {err[:300]}") from e
+
+
+def prune_board_backups(folder_id: str, *, keep: int = BOARD_BACKUP_KEEP) -> list[str]:
+    """Keep the newest stamped db-*.json copies; leave db.json alone."""
+    token = access_token()
+    folder_id = str(folder_id or "").strip()
+    if not token or not folder_id:
+        return []
+    kids = list_children(token, folder_id)
+    stamped = [
+        row
+        for row in kids
+        if str(row.get("name") or "").startswith("db-")
+        and str(row.get("name") or "").endswith(".json")
+        and str(row.get("name") or "") != BOARD_BACKUP_LATEST
+    ]
+    stamped.sort(key=lambda row: str(row.get("modifiedTime") or row.get("name") or ""), reverse=True)
+    dropped: list[str] = []
+    for row in stamped[max(0, int(keep or 0)) :]:
+        fid = str(row.get("id") or "")
+        name = str(row.get("name") or "")
+        if not fid:
+            continue
+        try:
+            _trash_drive_file(token, fid)
+            dropped.append(name)
+        except DriveSyncError as e:
+            print(f"[drive] prune {name}: {e}", flush=True)
+    return dropped
+
+
+def push_board_backup(
+    db_path: Path | None = None,
+    *,
+    force: bool = False,
+    stamp: bool | None = None,
+    keep: int = BOARD_BACKUP_KEEP,
+) -> dict:
+    """Copy the live board (db.json) into Drive folder BOARD for disaster recovery.
+
+    Always refreshes BOARD/db.json (latest). Optionally adds a stamped snapshot
+    db-YYYYMMDDTHHMMSSZ.json and prunes older stamps.
+    """
+    import drive_io
+
+    if not connected():
+        return {"ok": False, "skipped": True, "reason": "Drive is not connected"}
+    folder = board_backup_folder_id()
+    if not folder:
+        return {"ok": False, "skipped": True, "reason": "board backup folder not configured"}
+    path = Path(db_path) if db_path else (DATA / "db.json")
+    if not path.exists():
+        return {"ok": False, "error": f"missing {path}"}
+    now = time.time()
+    if not force and now - float(_BACKUP_MEM.get("at") or 0) < BOARD_BACKUP_MIN_SEC:
+        return {"ok": True, "skipped": True, "reason": "throttled", "folder": folder_url(folder)}
+    blob = path.read_bytes()
+    if not blob:
+        return {"ok": False, "error": "db.json is empty"}
+    latest = drive_io.upload_bytes(folder, BOARD_BACKUP_LATEST, blob, JSON_MIME)
+    want_stamp = True if stamp is None and force else bool(stamp)
+    if stamp is None and not force:
+        want_stamp = now - float(_BACKUP_MEM.get("stamp_at") or 0) >= BOARD_STAMP_MIN_SEC
+    stamped = None
+    pruned: list[str] = []
+    if want_stamp:
+        stamp_name = f"db-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+        stamped = drive_io.upload_bytes(folder, stamp_name, blob, JSON_MIME)
+        pruned = prune_board_backups(folder, keep=keep)
+        _BACKUP_MEM["stamp_at"] = now
+    _BACKUP_MEM["at"] = now
+    out = {
+        "ok": True,
+        "folder": folder_url(folder),
+        "folderId": folder,
+        "latest": latest,
+        "stamped": stamped,
+        "pruned": pruned,
+        "at": utc_now(),
+        "bytes": len(blob),
+    }
+    print(
+        f"[drive] board backup → {BOARD_BACKUP_LATEST}"
+        + (f" + {stamped.get('name')}" if stamped else "")
+        + (f" (pruned {len(pruned)})" if pruned else ""),
+        flush=True,
+    )
+    return out
+
+
 def _kind(name: str, mime: str, path: str) -> str:
     low = name.lower()
     if mime == FOLDER_MIME:
@@ -808,6 +928,7 @@ def apply_meta(db: dict, extra: dict | None = None) -> bool:
             meta.pop(key, None)
             stripped = True
     meta["driveDocs"] = folder_url(cfg["docs"]) if cfg.get("docs") else ""
+    meta["driveBoardBackup"] = folder_url(cfg["board"]) if cfg.get("board") else meta.get("driveBoardBackup") or ""
     meta["driveLiveExcel"] = file_url(cfg["excel"]) if cfg.get("excel") else meta.get("driveLiveExcel")
     meta["driveCalculator"] = file_url(cfg["calculator"]) if cfg.get("calculator") else meta.get("driveCalculator")
     meta["driveSlotomaniaCalculator"] = (
@@ -843,6 +964,7 @@ def status() -> dict:
         "pulledAt": idx.get("pulledAt") or "",
         "source": idx.get("source") or "LLC/docs",
         "docs": folder_url(cfg["docs"]) if cfg.get("docs") else "",
+        "board": folder_url(cfg["board"]) if cfg.get("board") else "",
         "excel": file_url(cfg["excel"]) if cfg.get("excel") else "",
         "calculator": file_url(cfg["calculator"]) if cfg.get("calculator") else "",
         "slotomaniaCalculator": file_url(cfg["slotomaniaCalculator"]) if cfg.get("slotomaniaCalculator") else "",
