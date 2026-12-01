@@ -240,6 +240,14 @@ function isPlaytika(t) {
 }
 function taskLine(t) {
   if (isSlotomania(t)) return t.line === "PL" ? "SL" : t.line || "SL";
+  if (isPlaytika(t)) {
+    const raw = String(t.line || "").trim().toUpperCase().replace(/-/g, "_");
+    if (raw === "JPT" || raw.startsWith("JPT")) return "JPT";
+    if (raw === "SGH" || raw === "SGH_RD" || raw === "SGHRD" || raw.startsWith("SGH")) return "SGH";
+    // Monday ids / blank / leftover SuperPlay DD·DX → default SGH so the pill is never empty.
+    if (!raw || ["DD", "DX", "DS", "DM"].includes(raw)) return "SGH";
+    return raw;
+  }
   return t.line;
 }
 function boardLines(tasks) {
@@ -1358,7 +1366,7 @@ function financeSnapshot() {
     const cid = clientOf(t);
     const group = groups[cid] || groups.superplay;
     const dir = directionOf(t);
-    const line = isSlotomania(t) ? taskLine(t) : LINES.includes(t.line) ? t.line : t.line || "DD";
+    const line = isPlaytika(t) || isSlotomania(t) ? taskLine(t) : LINES.includes(t.line) ? t.line : t.line || "DD";
     const key = `${dir}:${line}`;
     const rowRate = dir === "playables" ? playRate : rate;
     if (!group.byLineMap[key]) {
@@ -2791,6 +2799,8 @@ async function submitCreateTask() {
     direction: activeClientId() === "slotomania" ? "playables" : activeClientId() === "playtika" ? "mgx" : state.direction,
     clientId: activeClientId(),
   };
+  if (activeClientId() === "playtika") payload.line = "SGH";
+  if (activeClientId() === "slotomania") payload.line = "SL";
   let out = {};
   try {
     out = await api("/api/tasks/create", payload);
@@ -4241,7 +4251,7 @@ function renderLoad() {
       const tone = loadTone(r.hours, fair);
       const on = state.designerFilter === r.person.id ? " on" : "";
       const ticks = r.mine
-        .map((t) => `<i class="tick line-${t.line}" title="${escapeHtml(t.name)}"></i>`)
+        .map((t) => `<i class="tick line-${taskLine(t)}" title="${escapeHtml(t.name)}"></i>`)
         .join("");
       const pct = Math.round((r.hours / maxH) * 100);
       const fairPct = Math.round((fair / maxH) * 100);
@@ -4258,7 +4268,7 @@ function renderLoad() {
     ? `<button type="button" class="load-card unassigned${unOn}" data-filter="unassigned">
         <div class="load-top"><span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span><span class="load-tag">open</span></div>
         <div class="load-nums"><b>${unassigned.length}</b> projects · <b>${unHours.toFixed(1)} h</b></div>
-        <div class="ticks">${unassigned.map((t) => `<i class="tick line-${t.line}" title="${escapeHtml(t.name)}"></i>`).join("")}</div>
+        <div class="ticks">${unassigned.map((t) => `<i class="tick line-${taskLine(t)}" title="${escapeHtml(t.name)}"></i>`).join("")}</div>
       </button>`
     : "";
   const empty = !cards && !unCard ? `<div class="load-empty muted">No one assigned this month.</div>` : "";
@@ -5741,15 +5751,16 @@ function rowHtml(t, mode, gap) {
       : "";
   const flag = urgentMark(t);
   const nameTitle = escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name);
+  const line = taskLine(t) || t.line || "";
   const frozen =
     mode === "ops"
       ? `<div class="frozen">
-          <div class="cell"><span class="pill line-${t.line}">${t.line}</span></div>
+          <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell">${pick}</div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`
       : `<div class="frozen">
-          <div class="cell"><span class="pill line-${t.line}">${t.line}</span></div>
+          <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
   const hideTime = activeClientId() === "playtika";
@@ -9167,7 +9178,7 @@ function openTask(id) {
       }
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${t.line}">${t.line}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${t.hours || 0} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${t.hours || 0} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isActiveForMe(t) ? " is-turn" : " is-wait"}">

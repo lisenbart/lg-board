@@ -388,6 +388,18 @@ def test_studio_clients_registry() -> None:
         'cid === "playtika" ? ["SGH", "JPT"]' in js,
     )
     check(
+        "Playtika blank line shows as SGH on the board",
+        "function taskLine" in js
+        and 'if (!raw || ["DD", "DX", "DS", "DM"].includes(raw)) return "SGH"' in js
+        and "pill line-${escapeHtml(taskLine(t)" in js
+        and ".line-SGH" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
+        and ".line-JPT" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"),
+    )
+    blank_pt = {"clientId": "playtika", "name": "13580276486", "line": "", "department": "MGX"}
+    check("Playtika line_of fills blank as SGH", client_io.line_of(blank_pt) == "SGH", str(client_io.line_of(blank_pt)))
+    heal_db = {"meta": {}, "people": [], "tasks": [dict(blank_pt)]}
+    check("ensure_tasks stamps Playtika SGH onto blank line", client_io.ensure_tasks(heal_db) and heal_db["tasks"][0]["line"] == "SGH", str(heal_db["tasks"][0]))
+    check(
         "Inbox notices filter to the open client",
         "noticeBoardOpts" in js and "taskClient" in js,
     )

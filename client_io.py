@@ -938,15 +938,28 @@ def ensure_tasks(db: dict) -> bool:
             db["tasks"] = kept
             tasks = kept
     for task in tasks:
-        if of_task(task) != SLOTOMANIA:
+        cid = of_task(task)
+        if cid == SLOTOMANIA:
+            if line_of(task) != "SL" or task.get("line") != "SL":
+                task["line"] = "SL"
+                dirty = True
+            if task.get("clientId") != SLOTOMANIA:
+                task["clientId"] = SLOTOMANIA
+                dirty = True
+            if task.get("department") != "Playables":
+                task["department"] = "Playables"
+                dirty = True
             continue
-        if line_of(task) != "SL" or task.get("line") != "SL":
-            task["line"] = "SL"
-            dirty = True
-        if task.get("clientId") != SLOTOMANIA:
-            task["clientId"] = SLOTOMANIA
-            dirty = True
-        if task.get("department") != "Playables":
-            task["department"] = "Playables"
-            dirty = True
+        if cid == PLAYTIKA:
+            # Packs in SGH_RD must show SGH on the board — never a blank line pill.
+            want = line_of(task) or "SGH"
+            if str(task.get("line") or "").upper() != want:
+                task["line"] = want
+                dirty = True
+            if task.get("clientId") != PLAYTIKA:
+                task["clientId"] = PLAYTIKA
+                dirty = True
+            if task.get("department") != "MGX":
+                task["department"] = "MGX"
+                dirty = True
     return dirty
