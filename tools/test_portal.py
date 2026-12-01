@@ -2827,18 +2827,18 @@ def test_playable_card_pipeline() -> None:
     check("LP seats DEV from Ready", "function canAssignPlayable" in js and "playable_may_assign_dev" in (ROOT / "direction_io.py").read_text(encoding="utf-8"))
     guide_fn = js.split("function renderGuide")[1].split("function renderBoard")[0]
     check(
-        "guide shows full MGX and Playables statuses for everyone",
+        "SuperPlay guide page has MGX and Playables; order follows open board",
         "Статуси · MGX" in guide_fn
         and "Статуси · Playables" in guide_fn
-        and guide_fn.index("Статуси · Playables") < guide_fn.index("Статуси · MGX")
-        and guide_fn.index("Пайплайн · Playables") < guide_fn.index("Пайплайн · MGX")
-        and "state.direction === \"playables\"" not in guide_fn
-        and "Головний напрямок зараз — Playables" in guide_fn
+        and "onMgx ? mgxBlocks + playBlocks : playBlocks + mgxBlocks" in guide_fn
+        and "Зараз відкриті Playables" in guide_fn
         and "Need Fixing · HTML" in guide_fn
         and "WIP · Art" in guide_fn
         and "WIP · DEV" in guide_fn
         and "Art · Client" in guide_fn
         and "TL Check" in guide_fn
+        and "Як працює Playtika" in guide_fn
+        and "data-guide-page" in guide_fn
         and "Final art" not in guide_fn.split("Пайплайн · Playables")[0],
     )
     check(
