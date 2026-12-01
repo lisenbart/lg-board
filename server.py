@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02j"
+BUILD = "2026-12-02k"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3663,10 +3663,12 @@ class Handler(SimpleHTTPRequestHandler):
                 elif nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     self._json(403, {"error": "Client is set only when you Send to client"})
                     return
-                elif nxt == "preview" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
-                    self._json(403, {"error": "Preview · Client is set only when you Send preview"})
-                    return
                 playtika_mgx = (not playable) and client_io.is_playtika(task)
+                if nxt == "preview" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
+                    # Playtika MD may set Preview · Client himself (result link required below).
+                    if not (playtika_mgx and role == "designer"):
+                        self._json(403, {"error": "Preview · Client is for Playtika MD or LP Send preview"})
+                        return
                 # Playtika has no Team Lead — designer handoff is Done straight to LP.
                 if playtika_mgx and role == "designer" and nxt == "tlcheck":
                     nxt = "done"
@@ -3681,7 +3683,7 @@ class Handler(SimpleHTTPRequestHandler):
                     and nxt != task.get("studioStatus")
                     and role in allowed
                     and nxt not in role_statuses
-                    and not (playtika_mgx and role == "designer" and nxt == "done")
+                    and not (playtika_mgx and role == "designer" and nxt in {"done", "preview"})
                 ):
                     self._json(403, {"error": f"{role} cannot set {nxt}"})
                     return
@@ -3716,6 +3718,9 @@ class Handler(SimpleHTTPRequestHandler):
                                     )
                                 },
                             )
+                            return
+                        if status_after == "preview" and not str(result_after or "").strip():
+                            self._json(400, {"error": "paste the result link before Preview · Client"})
                             return
                     if (
                         nxt == "done"

@@ -99,7 +99,8 @@ KINDS = {
         "title": "{name}",
         "detail": "Preview · Client · waiting on reply",
         "mark": "preview",
-        "audience": {"assignee": True},
+        # MD or LP can set it — ping the other side (assignee + LP/DL, skip actor).
+        "audience": {"assignee": True, "roles": ["manager", "finance"]},
         "skip_actor": True,
         "channels": ["portal"],
     },

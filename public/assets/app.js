@@ -4180,13 +4180,17 @@ function cardJob(t) {
       return { tone: "wait", title: "Waiting for TL", body: "Result is in. Team Lead checks it, then Done." };
     }
     if (t.studioStatus === "done") {
-      return {
-        tone: "wait",
-        title: pt ? "Sent to LP" : "Waiting for LP",
-        body: pt
-          ? "Anastasia has it. She can Send preview or Send to client."
-          : "TL already checked. Line Producer sends it to the client.",
-      };
+      return pt
+        ? {
+            tone: "do",
+            title: "Sent to LP",
+            body: "Anastasia has it — or set Preview · Client yourself if this pass is the one-size preview for the client.",
+          }
+        : {
+            tone: "wait",
+            title: "Waiting for LP",
+            body: "TL already checked. Line Producer sends it to the client.",
+          };
     }
     if (t.studioStatus === "revision") {
       return { tone: "fix", title: "Need Fixing", body: "" };
@@ -4194,7 +4198,11 @@ function cardJob(t) {
     if (!hasResult) {
       return { tone: "do", title: "Your job", body: "" };
     }
-    return { tone: "do", title: pt ? "Send to LP" : "Send to TL", body: "" };
+    return {
+      tone: "do",
+      title: pt ? "Send to LP" : "Send to TL",
+      body: pt ? "Or set Preview · Client if this is the one-pass preview." : "",
+    };
   }
   if (role === "teamlead") {
     if (pt) {
@@ -5582,8 +5590,8 @@ function renderGuide() {
         <div class="guide-status-grid">
           ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · MD ще не стартував", "Короткий ланцюг: клієнт · LP · MD. Без TL.")}
           ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Сергій (або хто на картці) малює. Лінк ще не зданий. Після Finalize · MD цей чіп ставить сам MD.")}
-          ${statusCard("done", "Sent to LP", "Sent to LP", "Хто: MD здав · м’яч у LP", `MD тисне ${ui("Send to LP")}. Далі LP: ${ui("Send preview")} або ${ui("Send to client")} / Need Fixing / Closed.`)}
-          ${statusCard("preview", "Preview · Client", "Preview · Client", "Хто: уже в клієнта · один прохід", `LP натиснула ${ui("Send preview")}. Ок клієнта → ${ui("Finalize · MD")}. Відбій → Need Fixing. Нічого більше не треба → Closed.`)}
+          ${statusCard("done", "Sent to LP", "Sent to LP", "Хто: MD здав · м’яч у LP", `MD тисне ${ui("Send to LP")}. Далі LP: ${ui("Send preview")} або ${ui("Send to client")} / Need Fixing / Closed. MD також може сам поставити ${ui("Preview · Client")}.`)}
+          ${statusCard("preview", "Preview · Client", "Preview · Client", "Хто: MD або LP · один прохід у клієнта", `MD або LP ставить ${ui("Preview · Client")} (лінк обов’язковий). Ок клієнта → ${ui("Finalize · MD")}. Відбій → Need Fixing. Нічого більше не треба → Closed.`)}
           ${statusCard("final", "Finalize · MD", "Finalize · MD", "Хто: LP після апруву preview · далі MD", "Прев’ю ок. LP не ставить WIP. MD сам → WIP · MD → добити → знову Send to LP.")}
           ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить LP · править MD", "Відбій від LP або клієнта. MD править → знову Send to LP.")}
           ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта · фінал", "LP натиснула Send to client. Відбій → Need Fixing; апрув → Closed.")}
@@ -5628,8 +5636,8 @@ function renderGuide() {
         <p class="guide-lead">MD здає кнопкою Send to LP. LP обирає Send preview (один прохід) або Send to client (фінал).</p>
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD у Who · hours. Якщо є різні хронометражі — + length під тим MD (60/30/15…). Інший MD — Add MD. Billed = сума всіх.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк результату → ${ui("Send to LP")}. Усі бачать ${ui("Sent to LP")}.`, "done", "Sent to LP")}
-          ${pipeStep("3", "LP", "Line Producer", "Preview клієнту", `З ${ui("Sent to LP")}: ${ui("Send preview")} → ${ui("Preview · Client")}. Ок → ${ui("Finalize · MD")}. Відбій → Need Fixing.`, "preview", "Preview · Client")}
+          ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк → ${ui("Send to LP")} або одразу ${ui("Preview · Client")} якщо це один прохід на апрув.`, "done", "Sent to LP")}
+          ${pipeStep("3", "LP / MD", "Line Producer / MD", "Preview клієнту", `${ui("Preview · Client")}: ставить MD сам, або LP через ${ui("Send preview")}. Ок → ${ui("Finalize · MD")}. Відбій → Need Fixing.`, "preview", "Preview · Client")}
           ${pipeStep("4", "MD", "Motion design", "Добиває після preview", `Після ${ui("Finalize · MD")} сам ставить ${ui("WIP · MD")}, доробляє, знову ${ui("Send to LP")}.`, "final", "Finalize · MD")}
           ${pipeStep("5", "LP", "Line Producer", "Фінал клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
           ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
@@ -5646,9 +5654,9 @@ function renderGuide() {
             `Папки SGH на Playtika Drive — без SuperPlay і без 10_October.`,
           ])}
           ${card("designer", "MD", "Motion design", "Сергій · Playtika", [
-            `${ui("WIP · MD")} → лінк → ${ui("Send to LP")}.`,
+            `${ui("WIP · MD")} → лінк → ${ui("Send to LP")} або ${ui("Preview · Client")}.`,
             `Після ${ui("Finalize · MD")} — сам ${ui("WIP · MD")}, добити, знову Send to LP.`,
-            `Після Need Fixing — новий лінк і знову Send to LP.`,
+            `Після Need Fixing — новий лінк і знову Send to LP / Preview · Client.`,
           ])}
         </div>
       </div>
@@ -5665,7 +5673,7 @@ function renderGuide() {
           <h3>Правила</h3>
           <ol>
             <li>${ui("Send to LP")} без лінка на результат — неможливо.</li>
-            <li>${ui("Preview · Client")} — тільки ${ui("Send preview")}; ${ui("Client")} — тільки ${ui("Send to client")}.</li>
+            <li>${ui("Preview · Client")} ставить MD або LP (${ui("Send preview")}); ${ui("Client")} — тільки ${ui("Send to client")}.</li>
             <li>Після preview ок LP ставить ${ui("Finalize · MD")}; WIP · MD ставить MD.</li>
             <li>Немає TL Check і немає Done на цій дошці — після MD завжди ${ui("Sent to LP")}.</li>
           </ol>
@@ -6543,11 +6551,15 @@ function statusActions(task) {
   const mine = String(task?.assigneeId || "") === String(me().id);
   const pt = isPlaytika(task);
   if (role === "designer") {
-    // Waiting on LP / client — MD does not touch the chip.
-    if (!mine || ["done", "approve", "preview", "closed"].includes(cur)) return [];
-    // Playtika: no TL — chips are WIP · MD + Send to LP (status key still "done").
+    // Waiting on LP / client — MD does not touch the chip once preview/final client is on.
+    if (!mine || ["approve", "preview", "closed"].includes(cur)) return [];
+    // Playtika: no TL — WIP · MD, Send to LP, or Preview · Client (MD may set preview himself).
     // From Finalize · MD Sergey starts with WIP · MD himself (LP never sets WIP).
-    if (pt) return ["wip", "done"];
+    // From Sent to LP he can still flip to Preview · Client if that pass is the preview.
+    if (pt) {
+      if (cur === "done") return ["wip", "preview"];
+      return ["wip", "done", "preview"];
+    }
     // MGX: MD may pull TL Check back to WIP if they spotted a fix before TL acts.
     if (cur === "tlcheck") return ["wip", "tlcheck"];
     return ["wip", "tlcheck"];
@@ -6583,7 +6595,7 @@ function statusButtonDisabled(task, key, opts) {
     return !canSetStatus(key, task);
   }
   if (isPlaytika(task)) {
-    if (key === "done" && !hasResultLink(task, opts.typedResult)) return true;
+    if ((key === "done" || key === "preview") && !hasResultLink(task, opts.typedResult)) return true;
     return !canSetStatus(key, task);
   }
   if (key === "tlcheck" && !hasResultLink(task, opts.typedResult)) return true;
@@ -7014,7 +7026,7 @@ function canSetStatus(next, task) {
     t &&
     isPlaytika(t) &&
     me().role === "designer" &&
-    (next === "done" || next === "wip") &&
+    (next === "done" || next === "wip" || next === "preview") &&
     String(t.assigneeId || "") === String(me().id)
   ) {
     return true;

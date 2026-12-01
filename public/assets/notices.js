@@ -87,7 +87,7 @@
       title: "{name}",
       detail: "Preview · Client · waiting on reply",
       mark: "preview",
-      audience: { assignee: true },
+      audience: { assignee: true, roles: ["manager", "finance"] },
       skipActor: true,
       channels: ["portal"],
     },

@@ -2234,6 +2234,13 @@ def test_playables_desk() -> None:
             and "as_preview" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         check(
+            "Playtika MD can set Preview · Client",
+            'return ["wip", "done", "preview"]' in js
+            and 'next === "done" || next === "wip" || next === "preview"' in js
+            and "paste the result link before Preview · Client" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and 'nxt in {"done", "preview"}' in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        check(
             "Як це працює is per client board",
             "function renderGuide" in js
             and 'cid === "playtika"' in js.split("function renderGuide")[1].split("function renderBoard")[0]
