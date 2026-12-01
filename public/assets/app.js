@@ -4226,6 +4226,17 @@ function sortedTasks(list) {
   });
 }
 
+/** Client / Hours desk: hottest status on top, Done/Closed at the bottom (no “my turn” bias). */
+function reportSortedTasks(list) {
+  return list.slice().sort((a, b) => {
+    const u = Number(isUrgent(b)) - Number(isUrgent(a));
+    if (u) return u;
+    const d = statusRank(a) - statusRank(b);
+    if (d) return d;
+    return String(a.name).localeCompare(String(b.name));
+  });
+}
+
 function loadTone(hours, fair) {
   if (!hours) return "empty";
   if (!fair) return "even";
@@ -4488,10 +4499,8 @@ function reportSections(tasks) {
     const bucket = tasks.filter((t) => directionOf(t) === dir);
     const lines = boardLines(bucket);
     for (const line of lines) {
-      const rows = bucket
-        .filter((t) => taskLine(t) === line)
-        .slice()
-        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      // Same urgency → status ladder as SuperPlay Playables board (not A→Z).
+      const rows = reportSortedTasks(bucket.filter((t) => taskLine(t) === line));
       if (!rows.length) continue;
       sections.push({
         dir,
@@ -4786,10 +4795,9 @@ function renderClientReport() {
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
   if (hideHours && state.hoursDone && !doneCount) state.hoursDone = false;
   const scoped = hideHours && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
-  const tasks = scoped
-    .filter((t) => !q || String(t.name || "").toLowerCase().includes(q))
-    .slice()
-    .sort((a, b) => String(a.line).localeCompare(String(b.line)) || String(a.name).localeCompare(String(b.name)));
+  const tasks = reportSortedTasks(
+    scoped.filter((t) => !q || String(t.name || "").toLowerCase().includes(q))
+  );
   const year = String(state.month || "").slice(0, 4) || "2026";
   if (!all.length) {
     $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}

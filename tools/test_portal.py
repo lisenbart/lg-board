@@ -4186,6 +4186,13 @@ def test_urgent_marker() -> None:
     check("URGENT toggle writes at once", 'commitCard({ fromChip: true })' in js.split('$("stUrgentBtn")')[-1].split("async function closeDrawer")[0])
     check("urgent mark is a ! badge", 'class="urgent-mark"' in js and ".urgent-mark" in css)
     check("urgent sorts above same status", "Number(isUrgent(b)) - Number(isUrgent(a))" in js)
+    check(
+        "Client report sorts by status like Playables board",
+        "function reportSortedTasks" in js
+        and "reportSortedTasks(bucket.filter" in js
+        and "reportSortedTasks(" in js.split("function renderClientReport")[1].split("function renderBoard")[0]
+        and 'String(a.name).localeCompare(String(b.name))' not in js.split("function reportSections")[1].split("function reportDirBlock")[0],
+    )
     closed_bit = src.split('elif nxt == "new":')[-1].split("note = data.get")[0]
     check("Closed drops URGENT on the server", 'task["urgent"] = False' in closed_bit)
     check("Mark Closed sends urgent off", "urgent: false" in js.split('$("closeOne")')[-1].split("fillDrivePackIfMissing")[0])
