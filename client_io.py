@@ -1,7 +1,6 @@
 """Studio clients: SuperPlay, Playtika, Slotomania. Login is the client name, not a person's name."""
 from __future__ import annotations
 
-import copy
 import re
 import unicodedata
 from datetime import datetime, timezone
