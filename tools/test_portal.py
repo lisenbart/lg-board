@@ -2419,6 +2419,13 @@ def test_playables_desk() -> None:
             and client_io.playtika_line_from_name("13580276486") == "SGH",
         )
         check(
+            "Empty card brief does not wipe an existing Drive Doc",
+            "First touch with an empty card brief must not wipe" in drive_pt
+            and "wroteBrief" in drive_pt
+            and "Linked existing Drive pack" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "Do not paste into card Brief unless you want to replace the Doc" in js,
+        )
+        check(
             "Playtika repair moves SuperPlay clones into SGH",
             "def repair_playtika_sgh_packs" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
             and "/api/drive/repair-playtika-sgh" in (ROOT / "server.py").read_text(encoding="utf-8")

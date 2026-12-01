@@ -1302,7 +1302,10 @@ def trash_live_pack(task: dict, db: dict | None = None) -> dict:
 
 
 def sync_task_brief(db: dict, task: dict) -> dict:
-    """Make sure the live folder + Doc exist, then write the card brief into the Doc."""
+    """Make sure the live folder + Doc exist, then write the card brief into the Doc.
+
+    Empty card brief only links the pack — it never clears an existing Drive Doc.
+    """
     name = str((task or {}).get("name") or "").strip()
     if not name:
         raise DriveError("task has no name")
@@ -1318,11 +1321,14 @@ def sync_task_brief(db: dict, task: dict) -> dict:
         pack = create_live_pack(db, name, ym, line, task=task)
         task["folderUrl"] = pack.get("folderUrl") or ""
         task["docUrl"] = pack.get("docUrl") or ""
-    write_brief_doc(task.get("docUrl") or "", task.get("brief") or "")
+    body = str(task.get("brief") or "").strip()
+    if body:
+        write_brief_doc(task.get("docUrl") or "", body)
     return {
         "ok": True,
         "folderUrl": task.get("folderUrl") or "",
         "docUrl": task.get("docUrl") or "",
+        "wroteBrief": bool(body),
     }
 
 
@@ -1492,6 +1498,10 @@ def write_brief_doc(doc_url: str, text: str) -> None:
     body = (text or "").strip()
     prev = _LAST_BRIEF.get(did)
     if prev == body:
+        return
+    # First touch with an empty card brief must not wipe a Doc that already
+    # lives in the project folder (Playtika packs often exist before the card).
+    if prev is None and not body:
         return
     if prev is None:
         _rewrite_doc(token, did, body)

@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01y"
+BUILD = "2026-12-01z"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -612,9 +612,13 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
                 task["folderUrl"] = pack.get("folderUrl") or task.get("folderUrl") or ""
                 task["docUrl"] = pack.get("docUrl") or task.get("docUrl") or ""
                 if pack.get("folderUrl"):
-                    task.setdefault("activity", []).append(
-                        {"at": utc_now(), "text": f"Drive folder + brief Doc in {root}/{shown}"}
+                    linked = not bool(pack.get("created"))
+                    note = (
+                        f"Linked existing Drive pack in {root}/{shown}"
+                        if linked
+                        else f"Drive folder + brief Doc in {root}/{shown}"
                     )
+                    task.setdefault("activity", []).append({"at": utc_now(), "text": note})
                 save_db(db)
     except Exception as e:
         print(f"[drive] create pack {name}: {e}", flush=True)

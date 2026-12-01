@@ -2768,7 +2768,7 @@ function openCreateTask() {
     lead.textContent = sl
       ? "Project name as the game (Coin Cruiser, Battle Sheep). Card lands on Slotomania Playables. Quote and PO sit on the card after the client approves hours."
       : pt
-        ? "Playtika MGX · SGH (default). Paste the Monday id (13580276486). Pack lands in Playtika SGH_RD — never SuperPlay, no 10_October. If the folder already exists, the board reuses it and only adds the brief."
+        ? "Playtika MGX · SGH (default). Paste the Monday id (13580276486). If SGH_RD already has that folder, the board reuses it and links the existing brief Doc — AE / Assets / Render stay. Do not paste into card Brief unless you want to replace the Doc."
         : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
   }
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "13580276486" : "DS-P-060_MergeSolitaire";
@@ -5384,7 +5384,7 @@ function renderGuide() {
         </div>
         <div>
           <h3>Drive</h3>
-          <p>SGH-проєкти лягають у SGH_RD. Якщо тека з Monday id уже є — це тюнінг, brief додається всередині.</p>
+          <p>SGH-проєкти лягають у SGH_RD. Якщо тека з Monday id уже є — борд її підхоплює і лінкує існуючий brief Doc. Порожній Brief у картці диск не чистить.</p>
         </div>
         <div>
           <h3>Правила</h3>
