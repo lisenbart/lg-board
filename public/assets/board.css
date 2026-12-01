@@ -1,4 +1,5 @@
 :root {
+  /* ——— Surfaces (studio board) ——— */
   --bg: #f6f7fb;
   --white: #ffffff;
   --ink: #323338;
@@ -7,7 +8,6 @@
   --blue: #0073ea;
   --blue-hover: #0060b9;
   --orange: #fdab3d;
-  --green: #00c875;
   --red: #bb3354;
   --purple: #a25ddc;
   --sky: #66ccff;
@@ -16,7 +16,6 @@
   --check-stripe: #0b78b5;
   --pink: #ff5ac4;
   --navy: #037f4c;
-  --wip: #579bfc;
   --sidebar: #292f4c;
   --shadow: 0 6px 18px rgba(50, 51, 56, 0.08);
   --radius: 8px;
@@ -28,6 +27,84 @@
   --fw-med: 500;
   /* Same fixed width as Next step status grid — every status chip board-wide. */
   --status-pill-w: 148px;
+
+  /*
+   * STATUS STYLE TABLE — single source.
+   * Pills (.status-*), Next step (.st-*), notices (.notice-*), row/phone tones
+   * MUST read these vars. Do not hardcode hex in those four places again.
+   */
+  --st-ready: #ff793d;
+  --st-wip: #4c8bf5;
+  --st-htmlwip: #7b6cf0;
+  --st-mdwip: #65a30d;
+  --st-fix: #e53935;
+  --st-htmlfix: #d81b60;
+  --st-tlcheck: #b39ddb;
+  --st-done: #00c875;
+  --st-todev: #5b4cdb;
+  --st-client: #7c3aed;       /* Client / Art · Client */
+  --st-client-html: #6d28d9;  /* HTML · Client */
+  --st-closed: #16a34a;
+  --st-paused: #8b88ac;
+  --st-cancelled: #171717;
+  --st-ready-border: #e5672f;
+  --st-wip-border: #3b74d9;
+  --st-htmlwip-border: #6557d4;
+  --st-mdwip-border: #4d7c0f;
+  --st-fix-border: #c62828;
+  --st-htmlfix-border: #ad1457;
+  --st-tlcheck-border: #9575cd;
+  --st-done-border: #00a861;
+  --st-todev-border: #4a3cc0;
+  --st-client-border: #6d28d9;
+  --st-client-html-border: #5b21b6;
+  --st-closed-border: #15803d;
+  --st-paused-border: #6f6d8c;
+  --st-cancelled-border: #000;
+
+  /* Soft row / phone washes — one family per status fill */
+  --tone-ready: #fff8ee;
+  --tone-wip: #f3f8ff;
+  --tone-fix: #fdf3f6;
+  --tone-tlcheck: #fff8e8;
+  --tone-done: #f1fbf6;
+  --tone-client: #f6f0ff;
+  --tone-closed: #e3f8ec;
+  --tone-paused: #f2f2f6;
+  --tone-cancelled: #ececec;
+  --tone-check: #eef8ff;
+  --tone-todev: #eef4ff;
+  --tone-quote: #f7f8fb;
+  --tone-ready-hover: #ffefd6;
+  --tone-wip-hover: #e7f1ff;
+  --tone-fix-hover: #fae6eb;
+  --tone-tlcheck-hover: #ffefc9;
+  --tone-done-hover: #e3f7ec;
+  --tone-client-hover: #eee4ff;
+  --tone-closed-hover: #d4f3e0;
+  --tone-paused-hover: #e8e8ef;
+  --tone-cancelled-hover: #e0e0e0;
+  --tone-check-hover: #dff2fc;
+  --tone-todev-hover: #e0ebff;
+  --tone-quote-hover: #eef0f5;
+
+  /* Aliases used elsewhere in the board */
+  --wip: var(--st-wip);
+  --green: var(--st-done);
+
+  /* Apple Settings island (Client Cabinet + client desk) */
+  --ios-bg: #f2f2f7;
+  --ios-card: #ffffff;
+  --ios-sep: rgba(60, 60, 67, 0.12);
+  --ios-label: #3a3a3c;
+  --ios-secondary: #8e8e93;
+  --ios-blue: #007aff;
+  --ios-blue-hover: #0066d6;
+  --ios-red: #ff3b30;
+  --ios-fill: rgba(120, 120, 128, 0.12);
+  --ios-radius: 12px;
+  --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+
   font-family: Figtree, "Segoe UI", "Helvetica Neue", sans-serif;
 }
 
@@ -472,20 +549,81 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
 }
 .who-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
 #signOut { height: 32px; padding: 0 10px; flex-shrink: 0; }
+/* Client desk / Hours — Apple Settings language (board stays Figtree/Monday-dense) */
+html.hours-host {
+  --bg: var(--ios-bg);
+  --white: var(--ios-card);
+  --ink: #1c1c1e;
+  --muted: var(--ios-secondary);
+  --line: var(--ios-sep);
+  --blue: var(--ios-blue);
+  --blue-hover: var(--ios-blue-hover);
+  --radius: var(--ios-radius);
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+  --fs-title: 22px;
+  font-family: var(--ios-font);
+}
+html.hours-host body,
+html.hours-host .main {
+  background: var(--ios-bg);
+  color: var(--ink);
+}
 html.hours-host .topbar {
   padding-top: max(10px, env(safe-area-inset-top));
-  background: #fff;
+  background: rgba(242, 242, 247, 0.86);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 0.5px solid var(--ios-sep);
 }
 html.hours-host .top-row {
   flex-wrap: nowrap;
   align-items: center;
 }
+html.hours-host .board-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #000;
+}
+html.hours-host .toolbar {
+  background: transparent;
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+html.hours-host .btn {
+  border-radius: 10px;
+  min-height: 36px;
+}
+html.hours-host .btn.primary {
+  background: var(--ios-blue);
+}
+html.hours-host .btn.primary:hover {
+  background: var(--ios-blue-hover);
+}
+html.hours-host .kpi {
+  background: var(--ios-card);
+  border: 0;
+  border-radius: var(--ios-radius);
+  box-shadow: var(--shadow);
+}
+html.hours-host .sp-report {
+  gap: 16px;
+  padding: 4px 0 24px;
+}
+html.hours-host .sp-blocks {
+  background: var(--ios-card);
+  border-radius: var(--ios-radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  border: 0.5px solid var(--ios-sep);
+}
+html.hours-host .sp-download {
+  padding-top: 4px;
+}
 html.hours-host .main,
 html.hours-host .topbar,
 html.hours-host .toolbar,
 html.hours-host .board {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
   filter: none;
 }
 html.hours-host .top-end,
@@ -655,19 +793,19 @@ button.notice-chip.status-pop-btn:hover {
   filter: brightness(0.96);
 }
 .notice-new { background: #e0f0ff; color: #0059b3; }
-.notice-ready { background: #ff793d; color: #fff; }
-.notice-wip { background: #4c8bf5; color: #fff; }
-.notice-htmlwip { background: #7b6cf0; color: #fff; }
-.notice-mdwip { background: #65a30d; color: #fff; }
-.notice-htmlfix { background: #d81b60; color: #fff; }
-.notice-mine { background: #00c875; color: #fff; }
-.notice-fix { background: #e53935; color: #fff; }
-.notice-done { background: #00c875; color: #fff; }
-.notice-send { background: #6d28d9; color: #fff; } /* HTML · Client family */
-.notice-sentart { background: #7c3aed; color: #fff; } /* Art · Client */
-.notice-senthtml { background: #6d28d9; color: #fff; } /* HTML · Client */
-.notice-final { background: #5b4cdb; color: #fff; } /* legacy Final art notice → to DEV purple */
-.notice-artok { background: #5b4cdb; color: #fff; }
+.notice-ready { background: var(--st-ready); color: #fff; }
+.notice-wip { background: var(--st-wip); color: #fff; }
+.notice-htmlwip { background: var(--st-htmlwip); color: #fff; }
+.notice-mdwip { background: var(--st-mdwip); color: #fff; }
+.notice-htmlfix { background: var(--st-htmlfix); color: #fff; }
+.notice-mine { background: var(--st-done); color: #fff; }
+.notice-fix { background: var(--st-fix); color: #fff; }
+.notice-done { background: var(--st-done); color: #fff; }
+.notice-send { background: var(--st-client-html); color: #fff; }
+.notice-sentart { background: var(--st-client); color: #fff; }
+.notice-senthtml { background: var(--st-client-html); color: #fff; }
+.notice-final { background: var(--st-todev); color: #fff; }
+.notice-artok { background: var(--st-todev); color: #fff; }
 .notice-check {
   color: #fff;
   background-color: var(--check);
@@ -677,16 +815,16 @@ button.notice-chip.status-pop-btn:hover {
     var(--check) 12px 30px
   );
 }
-.notice-tlcheck { background: #b39ddb; color: #fff; }
-.notice-sent, .notice-appr { background: #7c3aed; color: #fff; } /* Client = same as .status-approve */
-.notice-closed { background: #16a34a; color: #fff; }
+.notice-tlcheck { background: var(--st-tlcheck); color: #fff; }
+.notice-sent, .notice-appr { background: var(--st-client); color: #fff; }
+.notice-closed { background: var(--st-closed); color: #fff; }
 .notice-board { background: #e0f0ff; color: #0059b3; }
-.notice-art { background: #a855f7; color: #fff; }
-.notice-build { background: #5b4cdb; color: #fff; }
-.notice-html { background: #a855f7; color: #fff; } /* legacy Sent → Sent purple */
-.notice-quote { background: #ff793d; color: #fff; }
-.notice-paused { background: #8b88ac; color: #fff; }
-.notice-cancelled { background: #171717; color: #fff; }
+.notice-art { background: var(--st-client); color: #fff; }
+.notice-build { background: var(--st-todev); color: #fff; }
+.notice-html { background: var(--st-client-html); color: #fff; }
+.notice-quote { background: var(--st-ready); color: #fff; }
+.notice-paused { background: var(--st-paused); color: #fff; }
+.notice-cancelled { background: var(--st-cancelled); color: #fff; }
 .notice-none { background: #eef0f5; color: #676879; }
 .who select { border: 1px solid var(--line); border-radius: 16px; padding: 4px 8px; background: #fff; font-size: 12px; }
 #whoMail {
@@ -1171,40 +1309,40 @@ body.col-resizing * { cursor: col-resize !important; }
   transform: rotate(-45deg);
 }
 .cols .frozen, .cols .meta { background: #fff; }
-.row.tone-new, .row.tone-new .frozen, .row.tone-new .meta { background: #fff8ee; }
-.row.tone-wip, .row.tone-wip .frozen, .row.tone-wip .meta { background: #f3f8ff; }
-.row.tone-revision, .row.tone-revision .frozen, .row.tone-revision .meta { background: #fdf3f6; }
-.row.tone-tlcheck, .row.tone-tlcheck .frozen, .row.tone-tlcheck .meta { background: #fff8e8; }
-.row.tone-done, .row.tone-done .frozen, .row.tone-done .meta { background: #f1fbf6; }
-.row.tone-approve, .row.tone-approve .frozen, .row.tone-approve .meta { background: #f6f0ff; } /* Client — same violet wash as Art · Client */
-.row.tone-closed, .row.tone-closed .frozen, .row.tone-closed .meta { background: #e3f8ec; }
-.row.tone-paused, .row.tone-paused .frozen, .row.tone-paused .meta { background: #f2f2f6; }
-.row.tone-cancelled, .row.tone-cancelled .frozen, .row.tone-cancelled .meta { background: #ececec; }
-.row.tone-storyboard, .row.tone-storyboard .frozen, .row.tone-storyboard .meta { background: #f3f8ff; }
-.row.tone-clientart, .row.tone-clientart .frozen, .row.tone-clientart .meta { background: #f6f0ff; }
-.row.tone-finalart, .row.tone-finalart .frozen, .row.tone-finalart .meta { background: #f3f1ff; } /* legacy Final art → to DEV wash */
-.row.tone-build, .row.tone-build .frozen, .row.tone-build .meta { background: #fff8e8; }
-.row.tone-htmlready, .row.tone-htmlready .frozen, .row.tone-htmlready .meta { background: #f1fbf6; }
-.row.tone-quote, .row.tone-quote .frozen, .row.tone-quote .meta { background: #f7f8fb; }
-.row.tone-check, .row.tone-check .frozen, .row.tone-check .meta { background: #eef8ff; }
-.row.tone-artready, .row.tone-artready .frozen, .row.tone-artready .meta { background: #eef4ff; }
-.row.tone-new:hover, .row.tone-new:hover .frozen, .row.tone-new:hover .meta { background: #ffefd6; }
-.row.tone-wip:hover, .row.tone-wip:hover .frozen, .row.tone-wip:hover .meta { background: #e7f1ff; }
-.row.tone-revision:hover, .row.tone-revision:hover .frozen, .row.tone-revision:hover .meta { background: #fae6eb; }
-.row.tone-tlcheck:hover, .row.tone-tlcheck:hover .frozen, .row.tone-tlcheck:hover .meta { background: #ffefc9; }
-.row.tone-done:hover, .row.tone-done:hover .frozen, .row.tone-done:hover .meta { background: #e3f7ec; }
-.row.tone-approve:hover, .row.tone-approve:hover .frozen, .row.tone-approve:hover .meta { background: #eee4ff; }
-.row.tone-closed:hover, .row.tone-closed:hover .frozen, .row.tone-closed:hover .meta { background: #d4f3e0; }
-.row.tone-paused:hover, .row.tone-paused:hover .frozen, .row.tone-paused:hover .meta { background: #e8e8ef; }
-.row.tone-cancelled:hover, .row.tone-cancelled:hover .frozen, .row.tone-cancelled:hover .meta { background: #e0e0e0; }
-.row.tone-storyboard:hover, .row.tone-storyboard:hover .frozen, .row.tone-storyboard:hover .meta { background: #e7f1ff; }
-.row.tone-clientart:hover, .row.tone-clientart:hover .frozen, .row.tone-clientart:hover .meta { background: #eee4ff; }
-.row.tone-finalart:hover, .row.tone-finalart:hover .frozen, .row.tone-finalart:hover .meta { background: #e9e6ff; }
-.row.tone-build:hover, .row.tone-build:hover .frozen, .row.tone-build:hover .meta { background: #ffefc9; }
-.row.tone-htmlready:hover, .row.tone-htmlready:hover .frozen, .row.tone-htmlready:hover .meta { background: #e3f7ec; }
-.row.tone-quote:hover, .row.tone-quote:hover .frozen, .row.tone-quote:hover .meta { background: #eef0f5; }
-.row.tone-check:hover, .row.tone-check:hover .frozen, .row.tone-check:hover .meta { background: #dff2fc; }
-.row.tone-artready:hover, .row.tone-artready:hover .frozen, .row.tone-artready:hover .meta { background: #e0ebff; }
+.row.tone-new, .row.tone-new .frozen, .row.tone-new .meta { background: var(--tone-ready); }
+.row.tone-wip, .row.tone-wip .frozen, .row.tone-wip .meta { background: var(--tone-wip); }
+.row.tone-revision, .row.tone-revision .frozen, .row.tone-revision .meta { background: var(--tone-fix); }
+.row.tone-tlcheck, .row.tone-tlcheck .frozen, .row.tone-tlcheck .meta { background: var(--tone-tlcheck); }
+.row.tone-done, .row.tone-done .frozen, .row.tone-done .meta { background: var(--tone-done); }
+.row.tone-approve, .row.tone-approve .frozen, .row.tone-approve .meta { background: var(--tone-client); }
+.row.tone-closed, .row.tone-closed .frozen, .row.tone-closed .meta { background: var(--tone-closed); }
+.row.tone-paused, .row.tone-paused .frozen, .row.tone-paused .meta { background: var(--tone-paused); }
+.row.tone-cancelled, .row.tone-cancelled .frozen, .row.tone-cancelled .meta { background: var(--tone-cancelled); }
+.row.tone-storyboard, .row.tone-storyboard .frozen, .row.tone-storyboard .meta { background: var(--tone-wip); }
+.row.tone-clientart, .row.tone-clientart .frozen, .row.tone-clientart .meta { background: var(--tone-client); }
+.row.tone-finalart, .row.tone-finalart .frozen, .row.tone-finalart .meta { background: var(--tone-todev); }
+.row.tone-build, .row.tone-build .frozen, .row.tone-build .meta { background: var(--tone-tlcheck); }
+.row.tone-htmlready, .row.tone-htmlready .frozen, .row.tone-htmlready .meta { background: var(--tone-done); }
+.row.tone-quote, .row.tone-quote .frozen, .row.tone-quote .meta { background: var(--tone-quote); }
+.row.tone-check, .row.tone-check .frozen, .row.tone-check .meta { background: var(--tone-check); }
+.row.tone-artready, .row.tone-artready .frozen, .row.tone-artready .meta { background: var(--tone-todev); }
+.row.tone-new:hover, .row.tone-new:hover .frozen, .row.tone-new:hover .meta { background: var(--tone-ready-hover); }
+.row.tone-wip:hover, .row.tone-wip:hover .frozen, .row.tone-wip:hover .meta { background: var(--tone-wip-hover); }
+.row.tone-revision:hover, .row.tone-revision:hover .frozen, .row.tone-revision:hover .meta { background: var(--tone-fix-hover); }
+.row.tone-tlcheck:hover, .row.tone-tlcheck:hover .frozen, .row.tone-tlcheck:hover .meta { background: var(--tone-tlcheck-hover); }
+.row.tone-done:hover, .row.tone-done:hover .frozen, .row.tone-done:hover .meta { background: var(--tone-done-hover); }
+.row.tone-approve:hover, .row.tone-approve:hover .frozen, .row.tone-approve:hover .meta { background: var(--tone-client-hover); }
+.row.tone-closed:hover, .row.tone-closed:hover .frozen, .row.tone-closed:hover .meta { background: var(--tone-closed-hover); }
+.row.tone-paused:hover, .row.tone-paused:hover .frozen, .row.tone-paused:hover .meta { background: var(--tone-paused-hover); }
+.row.tone-cancelled:hover, .row.tone-cancelled:hover .frozen, .row.tone-cancelled:hover .meta { background: var(--tone-cancelled-hover); }
+.row.tone-storyboard:hover, .row.tone-storyboard:hover .frozen, .row.tone-storyboard:hover .meta { background: var(--tone-wip-hover); }
+.row.tone-clientart:hover, .row.tone-clientart:hover .frozen, .row.tone-clientart:hover .meta { background: var(--tone-client-hover); }
+.row.tone-finalart:hover, .row.tone-finalart:hover .frozen, .row.tone-finalart:hover .meta { background: var(--tone-todev-hover); }
+.row.tone-build:hover, .row.tone-build:hover .frozen, .row.tone-build:hover .meta { background: var(--tone-tlcheck-hover); }
+.row.tone-htmlready:hover, .row.tone-htmlready:hover .frozen, .row.tone-htmlready:hover .meta { background: var(--tone-done-hover); }
+.row.tone-quote:hover, .row.tone-quote:hover .frozen, .row.tone-quote:hover .meta { background: var(--tone-quote-hover); }
+.row.tone-check:hover, .row.tone-check:hover .frozen, .row.tone-check:hover .meta { background: var(--tone-check-hover); }
+.row.tone-artready:hover, .row.tone-artready:hover .frozen, .row.tone-artready:hover .meta { background: var(--tone-todev-hover); }
 .row.is-turn,
 .row.is-turn .frozen,
 .row.is-turn .meta {
@@ -1321,20 +1459,12 @@ body.col-resizing * { cursor: col-resize !important; }
 }
 .team-hint { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 
-/* Client Cabinet — Apple Settings-style surface (DL Finance only) */
+/* Client Cabinet — Apple Settings-style surface (reads :root --ios-*) */
 .ios-page {
-  --ios-bg: #f2f2f7;
-  --ios-card: #ffffff;
-  --ios-sep: rgba(60, 60, 67, 0.12);
-  --ios-label: #3a3a3c;
-  --ios-secondary: #8e8e93;
-  --ios-blue: #007aff;
-  --ios-red: #ff3b30;
-  --ios-fill: rgba(120, 120, 128, 0.12);
   padding: 20px 18px 36px;
   background: var(--ios-bg);
   min-height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  font-family: var(--ios-font);
 }
 .ios-page-header {
   display: flex;
@@ -1424,7 +1554,7 @@ body.col-resizing * { cursor: col-resize !important; }
 }
 .ios-group {
   background: var(--ios-card);
-  border-radius: 12px;
+  border-radius: var(--ios-radius);
   overflow: hidden;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02);
   margin-bottom: 8px;
@@ -1448,10 +1578,10 @@ body.col-resizing * { cursor: col-resize !important; }
 .ios-input,
 .ios-select {
   width: 100%;
-  border: 1px solid #d8dbe7;
-  border-radius: 8px;
+  border: 0.5px solid var(--ios-sep);
+  border-radius: 10px;
   outline: 0;
-  background: #f7f8fc;
+  background: var(--ios-fill);
   text-align: left;
   font: inherit;
   font-size: 15px;
@@ -1459,9 +1589,9 @@ body.col-resizing * { cursor: col-resize !important; }
   padding: 8px 10px;
   transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
-.ios-input::placeholder { color: #8e8e93; }
+.ios-input::placeholder { color: var(--ios-secondary); }
 .ios-input:hover,
-.ios-select:hover { background: #fff; border-color: #c5c9d8; }
+.ios-select:hover { background: #fff; border-color: rgba(60, 60, 67, 0.22); }
 .ios-input:focus,
 .ios-select:focus {
   background: #fff;
@@ -1476,7 +1606,7 @@ body.col-resizing * { cursor: col-resize !important; }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%238e8e93' d='M1 0l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
-  background-color: #f7f8fc;
+  background-color: var(--ios-fill);
   color: #1c1c1e;
   cursor: pointer;
 }
@@ -1531,7 +1661,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .ios-btn {
   appearance: none;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--ios-radius);
   min-height: 44px;
   padding: 0 16px;
   font: inherit;
@@ -2573,20 +2703,20 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on {
   font-weight: 600;
 }
-.status-btn.is-on.st-ready { background: #ff793d; color: #fff; border-color: #e5672f; }
-.status-btn.is-on.st-wip { background: #4c8bf5; color: #fff; border-color: #3b74d9; }
-.status-btn.is-on.st-htmlwip { background: #7b6cf0; color: #fff; border-color: #6557d4; }
-.status-btn.is-on.st-mdwip { background: #65a30d; color: #fff; border-color: #4d7c0f; }
-.status-btn.is-on.st-fix { background: #e53935; color: #fff; border-color: #c62828; }
-.status-btn.is-on.st-htmlfix { background: #d81b60; color: #fff; border-color: #ad1457; }
-.status-btn.is-on.st-tlcheck { background: #b39ddb; color: #fff; border-color: #9575cd; }
-.status-btn.is-on.st-done { background: #00c875; color: #fff; border-color: #00a861; }
-.status-btn.is-on.st-appr { background: #7c3aed; color: #fff; border-color: #6d28d9; } /* Client = same as .status-approve */
-.status-btn.is-on.st-closed { background: #16a34a; color: #fff; border-color: #15803d; }
+.status-btn.is-on.st-ready { background: var(--st-ready); color: #fff; border-color: var(--st-ready-border); }
+.status-btn.is-on.st-wip { background: var(--st-wip); color: #fff; border-color: var(--st-wip-border); }
+.status-btn.is-on.st-htmlwip { background: var(--st-htmlwip); color: #fff; border-color: var(--st-htmlwip-border); }
+.status-btn.is-on.st-mdwip { background: var(--st-mdwip); color: #fff; border-color: var(--st-mdwip-border); }
+.status-btn.is-on.st-fix { background: var(--st-fix); color: #fff; border-color: var(--st-fix-border); }
+.status-btn.is-on.st-htmlfix { background: var(--st-htmlfix); color: #fff; border-color: var(--st-htmlfix-border); }
+.status-btn.is-on.st-tlcheck { background: var(--st-tlcheck); color: #fff; border-color: var(--st-tlcheck-border); }
+.status-btn.is-on.st-done { background: var(--st-done); color: #fff; border-color: var(--st-done-border); }
+.status-btn.is-on.st-appr { background: var(--st-client); color: #fff; border-color: var(--st-client-border); }
+.status-btn.is-on.st-closed { background: var(--st-closed); color: #fff; border-color: var(--st-closed-border); }
 .status-btn.is-on.st-quote { background: #eef0f5; color: #4b5563; border-color: #c5cad8; }
 .status-btn.is-on.st-check {
   color: #fff;
-  border-color: #0b78b5;
+  border-color: var(--check-stripe);
   background-color: var(--check);
   background-image: repeating-linear-gradient(
     120deg,
@@ -2594,14 +2724,14 @@ body.col-resizing * { cursor: col-resize !important; }
     var(--check) 15px 36px
   );
 }
-.status-btn.is-on.st-artok { background: #5b4cdb; color: #fff; border-color: #4a3cc0; }
-.status-btn.is-on.st-final { background: #5b4cdb; color: #fff; border-color: #4a3cc0; }
-.status-btn.is-on.st-send { background: #6d28d9; color: #fff; border-color: #5b21b6; } /* legacy Send → HTML · Client */
-.status-btn.is-on.st-sent { background: #6d28d9; color: #fff; border-color: #5b21b6; } /* legacy Sent */
-.status-btn.is-on.st-sentart { background: #7c3aed; color: #fff; border-color: #6d28d9; } /* Art · Client = .status-sentart */
-.status-btn.is-on.st-senthtml { background: #6d28d9; color: #fff; border-color: #5b21b6; } /* HTML · Client = .status-senthtml */
-.status-btn.is-on.st-paused { background: #8b88ac; color: #fff; border-color: #6f6d8c; }
-.status-btn.is-on.st-cancelled { background: #171717; color: #fff; border-color: #000; }
+.status-btn.is-on.st-artok { background: var(--st-todev); color: #fff; border-color: var(--st-todev-border); }
+.status-btn.is-on.st-final { background: var(--st-todev); color: #fff; border-color: var(--st-todev-border); }
+.status-btn.is-on.st-send { background: var(--st-client-html); color: #fff; border-color: var(--st-client-html-border); }
+.status-btn.is-on.st-sent { background: var(--st-client-html); color: #fff; border-color: var(--st-client-html-border); }
+.status-btn.is-on.st-sentart { background: var(--st-client); color: #fff; border-color: var(--st-client-border); }
+.status-btn.is-on.st-senthtml { background: var(--st-client-html); color: #fff; border-color: var(--st-client-html-border); }
+.status-btn.is-on.st-paused { background: var(--st-paused); color: #fff; border-color: var(--st-paused-border); }
+.status-btn.is-on.st-cancelled { background: var(--st-cancelled); color: #fff; border-color: var(--st-cancelled-border); }
 .status-btn:disabled.is-off {
   opacity: 0.4;
   cursor: not-allowed;
@@ -2756,27 +2886,27 @@ a.pack-work:hover { background: #e2e4ec; }
 .card-job.tone-ok { background: #f1fbf6; border-color: #c6eedd; }
 .card-job.tone-ok strong { color: #037f4c; }
 .card-job.tone-wait { background: #f7f8fc; }
-.phone-card.tone-new { background: #fff8ee; }
+.phone-card.tone-new { background: var(--tone-ready); }
 .phone-card.tone-wip,
-.phone-card.tone-storyboard { background: #f3f8ff; }
-.phone-card.tone-revision,
-.phone-card.tone-finalart { background: #f3f1ff; } /* legacy Final art → to DEV */
-.phone-card.tone-htmlfix { background: #fdf3f6; }
+.phone-card.tone-storyboard { background: var(--tone-wip); }
+.phone-card.tone-revision { background: var(--tone-fix); }
+.phone-card.tone-finalart { background: var(--tone-todev); }
+.phone-card.tone-htmlfix { background: var(--tone-fix); }
 .phone-card.tone-tlcheck,
-.phone-card.tone-build { background: #fff8e8; }
+.phone-card.tone-build { background: var(--tone-tlcheck); }
 .phone-card.tone-done,
-.phone-card.tone-htmlready { background: #f1fbf6; }
-.phone-card.tone-approve { background: #f6f0ff; }
-.phone-card.tone-clientart { background: #f6f0ff; }
-.phone-card.tone-closed { background: #e3f8ec; }
-.phone-card.tone-paused { background: #f2f2f6; }
-.phone-card.tone-cancelled { background: #ececec; }
-.phone-card.tone-quote { background: #f7f8fb; }
-.phone-card.tone-check,
-.phone-card.tone-htmlwip { background: #eef8ff; }
-.phone-card.tone-artready { background: #eef4ff; }
+.phone-card.tone-htmlready { background: var(--tone-done); }
+.phone-card.tone-approve,
+.phone-card.tone-clientart,
 .phone-card.tone-send,
-.phone-card.tone-sent { background: #f6f0ff; }
+.phone-card.tone-sent { background: var(--tone-client); }
+.phone-card.tone-closed { background: var(--tone-closed); }
+.phone-card.tone-paused { background: var(--tone-paused); }
+.phone-card.tone-cancelled { background: var(--tone-cancelled); }
+.phone-card.tone-quote { background: var(--tone-quote); }
+.phone-card.tone-check,
+.phone-card.tone-htmlwip { background: var(--tone-check); }
+.phone-card.tone-artready { background: var(--tone-todev); }
 .phone-card.is-wait { opacity: 0.72; }
 .phone-card.is-turn { opacity: 1; }
 .phone-card.is-wait .phone-card-name { font-weight: 400; }
@@ -3112,14 +3242,14 @@ a.pack-work:hover { background: #e2e4ec; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Cleaner/brighter pills; Check stripes stay ours. Pause/Cancel locked. */
-.status-new { background: #ff793d; } /* Ready to Start */
-.status-wip { background: #4c8bf5; } /* WIP · Art */
-.status-htmlwip { background: #7b6cf0; } /* WIP · HTML */
-.status-mdwip { background: #65a30d; } /* WIP · MD */
-.status-revision { background: #e53935; } /* Need Fixing · Art */
-.status-htmlfix { background: #d81b60; } /* Need Fixing · HTML */
-.status-tlcheck { background: #b39ddb; } /* TL Check */
+/* Pills read STATUS STYLE TABLE only — change colors in :root. */
+.status-new { background: var(--st-ready); }
+.status-wip { background: var(--st-wip); }
+.status-htmlwip { background: var(--st-htmlwip); }
+.status-mdwip { background: var(--st-mdwip); }
+.status-revision { background: var(--st-fix); }
+.status-htmlfix { background: var(--st-htmlfix); }
+.status-tlcheck { background: var(--st-tlcheck); }
 .status-check {
   background-color: var(--check);
   background-image: repeating-linear-gradient(
@@ -3128,16 +3258,15 @@ a.pack-work:hover { background: #e2e4ec; }
     var(--check) 15px 36px
   );
 }
-.status-done { background: #00c875; } /* Done / Send · HTML */
-.status-todev { background: #5b4cdb; } /* to DEV */
-.status-approve { background: #7c3aed; } /* MGX Client — same family as · Client */
-/* LP wait (Art·LP / HTML·LP) keeps stripes. Client wait = solid violet family. */
-.status-sentart { background: #7c3aed; } /* Art · Client */
-.status-senthtml { background: #6d28d9; } /* HTML · Client */
-.status-finalart { background: #5b4cdb; } /* legacy Final art → to DEV */
-.status-closed { background: #16a34a; font-weight: 600; } /* Closed */
-.status-paused { background: #8b88ac; } /* On Pause — do not retune */
-.status-cancelled { background: #171717; font-weight: 600; } /* Cancelled — do not retune */
+.status-done { background: var(--st-done); }
+.status-todev { background: var(--st-todev); }
+.status-approve { background: var(--st-client); }
+.status-sentart { background: var(--st-client); }
+.status-senthtml { background: var(--st-client-html); }
+.status-finalart { background: var(--st-todev); }
+.status-closed { background: var(--st-closed); font-weight: 600; }
+.status-paused { background: var(--st-paused); }
+.status-cancelled { background: var(--st-cancelled); font-weight: 600; }
 .row.status-gap { box-shadow: inset 0 10px 0 var(--bg); }
 /* Line marks are direction, not status. Avoid Done green, WIP blue, Need Fixing burgundy. */
 .line-DX { background: #2563eb; color: #fff; }

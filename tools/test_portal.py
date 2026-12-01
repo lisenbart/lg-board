@@ -362,6 +362,7 @@ def test_studio_clients_registry() -> None:
         str(pt_group.get("byLine")),
     )
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
     check("Excel Slotomania is SL / PlayableADs", "PlayableADs" in js and "function boardLines" in js)
     check(
         "Finance UI never falls Playtika back onto SuperPlay byLine",
@@ -392,8 +393,8 @@ def test_studio_clients_registry() -> None:
         "function taskLine" in js
         and 'if (!raw || ["DD", "DX", "DS", "DM"].includes(raw)) return "SGH"' in js
         and "pill line-${escapeHtml(taskLine(t)" in js
-        and ".line-SGH" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
-        and ".line-JPT" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"),
+        and ".line-SGH" in css
+        and ".line-JPT" in css,
     )
     blank_pt = {"clientId": "playtika", "name": "13580276486", "line": "", "department": "MGX"}
     check("Playtika line_of fills blank as SGH", client_io.line_of(blank_pt) == "SGH", str(client_io.line_of(blank_pt)))
@@ -417,6 +418,18 @@ def test_studio_clients_registry() -> None:
     check(
         "Cabinet UI uses Apple Settings groups",
         "ios-page" in js and "ios-group" in js and "ios-segment" in js and "cabinetsScope" in js,
+    )
+    check(
+        "Board status colors share one CSS token table",
+        "STATUS STYLE TABLE" in css
+        and "--st-client: #7c3aed;" in css
+        and "--st-wip: #4c8bf5;" in css
+        and ".status-wip { background: var(--st-wip); }" in css
+        and ".status-btn.is-on.st-wip { background: var(--st-wip);" in css
+        and ".notice-wip { background: var(--st-wip);" in css
+        and "--ios-bg: #f2f2f7;" in css
+        and "html.hours-host {" in css
+        and "font-family: var(--ios-font);" in css.split("html.hours-host {")[1].split("}")[0],
     )
     check(
         "Team page groups people by role with filters",
@@ -3148,7 +3161,8 @@ def test_playable_card_pipeline() -> None:
         "MD WIP is labeled WIP · MD",
         'return "WIP · MD"' in js
         and "status-mdwip" in js
-        and ".status-mdwip { background: #65a30d; }" in css
+        and "--st-mdwip: #65a30d;" in css
+        and ".status-mdwip { background: var(--st-mdwip); }" in css
         and "playableMdPending(t)" in js.split("function statusText")[1].split("function isExecView")[0],
     )
     check(
@@ -3191,13 +3205,17 @@ def test_playable_card_pipeline() -> None:
         and 'if (playKey === "approve") return "HTML · Client"' in js
         and 'clientart: { cls: "sentart", label: "Art · Client"' in js
         and 'label: isPlayables(t) ? "HTML · Client"' in js
-        and ".status-sentart { background: #7c3aed; }" in css
-        and ".status-senthtml { background: #6d28d9; }" in css
-        and ".status-approve { background: #7c3aed; }" in css
-        and ".status-btn.is-on.st-appr { background: #7c3aed;" in css
-        and ".status-btn.is-on.st-sentart { background: #7c3aed;" in css
-        and ".status-btn.is-on.st-senthtml { background: #6d28d9;" in css
-        and ".row.tone-approve, .row.tone-approve .frozen, .row.tone-approve .meta { background: #f6f0ff;" in css
+        and "--st-client: #7c3aed;" in css
+        and "--st-client-html: #6d28d9;" in css
+        and "--tone-client: #f6f0ff;" in css
+        and ".status-sentart { background: var(--st-client); }" in css
+        and ".status-senthtml { background: var(--st-client-html); }" in css
+        and ".status-approve { background: var(--st-client); }" in css
+        and ".status-btn.is-on.st-appr { background: var(--st-client);" in css
+        and ".status-btn.is-on.st-sentart { background: var(--st-client);" in css
+        and ".status-btn.is-on.st-senthtml { background: var(--st-client-html);" in css
+        and "background: var(--tone-client);" in css
+        and "STATUS STYLE TABLE" in css
         and "btn-send-row" not in js
         and "function sendRowLabel" not in js
         and "data-send-id" not in js,
@@ -3229,15 +3247,18 @@ def test_playable_card_pipeline() -> None:
         "Ready to Start uses Monday orange",
         'if (playKey === "new") return "Ready to Start"' in js
         and 'new: { label: "Ready to Start", cls: "status-new"' in js
-        and ".status-new { background: #ff793d; }" in css
+        and "--st-ready: #ff793d;" in css
+        and ".status-new { background: var(--st-ready); }" in css
         and 'label: "Ready to Start"' in js.split("function statusMark")[1].split("function excelStatus")[0],
     )
     check(
         "On Pause and Cancelled are LP/DL statuses",
         'paused: { label: "On Pause", cls: "status-paused"' in js
         and 'cancelled: { label: "Cancelled", cls: "status-cancelled"' in js
-        and ".status-paused { background: #8b88ac; }" in css
-        and ".status-cancelled { background: #171717;" in css
+        and "--st-paused: #8b88ac;" in css
+        and "--st-cancelled: #171717;" in css
+        and ".status-paused { background: var(--st-paused); }" in css
+        and ".status-cancelled { background: var(--st-cancelled);" in css
         and '"paused"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
         and '"cancelled"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
         and "PLAY_OPS_STATUSES.slice()" in js.split("function playableLpChoices")[1].split("function playableLpPopLayout")[0],
@@ -3268,9 +3289,11 @@ def test_playable_card_pipeline() -> None:
     )
     check(
         "Need Fixing Art and HTML use different colors",
-        ".status-revision { background: #e53935; }" in css
-        and ".status-htmlfix { background: #d81b60; }" in css
-        and ".status-revision { background: #e53935; }" != ".status-htmlfix { background: #d81b60; }",
+        "--st-fix: #e53935;" in css
+        and "--st-htmlfix: #d81b60;" in css
+        and ".status-revision { background: var(--st-fix); }" in css
+        and ".status-htmlfix { background: var(--st-htmlfix); }" in css
+        and "--st-fix: #e53935;" != "--st-htmlfix: #d81b60;",
     )
     check("rows mark your turn vs waiting", "function isActiveForMe" in js and "is-turn" in js and "is-wait" in js)
     check(
@@ -3358,7 +3381,10 @@ def test_playable_card_pipeline() -> None:
     )
     css_link = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
     check("Copy/Open stay on the link row", ".link-row {" in css_link and ".link-row-actions" in css_link)
-    check("to DEV chip is indigo handoff not Done green", ".status-todev { background: #5b4cdb; }" in css_link)
+    check(
+        "to DEV chip is indigo handoff not Done green",
+        "--st-todev: #5b4cdb;" in css_link and ".status-todev { background: var(--st-todev); }" in css_link,
+    )
     check(
         "Check chip is sky with diagonal stripes",
         ".status-check {" in css_link
