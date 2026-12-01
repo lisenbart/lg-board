@@ -515,6 +515,24 @@ def test_slotomania_crew_pay() -> None:
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("Mark paid lives on Slotomania Employeers", "stampCrewPaid" in js and "Pay this pack" in js)
     check("SuperPlay Employeers is still person tables", "function renderEmployees" in js and "function employeeTable" in js)
+    # Board is master: deleted Slotomania cards must not come back from OCTOBER_TASKS seed.
+    gone = next(t for t in tasks if t.get("id") == "t-sl-4")
+    left = [t for t in tasks if t.get("id") != "t-sl-4"]
+    seed_db = {"meta": {"month": "2026-10"}, "people": people, "tasks": left, "droppedNames": []}
+    server.remember_dropped(seed_db, [gone])
+    check("Characters lands in droppedNames", "Characters Playable" in seed_db["droppedNames"], str(seed_db["droppedNames"]))
+    check("ensure_tasks does not re-seed deleted Slotomania", client_io.ensure_tasks(seed_db) is False)
+    check(
+        "Characters stays off the board after ensure_crew",
+        not any(str(t.get("name") or "") == "Characters Playable" for t in seed_db["tasks"]),
+        str([t.get("name") for t in seed_db["tasks"] if client_io.is_slotomania(t)]),
+    )
+    direction_io.ensure_crew(seed_db)
+    check(
+        "ensure_crew still leaves deleted Characters gone",
+        not any(str(t.get("name") or "") == "Characters Playable" for t in seed_db["tasks"]),
+        str([t.get("name") for t in seed_db["tasks"] if client_io.is_slotomania(t)]),
+    )
 
 
 def test_phone_queue_mvp() -> None:

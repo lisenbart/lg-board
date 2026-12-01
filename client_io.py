@@ -655,14 +655,13 @@ def ensure_people(db: dict) -> bool:
 
 
 def ensure_tasks(db: dict) -> bool:
-    """Put October Slotomania cards on the board if they are not there yet."""
+    """Normalize live Slotomania cards. Never re-seed deleted ones.
+
+    Board is the source of truth (Excel / Drive only follow). OCTOBER_TASKS is
+    fixture/history data for tests — not an auto-create list. Deletes stick via
+    droppedNames; load_db must not put those names back on the board.
+    """
     tasks = db.setdefault("tasks", [])
-    used = {str(t.get("id") or "") for t in tasks}
-    names = {
-        str(t.get("name") or "").strip().lower()
-        for t in tasks
-        if of_task(t) == SLOTOMANIA
-    }
     dirty = False
     sl_names = {
         str(t.get("name") or "").strip().lower()
@@ -696,19 +695,4 @@ def ensure_tasks(db: dict) -> bool:
         if task.get("department") != "Playables":
             task["department"] = "Playables"
             dirty = True
-    for spec in OCTOBER_TASKS:
-        name = str(spec.get("name") or "").strip().lower()
-        if not name or name in names:
-            continue
-        row = copy.deepcopy(spec)
-        tid = str(row.get("id") or "")
-        if not tid or tid in used:
-            n = 1
-            while f"t-sl-{n}" in used:
-                n += 1
-            row["id"] = f"t-sl-{n}"
-        tasks.append(row)
-        used.add(str(row["id"]))
-        names.add(name)
-        dirty = True
     return dirty
