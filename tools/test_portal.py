@@ -2077,9 +2077,10 @@ def test_playables_desk() -> None:
             and 'state.designerFilter = "readySend"' in js,
         )
         check(
-            "Done KPI is Client or Closed not Send · HTML",
-            'return st === "approve" || st === "closed"'
+            "Done KPI is Closed only",
+            'return doneKpiKey(t) === "closed"'
             in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0]
+            and "approve" not in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0]
             and 'st === "done"'
             not in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0],
         )
@@ -3026,12 +3027,11 @@ def test_playable_card_pipeline() -> None:
     )
     check("rows mark your turn vs waiting", "function isActiveForMe" in js and "is-turn" in js and "is-wait" in js)
     check(
-        "Done KPI counts Client and Closed",
+        "Done KPI counts Closed only",
         "function isDoneKpiStatus" in js
-        and 'st === "approve" || st === "closed"' in js
+        and 'return doneKpiKey(t) === "closed"' in js
         and "month.filter((t) => isDoneKpiStatus(t))" in js
-        and "if (!isDoneKpiStatus(t)) return false" in js
-        and 'st === "done" || st === "closed"' not in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0],
+        and "if (!isDoneKpiStatus(t)) return false" in js,
     )
     check("in progress KPI is your turn", "tasks.filter((t) => isActiveForMe(t))" in js)
     check(

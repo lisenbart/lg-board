@@ -1934,13 +1934,12 @@ function doneKpiKey(t) {
   return isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
 }
 /**
- * Done KPI = already with the client or finished.
- * Client (approve) + Closed — NOT status key "done"
- * (that chip is Sent to LP / Ready to send / Send · HTML → belongs in To Client).
+ * Done KPI = Closed only (client accepted, finished).
+ * Not Client/approve, and not status key "done"
+ * (Sent to LP / Ready to send / Send · HTML → To Client).
  */
 function isDoneKpiStatus(t) {
-  const st = doneKpiKey(t);
-  return st === "approve" || st === "closed";
+  return doneKpiKey(t) === "closed";
 }
 /** To Client KPI = same gate as green Send to client (one action, one name). */
 function isReadySendStatus(t) {
@@ -2790,7 +2789,7 @@ function renderKpis() {
   const sendOn = canOps() && state.designerFilter === "readySend";
   const sendLabel = readySendKpiLabel();
   const doneKpi = canOps()
-    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}" title="Filter: already with client (Client) or Closed"><b>${doneCount}</b><span>Done</span></button>`
+    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}" title="Filter: Closed only"><b>${doneCount}</b><span>Done</span></button>`
     : `<div class="kpi"><b>${doneCount}</b><span>Done</span></div>`;
   const sendKpi = canOps()
     ? `<button type="button" class="kpi${sendOn ? " on" : ""}" id="kpiReadySend" aria-pressed="${sendOn ? "true" : "false"}" title="Filter: ready to Send to client"><b>${sendCount}</b><span>${escapeHtml(sendLabel)}</span></button>`
@@ -5364,7 +5363,7 @@ function renderBoard() {
                 : state.designerFilter === "readySend"
                   ? `Nothing To Client in ${monthLabel(state.month)} — need status + result link for Send to client`
                   : state.designerFilter === "done"
-                    ? `No Client / Closed projects in ${monthLabel(state.month)}`
+                    ? `No Closed projects in ${monthLabel(state.month)}`
                     : `No projects in ${monthLabel(state.month)}`
             }</div>`
       }
