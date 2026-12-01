@@ -350,10 +350,12 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         row["hoursMgx"] = 0.0
         row["hoursPlay"] = 0.0
         row["hoursSl"] = 0.0
+        row["hoursPt"] = 0.0
         row["payUsd"] = 0.0
         row["payUsdMgx"] = 0.0
         row["payUsdPlay"] = 0.0
         row["payUsdSl"] = 0.0
+        row["payUsdPt"] = 0.0
         row["allHours"] = False
     unassigned = {"projects": 0, "shifts": 0.0, "hours": 0.0}
     by_line = []
@@ -371,8 +373,19 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
                 "bill": 0.0,
                 "rate": rate,
             }
-    mgr_hours = {direction_io.MGX: 0.0, direction_io.PLAYABLES: 0.0, client_io.SLOTOMANIA: 0.0}
-    mgr_projects = {direction_io.MGX: 0, direction_io.PLAYABLES: 0, client_io.SLOTOMANIA: 0}
+    # SuperPlay MGX / Playables / Slotomania / Playtika kept apart for Employeers.
+    mgr_hours = {
+        direction_io.MGX: 0.0,
+        direction_io.PLAYABLES: 0.0,
+        client_io.SLOTOMANIA: 0.0,
+        client_io.PLAYTIKA: 0.0,
+    }
+    mgr_projects = {
+        direction_io.MGX: 0,
+        direction_io.PLAYABLES: 0,
+        client_io.SLOTOMANIA: 0,
+        client_io.PLAYTIKA: 0,
+    }
     for t in tasks:
         direction = direction_io.of_task(t)
         line = client_io.line_of(t)
@@ -491,8 +504,8 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         bucket["projects"] += 1
         bucket["hours"] += h
         bucket["bill"] += h * pt_rate
-        mgr_hours[direction_io.MGX] += h
-        mgr_projects[direction_io.MGX] += 1
+        mgr_hours[client_io.PLAYTIKA] += h
+        mgr_projects[client_io.PLAYTIKA] += 1
         for pid, row in list(pay.items()):
             if row.get("role") == "manager":
                 continue
@@ -508,8 +521,8 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
             row["projects"] += 1
             row["hours"] += ph
             row["payUsd"] += usd
-            row["hoursMgx"] += ph
-            row["payUsdMgx"] += usd
+            row["hoursPt"] += ph
+            row["payUsdPt"] += usd
             pt_crew_pay += usd
     people_by_id = {p["id"]: p for p in db.get("people") or []}
     pt_mgr_pay = 0.0
@@ -520,40 +533,46 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         mgx_h = round(mgr_hours[direction_io.MGX], 1)
         play_h = round(mgr_hours[direction_io.PLAYABLES], 1)
         sl_h = round(mgr_hours[client_io.SLOTOMANIA], 1)
+        pt_h = round(mgr_hours[client_io.PLAYTIKA], 1)
         row["hoursMgx"] = mgx_h
         row["hoursPlay"] = play_h
         row["hoursSl"] = sl_h
-        row["hours"] = round(mgx_h + play_h + sl_h, 1)
+        row["hoursPt"] = pt_h
+        row["hours"] = round(mgx_h + play_h + sl_h + pt_h, 1)
         row["projects"] = (
             mgr_projects[direction_io.MGX]
             + mgr_projects[direction_io.PLAYABLES]
             + mgr_projects[client_io.SLOTOMANIA]
+            + mgr_projects[client_io.PLAYTIKA]
         )
         mgr_rate = person_rate(person, meta=meta, direction="mgx")
         pay_mgx = mgx_h * mgr_rate
         pay_play = play_h * person_rate(person, meta=meta, direction="playables")
         pay_sl = sl_h * person_rate(person, meta=meta, direction="playables")
+        pay_pt = pt_h * mgr_rate
         row["payUsdMgx"] = pay_mgx
         row["payUsdPlay"] = pay_play
         row["payUsdSl"] = pay_sl
-        row["payUsd"] = pay_mgx + pay_play + pay_sl
+        row["payUsdPt"] = pay_pt
+        row["payUsd"] = pay_mgx + pay_play + pay_sl + pay_pt
         row["allHours"] = True
         row["rate"] = mgr_rate
-        # Managers cover all MGX hours (SP + Playtika); attribute Playtika share for byClient.
-        pt_mgr_pay += round(pt_hours, 1) * mgr_rate
+        pt_mgr_pay += pay_pt
     payroll = sorted(pay.values(), key=lambda r: (r.get("payOrder") or 99, r["name"]))
     for row in payroll:
         if not row.get("allHours"):
-            row["rate"] = row.get("ratePlay") if row.get("hoursPlay") and not row.get("hoursMgx") else row.get("rateMgx") or row.get("rate")
+            row["rate"] = row.get("ratePlay") if row.get("hoursPlay") and not row.get("hoursMgx") and not row.get("hoursPt") else row.get("rateMgx") or row.get("rate")
         row["payUsdMgx"] = round(row.get("payUsdMgx") or 0, 2)
         row["payUsdPlay"] = round(row.get("payUsdPlay") or 0, 2)
         row["payUsdSl"] = round(row.get("payUsdSl") or 0, 2)
+        row["payUsdPt"] = round(row.get("payUsdPt") or 0, 2)
         row["payUah"] = round(row["payUsd"] * fx, 2)
         row["payUsd"] = round(row["payUsd"], 2)
         row["hours"] = round(row["hours"], 1)
         row["hoursMgx"] = round(row.get("hoursMgx") or 0, 1)
         row["hoursPlay"] = round(row.get("hoursPlay") or 0, 1)
         row["hoursSl"] = round(row.get("hoursSl") or 0, 1)
+        row["hoursPt"] = round(row.get("hoursPt") or 0, 1)
         row["shifts"] = round(row["shifts"], 2)
     for key in ((direction_io.MGX, "DX"), (direction_io.MGX, "DD"), (direction_io.MGX, "DS"),
                 (direction_io.PLAYABLES, "DX"), (direction_io.PLAYABLES, "DD"), (direction_io.PLAYABLES, "DS"),
@@ -599,12 +618,9 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     after_tax = round(client_in - client_in * tax, 2)
     empl = round(sum(r["payUsd"] for r in payroll), 2)
     studio = round(after_tax - empl, 2)
-    pt_empl = round(pt_crew_pay + pt_mgr_pay, 2)
-    # payUsdMgx includes Playtika crew + managers on SP+PT hours — peel PT out for SuperPlay card.
-    sp_empl = round(
-        sum((r.get("payUsdMgx") or 0) + (r.get("payUsdPlay") or 0) for r in payroll) - pt_empl,
-        2,
-    )
+    pt_empl = round(sum(r.get("payUsdPt") or 0 for r in payroll), 2)
+    # hoursMgx / payUsdMgx are SuperPlay-only; Playtika sits on hoursPt / payUsdPt.
+    sp_empl = round(sum((r.get("payUsdMgx") or 0) + (r.get("payUsdPlay") or 0) for r in payroll), 2)
     sl_empl = round(sum(r.get("payUsdSl") or 0 for r in payroll), 2)
     sl_pay = slotomania_playables(db, month, meta=meta, nbu=nbu)
     sp_after = round(sp_in - sp_in * tax, 2)

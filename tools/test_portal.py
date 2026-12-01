@@ -327,8 +327,9 @@ def test_studio_clients_registry() -> None:
     )
     sergey = next((r for r in snap_pt.get("payroll") or [] if r.get("id") == "designer1"), None)
     helper = next((r for r in snap_pt.get("payroll") or [] if r.get("id") == "designer2"), None)
-    check("Playtika lead hours land on designer", sergey and abs(float(sergey.get("hoursMgx") or 0) - 6) < 0.05, str(sergey))
-    check("Playtika helper hours land on second designer", helper and abs(float(helper.get("hoursMgx") or 0) - 4) < 0.05, str(helper))
+    check("Playtika lead hours land on designer", sergey and abs(float(sergey.get("hoursPt") or 0) - 6) < 0.05, str(sergey))
+    check("Playtika helper hours land on second designer", helper and abs(float(helper.get("hoursPt") or 0) - 4) < 0.05, str(helper))
+    check("Playtika hours stay off SuperPlay MGX column", abs(float(sergey.get("hoursMgx") or 0)) < 0.05 and abs(float(helper.get("hoursMgx") or 0)) < 0.05, str(sergey))
     # Stale task.hours must not inflate CLIENT IN — people hours win.
     db_stale = {
         "meta": dict(db_pt["meta"]),
@@ -372,7 +373,23 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Slotomania note does not say Playtika invoice",
-        "Playtika invoice is the quote" not in js,
+        "Playtika invoice is the quote" not in js and "Accounting@playtika.com" not in js,
+    )
+    check(
+        "Employeers uses Playtika hoursPt not mixed hoursMgx",
+        "hoursPt" in js and 'activeClientId() === "playtika"' in js and "employeeDirHours" in js,
+    )
+    check(
+        "Employeers only lists people with hours on the open client",
+        "employeeDirHours(row, dir) > 0" in js,
+    )
+    check(
+        "Playtika Excel lines are SGH/JPT not DX/DD",
+        'cid === "playtika" ? ["SGH", "JPT"]' in js,
+    )
+    check(
+        "Inbox notices filter to the open client",
+        "noticeBoardOpts" in js and "taskClient" in js,
     )
     excel_js = js.split("function renderExcelSheet")[1].split("function excelIngestNote")[0]
     check(

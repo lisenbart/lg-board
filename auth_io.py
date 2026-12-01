@@ -970,6 +970,7 @@ def view_state(db: dict, sess: dict | None) -> dict:
     if sess.get("role") == "finance":
         out = attach_pins(db)
         out["superplayVisits"] = client_visits(client_io.SUPERPLAY)
+        out["playtikaVisits"] = client_visits(client_io.PLAYTIKA)
         out["slotomaniaVisits"] = client_visits(client_io.SLOTOMANIA)
         return out
     people = []

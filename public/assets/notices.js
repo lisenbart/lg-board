@@ -219,12 +219,18 @@
     return notice;
   }
 
-  function forPerson(db, personId, unreadOnly) {
+  function forPerson(db, personId, unreadOnly, opts) {
     if (!personId) return [];
     const reads = (db.noticeReads || {})[personId] || {};
+    const clientId = opts && opts.clientId ? String(opts.clientId) : "";
+    const taskOf = opts && typeof opts.taskClient === "function" ? opts.taskClient : null;
     return (db.notices || []).filter((n) => {
       if (!(n.audience || []).includes(personId)) return false;
       if (unreadOnly && reads[n.id]) return false;
+      if (clientId && taskOf && n.taskId) {
+        const cid = taskOf(n.taskId);
+        if (cid && cid !== clientId) return false;
+      }
       return true;
     });
   }

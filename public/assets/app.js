@@ -244,15 +244,9 @@ function taskLine(t) {
 }
 function boardLines(tasks) {
   const rows = tasks || monthTasks();
-  if (activeClientId() === "slotomania") {
-    const lines = ["SL"];
-    for (const t of rows) {
-      const line = taskLine(t);
-      if (line && !lines.includes(line)) lines.push(line);
-    }
-    return lines;
-  }
-  const lines = ["DX", "DD"];
+  const cid = activeClientId();
+  const lines =
+    cid === "slotomania" ? ["SL"] : cid === "playtika" ? ["SGH", "JPT"] : ["DX", "DD"];
   for (const t of rows) {
     const line = taskLine(t);
     if (line && !lines.includes(line)) lines.push(line);
@@ -310,7 +304,13 @@ function activeClientId() {
 function setBoardClient(id) {
   const next = CLIENTS.some((c) => c.id === id) ? id : "superplay";
   const switched = next !== state.boardClient;
-  if (switched) state.ptBankOpen = false;
+  if (switched) {
+    state.ptBankOpen = false;
+    state.designerFilter = "";
+    state.hoursDir = "";
+    state.hoursDone = false;
+    state.slPack = null;
+  }
   state.boardClient = next;
   localStorage.setItem(CLIENT_KEY, next);
   const dirs = clientDirections(clientMeta(next));
@@ -2165,11 +2165,7 @@ function pinchPhoneView() {
 }
 
 function phoneDirSwitchHtml() {
-  if (activeClientId() === "slotomania") return "";
-  const dirs = [
-    { id: "playables", label: "Playables" },
-    { id: "mgx", label: "MGX" },
-  ].filter((d) => canSeeDirection(d.id));
+  const dirs = clientDirections(clientMeta(activeClientId())).filter((d) => canSeeDirection(d.id));
   if (dirs.length < 2) return "";
   return `<div class="phone-dirs">${dirs
     .map(
@@ -2236,9 +2232,19 @@ function phoneCardHtml(t) {
   </div>`;
 }
 
+function noticeBoardOpts() {
+  return {
+    clientId: activeClientId(),
+    taskClient: (taskId) => {
+      const t = (state.db?.tasks || []).find((x) => x.id === taskId);
+      return t ? clientOf(t) : "";
+    },
+  };
+}
+
 function renderPhoneInbox() {
   const N = window.LGNotices;
-  const unread = N && state.db && me()?.id ? N.forPerson(state.db, me().id, true) : [];
+  const unread = N && state.db && me()?.id ? N.forPerson(state.db, me().id, true, noticeBoardOpts()) : [];
   const kept = readClientNotices();
   const lead = unread.length
     ? `<div class="phone-inbox-lead"><button type="button" class="btn ghost" id="phoneInboxAll">Mark all read</button></div>`
@@ -2298,13 +2304,13 @@ function renderPhoneQueue() {
 function unreadNoticeCount() {
   const N = window.LGNotices;
   if (!N || !state.db || !me()?.id) return 0;
-  return N.forPerson(state.db, me().id, true).length;
+  return N.forPerson(state.db, me().id, true, noticeBoardOpts()).length;
 }
 function readClientNotices() {
   const N = window.LGNotices;
   if (!N || !state.db || !me()?.id) return [];
   const reads = (state.db.noticeReads || {})[me().id] || {};
-  return N.forPerson(state.db, me().id, false)
+  return N.forPerson(state.db, me().id, false, noticeBoardOpts())
     .filter((n) => n.kind === "task.comment" && reads[n.id])
     .slice(0, 12);
 }
@@ -4435,10 +4441,12 @@ function visitPlace(row) {
 }
 function superplayVisitsHtml() {
   const cid = activeClientId();
-  const key = cid === "slotomania" ? "slotomaniaVisits" : "superplayVisits";
+  const key =
+    cid === "slotomania" ? "slotomaniaVisits" : cid === "playtika" ? "playtikaVisits" : "superplayVisits";
   const rows = Array.isArray(state.db?.[key]) ? state.db[key] : [];
   const who = clientMeta(cid).label;
-  const blurb = "Clock is Kyiv time. Where is the IP country / provider — not the city on the clock. Login is SuperPlay or Slotomania.";
+  const blurb =
+    "Clock is Kyiv time. Where is the IP country / provider — not the city on the clock. Login is SuperPlay, Playtika, or Slotomania.";
   if (!rows.length) {
     return `<section class="sp-visits">
       <h3>Sign-ins</h3>
@@ -4976,7 +4984,10 @@ function renderExcelSheet() {
               ${nameHeads}
             </tr>
           </thead>
-          ${boardLines(tasks).map((line) => section(line)).join("")}
+          ${boardLines(tasks)
+            .filter((line) => activeClientId() === "superplay" || tasks.some((t) => taskLine(t) === line))
+            .map((line) => section(line))
+            .join("")}
           <tfoot>
             <tr>
               <td></td>
@@ -6594,6 +6605,7 @@ function financeFromApi(snap) {
       hoursMgx: row.hoursMgx,
       hoursPlay: row.hoursPlay,
       hoursSl: row.hoursSl,
+      hoursPt: row.hoursPt,
       allHours: row.allHours,
       rate: row.rate,
       rateMgx: row.rateMgx,
@@ -6602,6 +6614,7 @@ function financeFromApi(snap) {
       payUsdMgx: row.payUsdMgx,
       payUsdPlay: row.payUsdPlay,
       payUsdSl: row.payUsdSl,
+      payUsdPt: row.payUsdPt,
       payUah: row.payUah,
     };
   });
@@ -6812,8 +6825,9 @@ function renderClose() {
   });
 }
 
-function financeLineRow(row, fin, quote, hideShifts) {
-  const share = fin.totalHours ? Math.round((row.hours / fin.totalHours) * 100) : 0;
+function financeLineRow(row, fin, quote, hideShifts, groupHours) {
+  const base = Number(groupHours) || Number(fin.totalHours) || 0;
+  const share = base ? Math.round((row.hours / base) * 100) : 0;
   const rate = Number(row.rate) || (row.direction === "playables" ? fin.playableClientRate || 40 : fin.clientRate);
   const label = row.label || `${row.direction === "playables" ? "Playable" : "MGX"} ${row.line}`;
   const quoteCells = quote
@@ -6860,7 +6874,7 @@ function renderClientGroup(group, fin) {
   const quote = group.money === "quote_po";
   const hideShifts = group.id === "playtika" || group.id === "slotomania";
   const lines = group.byLine || [];
-  const lineRows = lines.map((row) => financeLineRow(row, fin, quote, hideShifts)).join("");
+  const lineRows = lines.map((row) => financeLineRow(row, fin, quote, hideShifts, group.hours)).join("");
   const quoteHead = quote ? `<th class="num hide-sm">Quote h</th><th class="num hide-sm">Quote $</th>` : "";
   const quoteFoot = quote
     ? `<td class="num hide-sm">${group.quotedHours ? hoursLabel(group.quotedHours) : "—"}</td>
@@ -6875,7 +6889,7 @@ function renderClientGroup(group, fin) {
         ? `<span class="fin-sl-note">Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.</span>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
-        : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then Accounting@playtika.com.</span>`;
+        : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then send to Accounting.</span>`;
   const shiftsHead = hideShifts ? "" : `<th class="num hide-sm">Shifts</th>`;
   const shiftsFoot = hideShifts ? "" : `<td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>`;
   return `
@@ -7073,6 +7087,8 @@ function refreshPayCopyButton(tr) {
 function employeeDirHours(row, dir) {
   if (dir === "slotomania") return Number(row.hoursSl) || 0;
   if (dir === "playables") return Number(row.hoursPlay) || 0;
+  // Playtika MGX lives on hoursPt — never mix into SuperPlay hoursMgx.
+  if (activeClientId() === "playtika") return Number(row.hoursPt) || 0;
   return Number(row.hoursMgx) || 0;
 }
 function employeeDirRate(row, dir) {
@@ -7081,13 +7097,8 @@ function employeeDirRate(row, dir) {
   return Number(row.rate) || rolePayRate(row.person);
 }
 function employeeInDirection(row, dir) {
-  const hours = employeeDirHours(row, dir);
-  if (hours > 0) return true;
-  if (dir === "slotomania") return false;
-  const dirs = personDirections(row.person);
-  const other = employeeDirHours(row, dir === "playables" ? "mgx" : "playables");
-  const sl = employeeDirHours(row, "slotomania");
-  return dirs.includes(dir) && other <= 0 && sl <= 0;
+  // Employeers: only people with hours on this client's open board.
+  return employeeDirHours(row, dir) > 0;
 }
 function employeePayRow(row, dir) {
   const hours = employeeDirHours(row, dir);
@@ -7132,18 +7143,24 @@ function employeeTable(title, rows, unRow, emplUsd, emplUah, dir) {
 }
 function renderEmployees(fin) {
   if (activeClientId() === "slotomania") return renderSlotomaniaEmployees(fin);
-  const buckets = [
-    { dir: "mgx", title: "MGX" },
-    { dir: "playables", title: "Playables" },
-  ];
-  const unRow = fin.unassignedProjects
-    ? `<tr class="fin-warn-row">
+  const cid = activeClientId();
+  // Playtika is MGX-only; SuperPlay keeps MGX + Playables. Never mix clients.
+  const buckets =
+    cid === "playtika"
+      ? [{ dir: "mgx", title: "MGX" }]
+      : [
+          { dir: "mgx", title: "MGX" },
+          { dir: "playables", title: "Playables" },
+        ];
+  const unRow =
+    cid === "superplay" && fin.unassignedProjects
+      ? `<tr class="fin-warn-row">
         <td>Unassigned</td>
         <td class="num">${hoursLabel(fin.unassignedHours)}</td>
         <td colspan="4"></td>
       </tr>`
-    : "";
-  const empty = `<p class="io-empty">No hours this month.</p>`;
+      : "";
+  const empty = `<p class="io-empty">No hours this month on ${escapeHtml(clientMeta(cid).label)}.</p>`;
   const blocks = buckets
     .map((bucket) => {
       const rows = fin.payroll.filter((row) => employeeInDirection(row, bucket.dir));
@@ -8672,6 +8689,15 @@ function openTask(id) {
   closeWhoPop();
   const t = state.db.tasks.find((x) => x.id === id);
   if (!t) return;
+  const taskClient = clientOf(t);
+  if (taskClient && taskClient !== activeClientId() && !isClient()) {
+    setBoardClient(taskClient);
+    const wantDir = isPlayables(t) ? "playables" : "mgx";
+    if (clientDirections(clientMeta(taskClient)).some((d) => d.id === wantDir)) {
+      state.direction = wantDir;
+      localStorage.setItem(DIR_KEY, wantDir);
+    }
+  }
   const keepFiles =
     state.openId === id
       ? [...($("drawer")?.querySelector(".notes-files")?.children || [])]
@@ -10846,7 +10872,7 @@ function renderInbox() {
   const countEl = $("inboxCount");
   const btn = $("inboxBtn");
   if (!countEl || !btn || !N || !state.db) return;
-  const unread = N.forPerson(state.db, me().id, true);
+  const unread = N.forPerson(state.db, me().id, true, noticeBoardOpts());
   countEl.hidden = !unread.length;
   countEl.textContent = unread.length > 9 ? "9+" : String(unread.length);
   btn.classList.toggle("has-unread", unread.length > 0);
@@ -10868,7 +10894,7 @@ function renderInboxList() {
   const N = window.LGNotices;
   const list = $("inboxList");
   if (!list || !N || !state.db) return;
-  const unread = N.forPerson(state.db, me().id, true);
+  const unread = N.forPerson(state.db, me().id, true, noticeBoardOpts());
   const kept = readClientNotices();
   if (!unread.length && !kept.length) {
     list.innerHTML = `<p class="inbox-empty">Nothing waiting for you.</p>`;
