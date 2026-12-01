@@ -3362,7 +3362,10 @@ def test_playable_card_pipeline() -> None:
         and ".status-htmlfix { background: var(--st-htmlfix); }" in css
         and "--st-fix: #e53935;" != "--st-htmlfix: #d81b60;",
     )
-    check("rows mark your turn vs waiting", "function isActiveForMe" in js and "is-turn" in js and "is-wait" in js)
+    check(
+        "rows mark active vs Closed-only inactive",
+        "function isBoardActive" in js and "is-turn" in js and "is-wait" in js and "st !== \"closed\"" in js,
+    )
     check(
         "Done KPI counts Closed only",
         "function isDoneKpiStatus" in js
@@ -3370,7 +3373,7 @@ def test_playable_card_pipeline() -> None:
         and "month.filter((t) => isDoneKpiStatus(t))" in js
         and "if (!isDoneKpiStatus(t)) return false" in js,
     )
-    check("in progress KPI is your turn", "tasks.filter((t) => isActiveForMe(t))" in js)
+    check("in progress KPI is non-Closed", "tasks.filter((t) => isBoardActive(t))" in js)
     check(
         "Check without Send to LP stays the AD",
         "function playableAdDelivered" in js
@@ -3403,7 +3406,7 @@ def test_playable_card_pipeline() -> None:
         "LP rows stay active until Closed",
         "function playablePartOpen" in js
         and 'role === "manager" || role === "finance") return true' in js
-        and 'isActiveForMe(t) ? " is-turn" : " is-wait"' in js,
+        and 'isBoardActive(t) ? " is-turn" : " is-wait"' in js,
     )
     check(
         "AD Check stays active after Send to LP",

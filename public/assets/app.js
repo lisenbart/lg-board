@@ -3178,7 +3178,7 @@ function renderKpis() {
   const tasks = visibleTasks();
   if (isPerformer() && state.view !== "excel") {
     const hours = tasks.reduce((s, t) => s + hoursForPerson(t, me().id), 0);
-    const active = tasks.filter((t) => isActiveForMe(t)).length;
+    const active = tasks.filter((t) => isBoardActive(t)).length;
     $("kpis").innerHTML = `
       <div class="kpi"><b>${tasks.length}</b><span>assigned to me</span></div>
       <div class="kpi"><b>${active}</b><span>in progress</span></div>
@@ -4528,8 +4528,9 @@ function isUrgent(t) {
 
 function sortedTasks(list) {
   return list.slice().sort((a, b) => {
-    const aa = Number(isActiveForMe(a));
-    const bb = Number(isActiveForMe(b));
+    // Only Closed is inactive — everything else stays above it.
+    const aa = Number(isBoardActive(a));
+    const bb = Number(isBoardActive(b));
     if (aa !== bb) return bb - aa;
     const u = Number(isUrgent(b)) - Number(isUrgent(a));
     if (u) return u;
@@ -6361,25 +6362,31 @@ function playablePartOpen(t, role, personId) {
   }
   return false;
 }
+function isBoardActive(t) {
+  // Pipeline dimming: only Closed is inactive. Preview / Client / Pause / etc. stay active.
+  if (!t) return false;
+  const st = isPlayables(t) ? playableStatusKey(t) : String(t.studioStatus || "new");
+  return st !== "closed";
+}
 function isActiveForMe(t) {
+  // Kept for seat-open checks; board active/inactive uses isBoardActive (Closed only).
   if (!t || isClient()) return false;
+  if (!isBoardActive(t)) return false;
   const role = me().role;
   const id = String(me().id || "");
   if (isPlayables(t)) return playablePartOpen(t, role, id);
-  const st = t.studioStatus || "new";
-  if (st === "closed" || st === "cancelled" || st === "paused") return false;
   if (role === "manager" || role === "finance") return true;
   const mine = String(t.assigneeId || "") === id;
-  if (st === "approve" || st === "preview") return false;
-  if (role === "designer") return mine && ["new", "wip", "revision", "finalize"].includes(st);
+  const st = t.studioStatus || "new";
+  if (role === "designer") return mine;
   if (role === "teamlead") {
     if (st === "tlcheck") return true;
-    return mine && ["new", "wip", "revision"].includes(st);
+    return mine;
   }
   return false;
 }
 function turnClass(t) {
-  return isActiveForMe(t) ? " is-turn" : " is-wait";
+  return isBoardActive(t) ? " is-turn" : " is-wait";
 }
 function playableDevUnlocked(t) {
   const st = playableStatusKey(t);
@@ -10001,7 +10008,7 @@ function openTask(id) {
     <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${t.hours || 0} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
-    <div class="card-job tone-${job.tone}${isActiveForMe(t) ? " is-turn" : " is-wait"}">
+    <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">
       ${jobBadgeHtml(me())}
       <div>
         <strong>${escapeHtml(job.title)}</strong>
