@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02b"
+BUILD = "2026-12-02c"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3888,33 +3888,13 @@ class Handler(SimpleHTTPRequestHandler):
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only LP can set length hours"})
                         return
-                    length_rows = []
-                    seen_sec: set[int] = set()
-                    for row in data.get("lengthHours") or []:
-                        sec = excel_io.parse_length_sec(
-                            (row or {}).get("sec")
-                            if (row or {}).get("sec") is not None
-                            else (row or {}).get("length")
-                        )
-                        try:
-                            hours = float(str((row or {}).get("hours") or "").replace(",", "."))
-                        except (TypeError, ValueError):
-                            self._json(400, {"error": "length hours must be a number"})
-                            return
-                        if sec is None or hours <= 0 or sec in seen_sec:
-                            continue
-                        seen_sec.add(sec)
-                        length_rows.append({"sec": sec, "hours": round(hours, 1)})
-                    length_rows.sort(key=lambda row: (-row["sec"], row["hours"]))
+                    length_rows = excel_io.normalize_length_rows(data.get("lengthHours") or [])
                     task["lengthHours"] = length_rows
                     data.pop("lengthHours", None)
                     length_hours_touched = True
-                    # Length creation hours fill the assigned MD automatically.
+                    # Lead MD hours = sum of that MD's length rows when present.
                     if length_rows and str(task.get("assigneeId") or "").strip():
-                        task["assigneeHours"] = round(
-                            sum(float(row.get("hours") or 0) for row in length_rows),
-                            1,
-                        )
+                        task["assigneeHours"] = excel_io.length_rows_total(length_rows)
                         data.pop("assigneeHours", None)
                 brief_before = task.get("brief")
                 for key in (
@@ -3951,14 +3931,21 @@ class Handler(SimpleHTTPRequestHandler):
                     help_rows = []
                     for row in data.get("help") or []:
                         pid = str((row or {}).get("id") or "").strip()
+                        lengths = excel_io.normalize_length_rows((row or {}).get("lengthHours") or [])
                         try:
                             hours = float(str((row or {}).get("hours") or "").replace(",", "."))
                         except (TypeError, ValueError):
                             self._json(400, {"error": "help hours must be a number"})
                             return
+                        if lengths:
+                            hours = excel_io.length_rows_total(lengths)
                         if not pid or hours <= 0:
                             continue
-                        help_rows.append({"id": pid, "hours": hours})
+                        item = {"id": pid, "hours": round(hours, 1)}
+                        if lengths:
+                            item["lengthHours"] = lengths
+                            length_hours_touched = True
+                        help_rows.append(item)
                     who = str(task.get("assigneeId") or "")
                     given = sum(row["hours"] for row in help_rows if row["id"] != who)
                     if not playable and client_io.is_playtika(task):
@@ -3998,7 +3985,7 @@ class Handler(SimpleHTTPRequestHandler):
                     }
                 excel_io.normalize_help(task, crew_ids)
                 if not playable and client_io.is_playtika(task):
-                    # Bank Used = Length · hours when set, else Who · hours.
+                    # Bank Used = sum of every MD (lengths roll into that MD).
                     task["hours"] = excel_io.client_hours(task)
                     task["shifts"] = 0
                 if playable:

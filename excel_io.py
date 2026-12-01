@@ -366,11 +366,15 @@ def help_entries(task: dict) -> list[dict]:
     seen: set[str] = set()
     for row in task.get("help") or []:
         pid = str((row or {}).get("id") or "").strip()
-        hours = round_hours((row or {}).get("hours"))
+        lengths = normalize_length_rows((row or {}).get("lengthHours"))
+        hours = person_hours_from_lengths((row or {}).get("hours"), lengths)
         if not pid or pid == who or hours <= 0 or pid in seen:
             continue
         seen.add(pid)
-        out.append({"id": pid, "hours": hours})
+        item = {"id": pid, "hours": hours}
+        if lengths:
+            item["lengthHours"] = lengths
+        out.append(item)
     return out
 
 
@@ -390,11 +394,11 @@ def parse_length_sec(raw) -> int | None:
     return int(round(n))
 
 
-def length_hours_entries(task: dict) -> list[dict]:
-    """Playtika chronometry rows: [{sec, hours}, ...] — LP adds any lengths needed."""
+def normalize_length_rows(raw) -> list[dict]:
+    """[{sec, hours}, ...] for one performer. Same sec twice keeps the first."""
     out: list[dict] = []
     seen: set[int] = set()
-    for row in task.get("lengthHours") or []:
+    for row in raw or []:
         sec = parse_length_sec((row or {}).get("sec") if (row or {}).get("sec") is not None else (row or {}).get("length"))
         hours = round_hours((row or {}).get("hours"))
         if sec is None or hours <= 0 or sec in seen:
@@ -405,18 +409,47 @@ def length_hours_entries(task: dict) -> list[dict]:
     return out
 
 
+def length_rows_total(rows) -> float:
+    return round(sum(float(row.get("hours") or 0) for row in normalize_length_rows(rows)), 1)
+
+
+def person_hours_from_lengths(hours_value, length_rows) -> float:
+    """If the performer has length breakdown, that sum is their hours."""
+    lengths = normalize_length_rows(length_rows)
+    if lengths:
+        return length_rows_total(lengths)
+    return round_hours(hours_value)
+
+
+def length_hours_entries(task: dict) -> list[dict]:
+    """All chronometry rows on the card (lead + helpers) for client report."""
+    rows: list[dict] = []
+    rows.extend(normalize_length_rows(task.get("lengthHours")))
+    for help_row in task.get("help") or []:
+        rows.extend(normalize_length_rows((help_row or {}).get("lengthHours")))
+    # Merge same sec across people for the client-facing breakdown.
+    by_sec: dict[int, float] = {}
+    for row in rows:
+        sec = int(row["sec"])
+        by_sec[sec] = round(by_sec.get(sec, 0.0) + float(row["hours"] or 0), 1)
+    out = [{"sec": sec, "hours": hours} for sec, hours in by_sec.items() if hours > 0]
+    out.sort(key=lambda row: (-row["sec"], row["hours"]))
+    return out
+
+
 def length_hours_total(task: dict) -> float:
     return round(sum(row["hours"] for row in length_hours_entries(task)), 1)
 
 
 def playtika_people_hours(task: dict) -> float:
-    try:
-        owned = float(task.get("assigneeHours") or 0)
-    except (TypeError, ValueError):
-        owned = 0.0
-    if owned < 0:
-        owned = 0.0
-    given = round(sum(row["hours"] for row in help_entries(task)), 1)
+    owned = person_hours_from_lengths(task.get("assigneeHours"), task.get("lengthHours"))
+    given = 0.0
+    who = str(task.get("assigneeId") or "").strip()
+    for row in task.get("help") or []:
+        pid = str((row or {}).get("id") or "").strip()
+        if not pid or pid == who:
+            continue
+        given += person_hours_from_lengths((row or {}).get("hours"), (row or {}).get("lengthHours"))
     return round(max(0.0, owned) + given, 1)
 
 
@@ -424,14 +457,13 @@ def client_hours(task: dict, shift_hours: float = 9) -> float:
     import client_io
     import direction_io
 
-    # Playtika prepaid bank: chronometry (Length · hours) wins when present;
-    # else people hours (Who · hours). no separate Client field.
+    # Playtika prepaid bank: billed = Who · hours (each MD may break hours into lengths).
+    # no separate Client field.
     if client_io.is_playtika(task) and not direction_io.is_playables(task):
-        lengths = length_hours_total(task)
-        if lengths > 0 or length_hours_entries(task):
-            return lengths
         people = playtika_people_hours(task)
-        if people > 0 or task.get("assigneeHours") is not None:
+        if people > 0 or task.get("assigneeHours") is not None or task.get("lengthHours") or any(
+            (row or {}).get("lengthHours") for row in (task.get("help") or [])
+        ):
             return people
         # Legacy cards that only stored task.hours before Who · hours.
     try:
@@ -461,18 +493,12 @@ def hours_for_person(task: dict, person_id: str, shift_hours: float = 9) -> floa
     given = round(sum(row["hours"] for row in help_rows), 1)
     who = str(task.get("assigneeId") or "").strip()
     if client_io.is_playtika(task):
-        # Payroll stays on Who · hours — chronometry is client/bank only.
+        # Payroll = Who · hours; length breakdown on a person rolls into that person.
         if pid == who:
-            try:
-                owned = float(task.get("assigneeHours") or 0)
-            except (TypeError, ValueError):
-                owned = 0.0
-            if owned > 0 or task.get("assigneeHours") is not None:
-                return round(max(0.0, owned), 1)
-            return 0.0
-        for row in help_rows:
-            if row["id"] == pid:
-                return row["hours"]
+            return person_hours_from_lengths(task.get("assigneeHours"), task.get("lengthHours"))
+        for row in task.get("help") or []:
+            if str((row or {}).get("id") or "").strip() == pid:
+                return person_hours_from_lengths((row or {}).get("hours"), (row or {}).get("lengthHours"))
         return 0.0
     total = client_hours(task, shift_hours)
     remainder = max(0.0, round(total - given, 1))
@@ -513,8 +539,13 @@ def normalize_help(task: dict, people_ids: set[str] | None = None) -> list[dict]
             hours = round(max(0.0, total - used), 1)
         if hours <= 0:
             continue
-        rows.append({"id": pid, "hours": hours})
-        used = round(used + hours, 1)
+        item = {"id": pid, "hours": hours}
+        lengths = normalize_length_rows(row.get("lengthHours"))
+        if lengths:
+            item["lengthHours"] = lengths
+            item["hours"] = length_rows_total(lengths)
+        rows.append(item)
+        used = round(used + item["hours"], 1)
         if total is not None and used >= total:
             break
     task["help"] = rows

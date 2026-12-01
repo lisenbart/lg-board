@@ -2243,24 +2243,23 @@ def test_playables_desk() -> None:
         )
         check(
             "Playtika card uses people hours not Shifts/Client",
-            'id="stAssigneeHours"' in js
+            '"stAssigneeHours"' in js
             and "Playtika uses hours, not shifts" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "no separate Client field" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
             and "function playtikaPeopleHours" in js
             and 'id="stHours"' not in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0]
-            and "playtikaLengthHtml(t, editable)" in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
+            and "playtikaPersonBlockHtml(" in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
         )
         check(
-            "Playtika Length · hours rows on the card",
-            "function playtikaLengthHtml" in js
-            and "function readLengthHoursFromCard" in js
-            and "function syncPlaytikaLeadFromLengths" in js
-            and 'id="lengthAdd"' in js
-            and "Length · hours" in js
-            and "MD hours = sum of Length · hours" in js
+            "Playtika Length · hours rows under each MD",
+            "function playtikaPersonBlockHtml" in js
+            and "function syncPersonHoursFromLengths" in js
+            and "pt-length-add" in js
+            and "Add MD" in js
+            and "Billed = sum of everyone" in js
             and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "Length creation hours fill the assigned MD" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "def length_hours_entries" in (ROOT / "excel_io.py").read_text(encoding="utf-8"),
+            and "Lead MD hours = sum of that MD's length rows" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8"),
         )
         length_task = {
             "clientId": "playtika",
@@ -2269,16 +2268,22 @@ def test_playables_desk() -> None:
             "assigneeId": "designer3",
             "assigneeHours": 8,
             "lengthHours": [{"sec": 30, "hours": 4}, {"sec": "15s", "hours": 2}, {"sec": 10, "hours": 1}],
+            "help": [{"id": "designer1", "hours": 3}],
         }
         check(
-            "Playtika chronometry wins over Who · hours for bank",
-            excel_io.client_hours(length_task) == 7.0,
+            "Playtika bank = lead lengths + other MD hours",
+            excel_io.client_hours(length_task) == 10.0,
             str(excel_io.client_hours(length_task)),
         )
         check(
-            "Playtika payroll stays on Who · hours",
-            excel_io.hours_for_person(length_task, "designer3") == 8.0,
+            "Playtika lead payroll follows length sum",
+            excel_io.hours_for_person(length_task, "designer3") == 7.0,
             str(excel_io.hours_for_person(length_task, "designer3")),
+        )
+        check(
+            "Playtika second MD keeps own hours",
+            excel_io.hours_for_person(length_task, "designer1") == 3.0,
+            str(excel_io.hours_for_person(length_task, "designer1")),
         )
         check(
             "Playtika length parse accepts 60s",
@@ -2294,10 +2299,10 @@ def test_playables_desk() -> None:
             "Playtika Who · hours like Playables",
             "function playtikaHoursHtml" in js
             and "function bindPlaytikaCrew" in js
-            and "function bindPlaytikaLengths" in js
-            and 'id="stAssigneeHours"' in js
-            and "Add person" in js
-            and "Add length" in js
+            and "function syncPersonHoursFromLengths" in js
+            and '"stAssigneeHours"' in js
+            and "Add MD" in js
+            and "pt-length-add" in js
             and 'id="ptCrew"' in js
             and 'id="ptBilled"' in js
             and "pt-client-edit" not in js,
