@@ -50,6 +50,8 @@ const NAME_WIDTH_DEFAULT = 412;
 const NAME_WIDTH_MIN = 240;
 
 const MGX_OPS_STATUSES = ["new", "wip", "revision", "tlcheck", "done", "closed", "paused", "cancelled"];
+/** Pseudo next-step: runs sendToClient (sets Client). Not a studioStatus key. */
+const SEND_CLIENT = "send_client";
 const STATUS_BY_ROLE = {
   designer: ["wip", "tlcheck"],
   teamlead: ["wip", "revision", "tlcheck", "done"],
@@ -1574,6 +1576,7 @@ function isSendable(t) {
     }
     return st === "done" && Boolean(hrefOf(playableHtmlUrl(t)));
   }
+  // Playtika Sent to LP and SuperPlay MGX Done — same key, same send gate.
   return t.studioStatus === "done" && Boolean(String(t.resultUrl || "").trim());
 }
 function canPasteResult(t) {
@@ -5902,8 +5905,18 @@ function statusPopChoices(t) {
     if (hand && (hand === "notify" || hand !== playableStatusKey(t))) add(hand);
     return keys;
   }
+  // MGX / Playtika: next-step must include Send to client on Sent to LP / Done
+  // (same ball-in-LP moment as Playables HTML · Client). Always show the action on
+  // that status so LP finds it; missing link → toast, not a missing button.
+  if (
+    canOps() &&
+    (t.studioStatus || "new") === "done" &&
+    !isPlayables(t)
+  ) {
+    add(SEND_CLIENT);
+  }
   statusActions(t)
-    .filter((key) => key !== (t.studioStatus || "new"))
+    .filter((key) => key !== (t.studioStatus || "new") && key !== "approve")
     .forEach(add);
   add(handoffStatus(t));
   return keys;
@@ -5913,6 +5926,7 @@ function canUseStatusPop(t) {
 }
 function statusActionLabel(t, key) {
   // Handoff action = Send to LP; board state after that = Sent to LP (never bare Done on Playtika).
+  if (key === SEND_CLIENT) return "Send to client";
   const hand = handoffStatus(t);
   if (hand && key === hand && handoffLabel(t)) return handoffLabel(t);
   if (key === "notify") return handoffLabel(t) || "Send to LP";
@@ -6154,6 +6168,22 @@ function handoffLeavesStatus(t, key) {
 }
 async function pickStatusFromPop(t, key, opts) {
   closeStatusPop();
+  if (key === SEND_CLIENT) {
+    if (!canOps()) {
+      toast("Only Line Producer can send to the client");
+      return;
+    }
+    if (!isSendable(t)) {
+      toast(
+        isPlaytika(t)
+          ? "Send to client needs Sent to LP and a result link"
+          : "Send to client needs Done and a result link",
+      );
+      return;
+    }
+    await sendToClient([t.id]);
+    return;
+  }
   const flags = opts && typeof opts === "object" ? opts : { artBounce: Boolean(opts) };
   const artBounce = Boolean(flags.artBounce);
   const mdWip = Boolean(flags.mdWip);
@@ -6291,7 +6321,7 @@ function openStatusPop(t) {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
     const probe = {
       ...t,
-      studioStatus: key === "notify" ? "check" : key,
+      studioStatus: key === SEND_CLIENT ? "approve" : key === "notify" ? "check" : key,
       playableHtml: opts.artBounce ? false : opts.mdWip || opts.htmlWip ? true : t.playableHtml,
       sequenceReady: opts.mdWip ? false : opts.htmlWip && key === "wip" ? true : t.sequenceReady,
       motionId: opts.mdWip ? t.motionId || "__md__" : t.motionId,
@@ -10206,7 +10236,11 @@ async function sendToClient(ids) {
   const picked = state.db.tasks.filter((t) => ids.includes(t.id));
   const ready = picked.filter(isSendable);
   if (!ready.length) {
-    toast("Send only works on Check / Done projects");
+    toast(
+      activeClientId() === "playtika"
+        ? "Send only works on Sent to LP projects with a result link"
+        : "Send only works on Check / Done projects with a result link",
+    );
     return;
   }
   const out = await api("/api/export-monday", { ids: ready.map((t) => t.id), role: me().role, actorId: me().id });

@@ -2029,6 +2029,15 @@ def test_playables_desk() -> None:
             and "Ready → WIP · MD → Sent to LP → Client → Closed" in js,
         )
         check(
+            "Playtika/MGX LP Next step offers Send to client",
+            'const SEND_CLIENT = "send_client"' in js
+            and "if (canOps() && isSendable(t)) add(SEND_CLIENT)" in js
+            and 'if (key === SEND_CLIENT) return "Send to client"' in js
+            and "await sendToClient([t.id])"
+            in js.split("function pickStatusFromPop")[1].split("function openStatusPop")[0]
+            and 'key === SEND_CLIENT ? "approve"' in js,
+        )
+        check(
             "Як це працює is per client board",
             "function renderGuide" in js
             and 'cid === "playtika"' in js.split("function renderGuide")[1].split("function renderBoard")[0]
