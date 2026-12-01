@@ -988,9 +988,10 @@ def view_state(db: dict, sess: dict | None) -> dict:
             row.pop("producerHours", None)
             row.pop("studioBuffer", None)
             row["hours"] = playables_io.crew_hours(task)
-        row.pop("crewPaid", None)
-        row.pop("crewPaidAt", None)
+        # Board Paid chip needs crewPaid for LP/AD/DEV/MD; only the per-person map stays DL-only.
         row.pop("crewPaidPeople", None)
+        if "crewPaid" in row:
+            row["crewPaid"] = bool(row.get("crewPaid"))
         tasks.append(row)
     out = dict(db)
     out.pop("pushSubs", None)

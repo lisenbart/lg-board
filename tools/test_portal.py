@@ -615,8 +615,20 @@ def test_slotomania_crew_pay() -> None:
     )
     lp_view = auth_io.view_state(db, {"role": "manager", "email": "anastasiia@lisenbart.games"})
     lp_task = next((t for t in lp_view.get("tasks") or [] if t.get("id") == "t-sl-1"), None)
-    check("LP view hides crewPaid", lp_task is not None and "crewPaid" not in lp_task, str(lp_task))
+    check(
+        "LP view keeps crewPaid for board Paid chip",
+        lp_task is not None and bool(lp_task.get("crewPaid")) is True,
+        str(lp_task),
+    )
     check("LP view hides crewPaidPeople", lp_task is not None and "crewPaidPeople" not in lp_task, str(lp_task))
+    ad_view = auth_io.view_state(db, {"role": "art_director", "email": "lisenbart.games@gmail.com"})
+    ad_task = next((t for t in ad_view.get("tasks") or [] if t.get("id") == "t-sl-1"), None)
+    check(
+        "AD view keeps crewPaid for board Paid chip",
+        ad_task is not None and bool(ad_task.get("crewPaid")) is True,
+        str(ad_task),
+    )
+    check("AD view hides crewPaidPeople", ad_task is not None and "crewPaidPeople" not in ad_task, str(ad_task))
     client_view = auth_io.client_state(db, {"role": "client", "email": client_io.EMAILS[client_io.SLOTOMANIA], "clientId": "slotomania"})
     client_task = next((t for t in client_view.get("tasks") or [] if t.get("id") == "t-sl-1"), None)
     check("client desk hides crewPaid", client_task is not None and "crewPaid" not in client_task, str(client_task))
@@ -626,6 +638,12 @@ def test_slotomania_crew_pay() -> None:
     check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
     check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
+    money_fn = js.split("function showBoardMoneyCols", 1)[1].split("function showBoardCrewPaidCol", 1)[0]
+    check(
+        "board money cols for every studio seat, not only DL/LP",
+        "isFinance()" not in money_fn and "canOps()" not in money_fn and "!isClient()" in money_fn,
+        money_fn[:200],
+    )
     check(
         "board Dead Line | Invoiced | Paid columns",
         "cell-invoiced" in js

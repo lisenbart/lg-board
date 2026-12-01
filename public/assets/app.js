@@ -3303,7 +3303,8 @@ function finWhoHtml(pOrId, opts = {}) {
           </div>`;
 }
 function showBoardMoneyCols() {
-  return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
+  // All studio seats see Dead Line | Invoiced | Paid on Slotomania (client desk stays clean).
+  return activeClientId() === "slotomania" && !isClient() && !isHoursPage() && Boolean(me()?.role);
 }
 /** @deprecated use showBoardMoneyCols */
 function showBoardCrewPaidCol() {
