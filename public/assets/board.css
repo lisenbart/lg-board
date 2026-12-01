@@ -663,9 +663,9 @@ button.notice-chip.status-pop-btn:hover {
 .notice-mine { background: #00c875; color: #fff; }
 .notice-fix { background: #e53935; color: #fff; }
 .notice-done { background: #00c875; color: #fff; }
-.notice-send { background: #a855f7; color: #fff; }
-.notice-sentart { background: #a855f7; color: #fff; }
-.notice-senthtml { background: #a855f7; color: #fff; }
+.notice-send { background: #6d28d9; color: #fff; } /* HTML · Client family */
+.notice-sentart { background: #7c3aed; color: #fff; } /* Art · Client */
+.notice-senthtml { background: #6d28d9; color: #fff; } /* HTML · Client */
 .notice-final { background: #5b4cdb; color: #fff; } /* legacy Final art notice → to DEV purple */
 .notice-artok { background: #5b4cdb; color: #fff; }
 .notice-check {
@@ -678,7 +678,7 @@ button.notice-chip.status-pop-btn:hover {
   );
 }
 .notice-tlcheck { background: #b39ddb; color: #fff; }
-.notice-sent, .notice-appr { background: #3b82f6; color: #fff; }
+.notice-sent, .notice-appr { background: #7c3aed; color: #fff; } /* Client = same as .status-approve */
 .notice-closed { background: #16a34a; color: #fff; }
 .notice-board { background: #e0f0ff; color: #0059b3; }
 .notice-art { background: #a855f7; color: #fff; }
@@ -1176,7 +1176,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .row.tone-revision, .row.tone-revision .frozen, .row.tone-revision .meta { background: #fdf3f6; }
 .row.tone-tlcheck, .row.tone-tlcheck .frozen, .row.tone-tlcheck .meta { background: #fff8e8; }
 .row.tone-done, .row.tone-done .frozen, .row.tone-done .meta { background: #f1fbf6; }
-.row.tone-approve, .row.tone-approve .frozen, .row.tone-approve .meta { background: #f2fbff; }
+.row.tone-approve, .row.tone-approve .frozen, .row.tone-approve .meta { background: #f6f0ff; } /* Client — same violet wash as Art · Client */
 .row.tone-closed, .row.tone-closed .frozen, .row.tone-closed .meta { background: #e3f8ec; }
 .row.tone-paused, .row.tone-paused .frozen, .row.tone-paused .meta { background: #f2f2f6; }
 .row.tone-cancelled, .row.tone-cancelled .frozen, .row.tone-cancelled .meta { background: #ececec; }
@@ -1193,7 +1193,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .row.tone-revision:hover, .row.tone-revision:hover .frozen, .row.tone-revision:hover .meta { background: #fae6eb; }
 .row.tone-tlcheck:hover, .row.tone-tlcheck:hover .frozen, .row.tone-tlcheck:hover .meta { background: #ffefc9; }
 .row.tone-done:hover, .row.tone-done:hover .frozen, .row.tone-done:hover .meta { background: #e3f7ec; }
-.row.tone-approve:hover, .row.tone-approve:hover .frozen, .row.tone-approve:hover .meta { background: #e3f6ff; }
+.row.tone-approve:hover, .row.tone-approve:hover .frozen, .row.tone-approve:hover .meta { background: #eee4ff; }
 .row.tone-closed:hover, .row.tone-closed:hover .frozen, .row.tone-closed:hover .meta { background: #d4f3e0; }
 .row.tone-paused:hover, .row.tone-paused:hover .frozen, .row.tone-paused:hover .meta { background: #e8e8ef; }
 .row.tone-cancelled:hover, .row.tone-cancelled:hover .frozen, .row.tone-cancelled:hover .meta { background: #e0e0e0; }
@@ -2581,7 +2581,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-htmlfix { background: #d81b60; color: #fff; border-color: #ad1457; }
 .status-btn.is-on.st-tlcheck { background: #b39ddb; color: #fff; border-color: #9575cd; }
 .status-btn.is-on.st-done { background: #00c875; color: #fff; border-color: #00a861; }
-.status-btn.is-on.st-appr { background: #3b82f6; color: #fff; border-color: #2563eb; }
+.status-btn.is-on.st-appr { background: #7c3aed; color: #fff; border-color: #6d28d9; } /* Client = same as .status-approve */
 .status-btn.is-on.st-closed { background: #16a34a; color: #fff; border-color: #15803d; }
 .status-btn.is-on.st-quote { background: #eef0f5; color: #4b5563; border-color: #c5cad8; }
 .status-btn.is-on.st-check {
@@ -2596,10 +2596,10 @@ body.col-resizing * { cursor: col-resize !important; }
 }
 .status-btn.is-on.st-artok { background: #5b4cdb; color: #fff; border-color: #4a3cc0; }
 .status-btn.is-on.st-final { background: #5b4cdb; color: #fff; border-color: #4a3cc0; }
-.status-btn.is-on.st-send { background: #a855f7; color: #fff; border-color: #9333ea; }
-.status-btn.is-on.st-sent { background: #a855f7; color: #fff; border-color: #9333ea; } /* legacy Sent */
-.status-btn.is-on.st-sentart { background: #a855f7; color: #fff; border-color: #9333ea; }
-.status-btn.is-on.st-senthtml { background: #a855f7; color: #fff; border-color: #9333ea; }
+.status-btn.is-on.st-send { background: #6d28d9; color: #fff; border-color: #5b21b6; } /* legacy Send → HTML · Client */
+.status-btn.is-on.st-sent { background: #6d28d9; color: #fff; border-color: #5b21b6; } /* legacy Sent */
+.status-btn.is-on.st-sentart { background: #7c3aed; color: #fff; border-color: #6d28d9; } /* Art · Client = .status-sentart */
+.status-btn.is-on.st-senthtml { background: #6d28d9; color: #fff; border-color: #5b21b6; } /* HTML · Client = .status-senthtml */
 .status-btn.is-on.st-paused { background: #8b88ac; color: #fff; border-color: #6f6d8c; }
 .status-btn.is-on.st-cancelled { background: #171717; color: #fff; border-color: #000; }
 .status-btn:disabled.is-off {
@@ -2766,7 +2766,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .phone-card.tone-build { background: #fff8e8; }
 .phone-card.tone-done,
 .phone-card.tone-htmlready { background: #f1fbf6; }
-.phone-card.tone-approve { background: #f2fbff; }
+.phone-card.tone-approve { background: #f6f0ff; }
 .phone-card.tone-clientart { background: #f6f0ff; }
 .phone-card.tone-closed { background: #e3f8ec; }
 .phone-card.tone-paused { background: #f2f2f6; }
@@ -2776,7 +2776,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .phone-card.tone-htmlwip { background: #eef8ff; }
 .phone-card.tone-artready { background: #eef4ff; }
 .phone-card.tone-send,
-.phone-card.tone-sent { background: #f2fbff; }
+.phone-card.tone-sent { background: #f6f0ff; }
 .phone-card.is-wait { opacity: 0.72; }
 .phone-card.is-turn { opacity: 1; }
 .phone-card.is-wait .phone-card-name { font-weight: 400; }

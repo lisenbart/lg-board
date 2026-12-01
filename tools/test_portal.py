@@ -3193,6 +3193,11 @@ def test_playable_card_pipeline() -> None:
         and 'label: isPlayables(t) ? "HTML · Client"' in js
         and ".status-sentart { background: #7c3aed; }" in css
         and ".status-senthtml { background: #6d28d9; }" in css
+        and ".status-approve { background: #7c3aed; }" in css
+        and ".status-btn.is-on.st-appr { background: #7c3aed;" in css
+        and ".status-btn.is-on.st-sentart { background: #7c3aed;" in css
+        and ".status-btn.is-on.st-senthtml { background: #6d28d9;" in css
+        and ".row.tone-approve, .row.tone-approve .frozen, .row.tone-approve .meta { background: #f6f0ff;" in css
         and "btn-send-row" not in js
         and "function sendRowLabel" not in js
         and "data-send-id" not in js,
