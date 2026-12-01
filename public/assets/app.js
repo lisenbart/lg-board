@@ -1197,21 +1197,28 @@ function lengthHoursHint(t) {
 }
 function playtikaPeopleHours(t) {
   if (!t || !isPlaytika(t) || isPlayables(t)) return 0;
-  const lead = t.assigneeId
-    ? personHoursFromLengths(t.assigneeHours, t.lengthHours)
-    : 0;
-  const help = helpEntries(t).reduce(
-    (s, row) => s + personHoursFromLengths(row.hours, row.lengthHours),
-    0,
-  );
-  return roundHours(lead + help);
+  // Studio card has assigneeId; client desk strips who but keeps hours + length breakdown.
+  if (t.assigneeId) {
+    const lead = personHoursFromLengths(t.assigneeHours, t.lengthHours);
+    const help = helpEntries(t).reduce(
+      (s, row) => s + personHoursFromLengths(row.hours, row.lengthHours),
+      0,
+    );
+    return roundHours(lead + help);
+  }
+  const fromLengths = lengthRowsTotal(t.lengthHours);
+  if (fromLengths > 0) return fromLengths;
+  return roundHours(t.hours);
 }
 function hoursOf(t) {
   // Playtika: billed = Who · hours (each MD may break their hours into lengths).
   if (isPlaytika(t) && !isPlayables(t)) {
     const people = playtikaPeopleHours(t);
-    if (people > 0 || (t.assigneeHours != null && t.assigneeHours !== "") || lengthHoursEntries(t).length) {
-      return people;
+    if (people > 0) return people;
+    const stored = Number(t.hours) || 0;
+    if (stored > 0) return roundHours(stored);
+    if ((t.assigneeHours != null && t.assigneeHours !== "") || lengthHoursEntries(t).length) {
+      return lengthHoursTotal(t) || 0;
     }
   }
   return Number(t.hours) || hoursFromShifts(t.shifts || 0) || 0;

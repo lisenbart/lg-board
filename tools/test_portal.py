@@ -2312,6 +2312,44 @@ def test_playables_desk() -> None:
             excel_io.parse_length_sec("60s") == 60 and excel_io.length_hours_total({"lengthHours": [{"sec": 5, "hours": 0.5}]}) == 0.5,
         )
         check(
+            "Playtika client desk hours work without assigneeId",
+            "client desk strips who but keeps hours + length breakdown" in js
+            and "const fromLengths = lengthRowsTotal(t.lengthHours);" in js,
+        )
+        pt_client_db = {
+            "meta": {"month": "2026-11"},
+            "people": [],
+            "tasks": [
+                {
+                    "id": "t-pt-len",
+                    "name": "13143544985",
+                    "clientId": "playtika",
+                    "line": "SGH",
+                    "department": "MGX",
+                    "month": "2026-11",
+                    "studioStatus": "closed",
+                    "assigneeId": "designer3",
+                    "assigneeHours": 5,
+                    "lengthHours": [{"sec": 30, "hours": 5}],
+                    "hours": 5,
+                    "brief": "secret",
+                }
+            ],
+        }
+        pt_client = auth_io.client_state(
+            pt_client_db,
+            {"role": "client", "email": client_io.EMAILS[client_io.PLAYTIKA], "clientId": "playtika"},
+        )
+        pt_row = (pt_client.get("tasks") or [{}])[0]
+        check(
+            "Playtika client payload bills length hours without assignee",
+            pt_row.get("hours") == 5.0
+            and "assigneeId" not in pt_row
+            and "brief" not in pt_row
+            and (pt_row.get("lengthHours") or [{}])[0].get("sec") == 30,
+            str(pt_row),
+        )
+        check(
             "Playtika pipeline shows Time as Who · hours",
             "Pipeline Time = billed Who · hours" in js
             and 'const noTime = activeClientId() === "playtika"' not in js
