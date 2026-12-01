@@ -6028,7 +6028,8 @@ function statusActions(task) {
     if (!mine || ["done", "approve", "closed"].includes(cur)) return [];
     // Playtika: no TL — chips are WIP · MD + Send to LP (status key still "done").
     if (pt) return ["wip", "done"];
-    if (cur === "tlcheck") return ["tlcheck"];
+    // MGX: MD may pull TL Check back to WIP if they spotted a fix before TL acts.
+    if (cur === "tlcheck") return ["wip", "tlcheck"];
     return ["wip", "tlcheck"];
   }
   if (role === "teamlead") {

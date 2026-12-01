@@ -400,7 +400,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     code, out = api(
         "/api/tasks/create",
         {
-            "name": f"1999{stamp[-6:].zfill(6)}",
+            "name": f"1999{str(stamp).zfill(6)[-6:]}",
             "direction": "mgx",
             "department": "MGX",
             "clientId": "playtika",

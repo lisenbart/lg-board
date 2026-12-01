@@ -4195,7 +4195,7 @@ def test_lp_can_close_without_send() -> None:
     )
     check(
         "MD on TL Check does not get WIP",
-        'if (cur === "tlcheck") return ["tlcheck"]' in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
+        'if (cur === "tlcheck") return ["wip", "tlcheck"]' in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
     )
     check(
         "TL may set Need Fixing",
