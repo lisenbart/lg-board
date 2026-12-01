@@ -3372,38 +3372,34 @@ a.pack-work:hover { background: #e2e4ec; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sp-sort {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-}
-.sp-sort-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.sp-sort-btn {
-  appearance: none;
-  border: 1px solid #d8dbe7;
-  background: #fff;
-  color: #323338;
-  border-radius: 8px;
-  min-height: 32px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+.sp-sort-th {
   cursor: pointer;
+  user-select: none;
 }
-.sp-sort-btn:hover { border-color: #b8bdd0; }
-.sp-sort-btn.is-on {
-  background: #323338;
-  border-color: #323338;
-  color: #fff;
+.sp-sort-th .sp-sort-head {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  max-width: 100%;
+}
+.sp-sort-th:hover .sp-sort-head,
+.sp-sort-th.is-sorted .sp-sort-head { color: #323338; }
+.sp-sort-mark {
+  font-size: 11px;
+  font-weight: 700;
+  color: #579bfc;
+  line-height: 1;
 }
 .sp-download { padding: 4px 0 8px; }
 .sp-download .btn { padding: 8px 16px; }

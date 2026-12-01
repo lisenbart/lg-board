@@ -178,7 +178,7 @@ const state = {
   designerFilter: null,
   hoursDir: null,
   hoursDone: false,
-  reportSort: localStorage.getItem("lg-report-sort") === "name" ? "name" : "status",
+  reportSort: null,
   ptBankOpen: false,
   hoursClient: "superplay",
   boardClient: localStorage.getItem("lg-client") || "superplay",
@@ -4227,37 +4227,68 @@ function sortedTasks(list) {
   });
 }
 
-function reportSortMode() {
-  return state.reportSort === "name" ? "name" : "status";
-}
+const REPORT_SORT_KEY = "lg-report-sort";
 
-function setReportSort(mode) {
-  state.reportSort = mode === "name" ? "name" : "status";
-  localStorage.setItem("lg-report-sort", state.reportSort);
-}
-
-/** Client / Hours desk: Status (hot → Done) or A→Z — client picks the filter. */
-function reportSortedTasks(list, mode = reportSortMode()) {
-  const rows = list.slice();
-  if (mode === "name") {
-    return rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+function reportSortState() {
+  if (!state.reportSort) {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(REPORT_SORT_KEY) || "null");
+    } catch {
+      saved = null;
+    }
+    // Migrate older "name" / "status" string preference.
+    if (saved === "name" || saved === "status") saved = { key: saved, dir: "asc" };
+    if (saved && ["name", "status", "hours", "shifts"].includes(saved.key)) {
+      state.reportSort = { key: saved.key, dir: saved.dir === "desc" ? "desc" : "asc" };
+    } else {
+      state.reportSort = { key: "status", dir: "asc" };
+    }
   }
+  const key = ["name", "status", "hours", "shifts"].includes(state.reportSort.key)
+    ? state.reportSort.key
+    : "status";
+  const dir = state.reportSort.dir === "desc" ? "desc" : "asc";
+  return { key, dir };
+}
+
+function setReportSort(key) {
+  const want = ["name", "status", "hours", "shifts"].includes(key) ? key : "status";
+  const cur = reportSortState();
+  let dir = want === "hours" || want === "shifts" ? "desc" : "asc";
+  if (cur.key === want) dir = cur.dir === "asc" ? "desc" : "asc";
+  state.reportSort = { key: want, dir };
+  localStorage.setItem(REPORT_SORT_KEY, JSON.stringify(state.reportSort));
+}
+
+/** Client / Hours desk: click column headers — name, status, hours/shifts. */
+function reportSortedTasks(list, sort = reportSortState()) {
+  const rows = list.slice();
+  const flip = sort.dir === "desc" ? -1 : 1;
   return rows.sort((a, b) => {
-    const u = Number(isUrgent(b)) - Number(isUrgent(a));
-    if (u) return u;
-    const d = statusRank(a) - statusRank(b);
-    if (d) return d;
+    let cmp = 0;
+    if (sort.key === "name") {
+      cmp = String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+    } else if (sort.key === "hours") {
+      cmp = (Number(hoursOf(a)) || 0) - (Number(hoursOf(b)) || 0);
+    } else if (sort.key === "shifts") {
+      cmp = (Number(a.shifts) || 0) - (Number(b.shifts) || 0);
+    } else {
+      const u = Number(isUrgent(b)) - Number(isUrgent(a));
+      if (u) return u;
+      cmp = statusRank(a) - statusRank(b);
+    }
+    if (cmp) return cmp * flip;
     return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
   });
 }
 
-function reportSortToolbarHtml() {
-  const mode = reportSortMode();
-  return `<div class="sp-sort" role="group" aria-label="Sort projects">
-      <span class="sp-sort-label">Sort</span>
-      <button type="button" class="sp-sort-btn${mode === "status" ? " is-on" : ""}" data-report-sort="status">By status</button>
-      <button type="button" class="sp-sort-btn${mode === "name" ? " is-on" : ""}" data-report-sort="name">A→Z</button>
-    </div>`;
+function reportSortTh(key, label, extraClass = "") {
+  const sort = reportSortState();
+  const on = sort.key === key;
+  const aria = on ? (sort.dir === "desc" ? "descending" : "ascending") : "none";
+  const mark = on ? (sort.dir === "desc" ? "↓" : "↑") : "";
+  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button></th>`;
 }
 
 function loadTone(hours, fair) {
@@ -4925,8 +4956,8 @@ function renderClientReport() {
             </colgroup>
             <thead>
               <tr>
-                <th class="sp-name">${escapeHtml(year)} PROJECT NAME</th>
-                <th class="sp-st">STATUS</th>
+                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
+                ${reportSortTh("status", "STATUS", "sp-st")}
               </tr>
             </thead>
             <tbody>
@@ -4948,9 +4979,9 @@ function renderClientReport() {
             </colgroup>
             <thead>
               <tr>
-                <th class="sp-name">${escapeHtml(year)} PROJECT NAME</th>
-                <th class="sp-st">STATUS</th>
-                <th class="sp-num">HOURS</th>
+                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
+                ${reportSortTh("status", "STATUS", "sp-st")}
+                ${reportSortTh("hours", "HOURS", "sp-num")}
                 <th class="sp-num sp-sum-h"></th>
               </tr>
             </thead>
@@ -4973,10 +5004,10 @@ function renderClientReport() {
             </colgroup>
             <thead>
               <tr>
-                <th class="sp-name">${escapeHtml(year)} PROJECT NAME</th>
-                <th class="sp-st">STATUS</th>
-                <th class="sp-num">SHIFTS</th>
-                <th class="sp-num">HOURS</th>
+                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
+                ${reportSortTh("status", "STATUS", "sp-st")}
+                ${reportSortTh("shifts", "SHIFTS", "sp-num")}
+                ${reportSortTh("hours", "HOURS", "sp-num")}
                 <th class="sp-num sp-sum-h"></th>
               </tr>
             </thead>
@@ -5015,7 +5046,6 @@ function renderClientReport() {
       <div class="sp-kpis">
         ${topKpis}
       </div>
-      ${reportSortToolbarHtml()}
       <div class="sp-blocks">${sheets}</div>
       <div class="sp-download">
         <button type="button" class="btn green" id="btnHoursXlsx">Download Excel</button>
@@ -5030,9 +5060,9 @@ function renderClientReport() {
       render();
     });
   });
-  $("board").querySelectorAll("[data-report-sort]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      setReportSort(btn.dataset.reportSort);
+  $("board").querySelectorAll("[data-report-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      setReportSort(th.dataset.reportSort);
       render();
     });
   });

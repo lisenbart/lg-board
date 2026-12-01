@@ -4193,12 +4193,14 @@ def test_urgent_marker() -> None:
         and "reportSortedTasks(" in js.split("function renderClientReport")[1].split("function renderBoard")[0],
     )
     check(
-        "Client report can switch Status and A→Z sort",
-        "function reportSortToolbarHtml" in js
+        "Client report sorts from column headers",
+        "function reportSortTh" in js
         and 'data-report-sort="status"' in js
         and 'data-report-sort="name"' in js
-        and 'lg-report-sort' in js
-        and ".sp-sort" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"),
+        and 'data-report-sort="hours"' in js
+        and "lg-report-sort" in js
+        and ".sp-sort-th" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
+        and "function reportSortToolbarHtml" not in js,
     )
     closed_bit = src.split('elif nxt == "new":')[-1].split("note = data.get")[0]
     check("Closed drops URGENT on the server", 'task["urgent"] = False' in closed_bit)
