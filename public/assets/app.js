@@ -1933,18 +1933,21 @@ function onMyPlayable(t) {
 function doneKpiKey(t) {
   return isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
 }
+/**
+ * Done KPI = already with the client or finished.
+ * Client (approve) + Closed — NOT status key "done"
+ * (that chip is Sent to LP / Ready to send / Send · HTML → belongs in To Client).
+ */
 function isDoneKpiStatus(t) {
   const st = doneKpiKey(t);
-  return st === "done" || st === "closed";
+  return st === "approve" || st === "closed";
 }
-/** True queue for Send to client (status + result link) — same gate as the green Send button. */
+/** To Client KPI = same gate as green Send to client (one action, one name). */
 function isReadySendStatus(t) {
   return isSendable(t);
 }
 function readySendKpiLabel() {
-  if (activeClientId() === "playtika") return "Sent to LP";
-  if (activeClientId() === "slotomania" || state.direction === "playables") return "Send · HTML";
-  return "Ready to send";
+  return "To Client";
 }
 function isBoardMetaFilter(id) {
   return id === "done" || id === "readySend" || id === "unassigned";
@@ -2787,17 +2790,18 @@ function renderKpis() {
   const sendOn = canOps() && state.designerFilter === "readySend";
   const sendLabel = readySendKpiLabel();
   const doneKpi = canOps()
-    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
+    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}" title="Filter: already with client (Client) or Closed"><b>${doneCount}</b><span>Done</span></button>`
     : `<div class="kpi"><b>${doneCount}</b><span>Done</span></div>`;
   const sendKpi = canOps()
-    ? `<button type="button" class="kpi${sendOn ? " on" : ""}" id="kpiReadySend" aria-pressed="${sendOn ? "true" : "false"}" title="Filter: waiting for Send to client"><b>${sendCount}</b><span>${escapeHtml(sendLabel)}</span></button>`
+    ? `<button type="button" class="kpi${sendOn ? " on" : ""}" id="kpiReadySend" aria-pressed="${sendOn ? "true" : "false"}" title="Filter: ready to Send to client"><b>${sendCount}</b><span>${escapeHtml(sendLabel)}</span></button>`
     : "";
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
+  // To Client before Done — send queue is the primary LP action.
   $("kpis").innerHTML = `
     <div class="kpi"><b>${month.length}</b><span>projects</span></div>
     <div class="kpi"><b>${hours.toFixed(1)} h</b><span>hours</span></div>
-    ${doneKpi}
     ${sendKpi}
+    ${doneKpi}
     ${bank ? playtikaBankTopKpisHtml(bank) : ""}
   `;
   $("kpiDone")?.addEventListener("click", () => {
@@ -2806,7 +2810,6 @@ function renderKpis() {
     render();
   });
   $("kpiReadySend")?.addEventListener("click", () => {
-    // Pipeline filter for Send to client — not a dead chip.
     state.designerFilter = state.designerFilter === "readySend" ? null : "readySend";
     if (state.view === "excel" || state.view === "guide") state.view = "board";
     render();
@@ -5359,9 +5362,9 @@ function renderBoard() {
               isPerformer()
                 ? `Nothing assigned in ${monthLabel(state.month)}`
                 : state.designerFilter === "readySend"
-                  ? `Nothing ready to send in ${monthLabel(state.month)} — need ${escapeHtml(readySendKpiLabel())} + result link`
+                  ? `Nothing To Client in ${monthLabel(state.month)} — need status + result link for Send to client`
                   : state.designerFilter === "done"
-                    ? `No Done / Closed projects in ${monthLabel(state.month)}`
+                    ? `No Client / Closed projects in ${monthLabel(state.month)}`
                     : `No projects in ${monthLabel(state.month)}`
             }</div>`
       }

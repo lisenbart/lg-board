@@ -2070,10 +2070,18 @@ def test_playables_desk() -> None:
             and "function isBoardMetaFilter" in js
             and 'id="kpiReadySend"' in js
             and 'designerFilter === "readySend"' in js
+            and 'return "To Client"' in js.split("function readySendKpiLabel")[1].split("function isBoardMetaFilter")[0]
             and "return isSendable(t)" in js.split("function isReadySendStatus")[1].split("function readySendKpiLabel")[0]
             and "!isBoardMetaFilter(state.designerFilter)" in js.split("function renderLoad")[1].split("function projectShort")[0]
             and 'state.view === "ready"' in js
             and 'state.designerFilter = "readySend"' in js,
+        )
+        check(
+            "Done KPI is Client or Closed not Send · HTML",
+            'return st === "approve" || st === "closed"'
+            in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0]
+            and 'st === "done"'
+            not in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0],
         )
         check(
             "Playtika card uses people hours not Shifts/Client",
@@ -3018,11 +3026,12 @@ def test_playable_card_pipeline() -> None:
     )
     check("rows mark your turn vs waiting", "function isActiveForMe" in js and "is-turn" in js and "is-wait" in js)
     check(
-        "Done KPI counts Done and Closed",
+        "Done KPI counts Client and Closed",
         "function isDoneKpiStatus" in js
-        and 'st === "done" || st === "closed"' in js
+        and 'st === "approve" || st === "closed"' in js
         and "month.filter((t) => isDoneKpiStatus(t))" in js
-        and "if (!isDoneKpiStatus(t)) return false" in js,
+        and "if (!isDoneKpiStatus(t)) return false" in js
+        and 'st === "done" || st === "closed"' not in js.split("function isDoneKpiStatus")[1].split("function isReadySendStatus")[0],
     )
     check("in progress KPI is your turn", "tasks.filter((t) => isActiveForMe(t))" in js)
     check(
