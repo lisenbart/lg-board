@@ -4190,8 +4190,15 @@ def test_urgent_marker() -> None:
         "Client report sorts by status like Playables board",
         "function reportSortedTasks" in js
         and "reportSortedTasks(bucket.filter" in js
-        and "reportSortedTasks(" in js.split("function renderClientReport")[1].split("function renderBoard")[0]
-        and 'String(a.name).localeCompare(String(b.name))' not in js.split("function reportSections")[1].split("function reportDirBlock")[0],
+        and "reportSortedTasks(" in js.split("function renderClientReport")[1].split("function renderBoard")[0],
+    )
+    check(
+        "Client report can switch Status and A→Z sort",
+        "function reportSortToolbarHtml" in js
+        and 'data-report-sort="status"' in js
+        and 'data-report-sort="name"' in js
+        and 'lg-report-sort' in js
+        and ".sp-sort" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"),
     )
     closed_bit = src.split('elif nxt == "new":')[-1].split("note = data.get")[0]
     check("Closed drops URGENT on the server", 'task["urgent"] = False' in closed_bit)

@@ -3372,6 +3372,39 @@ a.pack-work:hover { background: #e2e4ec; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sp-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.sp-sort-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sp-sort-btn {
+  appearance: none;
+  border: 1px solid #d8dbe7;
+  background: #fff;
+  color: #323338;
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sp-sort-btn:hover { border-color: #b8bdd0; }
+.sp-sort-btn.is-on {
+  background: #323338;
+  border-color: #323338;
+  color: #fff;
+}
 .sp-download { padding: 4px 0 8px; }
 .sp-download .btn { padding: 8px 16px; }
 .sp-visits {

@@ -178,6 +178,7 @@ const state = {
   designerFilter: null,
   hoursDir: null,
   hoursDone: false,
+  reportSort: localStorage.getItem("lg-report-sort") === "name" ? "name" : "status",
   ptBankOpen: false,
   hoursClient: "superplay",
   boardClient: localStorage.getItem("lg-client") || "superplay",
@@ -4226,15 +4227,37 @@ function sortedTasks(list) {
   });
 }
 
-/** Client / Hours desk: hottest status on top, Done/Closed at the bottom (no “my turn” bias). */
-function reportSortedTasks(list) {
-  return list.slice().sort((a, b) => {
+function reportSortMode() {
+  return state.reportSort === "name" ? "name" : "status";
+}
+
+function setReportSort(mode) {
+  state.reportSort = mode === "name" ? "name" : "status";
+  localStorage.setItem("lg-report-sort", state.reportSort);
+}
+
+/** Client / Hours desk: Status (hot → Done) or A→Z — client picks the filter. */
+function reportSortedTasks(list, mode = reportSortMode()) {
+  const rows = list.slice();
+  if (mode === "name") {
+    return rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+  }
+  return rows.sort((a, b) => {
     const u = Number(isUrgent(b)) - Number(isUrgent(a));
     if (u) return u;
     const d = statusRank(a) - statusRank(b);
     if (d) return d;
-    return String(a.name).localeCompare(String(b.name));
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
   });
+}
+
+function reportSortToolbarHtml() {
+  const mode = reportSortMode();
+  return `<div class="sp-sort" role="group" aria-label="Sort projects">
+      <span class="sp-sort-label">Sort</span>
+      <button type="button" class="sp-sort-btn${mode === "status" ? " is-on" : ""}" data-report-sort="status">By status</button>
+      <button type="button" class="sp-sort-btn${mode === "name" ? " is-on" : ""}" data-report-sort="name">A→Z</button>
+    </div>`;
 }
 
 function loadTone(hours, fair) {
@@ -4499,7 +4522,6 @@ function reportSections(tasks) {
     const bucket = tasks.filter((t) => directionOf(t) === dir);
     const lines = boardLines(bucket);
     for (const line of lines) {
-      // Same urgency → status ladder as SuperPlay Playables board (not A→Z).
       const rows = reportSortedTasks(bucket.filter((t) => taskLine(t) === line));
       if (!rows.length) continue;
       sections.push({
@@ -4993,6 +5015,7 @@ function renderClientReport() {
       <div class="sp-kpis">
         ${topKpis}
       </div>
+      ${reportSortToolbarHtml()}
       <div class="sp-blocks">${sheets}</div>
       <div class="sp-download">
         <button type="button" class="btn green" id="btnHoursXlsx">Download Excel</button>
@@ -5004,6 +5027,12 @@ function renderClientReport() {
     btn.addEventListener("click", () => {
       const next = btn.dataset.hoursDir || "";
       state.hoursDir = !next || state.hoursDir === next ? null : next;
+      render();
+    });
+  });
+  $("board").querySelectorAll("[data-report-sort]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setReportSort(btn.dataset.reportSort);
       render();
     });
   });
