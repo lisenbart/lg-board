@@ -8979,7 +8979,7 @@ function playtikaLengthHtml(t, editable) {
     : rows.map((row) => playtikaLengthRowHtml(row, false)).join("");
   return `<section class="help-split play-crew playtika-lengths">
       <label>Length · hours</label>
-      <p class="status-hint">Add a row per chronometry the client asked for (60 / 30 / 15 / 10 / 5 — or any other).</p>
+      <p class="status-hint">Optional. Hours per chronometry (60 / 30 / 15 / 10 / 5 — or any). Their sum fills the MD hours automatically.</p>
       <div id="lengthRows">${body}</div>
       ${editable ? `<button type="button" class="btn ghost" id="lengthAdd">Add length</button>` : ""}
       <div class="play-crew-foot">
@@ -8990,23 +8990,31 @@ function playtikaLengthHtml(t, editable) {
 function playtikaHoursHtml(t, editable) {
   const help = helpEntries(t);
   const leadId = t.assigneeId || "";
-  const leadH =
-    leadId && t.assigneeHours != null && t.assigneeHours !== ""
+  const lengthRows = lengthHoursEntries(t);
+  const lengthTotal = lengthHoursTotal(t);
+  const fromLengths = lengthRows.length > 0;
+  const leadH = fromLengths
+    ? lengthTotal
+    : leadId && t.assigneeHours != null && t.assigneeHours !== ""
       ? roundHours(t.assigneeHours)
       : leadId
         ? hoursOwned(t)
         : 0;
   const crewH = roundHours(leadH + helpHoursTotal(t));
-  const billH = hoursOf(t);
-  if (!editable && !leadId && !help.length && !crewH && !lengthHoursEntries(t).length) return "";
+  const billH = hoursOf({ ...t, assigneeHours: leadH, lengthHours: lengthRows });
+  if (!editable && !leadId && !help.length && !crewH && !lengthRows.length) return "";
+  const leadHoursAttrs = fromLengths
+    ? `value="${leadId ? leadH || "" : ""}" readonly title="Filled from Length · hours"`
+    : `value="${leadId ? leadH || "" : ""}" ${leadId ? "" : "disabled"}`;
   const leadRow = editable
     ? `<div class="play-seat-row playtika-lead">
         <select id="stPerson">
           <option value="">— who works this</option>
           ${playtikaLeadOptions(t, leadId)}
         </select>
-        <input id="stAssigneeHours" type="number" min="0" step="0.1" value="${leadId ? leadH || "" : ""}" ${leadId ? "" : "disabled"} />
-      </div>`
+        <input id="stAssigneeHours" type="number" min="0" step="0.1" ${leadHoursAttrs} />
+      </div>
+      ${fromLengths ? `<p class="status-hint" id="ptLengthSyncHint">MD hours = sum of Length · hours (${lengthTotal}h).</p>` : `<p class="status-hint" id="ptLengthSyncHint" hidden></p>`}`
     : `<div class="play-seat-row">
         <span>${leadId ? personCell(leadId) : `<span class="play-seat-empty">unassigned</span>`}</span>
         <span class="help-h">${leadId ? `${leadH}h` : "—"}</span>
@@ -9055,18 +9063,48 @@ function readLengthHoursFromCard() {
   out.sort((a, b) => b.sec - a.sec || a.hours - b.hours);
   return out;
 }
-function refreshPlaytikaCrew(t) {
-  const assigneeId = $("stPerson")?.value || t.assigneeId || "";
+function syncPlaytikaLeadFromLengths() {
   const leadEl = $("stAssigneeHours");
-  if (leadEl) leadEl.disabled = !assigneeId;
+  const hint = $("ptLengthSyncHint");
+  const assigneeId = $("stPerson")?.value || "";
+  const lengths = readLengthHoursFromCard();
+  const lengthTotal = roundHours(lengths.reduce((s, row) => s + row.hours, 0));
+  const fromLengths = lengths.length > 0;
+  if (leadEl) {
+    if (fromLengths) {
+      leadEl.readOnly = true;
+      leadEl.disabled = !assigneeId;
+      leadEl.title = "Filled from Length · hours";
+      if (assigneeId) leadEl.value = lengthTotal ? String(lengthTotal) : "";
+      else leadEl.value = "";
+    } else {
+      leadEl.readOnly = false;
+      leadEl.disabled = !assigneeId;
+      leadEl.title = "";
+      if (!assigneeId) leadEl.value = "";
+    }
+  }
+  if (hint) {
+    if (fromLengths) {
+      hint.hidden = false;
+      hint.textContent = `MD hours = sum of Length · hours (${lengthTotal}h).`;
+    } else {
+      hint.hidden = true;
+      hint.textContent = "";
+    }
+  }
+  return { lengths, lengthTotal, fromLengths, assigneeId };
+}
+function refreshPlaytikaCrew(t) {
+  const synced = syncPlaytikaLeadFromLengths();
+  const assigneeId = synced.assigneeId || $("stPerson")?.value || t.assigneeId || "";
   const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
   const helpH = readHelpFromCard(assigneeId).reduce((s, row) => s + row.hours, 0);
   const crew = roundHours(leadH + helpH);
-  const lengths = readLengthHoursFromCard();
-  const lengthTotal = roundHours(lengths.reduce((s, row) => s + row.hours, 0));
+  const lengthTotal = synced.lengthTotal;
   if ($("ptCrew")) $("ptCrew").textContent = `${crew}h`;
   if ($("ptLengths")) $("ptLengths").textContent = `${lengthTotal}h`;
-  if ($("ptBilled")) $("ptBilled").textContent = `${lengths.length ? lengthTotal : crew}h`;
+  if ($("ptBilled")) $("ptBilled").textContent = `${synced.fromLengths ? lengthTotal : crew}h`;
 }
 function bindPlaytikaLengths(t) {
   const box = $("drawer")?.querySelector(".playtika-lengths");
@@ -9145,6 +9183,8 @@ function bindPlaytikaCrew(t) {
       if (!who) leadEl.value = "";
       else if (!String(leadEl.value || "").trim()) leadEl.value = "";
     }
+    // Length · hours win: picking MD after lengths fills their hours from the sum.
+    refreshPlaytikaCrew(t);
     $("helpRows")?.querySelectorAll(".help-row").forEach((row) => {
       const sel = row.querySelector(".help-person");
       if (sel?.value === who) row.remove();
@@ -10568,10 +10608,17 @@ function openTask(id) {
       const help = readHelpFromCard(assigneeId);
       const given = help.reduce((s, row) => s + row.hours, 0);
       if (isPlaytika(t) && $("stAssigneeHours")) {
-        const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
+        syncPlaytikaLeadFromLengths();
+        const lengths = $("lengthRows") ? readLengthHoursFromCard() : lengthHoursEntries(t);
+        const lengthTotal = roundHours(lengths.reduce((s, row) => s + row.hours, 0));
+        const leadH = assigneeId
+          ? lengths.length
+            ? lengthTotal
+            : readPlaytikaLeadHours()
+          : 0;
         patch.assigneeHours = assigneeId ? leadH : 0;
-        if ($("lengthRows")) patch.lengthHours = readLengthHoursFromCard();
-        // Server syncs task.hours from Length · hours (else Who · hours) for the bank.
+        if ($("lengthRows")) patch.lengthHours = lengths;
+        // Length sum fills MD hours; server bills from Length · hours when present.
       } else {
         const total =
           patch.hours !== undefined
@@ -10586,14 +10633,25 @@ function openTask(id) {
       }
       patch.help = help;
     } else if (isPlaytika(t) && (canOps() || canAssign()) && $("stAssigneeHours")) {
-      const leadH = assigneeId ? readPlaytikaLeadHours() : 0;
+      syncPlaytikaLeadFromLengths();
+      const lengths = $("lengthRows") ? readLengthHoursFromCard() : lengthHoursEntries(t);
+      const lengthTotal = roundHours(lengths.reduce((s, row) => s + row.hours, 0));
+      const leadH = assigneeId
+        ? lengths.length
+          ? lengthTotal
+          : readPlaytikaLeadHours()
+        : 0;
       const help = readHelpFromCard(assigneeId);
       patch.assigneeHours = assigneeId ? leadH : 0;
       patch.help = help;
-      if ($("lengthRows")) patch.lengthHours = readLengthHoursFromCard();
-      // Server syncs task.hours from Length · hours (else Who · hours) for the bank.
+      if ($("lengthRows")) patch.lengthHours = lengths;
+      // Length sum fills MD hours; server bills from Length · hours when present.
     } else if (isPlaytika(t) && canOps() && $("lengthRows")) {
-      patch.lengthHours = readLengthHoursFromCard();
+      const lengths = readLengthHoursFromCard();
+      patch.lengthHours = lengths;
+      if (assigneeId && lengths.length) {
+        patch.assigneeHours = roundHours(lengths.reduce((s, row) => s + row.hours, 0));
+      }
     }
     if ($("stResult")) patch.resultUrl = resultUrl;
     if ($("stHtml")) patch.htmlUrl = String($("stHtml").value || "").trim();

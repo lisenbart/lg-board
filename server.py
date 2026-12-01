@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02a"
+BUILD = "2026-12-02b"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3909,6 +3909,13 @@ class Handler(SimpleHTTPRequestHandler):
                     task["lengthHours"] = length_rows
                     data.pop("lengthHours", None)
                     length_hours_touched = True
+                    # Length creation hours fill the assigned MD automatically.
+                    if length_rows and str(task.get("assigneeId") or "").strip():
+                        task["assigneeHours"] = round(
+                            sum(float(row.get("hours") or 0) for row in length_rows),
+                            1,
+                        )
+                        data.pop("assigneeHours", None)
                 brief_before = task.get("brief")
                 for key in (
                     "studioStatus",

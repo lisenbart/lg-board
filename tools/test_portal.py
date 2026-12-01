@@ -2254,9 +2254,12 @@ def test_playables_desk() -> None:
             "Playtika Length · hours rows on the card",
             "function playtikaLengthHtml" in js
             and "function readLengthHoursFromCard" in js
+            and "function syncPlaytikaLeadFromLengths" in js
             and 'id="lengthAdd"' in js
             and "Length · hours" in js
+            and "MD hours = sum of Length · hours" in js
             and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
+            and "Length creation hours fill the assigned MD" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "def length_hours_entries" in (ROOT / "excel_io.py").read_text(encoding="utf-8"),
         )
         length_task = {
