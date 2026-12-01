@@ -45,6 +45,15 @@ const TEAM_JOBS = [
   { id: "manager", label: "Line Producer" },
   { id: "finance", label: "Finance" },
 ];
+// Team page sections — filter chips + grouped lists beat free drag reorder.
+const TEAM_GROUPS = [
+  { id: "finance", label: "Finance" },
+  { id: "manager", label: "Line Producer" },
+  { id: "teamlead", label: "Team Lead" },
+  { id: "designer", label: "Motion design" },
+  { id: "art_director", label: "Art Director" },
+  { id: "programmer", label: "Programmer" },
+];
 
 const NAME_WIDTH_KEY = "lg-name-width";
 const NAME_WIDTH_DEFAULT = 412;
@@ -178,6 +187,10 @@ const state = {
   month: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`,
   teamDrafts: {},
   teamPins: {},
+  teamGroupFilter: "all",
+  cabinetsScope: "client",
+  cabinetList: null,
+  cabinetsLoading: false,
   cardDirty: null,
   commitCard: null,
   session: null,
@@ -2164,7 +2177,11 @@ function renderBoardsNav() {
   }
   syncBoardClient();
   const cid = activeClientId();
-  const onBoard = state.view !== "close" && state.view !== "team" && state.view !== "report";
+  const onBoard =
+    state.view !== "close" &&
+    state.view !== "team" &&
+    state.view !== "report" &&
+    state.view !== "cabinets";
   root.innerHTML = liveClients()
     .filter(canSeeClient)
     .map((c) => {
@@ -2177,12 +2194,18 @@ function renderBoardsNav() {
         .join("");
       const hoursActive = isFinance() && state.view === "report" && (state.hoursClient || cid) === c.id;
       const finActive = isFinance() && state.view === "close" && cid === c.id;
+      const cabActive =
+        isFinance() && state.view === "cabinets" && state.cabinetsScope === "client" && cid === c.id;
       const extra = isFinance()
         ? `<button type="button" class="nav-item nav-child${hoursActive ? " active" : ""}" data-nav="hours" data-client="${escapeHtml(c.id)}">Hours</button>
            <button type="button" class="nav-item nav-child${finActive ? " active" : ""}" data-nav="finance" data-client="${escapeHtml(c.id)}">Finance</button>`
         : "";
-      return `<div class="nav-group" data-client="${escapeHtml(c.id)}">
-        <div class="nav-group-h">${escapeHtml(c.label)}</div>
+      // DL: client title opens that client's Cabinet. Others keep a plain heading.
+      const head = isFinance()
+        ? `<button type="button" class="nav-group-h nav-client${cabActive ? " active" : ""}" data-nav="cabinet" data-client="${escapeHtml(c.id)}" title="Open ${escapeHtml(c.label)} cabinet">${escapeHtml(c.label)}<span class="nav-cab-cue">Cabinet</span></button>`
+        : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
+      return `<div class="nav-group${cabActive ? " is-cabinet" : ""}" data-client="${escapeHtml(c.id)}">
+        ${head}
         ${dirBtns}${extra}
       </div>`;
     })
@@ -2190,7 +2213,10 @@ function renderBoardsNav() {
   if (studio) {
     studio.hidden = !isFinance();
     $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
-    $("navCabinets")?.classList.toggle("active", isFinance() && state.view === "cabinets");
+    $("navCabinets")?.classList.toggle(
+      "active",
+      isFinance() && state.view === "cabinets" && state.cabinetsScope === "all"
+    );
   }
 }
 
@@ -2209,7 +2235,11 @@ function openClientNav(btn) {
   if (!isFinance()) return;
   setBoardClient(cid);
   state.hoursClient = cid;
-  if (nav === "finance") state.view = "close";
+  if (nav === "cabinet") {
+    state.view = "cabinets";
+    state.cabinetsScope = "client";
+    state.cabinetList = null;
+  } else if (nav === "finance") state.view = "close";
   else if (nav === "hours") state.view = "report";
   else return;
   setNavOpen(false);
@@ -2551,7 +2581,13 @@ function renderChrome() {
   $("sideFoot").innerHTML = "";
   ensureDriveStatus();
 
-  const deskView = state.view !== "close" && state.view !== "team" && state.view !== "report" && state.view !== "inbox";
+  // Cabinet is opened from the client title in the sidebar, not a desk tab.
+  const deskView =
+    state.view !== "close" &&
+    state.view !== "team" &&
+    state.view !== "report" &&
+    state.view !== "inbox" &&
+    state.view !== "cabinets";
   const tabs = [];
   if (isClient()) {
     tabs.push({ id: "report", label: clientMeta(cid).label });
@@ -2561,8 +2597,6 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
     });
     tabs.push({ id: "excel", label: "Excel" });
-    // Cabinet lives in the client desk — DL Finance only. Studio keeps All cabinets.
-    if (isFinance()) tabs.push({ id: "cabinets", label: "Cabinet" });
     tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
   }
   // Legacy Ready to send tab → Pipeline + KPI filter.
@@ -2570,7 +2604,7 @@ function renderChrome() {
     state.view = "board";
     if (canOps()) state.designerFilter = "readySend";
   }
-  if (!isClient() && !deskView && !["close", "team", "report", "inbox"].includes(state.view)) state.view = "board";
+  if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets"].includes(state.view)) state.view = "board";
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
   if (tabs.length <= 1) {
     $("views").innerHTML = "";
@@ -2586,7 +2620,6 @@ function renderChrome() {
     $("views").querySelectorAll(".view-tab").forEach((el) => {
       el.addEventListener("click", () => {
         state.view = el.dataset.view;
-        if (el.dataset.view === "cabinets") state.cabinetsScope = "client";
         render();
       });
     });
@@ -7952,8 +7985,8 @@ function renderCabinets() {
   const visible = scopeAll ? rows : rows.filter((row) => row.id === cid);
   const title = scopeAll ? "All cabinets" : `${clientMeta(cid).label} Cabinet`;
   const lead = scopeAll
-    ? "Studio overview · add, archive, or edit every client. Day-to-day conditions also open from each client’s Cabinet tab."
-    : "Conditions for this client only. Rates, lines, billing, and Drive links stay inside this cabinet.";
+    ? "Studio overview · add, archive, or edit every client. Day-to-day: click the client name in the sidebar to open that cabinet."
+    : "Click the client name in the sidebar to open this cabinet. Rates, lines, billing, and Drive links stay here.";
   const body = visible.length
     ? visible.map((row) => cabinetCardHtml(row, { compact: !scopeAll })).join("")
     : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet." : "This client has no cabinet yet."}</div>`;
@@ -8070,36 +8103,94 @@ function renderCabinets() {
   });
 }
 
+function teamPersonRowHtml(p) {
+  return `<div class="team-row" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}">
+      <span class="person">${avatarHtml(p)}${escapeHtml(displayName(p))}</span>
+      ${crewJobSelect(p)}
+      <input class="team-name" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
+      <input class="team-pin" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
+      <button class="btn primary team-save" type="button" disabled>Save</button>
+      <button class="btn ghost team-del" type="button">Delete</button>
+    </div>`;
+}
+
+function teamGroupSectionsHtml(people) {
+  const filter = state.teamGroupFilter || "all";
+  const byRole = new Map();
+  for (const p of people) {
+    const role = p.role || "designer";
+    if (!byRole.has(role)) byRole.set(role, []);
+    byRole.get(role).push(p);
+  }
+  for (const rows of byRole.values()) {
+    rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
+  }
+  const groups = TEAM_GROUPS.filter((g) => (filter === "all" ? byRole.has(g.id) : g.id === filter));
+  const orphanRoles = [...byRole.keys()].filter((role) => !TEAM_GROUPS.some((g) => g.id === role));
+  const orphanBlocks =
+    filter === "all"
+      ? orphanRoles
+          .map((role) => {
+            const rows = byRole.get(role) || [];
+            if (!rows.length) return "";
+            return `<section class="team-group" data-role="${escapeHtml(role)}">
+        <h3 class="team-group-h">${escapeHtml(ROLE_LABEL[role] || role)} <span>${rows.length}</span></h3>
+        ${rows.map(teamPersonRowHtml).join("")}
+      </section>`;
+          })
+          .join("")
+      : "";
+  if (!groups.length && !orphanBlocks) {
+    return `<p class="team-hint">No people in this group.</p>`;
+  }
+  return (
+    groups
+      .map((g) => {
+        const rows = byRole.get(g.id) || [];
+        if (!rows.length) return "";
+        return `<section class="team-group" data-role="${escapeHtml(g.id)}">
+        <h3 class="team-group-h">${escapeHtml(g.label)} <span>${rows.length}</span></h3>
+        ${rows.map(teamPersonRowHtml).join("")}
+      </section>`;
+      })
+      .join("") + orphanBlocks
+  );
+}
+
 function renderTeam() {
   if (!isFinance()) {
     state.view = "board";
     render();
     return;
   }
-  const rows = state.db.people
-    .map(
-      (p) => `
-      <div class="team-row" data-id="${p.id}">
-        <span class="person">${avatarHtml(p)}${escapeHtml(displayName(p))}</span>
-        ${crewJobSelect(p)}
-        <input class="team-name" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
-        <input class="team-pin" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
-        <button class="btn primary team-save" type="button" disabled>Save</button>
-        <button class="btn ghost team-del" type="button">Delete</button>
-      </div>`
-    )
-    .join("");
+  const people = [...(state.db.people || [])];
+  const filter = state.teamGroupFilter || "all";
+  const chips = [
+    `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
+    ...TEAM_GROUPS.map((g) => {
+      const n = people.filter((p) => p.role === g.id).length;
+      return `<button type="button" class="team-chip${filter === g.id ? " is-on" : ""}" data-team-group="${escapeHtml(g.id)}">${escapeHtml(g.label)}${n ? ` · ${n}` : ""}</button>`;
+    }),
+  ].join("");
   $("board").innerHTML = `
-    <section class="group" style="padding:18px">
-      <h2 style="margin:0 0 12px">Team names</h2>
-      <p class="team-hint">Name and PIN save together. Changing a PIN replaces the old one — the previous PIN no longer opens that seat. PIN is 4–8 digits. Keep at least one Team Lead.</p>
-      ${rows}
+    <section class="group team-page">
+      <h2>Team names</h2>
+      <p class="team-hint">Grouped by seat. Filter a role to focus, or keep All to scan the whole studio. Name and PIN save together. PIN is 4–8 digits. Keep at least one Team Lead.</p>
+      <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
+      ${teamGroupSectionsHtml(people)}
       <div class="team-add">
         <select id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
         <button class="btn" type="button" id="addPerson">Add person</button>
         <button class="btn primary" type="button" id="saveAllNames" disabled>Save all names</button>
       </div>
     </section>`;
+  $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      captureTeamDrafts();
+      state.teamGroupFilter = btn.dataset.teamGroup || "all";
+      renderTeam();
+    });
+  });
   $("board").querySelectorAll(".team-name").forEach((input) => {
     input.addEventListener("input", () => {
       state.teamDrafts[input.closest(".team-row").dataset.id] = input.value;

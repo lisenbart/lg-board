@@ -408,15 +408,19 @@ def test_studio_clients_registry() -> None:
         "navCabinets" in js and "function renderCabinets" in js and "Only DL Finance can see and change this" in js,
     )
     check(
-        "Cabinet tab sits between Excel and guide",
-        'tabs.push({ id: "excel", label: "Excel" })' in js
-        and 'tabs.push({ id: "cabinets", label: "Cabinet" })' in js
-        and "Як це працює · ${clientMeta(cid).label}" in js
-        and js.find('tabs.push({ id: "excel"') < js.find('tabs.push({ id: "cabinets"') < js.find("Як це працює · ${clientMeta(cid).label}"),
+        "Cabinet opens from client name in the sidebar",
+        'data-nav="cabinet"' in js
+        and 'nav === "cabinet"' in js
+        and 'tabs.push({ id: "cabinets", label: "Cabinet" })' not in js
+        and "Як це працює · ${clientMeta(cid).label}" in js,
     )
     check(
         "Cabinet UI uses Apple Settings groups",
         "ios-page" in js and "ios-group" in js and "ios-segment" in js and "cabinetsScope" in js,
+    )
+    check(
+        "Team page groups people by role with filters",
+        "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     check("Studio keeps All cabinets overview", 'id="navCabinets"' in html and "All cabinets" in html)
