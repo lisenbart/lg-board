@@ -2420,10 +2420,12 @@ def test_playables_desk() -> None:
         )
         check(
             "Empty card brief does not wipe an existing Drive Doc",
-            "First touch with an empty card brief must not wipe" in drive_pt
+            "refuse brief clobber for existing Doc" in drive_pt
+            and "def _find_brief_doc" in drive_pt
+            and "def find_reusable_card_file" in drive_pt
             and "wroteBrief" in drive_pt
             and "Linked existing Drive pack" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "Do not paste into card Brief unless you want to replace the Doc" in js,
+            and 'start.existing && start.driveId' in js,
         )
         check(
             "Playtika repair moves SuperPlay clones into SGH",

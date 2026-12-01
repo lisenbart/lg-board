@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01z"
+BUILD = "2026-12-02a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2709,7 +2709,38 @@ class Handler(SimpleHTTPRequestHandler):
             if not folder_id:
                 self._json(409, {"error": "task has no Drive folder"})
                 return
-            drive_name = video_drive_name(snap, str(data.get("name") or "clip.mp4"), mime)
+            original_name = str(data.get("name") or "clip.mp4")
+            drive_name = video_drive_name(snap, original_name, mime)
+            existing = drive_io.find_reusable_card_file(folder_id, original_name, drive_name, size)
+            if existing and existing.get("id"):
+                upload_id = put_video_pending(
+                    {
+                        "taskId": snap.get("id"),
+                        "name": existing.get("name") or drive_name,
+                        "mime": mime,
+                        "kind": kind,
+                        "size": size,
+                        "folderId": folder_id,
+                        "folderUrl": snap.get("folderUrl") or "",
+                        "actorId": str(data.get("actorId") or ""),
+                        "poster": poster,
+                        "at": time.time(),
+                        "existing": True,
+                    }
+                )
+                self._json(
+                    200,
+                    {
+                        "ok": True,
+                        "existing": True,
+                        "uploadId": upload_id,
+                        "driveId": existing.get("id") or "",
+                        "sessionUrl": "",
+                        "name": existing.get("name") or drive_name,
+                        "folderUrl": snap.get("folderUrl") or "",
+                    },
+                )
+                return
             try:
                 session = drive_io.start_card_session(folder_id, drive_name, mime, size)
             except drive_io.DriveError as e:

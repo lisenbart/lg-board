@@ -262,13 +262,113 @@ def _find_child(token: str, parent_id: str, title: str, mime: str | None = None)
         "files",
         query={
             "q": q,
-            "fields": "files(id,name,mimeType,webViewLink)",
+            "fields": "files(id,name,mimeType,webViewLink,size)",
             "pageSize": "10",
             "includeItemsFromAllDrives": "true",
         },
     )
     files = out.get("files") or []
     return files[0] if files else None
+
+
+def _list_children(token: str, parent_id: str, mime: str | None = None, page_size: int = 100) -> list[dict]:
+    parent_id = str(parent_id or "").strip()
+    if not parent_id:
+        return []
+    q = f"'{parent_id}' in parents and trashed = false"
+    if mime:
+        q += f" and mimeType = '{mime}'"
+    out = _api(
+        token,
+        "GET",
+        "files",
+        query={
+            "q": q,
+            "fields": "files(id,name,mimeType,webViewLink,size)",
+            "pageSize": str(max(1, min(int(page_size or 100), 200))),
+            "includeItemsFromAllDrives": "true",
+        },
+    )
+    return list(out.get("files") or [])
+
+
+def _find_brief_doc(token: str, parent_id: str, title: str) -> dict | None:
+    """Reuse the project brief Doc — never spawn a second empty one in the same pack."""
+    title = str(title or "").strip()
+    found = _find_child(token, parent_id, title, DOC_MIME)
+    if found:
+        return found
+    docs = _list_children(token, parent_id, DOC_MIME, page_size=50)
+    if not docs:
+        return None
+    fold = title.casefold()
+    for row in docs:
+        if str(row.get("name") or "").strip().casefold() == fold:
+            return row
+    if len(docs) == 1:
+        return docs[0]
+    return None
+
+
+def find_reusable_card_file(
+    parent_id: str,
+    original_name: str,
+    preferred_name: str = "",
+    size: int = 0,
+) -> dict | None:
+    """If the pack already has this file, link it — do not upload a twin."""
+    token = drive_token()
+    parent_id = str(parent_id or "").strip()
+    if not token or not parent_id:
+        return None
+    names: list[str] = []
+    for raw in (original_name, preferred_name):
+        text = str(raw or "").strip()
+        if text and text not in names:
+            names.append(text)
+    if not names:
+        return None
+    want_size = int(size or 0)
+    hits: list[dict] = []
+    for title in names:
+        found = _find_child(token, parent_id, title)
+        if found:
+            hits.append(found)
+    if not hits:
+        fold_names = {n.casefold() for n in names}
+        for row in _list_children(token, parent_id, page_size=100):
+            if str(row.get("mimeType") or "") == FOLDER_MIME:
+                continue
+            if str(row.get("name") or "").strip().casefold() in fold_names:
+                hits.append(row)
+    if not hits:
+        return None
+    if want_size > 0:
+        sized = []
+        for row in hits:
+            try:
+                n = int(str(row.get("size") or "0").strip() or 0)
+            except (TypeError, ValueError):
+                n = 0
+            if n == want_size:
+                sized.append(row)
+        if sized:
+            hits = sized
+    row = hits[0]
+    fid = str(row.get("id") or "").strip()
+    if not fid:
+        return None
+    try:
+        got_size = int(str(row.get("size") or "0").strip() or 0)
+    except (TypeError, ValueError):
+        got_size = want_size
+    return {
+        "id": fid,
+        "name": str(row.get("name") or names[0]),
+        "url": str(row.get("webViewLink") or "") or file_url(fid),
+        "size": got_size or want_size,
+        "existing": True,
+    }
 
 
 def _prev_ym(ym: str) -> str:
@@ -766,9 +866,13 @@ def publish_invoices(ym: str, files: list[tuple[str, bytes]], direction: str = "
 
 def _create_doc(token: str, parent_id: str, title: str, brief: str = "", *, skip_find: bool = False) -> str:
     if not skip_find:
-        found = _find_child(token, parent_id, title, DOC_MIME)
+        found = _find_brief_doc(token, parent_id, title)
         if found:
-            return found["id"]
+            return str(found["id"])
+    # Last chance before create — never twin an existing brief Doc in this pack.
+    found = _find_brief_doc(token, parent_id, title)
+    if found:
+        return str(found["id"])
     created = _api(
         token,
         "POST",
@@ -1010,7 +1114,8 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
             folder_id = str(placed["id"])
             doc_id = _doc_id_from_url(str((task or {}).get("docUrl") or "")) or str(hit.get("docId") or "")
             if not doc_id:
-                doc_id = _create_doc(token, folder_id, name)
+                # Existing pack: always prefer the Doc already in the folder.
+                doc_id = _create_doc(token, folder_id, name, skip_find=False)
             pack = remember(name, folder_id, doc_id)
             remember_live_folder(name, pack["folderUrl"])
             pack["restored"] = restored
@@ -1485,6 +1590,25 @@ def _rewrite_doc(token: str, did: str, text: str) -> None:
         _docs_batch(token, did, requests)
 
 
+def _read_doc_plain(token: str, did: str) -> str:
+    """Plain text from a Google Doc — used to protect existing briefs from clobber."""
+    try:
+        doc = _docs_json(
+            token,
+            "GET",
+            f"/v1/documents/{urllib.parse.quote(did)}"
+            "?fields=body(content(paragraph(elements(textRun(content)))))",
+        )
+    except DriveError:
+        return ""
+    bits: list[str] = []
+    for block in (doc.get("body") or {}).get("content") or []:
+        para = block.get("paragraph") or {}
+        for el in para.get("elements") or []:
+            bits.append(str(((el.get("textRun") or {}).get("content") or "")))
+    return "".join(bits).strip()
+
+
 def write_brief_doc(doc_url: str, text: str) -> None:
     did = ""
     m = re.search(r"/document/d/([a-zA-Z0-9_-]+)", doc_url or "")
@@ -1499,13 +1623,22 @@ def write_brief_doc(doc_url: str, text: str) -> None:
     prev = _LAST_BRIEF.get(did)
     if prev == body:
         return
-    # First touch with an empty card brief must not wipe a Doc that already
-    # lives in the project folder (Playtika packs often exist before the card).
-    if prev is None and not body:
-        return
+    # First board touch: learn what is already on Drive. Never wipe / replace a
+    # non-empty project brief just because the card Brief field was empty or new.
     if prev is None:
+        existing = _read_doc_plain(token, did)
+        if existing:
+            _LAST_BRIEF[did] = existing
+            if not body or body == existing:
+                return
+            print(f"[drive] refuse brief clobber for existing Doc {did}", flush=True)
+            return
+        if not body:
+            return
         _rewrite_doc(token, did, body)
-    elif prev == "":
+        _LAST_BRIEF[did] = body
+        return
+    if prev == "":
         if body:
             _docs_batch(token, did, [{"insertText": {"location": {"index": 1}, "text": body}}])
     else:
@@ -1527,5 +1660,11 @@ def write_brief_doc(doc_url: str, text: str) -> None:
         except (TypeError, ValueError, IndexError):
             n = 0
         if n < 1:
+            # Still protect non-empty Docs we have not tracked yet.
+            existing = _read_doc_plain(token, did)
+            if existing and existing != body:
+                print(f"[drive] refuse brief rewrite for Doc {did}", flush=True)
+                _LAST_BRIEF[did] = existing
+                return
             _rewrite_doc(token, did, body)
     _LAST_BRIEF[did] = body
