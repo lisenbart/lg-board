@@ -395,8 +395,19 @@ def test_studio_clients_registry() -> None:
         "Client cabinets UI is DL Finance only",
         "navCabinets" in js and "function renderCabinets" in js and "Only DL Finance can see and change this" in js,
     )
+    check(
+        "Cabinet tab sits between Excel and guide",
+        'tabs.push({ id: "excel", label: "Excel" })' in js
+        and 'tabs.push({ id: "cabinets", label: "Cabinet" })' in js
+        and "Як це працює · ${clientMeta(cid).label}" in js
+        and js.find('tabs.push({ id: "excel"') < js.find('tabs.push({ id: "cabinets"') < js.find("Як це працює · ${clientMeta(cid).label}"),
+    )
+    check(
+        "Cabinet UI uses Apple Settings groups",
+        "ios-page" in js and "ios-group" in js and "ios-segment" in js and "cabinetsScope" in js,
+    )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
-    check("Client cabinets nav sits under Studio", 'id="navCabinets"' in html and "Client cabinets" in html)
+    check("Studio keeps All cabinets overview", 'id="navCabinets"' in html and "All cabinets" in html)
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)
     saved = client_io.save_cabinet(cab_db, {"id": "playtika", "rates": {"mgx": 35}, "label": "Playtika"})

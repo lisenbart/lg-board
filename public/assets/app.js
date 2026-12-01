@@ -315,7 +315,9 @@ function canSeeClient(c) {
 function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Team names";
-  if (state.view === "cabinets") return "Client cabinets";
+  if (state.view === "cabinets") {
+    return state.cabinetsScope === "all" ? "All cabinets" : `${c.label} Cabinet`;
+  }
   if (state.view === "close") return `${c.label} Finance`;
   if (state.view === "report") return c.label;
   if (state.view === "inbox") return "For you";
@@ -2531,6 +2533,11 @@ function renderChrome() {
     pill.textContent = play ? "Playables" : "MGX";
     pill.hidden = isPhone() || isHoursView() || state.view === "close" || state.view === "team" || state.view === "cabinets";
   }
+  const monthSwitch = document.querySelector(".month-switch");
+  if (monthSwitch) {
+    monthSwitch.hidden =
+      state.view === "cabinets" || state.view === "team" || state.view === "close" || state.view === "guide";
+  }
   renderBoardsNav();
   renderMonth();
   $("sideFoot").innerHTML = "";
@@ -2546,6 +2553,8 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
     });
     tabs.push({ id: "excel", label: "Excel" });
+    // Cabinet lives in the client desk — DL Finance only. Studio keeps All cabinets.
+    if (isFinance()) tabs.push({ id: "cabinets", label: "Cabinet" });
     tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
   }
   // Legacy Ready to send tab → Pipeline + KPI filter.
@@ -2554,6 +2563,7 @@ function renderChrome() {
     if (canOps()) state.designerFilter = "readySend";
   }
   if (!isClient() && !deskView && !["close", "team", "report", "inbox"].includes(state.view)) state.view = "board";
+  if (state.view === "cabinets" && !isFinance()) state.view = "board";
   if (tabs.length <= 1) {
     $("views").innerHTML = "";
     $("views").hidden = true;
@@ -2568,6 +2578,7 @@ function renderChrome() {
     $("views").querySelectorAll(".view-tab").forEach((el) => {
       el.addEventListener("click", () => {
         state.view = el.dataset.view;
+        if (el.dataset.view === "cabinets") state.cabinetsScope = "client";
         render();
       });
     });
@@ -7785,45 +7796,80 @@ function moneyKindLabel(kind) {
   return "Month-end invoice";
 }
 
-function cabinetCardHtml(row) {
+function cabinetFieldRow(label, controlHtml, { last = false } = {}) {
+  return `<div class="ios-row${last ? " is-last" : ""}">
+      <span class="ios-row-label">${escapeHtml(label)}</span>
+      <div class="ios-row-control">${controlHtml}</div>
+    </div>`;
+}
+
+function cabinetCardHtml(row, { compact = false } = {}) {
   const dirs = row.directions || [];
   const rates = row.rates || {};
   const lines = row.lines || {};
   const mgxLines = (lines.mgx || []).join(", ");
   const playLines = (lines.playables || []).join(", ");
-  return `<article class="cabinet-card${row.archived ? " is-archived" : ""}" data-id="${escapeHtml(row.id)}">
-      <header class="cabinet-head">
-        <div>
+  const status = row.archived ? "Archived" : row.builtin ? "Active" : "Custom";
+  const statusClass = row.archived ? "is-archived" : row.builtin ? "is-active" : "is-custom";
+  const letter = escapeHtml((row.label || row.id || "?").slice(0, 1).toUpperCase());
+  return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}" data-id="${escapeHtml(row.id)}">
+      <div class="ios-hero">
+        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
+        <div class="ios-hero-text">
           <h3>${escapeHtml(row.label || row.id)}</h3>
-          <p class="cabinet-id">${escapeHtml(row.id)}${row.builtin ? " · built-in" : " · custom"}${row.archived ? " · archived" : ""}</p>
+          <p>${escapeHtml(row.id)}${compact ? "" : " · client cabinet"}</p>
         </div>
-        <div class="cabinet-actions">
-          <button type="button" class="btn ghost cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
-          <button type="button" class="btn primary cab-save">Save</button>
-        </div>
-      </header>
-      <div class="cabinet-grid">
-        <label>Name <input class="cab-label" value="${escapeHtml(row.label || "")}" /></label>
-        <label>Login <input class="cab-login" value="${escapeHtml(row.login || row.label || "")}" /></label>
-        <label>PIN <input class="cab-pin" value="${escapeHtml(row.pin || "")}" inputmode="numeric" maxlength="8" /></label>
-        <label>Money
-          <select class="cab-money">
+        <span class="ios-status ${statusClass}">${escapeHtml(status)}</span>
+      </div>
+
+      <p class="ios-section-label">Identity</p>
+      <div class="ios-group">
+        ${cabinetFieldRow("Name", `<input class="cab-label ios-input" value="${escapeHtml(row.label || "")}" autocomplete="off" />`)}
+        ${cabinetFieldRow("Login", `<input class="cab-login ios-input" value="${escapeHtml(row.login || row.label || "")}" autocomplete="off" />`)}
+        ${cabinetFieldRow("PIN", `<input class="cab-pin ios-input" value="${escapeHtml(row.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" />`, { last: true })}
+      </div>
+
+      <p class="ios-section-label">Billing</p>
+      <div class="ios-group">
+        ${cabinetFieldRow(
+          "Model",
+          `<select class="cab-money ios-select">
             <option value="month_end"${row.money === "month_end" ? " selected" : ""}>Month-end invoice</option>
             <option value="prepaid_hours"${row.money === "prepaid_hours" ? " selected" : ""}>Prepaid hours bank</option>
             <option value="quote_po"${row.money === "quote_po" ? " selected" : ""}>Quote → PO → invoice</option>
-          </select>
-        </label>
-        <label class="cab-check"><input type="checkbox" class="cab-dir-mgx"${dirs.includes("mgx") ? " checked" : ""} /> MGX</label>
-        <label class="cab-check"><input type="checkbox" class="cab-dir-play"${dirs.includes("playables") ? " checked" : ""} /> Playables</label>
-        <label>MGX $/h <input class="cab-rate-mgx" type="number" min="0" step="0.5" value="${rates.mgx != null ? rates.mgx : ""}" /></label>
-        <label>Playable $/h <input class="cab-rate-play" type="number" min="0" step="0.5" value="${rates.playables != null ? rates.playables : ""}" /></label>
-        <label>MGX lines <input class="cab-lines-mgx" value="${escapeHtml(mgxLines)}" placeholder="DX, DD" /></label>
-        <label>Playable lines <input class="cab-lines-play" value="${escapeHtml(playLines)}" placeholder="DS, DM" /></label>
-        <label class="cab-wide">Drive root <input class="cab-drive-root" value="${escapeHtml(row.driveRoot || "")}" /></label>
-        <label class="cab-wide">Drive docs <input class="cab-drive-docs" value="${escapeHtml(row.driveDocs || "")}" /></label>
-        <label class="cab-wide">Drive CALC <input class="cab-drive-calc" value="${escapeHtml(row.driveCalc || "")}" /></label>
+          </select>`,
+          { last: true }
+        )}
       </div>
-      <p class="cabinet-note">${escapeHtml(moneyKindLabel(row.money))} · conditions apply to this client cabinet only.</p>
+      <p class="ios-footnote">${escapeHtml(moneyKindLabel(row.money))}.</p>
+
+      <p class="ios-section-label">Boards</p>
+      <div class="ios-group">
+        ${cabinetFieldRow(
+          "Directions",
+          `<div class="ios-segment" role="group" aria-label="Directions">
+            <label class="ios-seg${dirs.includes("mgx") ? " is-on" : ""}"><input type="checkbox" class="cab-dir-mgx"${dirs.includes("mgx") ? " checked" : ""} /><span>MGX</span></label>
+            <label class="ios-seg${dirs.includes("playables") ? " is-on" : ""}"><input type="checkbox" class="cab-dir-play"${dirs.includes("playables") ? " checked" : ""} /><span>Playables</span></label>
+          </div>`
+        )}
+        ${cabinetFieldRow("MGX rate", `<input class="cab-rate-mgx ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.mgx != null ? rates.mgx : ""}" placeholder="$/h" />`)}
+        ${cabinetFieldRow("Playable rate", `<input class="cab-rate-play ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.playables != null ? rates.playables : ""}" placeholder="$/h" />`)}
+        ${cabinetFieldRow("MGX lines", `<input class="cab-lines-mgx ios-input" value="${escapeHtml(mgxLines)}" placeholder="DX, DD" />`)}
+        ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
+      </div>
+
+      <p class="ios-section-label">Google Drive</p>
+      <div class="ios-group">
+        ${cabinetFieldRow("Root", `<input class="cab-drive-root ios-input" value="${escapeHtml(row.driveRoot || "")}" placeholder="https://drive.google.com/…" />`)}
+        ${cabinetFieldRow("Docs", `<input class="cab-drive-docs ios-input" value="${escapeHtml(row.driveDocs || "")}" />`)}
+        ${cabinetFieldRow("CALC", `<input class="cab-drive-calc ios-input" value="${escapeHtml(row.driveCalc || "")}" />`, { last: true })}
+      </div>
+
+      <p class="ios-footnote">Only DL Finance can see and change this. Changes stay inside this client cabinet.</p>
+      <div class="ios-actions">
+        <button type="button" class="ios-btn ios-btn-primary cab-save">Save</button>
+        <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
+      </div>
     </article>`;
 }
 
@@ -7869,6 +7915,8 @@ function renderCabinets() {
     render();
     return;
   }
+  const scopeAll = state.cabinetsScope === "all";
+  const cid = activeClientId();
   const rows = state.cabinetList || [];
   if (!state.cabinetsLoading && !rows.length) {
     state.cabinetsLoading = true;
@@ -7890,20 +7938,43 @@ function renderCabinets() {
         toast("Could not load Client cabinets");
       });
   }
-  const body = rows.length
-    ? rows.map(cabinetCardHtml).join("")
-    : `<p class="io-empty">${state.cabinetsLoading ? "Loading cabinets…" : "No cabinets yet."}</p>`;
+  const visible = scopeAll ? rows : rows.filter((row) => row.id === cid);
+  const title = scopeAll ? "All cabinets" : `${clientMeta(cid).label} Cabinet`;
+  const lead = scopeAll
+    ? "Studio overview · add, archive, or edit every client. Day-to-day conditions also open from each client’s Cabinet tab."
+    : "Conditions for this client only. Rates, lines, billing, and Drive links stay inside this cabinet.";
+  const body = visible.length
+    ? visible.map((row) => cabinetCardHtml(row, { compact: !scopeAll })).join("")
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet." : "This client has no cabinet yet."}</div>`;
   $("board").innerHTML = `
-    <section class="group cabinet-wrap">
-      <h2 style="margin:0 0 8px">Client cabinets</h2>
-      <p class="team-hint">Only DL Finance can see and change this. One shared studio team · each client keeps its own rates, lines, money rules, and Drive links. Archive hides a cabinet from the boards without deleting history.</p>
-      <div class="cabinet-toolbar">
-        <button type="button" class="btn primary" id="cabAdd">Add client cabinet</button>
-        <button type="button" class="btn ghost" id="cabRefresh">Refresh</button>
-      </div>
-      <div class="cabinet-list">${body}</div>
+    <section class="ios-page">
+      <header class="ios-page-header">
+        <div>
+          <p class="ios-eyebrow">DL Finance</p>
+          <h2>${escapeHtml(title)}</h2>
+          <p class="ios-lead">${escapeHtml(lead)}</p>
+        </div>
+        <div class="ios-page-actions">
+          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add client</button>` : ""}
+          <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
+          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All cabinets</button>`}
+        </div>
+      </header>
+      <div class="ios-stack">${body}</div>
     </section>`;
+  $("board").querySelectorAll(".ios-segment").forEach((seg) => {
+    seg.querySelectorAll(".ios-seg input").forEach((input) => {
+      const sync = () => input.closest(".ios-seg")?.classList.toggle("is-on", input.checked);
+      sync();
+      input.addEventListener("change", sync);
+    });
+  });
   $("cabRefresh")?.addEventListener("click", () => {
+    state.cabinetList = null;
+    renderCabinets();
+  });
+  $("cabOpenAll")?.addEventListener("click", () => {
+    state.cabinetsScope = "all";
     state.cabinetList = null;
     renderCabinets();
   });
@@ -7934,7 +8005,7 @@ function renderCabinets() {
   });
   $("board").querySelectorAll(".cab-save").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const card = btn.closest(".cabinet-card");
+      const card = btn.closest(".ios-cabinet");
       if (!card) return;
       const payload = cabinetPayloadFromCard(card);
       if (!payload.label) {
@@ -7954,7 +8025,7 @@ function renderCabinets() {
         }
         if (out.state) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
-        toast("Cabinet saved");
+        toast("Saved");
         renderCabinets();
       } finally {
         setBusy(btn, false);
@@ -7963,7 +8034,7 @@ function renderCabinets() {
   });
   $("board").querySelectorAll(".cab-archive").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const card = btn.closest(".cabinet-card");
+      const card = btn.closest(".ios-cabinet");
       if (!card) return;
       const archived = !card.classList.contains("is-archived");
       setBusy(btn, true, archived ? "Archiving…" : "Restoring…");
@@ -7979,7 +8050,7 @@ function renderCabinets() {
         }
         if (out.state) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
-        toast(archived ? "Cabinet archived" : "Cabinet restored");
+        toast(archived ? "Archived" : "Restored");
         renderCabinets();
       } finally {
         setBusy(btn, false);
@@ -11339,6 +11410,7 @@ $("navCabinets")?.addEventListener("click", () => {
   if (!isFinance()) return;
   setNavOpen(false);
   state.view = "cabinets";
+  state.cabinetsScope = "all";
   state.cabinetList = null;
   render();
 });
