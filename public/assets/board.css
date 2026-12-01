@@ -3559,9 +3559,41 @@ a.pack-work:hover { background: #e2e4ec; }
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-.sl-pay-chip.due { background: #fde8c8; color: #8a5a12; }
-.sl-pay-chip.paid { background: #d8f3e3; color: #0f6b3c; }
+.sl-pay-chip.due,
+.sl-pay-chip.unpaid { background: #e4f5ea; color: #5f8f6f; }
+.sl-pay-chip.paid { background: #1f9d55; color: #fff; }
 .sl-pay-chip.waiting { background: #eceef4; color: #676879; }
+.fin-paid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.6rem;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.fin-paid-btn.is-unpaid { background: #e4f5ea; color: #5f8f6f; }
+.fin-paid-btn.is-paid { background: #1f9d55; color: #fff; }
+.fin-paid-btn.is-static { cursor: default; }
+.fin-paid-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.crew-pay-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.crew-pay-chip.unpaid { background: #e4f5ea; color: #5f8f6f; }
+.crew-pay-chip.paid { background: #1f9d55; color: #fff; }
+.crew-pay-chip.waiting { background: #eceef4; color: #676879; }
 .sl-wait-note { font-size: 12px; color: var(--muted); max-width: 16ch; text-align: right; }
 .sl-copy-only { max-width: 280px; }
 .sl-copy-only .fin-pan { color: var(--muted); font-size: 12px; }

@@ -152,7 +152,9 @@ def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: di
         "waitingHours": 0.0,
     }
     for task in client_io.tasks_for(db, client_io.SLOTOMANIA, month):
-        status = client_io.crew_pay_status(task)
+        # Heal: pack Paid stamps every seat; person toggles keep the pack flag in sync.
+        person_ids = []
+        paid_people = client_io.crew_paid_people(task)
         people = []
         empl = 0.0
         for person in pay_people(db):
@@ -160,6 +162,7 @@ def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: di
             ph = excel_io.hours_for_person(task, pid, shift_hours)
             if ph <= 0:
                 continue
+            person_ids.append(pid)
             rate = person_rate(person, meta=meta, direction=direction_io.PLAYABLES)
             pay = round(ph * rate, 2)
             empl += pay
@@ -177,8 +180,26 @@ def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: di
                     "iban": person.get("iban") or "",
                     "legalName": person.get("legalName") or "",
                     "jobTitle": person.get("jobTitle") or "",
+                    "paid": pid in paid_people or client_io.crew_paid(task),
+                    "paidAt": paid_people.get(pid) or (task.get("crewPaidAt") if client_io.crew_paid(task) else "") or "",
                 }
             )
+        if client_io.crew_paid(task) and person_ids:
+            # Legacy pack Paid without per-person map → treat everyone as Paid.
+            missing = [pid for pid in person_ids if pid not in paid_people]
+            if missing:
+                stamp = str(task.get("crewPaidAt") or "") or client_io._utc_stamp()
+                paid_people = {pid: paid_people.get(pid) or stamp for pid in person_ids}
+                task["crewPaidPeople"] = paid_people
+                for row in people:
+                    row["paid"] = True
+                    row["paidAt"] = paid_people.get(row["id"]) or stamp
+        elif person_ids and not client_io.crew_paid(task):
+            if person_ids and all(pid in paid_people for pid in person_ids):
+                stamp = str(max(paid_people.values()) if paid_people else "") or client_io._utc_stamp()
+                task["crewPaid"] = True
+                task["crewPaidAt"] = stamp
+        status = client_io.crew_pay_status(task)
         people.sort(key=lambda r: (r.get("payOrder") or 99, r["name"]))
         empl = round(empl, 2)
         hours = round(hours_of(task, shift_hours), 1)
@@ -981,6 +1002,11 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         "studioUah": round(studio * fx, 2),
         "slPlayables": sl_pay.get("playables") or [],
         "slPay": {key: val for key, val in sl_pay.items() if key != "playables"},
+        "employeePaid": {
+            client_io.SUPERPLAY: client_io.employee_paid_map(db, client_io.SUPERPLAY, month),
+            client_io.PLAYTIKA: client_io.employee_paid_map(db, client_io.PLAYTIKA, month),
+            client_io.SLOTOMANIA: client_io.employee_paid_map(db, client_io.SLOTOMANIA, month),
+        },
         "spPlayableFixed": {
             **sp_fixed,
             "mgx": {

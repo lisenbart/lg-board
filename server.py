@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02m"
+BUILD = "2026-12-02n"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2919,12 +2919,44 @@ class Handler(SimpleHTTPRequestHandler):
                 ids = [extra, *ids]
             raw_paid = data.get("paid")
             paid = True if raw_paid in (None, "") else raw_paid not in (False, 0, "0", "false", "no")
+            person_id = str(data.get("personId") or data.get("person") or "").strip()
+            task_id = str(data.get("taskId") or "").strip()
             with LOCK:
                 db = peek_db()
-                n = client_io.set_crew_paid(db, ids, paid, utc_now())
+                if person_id and (task_id or len(ids) == 1):
+                    # One person on one Slotomania playable → all people Paid turns pack green.
+                    tid = task_id or ids[0]
+                    n = client_io.set_person_crew_paid(db, tid, person_id, paid, utc_now())
+                else:
+                    n = client_io.set_crew_paid(db, ids, paid, utc_now())
                 if n:
                     save_db(db)
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
+                try:
+                    snap = finance_io.snapshot(db, month)
+                except FileNotFoundError as e:
+                    self._json(409, {"error": str(e)})
+                    return
+            self._json(200, {"ok": True, "updated": n, "paid": paid, "state": db, "snapshot": snap})
+            return
+        if path == "/api/finance/employee-paid":
+            if (data.get("role") or "") != "finance":
+                self._json(403, {"error": "only finance can stamp employee pay"})
+                return
+            person_id = str(data.get("personId") or data.get("person") or data.get("id") or "").strip()
+            if not person_id:
+                self._json(400, {"error": "person required"})
+                return
+            raw_paid = data.get("paid")
+            paid = True if raw_paid in (None, "") else raw_paid not in (False, 0, "0", "false", "no")
+            with LOCK:
+                db = peek_db()
+                month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
+                cid = str(data.get("clientId") or client_io.SUPERPLAY).strip() or client_io.SUPERPLAY
+                direction = str(data.get("direction") or data.get("dir") or "").strip()
+                n = client_io.set_employee_paid(db, cid, month, person_id, paid, direction, utc_now())
+                if n:
+                    save_db(db)
                 try:
                     snap = finance_io.snapshot(db, month)
                 except FileNotFoundError as e:

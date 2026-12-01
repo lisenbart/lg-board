@@ -584,6 +584,28 @@ def test_slotomania_crew_pay() -> None:
     check("Coin stays Due", packs2.get("t-sl-3", {}).get("crewStatus") == "due", str(packs2.get("t-sl-3")))
     check("Paid total is Snakes + Battle", abs(float(pay2.get("paidUsd") or 0) - 1672) < 0.05, str(pay2))
     check("Due leftover is Coin", abs(float(pay2.get("dueUsd") or 0) - 946) < 0.05 and pay2.get("dueCount") == 1, str(pay2))
+    snakes_people = packs2.get("t-sl-1", {}).get("people") or []
+    check(
+        "pack Paid stamps every person Paid",
+        snakes_people and all(r.get("paid") for r in snakes_people),
+        str([(r.get("id"), r.get("paid")) for r in snakes_people]),
+    )
+    # Person toggles: undo one seat → pack pale (due); pay all seats → pack green.
+    coin = next(t for t in db["tasks"] if t.get("id") == "t-sl-3")
+    coin_ids = client_io._crew_person_ids(coin, db)
+    check("Coin has crew seats", len(coin_ids) >= 2, str(coin_ids))
+    for pid in coin_ids[:-1]:
+        client_io.set_person_crew_paid(db, "t-sl-3", pid, True, "2026-10-29T13:00:00Z")
+    check("partial person Paid keeps pack Due", client_io.crew_pay_status(coin) == "due", str(client_io.crew_pay_status(coin)))
+    client_io.set_person_crew_paid(db, "t-sl-3", coin_ids[-1], True, "2026-10-29T13:01:00Z")
+    check("all people Paid turns pack Paid", client_io.crew_pay_status(coin) == "paid", str(coin.get("crewPaidPeople")))
+    client_io.set_person_crew_paid(db, "t-sl-3", coin_ids[0], False, "2026-10-29T13:02:00Z")
+    check("undo one person clears pack Paid", client_io.crew_pay_status(coin) == "due" and not client_io.crew_paid(coin), str(coin.get("crewPaidPeople")))
+    check(
+        "employee Paid stamps SuperPlay Employeers",
+        client_io.set_employee_paid(db, "superplay", "2026-10", "artdir1", True, "mgx") == 1
+        and client_io.is_employee_paid(db, "superplay", "2026-10", "artdir1", "mgx"),
+    )
     combined = finance_io.combine_playables(snap.get("slPlayables") or [], ["t-sl-1", "t-sl-2"])
     andrew_pack = next((r for r in combined if r.get("id") == "programmer1"), None)
     check(
@@ -594,11 +616,16 @@ def test_slotomania_crew_pay() -> None:
     lp_view = auth_io.view_state(db, {"role": "manager", "email": "anastasiia@lisenbart.games"})
     lp_task = next((t for t in lp_view.get("tasks") or [] if t.get("id") == "t-sl-1"), None)
     check("LP view hides crewPaid", lp_task is not None and "crewPaid" not in lp_task, str(lp_task))
+    check("LP view hides crewPaidPeople", lp_task is not None and "crewPaidPeople" not in lp_task, str(lp_task))
     client_view = auth_io.client_state(db, {"role": "client", "email": client_io.EMAILS[client_io.SLOTOMANIA], "clientId": "slotomania"})
     client_task = next((t for t in client_view.get("tasks") or [] if t.get("id") == "t-sl-1"), None)
     check("client desk hides crewPaid", client_task is not None and "crewPaid" not in client_task, str(client_task))
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
     check("Mark paid lives on Slotomania Employeers", "stampCrewPaid" in js and "Pay this pack" in js)
+    check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
+    check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
+    check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
     check("SuperPlay Employeers is still person tables", "function renderEmployees" in js and "function employeeTable" in js)
     # Board is master: deleted Slotomania cards must not come back from OCTOBER_TASKS seed.
     gone = next(t for t in tasks if t.get("id") == "t-sl-4")
