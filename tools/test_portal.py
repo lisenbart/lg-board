@@ -2121,7 +2121,7 @@ def test_playables_desk() -> None:
             "client board hides hours, studio report keeps them",
             "const hideHours = isClient()" in js
             and 'hoursKpiHtml(mgxCount, "MGX", "mgx")' in js
-            and 'th class="sp-num">HOURS</th>' in js,
+            and 'reportSortTh("hours", "HOURS"' in js,
         )
         check(
             "client KPIs are stamp plus direction chips",
@@ -4195,9 +4195,9 @@ def test_urgent_marker() -> None:
     check(
         "Client report sorts from column headers",
         "function reportSortTh" in js
-        and 'data-report-sort="status"' in js
-        and 'data-report-sort="name"' in js
-        and 'data-report-sort="hours"' in js
+        and 'reportSortTh("status", "STATUS"' in js
+        and 'reportSortTh("name"' in js
+        and 'reportSortTh("hours", "HOURS"' in js
         and "lg-report-sort" in js
         and ".sp-sort-th" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
         and "function reportSortToolbarHtml" not in js,
@@ -4311,7 +4311,7 @@ def test_superplay_visits_and_status() -> None:
         auth_io.VISITS_PATH = prev
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     py = (ROOT / "server.py").read_text(encoding="utf-8")
-    check("SuperPlay table has STATUS", ">STATUS</th>" in js and "${statusChip(t)}" in js)
+    check("SuperPlay table has STATUS", 'reportSortTh("status", "STATUS"' in js and "${statusChip(t)}" in js)
     check(
         "DL SuperPlay tab shows sign-ins",
         "function superplayVisitsHtml" in js and "isFinance() ? superplayVisitsHtml()" in js,
