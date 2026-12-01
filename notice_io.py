@@ -16,7 +16,8 @@ KINDS = {
         "title": "{name}",
         "detail": "Ready to Start · needs a person",
         "mark": "new",
-        "audience": {"roles": ["teamlead", "manager"]},
+        # TL only on SuperPlay MGX (resolve_audience drops TL on Playables / Playtika).
+        "audience": {"roles": ["teamlead", "manager", "finance"]},
         "skip_actor": True,
         "channels": ["portal"],
     },
@@ -59,9 +60,9 @@ KINDS = {
     "task.check": {
         "label": "Check",
         "title": "{name}",
-        "detail": "Check · review the card",
+        "detail": "LP inbox · review the card",
         "mark": "check",
-        "audience": {"roles": ["manager"]},
+        "audience": {"roles": ["manager", "finance"]},
         "skip_actor": True,
         "channels": ["portal"],
     },
@@ -70,7 +71,8 @@ KINDS = {
         "title": "{name}",
         "detail": "Sequence ready · insert into HTML",
         "mark": "done",
-        "audience": {"roles": ["manager"]},
+        # Emit always passes seated DEV via audience_ids — no default role fan-out.
+        "audience": {"roles": []},
         "skip_actor": True,
         "channels": ["portal"],
     },
@@ -97,7 +99,7 @@ KINDS = {
         "title": "{name}",
         "detail": "{preview}",
         "mark": "check",
-        "audience": {"roles": ["manager"]},
+        "audience": {"roles": ["manager", "finance"]},
         "skip_actor": True,
         "channels": ["portal"],
     },
@@ -106,7 +108,7 @@ KINDS = {
         "title": "{name}",
         "detail": "Ready to send · result link in",
         "mark": "send",
-        "audience": {"roles": ["manager"]},
+        "audience": {"roles": ["manager", "finance"]},
         "skip_actor": True,
         "channels": ["portal"],
     },
@@ -115,6 +117,7 @@ KINDS = {
         "title": "{name}",
         "detail": "Client",
         "mark": "",
+        # TL only on SuperPlay MGX (dropped on Playables / Playtika in resolve_audience).
         "audience": {"assignee": True, "roles": ["teamlead"]},
         "skip_actor": True,
         "channels": ["portal"],
@@ -133,7 +136,7 @@ KINDS = {
         "title": "{name}",
         "detail": "Back to WIP",
         "mark": "fix",
-        "audience": {"assignee": True, "roles": ["teamlead", "manager"]},
+        "audience": {"assignee": True, "roles": ["teamlead", "manager", "finance"]},
         "skip_actor": True,
         "channels": ["portal"],
     },
@@ -185,6 +188,9 @@ def person_name(db: dict, person_id: str) -> str:
 
 
 def resolve_audience(db: dict, spec: dict, task: dict | None, actor_id: str) -> list[str]:
+    import client_io
+    import direction_io
+
     audience_spec = (spec or {}).get("audience") or {}
     seen: set[str] = set()
     ids: list[str] = []
@@ -197,6 +203,11 @@ def resolve_audience(db: dict, spec: dict, task: dict | None, actor_id: str) -> 
         ids.append(pid)
 
     roles = set(audience_spec.get("roles") or [])
+    # TL seat is SuperPlay MGX only — no TL workflow on Playables or Playtika.
+    if "teamlead" in roles and task and (
+        direction_io.is_playables(task) or client_io.is_playtika(task)
+    ):
+        roles.discard("teamlead")
     if roles:
         for person in db.get("people") or []:
             if person.get("role") in roles:

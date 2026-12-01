@@ -59,8 +59,9 @@ const STATUS_BY_ROLE = {
   teamlead: ["wip", "revision", "tlcheck", "done"],
   manager: MGX_OPS_STATUSES.slice(),
   finance: MGX_OPS_STATUSES.slice(),
-  art_director: ["new", "wip", "check", "artready"],
-  programmer: ["wip", "done"],
+  // MGX has no AD/DEV seats — Playables uses PLAY_STATUS_BY_ROLE + handoff.
+  art_director: [],
+  programmer: [],
   client: [],
 };
 const PLAY_OPS_STATUSES = [
@@ -1531,6 +1532,8 @@ function crewPayStatus(t) {
   return "due";
 }
 function canAssign() {
+  // Playtika has no TL seat — only LP/DL assign there.
+  if (activeClientId() === "playtika") return canOps();
   return me().role === "teamlead" || me().role === "manager" || me().role === "finance";
 }
 function canAssignPlayable() {
@@ -3952,7 +3955,13 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
   if (st === "cancelled") return { tone: "ok", title: "Cancelled", body: "Project stopped. Reopen with Ready to Start if it comes back." };
   if (st === "paused") return { tone: "wait", title: "On Pause", body: "Parked for now. Resume with Ready to Start or WIP when it moves again." };
   if (st === "approve") return { tone: "ok", title: "Already sent", body: "HTML is with the client. Mark Closed when they accept. Need Fixing if they bounce it." };
-  if (st === "done" && hasResult) return { tone: "do", title: "Your job", body: "HTML is in. Set HTML · Client on the chip, or Mark Closed if they already accepted." };
+  if (st === "done" && hasResult) {
+    return {
+      tone: "do",
+      title: "Your job",
+      body: "HTML is in. Prefer Send to client (copies the reply). Or Mark Closed if they already accepted.",
+    };
+  }
   if (st === "check") {
     if (html && t.programmerId && !playableDevDelivered(t)) {
       return {
@@ -3965,8 +3974,8 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
       tone: "do",
       title: "Your job",
       body: html
-        ? "HTML is in. Set HTML · Client on the chip, or Need Fixing if it still needs work."
-        : "Storyboard is in. Set Art · Client on the chip, or tap to DEV so HTML can start.",
+        ? "HTML is in. Prefer Send to client → HTML · Client. Need Fixing if it still needs work."
+        : "Storyboard is in. Prefer Send to client → Art · Client, or to DEV when the board is approved.",
     };
   }
   if (st === "clientart") return { tone: "wait", title: "Art · Client", body: "Waiting on the client. Need Fixing if they bounce it. to DEV when they approve the board." };
@@ -7955,8 +7964,8 @@ function slotomaniaMoneyHtml(t) {
   const po = escapeHtml(t.poNumber || "");
   const status = moneyLabelOf(t);
   return `<section class="sl-money">
-      <h3>Playtika money</h3>
-      <p class="status-hint">${escapeHtml(status)}${hours ? ` · quoted ${hours} h × $40 = $${amount}` : ""}</p>
+      <h3>Slotomania money</h3>
+      <p class="status-hint">${escapeHtml(status)}${hours ? ` · quoted ${hours} h × $40 = $${amount}` : " · quote hours come from the board / Excel"}. PO only here.</p>
       <div class="field">
         <label for="stPoNumber">PO</label>
         <input id="stPoNumber" type="text" spellcheck="false" placeholder="PO12020151" value="${po}" />

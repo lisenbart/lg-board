@@ -6,7 +6,7 @@
       title: "{name}",
       detail: "Ready to Start · needs a person",
       mark: "new",
-      audience: { roles: ["teamlead", "manager"] },
+      audience: { roles: ["teamlead", "manager", "finance"] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -49,9 +49,9 @@
     "task.check": {
       label: "Check",
       title: "{name}",
-      detail: "Check · review the card",
+      detail: "LP inbox · review the card",
       mark: "check",
-      audience: { roles: ["manager"] },
+      audience: { roles: ["manager", "finance"] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -60,7 +60,7 @@
       title: "{name}",
       detail: "Sequence ready · insert into HTML",
       mark: "done",
-      audience: { roles: ["manager"] },
+      audience: { roles: [] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -87,7 +87,7 @@
       title: "{name}",
       detail: "{preview}",
       mark: "check",
-      audience: { roles: ["manager"] },
+      audience: { roles: ["manager", "finance"] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -96,7 +96,7 @@
       title: "{name}",
       detail: "Ready to send · result link in",
       mark: "send",
-      audience: { roles: ["manager"] },
+      audience: { roles: ["manager", "finance"] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -123,7 +123,7 @@
       title: "{name}",
       detail: "Back to WIP",
       mark: "fix",
-      audience: { assignee: true, roles: ["teamlead", "manager"] },
+      audience: { assignee: true, roles: ["teamlead", "manager", "finance"] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -159,6 +159,13 @@
       ids.push(id);
     };
     const roles = new Set(rule.roles || []);
+    // TL only on SuperPlay MGX — drop on Playables / Playtika.
+    const dir = String(task?.direction || task?.department || "").toLowerCase();
+    const playable = dir.includes("playable");
+    const playtika =
+      String(task?.clientId || "").toLowerCase() === "playtika" ||
+      String(task?.name || "").toUpperCase().startsWith("SGH");
+    if (roles.has("teamlead") && task && (playable || playtika)) roles.delete("teamlead");
     if (roles.size) {
       for (const p of db.people || []) if (roles.has(p.role)) add(p.id);
     }

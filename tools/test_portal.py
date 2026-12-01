@@ -2364,6 +2364,37 @@ def test_playables_desk() -> None:
             and "new_motion = task.get(\"motionId\")" in Path("notice_io.py").read_text(encoding="utf-8")
             and "playable_md_pending(task)" in Path("direction_io.py").read_text(encoding="utf-8").split("def playable_work_ids")[1].split("def playable_crew_ids")[0],
         )
+        # Ops inbox + TL scoping (role audit follow-up).
+        notice_people = {
+            "people": [
+                {"id": "manager", "role": "manager"},
+                {"id": "finance", "role": "finance"},
+                {"id": "teamlead", "role": "teamlead"},
+                {"id": "artdir1", "role": "art_director"},
+            ],
+            "notices": [],
+            "noticeReads": {},
+            "meta": {},
+        }
+        play_card = {"id": "p1", "name": "DX-P-1", "direction": "playables", "assigneeId": "artdir1", "clientId": "superplay"}
+        mgx_card = {"id": "m1", "name": "DX-1", "direction": "mgx", "assigneeId": "designer3", "clientId": "superplay"}
+        pt_card = {"id": "t1", "name": "SGH-1", "direction": "mgx", "assigneeId": "designer1", "clientId": "playtika"}
+        landed_play = notice_io.resolve_audience(notice_people, notice_io.KINDS["task.landed"], play_card, "x")
+        landed_mgx = notice_io.resolve_audience(notice_people, notice_io.KINDS["task.landed"], mgx_card, "x")
+        sent_pt = notice_io.resolve_audience(notice_people, notice_io.KINDS["task.sent"], pt_card, "x")
+        check(
+            "ops notices include finance; TL only on SuperPlay MGX",
+            "finance" in landed_play
+            and "teamlead" not in landed_play
+            and "teamlead" in landed_mgx
+            and "teamlead" not in sent_pt
+            and notice_io.KINDS["task.sequence"]["audience"].get("roles") == []
+            and "Slotomania money" in js
+            and "Playtika money" not in js
+            and 'activeClientId() === "playtika"' in js.split("function canAssign")[1].split("function canAssignPlayable")[0]
+            and "only LP can assign on Playtika" in (ROOT / "server.py").read_text(encoding="utf-8"),
+            str({"play": landed_play, "mgx": landed_mgx, "pt": sent_pt}),
+        )
         check(
             "board Status column pills share equal width",
             "--status-pill-w: 148px" in css

@@ -34,7 +34,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-01j"
+BUILD = "2026-12-01k"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3505,13 +3505,23 @@ class Handler(SimpleHTTPRequestHandler):
                             if role not in {"manager", "finance"}:
                                 self._json(403, {"error": "only LP can assign Playables AD / DEV / MD"})
                                 return
-                elif (
-                    "assigneeId" in data
-                    and str(data.get("assigneeId") or "") != str(task.get("assigneeId") or "")
-                    and role not in {"teamlead", "manager", "finance"}
-                ):
-                    self._json(403, {"error": "only TL or LP can assign"})
-                    return
+                elif "assigneeId" in data and str(data.get("assigneeId") or "") != str(task.get("assigneeId") or ""):
+                    # Playtika has no TL seat — LP/DL only. SuperPlay MGX: TL + LP/DL.
+                    assign_ok = role in {"manager", "finance"} or (
+                        role == "teamlead" and not client_io.is_playtika(task)
+                    )
+                    if not assign_ok:
+                        self._json(
+                            403,
+                            {
+                                "error": (
+                                    "only LP can assign on Playtika"
+                                    if client_io.is_playtika(task)
+                                    else "only TL or LP can assign"
+                                )
+                            },
+                        )
+                        return
                 if playable and "programmerId" in data:
                     wanted = str(data.get("programmerId") or "")
                     trial = dict(task)
