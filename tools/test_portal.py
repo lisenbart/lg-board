@@ -4946,9 +4946,9 @@ def test_superplay_playable_fixed_and_fop() -> None:
         "tasks": [
             {
                 "id": "p-fixed",
-                "name": "DD-P-100_FixedPack",
+                "name": "DM-P-100_FixedPack",
                 "month": "2026-11",
-                "line": "DD",
+                "line": "DM",
                 "department": "Playables",
                 "clientId": "superplay",
                 "hours": 20,
@@ -4962,9 +4962,9 @@ def test_superplay_playable_fixed_and_fop() -> None:
             },
             {
                 "id": "p-early",
-                "name": "DD-P-101_EarlyHourly",
+                "name": "DM-P-101_EarlyHourly",
                 "month": "2026-11",
-                "line": "DD",
+                "line": "DM",
                 "department": "Playables",
                 "clientId": "superplay",
                 "hours": 10,
@@ -4973,6 +4973,20 @@ def test_superplay_playable_fixed_and_fop() -> None:
                 "programmerId": "programmer1",
                 "programmerHours": 8,
                 "createdAt": "2026-11-10",
+            },
+            {
+                "id": "p-dd-late",
+                "name": "DD-P-102_StillHourly",
+                "month": "2026-11",
+                "line": "DD",
+                "department": "Playables",
+                "clientId": "superplay",
+                "hours": 12,
+                "assigneeId": "artdir2",
+                "assigneeHours": 2,
+                "programmerId": "programmer1",
+                "programmerHours": 10,
+                "createdAt": "2026-11-20",
             },
             {
                 "id": "mgx-1",
@@ -4988,16 +5002,28 @@ def test_superplay_playable_fixed_and_fop() -> None:
         ],
     }
     check(
-        "Nov 16 playable is fixed",
+        "Nov 16 DM playable is fixed",
         finance_io.playable_billing_mode(db["tasks"][0]) == "fixed",
     )
     check(
-        "Nov 10 playable stays hourly",
+        "Nov 10 DM playable stays hourly",
         finance_io.playable_billing_mode(db["tasks"][1]) == "hourly",
+    )
+    check(
+        "Nov 20 DD playable stays hourly (fixed is DM-only)",
+        finance_io.playable_billing_mode(db["tasks"][2]) == "hourly",
+    )
+    js_fixed = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    check(
+        "Finance UI documents DM-only fixed packs",
+        "SP_FIXED_LINES" in js_fixed
+        and "only DM is fixed-price" in js_fixed
+        and "DS/DD/DX stay on Hourly" in js_fixed
+        and "PLAYABLE_FIXED_LINES" in (ROOT / "finance_io.py").read_text(encoding="utf-8"),
     )
     fixed = finance_io.superplay_playable_fixed(db, "2026-11", nbu={"rate": 40, "source": "test"})
     check("one fixed pack", fixed.get("packCount") == 1, str(fixed.get("packCount")))
-    check("one hourly-only pack counted", fixed.get("hourlyOnlyCount") == 1, str(fixed.get("hourlyOnlyCount")))
+    check("two hourly-only packs counted", fixed.get("hourlyOnlyCount") == 2, str(fixed.get("hourlyOnlyCount")))
     check("fixed client in $1100", fixed.get("clientIn") == 1100, str(fixed.get("clientIn")))
     by_id = {r["id"]: r for r in fixed.get("payroll") or []}
     # LP 100 + AD 120 + DEV 160 + Sound 15 + MD 2×15 = 425
