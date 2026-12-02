@@ -47,8 +47,9 @@ DESIGNER_RATE = 15.0
 FALLBACK_NBU = 41.2
 _NBU_CACHE: dict = {"at": 0.0, "data": None}
 
-# SuperPlay Playables fixed pack (from 2026-11-15). Hourly stays for comparison.
+# SuperPlay DM Playables fixed pack (from 2026-11-15). DS/DD/DX stay hourly.
 PLAYABLE_FIXED_FROM = date(2026, 11, 15)
+PLAYABLE_FIXED_LINES = frozenset({"DM"})
 PLAYABLE_FIXED_CLIENT = 1100.0
 PLAYABLE_FIXED_LP = 100.0
 PLAYABLE_FIXED_AD = 120.0
@@ -278,17 +279,20 @@ def task_board_day(task: dict | None) -> date | None:
 
 
 def playable_billing_mode(task: dict | None) -> str:
-    """hourly | fixed — SuperPlay Playables only; Slotomania / pre-cutover stay hourly."""
+    """hourly | fixed — SuperPlay DM only (from 2026-11-15); DS/DD/DX and others stay hourly."""
     task = task or {}
     flag = str(task.get("playableBilling") or task.get("billing") or "").strip().lower()
     if flag in {"hourly", "hour", "h"}:
         return "hourly"
-    if flag in {"fixed", "fix", "f", "pack"}:
-        return "fixed"
     if not direction_io.is_playables(task):
         return "hourly"
     if not client_io.is_superplay(task):
         return "hourly"
+    line = str(client_io.line_of(task) or "").strip().upper()
+    if line not in PLAYABLE_FIXED_LINES:
+        return "hourly"
+    if flag in {"fixed", "fix", "f", "pack"}:
+        return "fixed"
     ym = str(task.get("month") or "")
     if ym and ym < "2026-11":
         return "hourly"
@@ -296,7 +300,7 @@ def playable_billing_mode(task: dict | None) -> str:
         return "fixed"
     day = task_board_day(task)
     if day is None:
-        # Nov 2026 without a day: current packs after the deal → fixed.
+        # Nov 2026 without a day: DM packs after the deal → fixed.
         return "fixed" if (not ym or ym >= "2026-11") else "hourly"
     return "fixed" if day >= PLAYABLE_FIXED_FROM else "hourly"
 

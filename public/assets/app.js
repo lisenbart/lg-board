@@ -1638,14 +1638,17 @@ const SP_SOUND_ID = "artdir1";
 const SP_MD_RATE = 15;
 const SP_FOP_PCT = 0.06;
 const SP_FOP_IDS = new Set(["programmer1", "artdir2", "manager"]);
+const SP_FIXED_LINES = new Set(["DM"]);
 
 function playableBillingMode(t) {
   const flag = String(t?.playableBilling || t?.billing || "")
     .trim()
     .toLowerCase();
   if (flag === "hourly" || flag === "hour" || flag === "h") return "hourly";
-  if (flag === "fixed" || flag === "fix" || flag === "f" || flag === "pack") return "fixed";
   if (!isPlayables(t) || clientOf(t) !== "superplay") return "hourly";
+  // Client rule: only DM is fixed-price; DS/DD/DX stay hourly.
+  if (!SP_FIXED_LINES.has(String(taskLine(t) || "").toUpperCase())) return "hourly";
+  if (flag === "fixed" || flag === "fix" || flag === "f" || flag === "pack") return "fixed";
   const ym = String(t.month || "");
   if (ym && ym < "2026-11") return "hourly";
   if (ym && ym > "2026-11") return "fixed";
@@ -7691,19 +7694,19 @@ function renderSuperPlayFixedClient(fin) {
     .join("");
   const empty = !packs.length && !(mgx.projects || mgx.clientIn);
   if (empty) {
-    return `<div class="fin-empty">No SuperPlay fixed packs in ${escapeHtml(fin.month)} (from ${escapeHtml(fixed.from || SP_FIXED_FROM)}).</div>`;
+    return `<div class="fin-empty">No SuperPlay DM fixed packs in ${escapeHtml(fin.month)} (from ${escapeHtml(fixed.from || SP_FIXED_FROM)}; DS/DD/DX stay hourly).</div>`;
   }
   return `
     <div class="fin-kpis">
-      <div class="kpi"><b>${fixed.packCount || packs.length || 0}</b><span>fixed packs · $1100</span></div>
-      <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>Playable CLIENT IN</span></div>
+      <div class="kpi"><b>${fixed.packCount || packs.length || 0}</b><span>DM fixed · $1100</span></div>
+      <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM CLIENT IN</span></div>
       <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX CLIENT IN (hourly)</span></div>
       <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL CLIENT IN</span></div>
     </div>
     <section class="group fin-card">
-      <h3 class="fin-client-h">SuperPlay · Fixed Playables</h3>
-      <p class="fin-sl-note">From ${escapeHtml(fixed.from || SP_FIXED_FROM)}: 1 pack = $1100. Hourly shadow stays for Δ. ${
-        fixed.hourlyOnlyCount ? `${fixed.hourlyOnlyCount} pack(s) still hourly-only this month.` : "MD extras = $15/h · sound $15 → Anna."
+      <h3 class="fin-client-h">SuperPlay · Fixed DM</h3>
+      <p class="fin-sl-note">From ${escapeHtml(fixed.from || SP_FIXED_FROM)}: only DM = $1100/pack. DS/DD/DX stay on Hourly. ${
+        fixed.hourlyOnlyCount ? `${fixed.hourlyOnlyCount} Playable(s) hourly this month (not DM fixed).` : "MD extras = $15/h · sound $15 → Anna."
       }</p>
       <div class="fin-scroll">
         <table class="fin-table">
