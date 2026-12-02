@@ -3251,11 +3251,15 @@ function playtikaBankTopKpisHtml(bank) {
   const on = open ? " on" : "";
   const carry = bank.carry != null ? bank.carry : 0;
   const orderHours = bank.orderHours != null ? bank.orderHours : bank.ordered;
+  const used = `<${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="used" id="kpiPtUsed" ${press}><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></${tag}>`;
+  const left = `<${tag}${type} class="kpi is-bank pt-bank-left${on}${low}" data-pt-bank-kpi="left" id="kpiPtLeft" ${press}><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></${tag}>`;
+  // Phone: only Used + Left in the strip (Carry/Orders live in the bank editor).
+  if (isPhone()) return `${used}${left}`;
   return `
     <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="carry" id="kpiPtCarry" ${press}><b>${fmtReportNum(carry, 1)}</b><span>Carry</span></${tag}>
     <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="orders" id="kpiPtOrders" ${press}><b>${fmtReportNum(orderHours, 1)}</b><span>Orders</span></${tag}>
-    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="used" id="kpiPtUsed" ${press}><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></${tag}>
-    <${tag}${type} class="kpi is-bank pt-bank-left${on}${low}" data-pt-bank-kpi="left" id="kpiPtLeft" ${press}><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></${tag}>`;
+    ${used}
+    ${left}`;
 }
 
 function renderKpis() {
