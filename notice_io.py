@@ -208,6 +208,26 @@ def person_name(db: dict, person_id: str) -> str:
     return ""
 
 
+def person_role_label(db: dict, person_id: str) -> str:
+    """Short seat mark for push titles: LP / DL / TL / MD / AD / DEV."""
+    import auth_io
+
+    for person in db.get("people") or []:
+        if person.get("id") == person_id:
+            role = str(person.get("role") or "").strip()
+            return str(auth_io.ROLE_SHORT.get(role) or "").strip()
+    return ""
+
+
+def actor_who(db: dict, actor_id: str) -> str:
+    """e.g. 'LP Anastasia' — used in lock-screen push titles."""
+    name = person_name(db, actor_id).strip()
+    mark = person_role_label(db, actor_id).strip()
+    if mark and name:
+        return f"{mark} {name}"
+    return name or mark
+
+
 def resolve_audience(db: dict, spec: dict, task: dict | None, actor_id: str) -> list[str]:
     import client_io
     import direction_io
@@ -278,6 +298,8 @@ def emit(db: dict, kind: str, *, actor_id: str = "", task: dict | None = None, p
     body.setdefault("name", task.get("name") or "")
     body.setdefault("line", task.get("line") or "")
     body.setdefault("actorName", person_name(db, actor_id))
+    body.setdefault("actorRole", person_role_label(db, actor_id))
+    body.setdefault("actorWho", actor_who(db, actor_id))
     body.setdefault("preview", "New note under the brief")
     if audience_ids is not None:
         seen: set[str] = set()

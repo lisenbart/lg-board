@@ -1021,6 +1021,7 @@ def test_phone_queue_mvp() -> None:
 
 
 def test_web_push() -> None:
+    import notice_io
     import push_io
 
     tmp = Path(tempfile.mkdtemp())
@@ -1053,6 +1054,38 @@ def test_web_push() -> None:
         n = push_io.fanout(notice, sender=fake)
         check("fanout hits the saved phone", n == 1 and sent and sent[0][1]["title"] == "TL Check", str(sent))
         check("card body names the project", "DX-AAA" in (sent[0][1].get("body") or ""), str(sent[0][1]))
+        sent.clear()
+        who_notice = {
+            "kind": "task.preview",
+            "audience": ["designer4"],
+            "taskId": "t2",
+            "payload": {
+                "name": "13144335412",
+                "actorName": "Anastasia",
+                "actorRole": "LP",
+                "actorWho": "LP Anastasia",
+            },
+        }
+        n = push_io.fanout(who_notice, sender=fake)
+        check(
+            "push title is WHO · action",
+            n == 1 and sent and sent[0][1]["title"] == "LP Anastasia · Preview · Client",
+            str(sent),
+        )
+        check(
+            "push body keeps project without repeating the title label",
+            n == 1
+            and sent
+            and "13144335412" in (sent[0][1].get("body") or "")
+            and "waiting on reply" in (sent[0][1].get("body") or "")
+            and not (sent[0][1].get("body") or "").startswith("Preview"),
+            str(sent[0][1] if sent else {}),
+        )
+        who = notice_io.actor_who(
+            {"people": [{"id": "manager", "name": "Anastasia", "role": "manager"}]},
+            "manager",
+        )
+        check("actor_who is LP + name", who == "LP Anastasia", who)
         check("count_for sees the phone", push_io.count_for("designer4") == 1)
         sent.clear()
         n = push_io.fanout({"kind": "push.test", "audience": ["designer4"]}, sender=fake)
