@@ -992,13 +992,19 @@ def test_phone_queue_mvp() -> None:
         and "function unlockNoticeSound" in js
         and "touchstart" in js.split("function playNoticeSound")[-1].split("function applyRemoteState")[0],
     )
+    phone_bar = js.split("function renderPhoneBar", 1)[1].split("\nfunction ", 1)[0]
     check(
         "phone settings hide behind a gear popover",
         'id="phoneSettingsBtn"' in js
         and 'id="phoneSettingsPop"' in js
         and "function setPhoneSettingsOpen" in js
         and ".phone-settings-pop" in css
-        and ".phone-foot-bar" in css,
+        and ".phone-foot-bar" in css
+        and "Test ping" in phone_bar
+        and "Send a test ping" not in phone_bar,
+        phone_bar[phone_bar.find("phoneTestPing") - 40 : phone_bar.find("phoneTestPing") + 60]
+        if "phoneTestPing" in phone_bar
+        else "no test ping",
     )
     check(
         "phone pings ask for Home Screen then Allow",

@@ -2787,7 +2787,11 @@ function renderPhoneBar() {
           </div>
           <button type="button" class="ios-switch${pingsOn ? " is-on" : ""}" id="phonePings" role="switch" aria-checked="${pingsOn ? "true" : "false"}" aria-label="Pings"></button>
         </div>
-        ${pingsOn ? `<button type="button" class="nav-item phone-test-ping" id="phoneTestPing">Send a test ping</button>` : ""}
+        ${
+          pingsOn
+            ? `<button type="button" class="phone-settings-link" id="phoneTestPing">Test ping</button>`
+            : ""
+        }
         <button type="button" class="nav-item phone-signout" id="phoneSignOut">Sign out</button>
       </div>`;
     const toggleSound = () => {
