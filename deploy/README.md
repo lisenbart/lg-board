@@ -14,30 +14,29 @@ Public: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPyqI/It38ySpokUwldQtW0yxrYARJFbmtm
 
 One-time (already done): `bash deploy/mac-login.sh` or the Host block in `deploy/ssh-config`.
 
-### Auto-deploy (phone-friendly)
+### Auto-deploy (phone-friendly, instant)
 
-After a **one-time** Mac setup, pushes to GitHub `studio` land on the board by themselves — no terminal on the phone.
+After a **one-time** Mac setup, a push to GitHub `studio` hits the board in seconds — no terminal on the phone.
 
-**Primary (VPS timer):** every ~2 minutes the VPS checks `origin/studio` and runs `deploy/update.sh` when it moved.
+**Primary (GitHub webhook):** GitHub calls `https://board.lisenbart.games/api/hooks/deploy` on every push; the desk verifies the signature and runs `deploy/update.sh` immediately.
 
 ```bash
-# One-time on the Mac (after this code is on studio):
+# One-time on the Mac (after this build is live on the VPS):
 ssh board-update
-ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'
+bash deploy/setup-deploy-webhook.sh
 ```
 
-Logs: `~/lg-board-autodeploy-logs/` on the VPS. Manual tick:  
-`ssh board 'systemctl --user start lg-board-autodeploy.service'`
+That writes `data/secrets/deploy_hook.json` on the VPS and registers the repo webhook.  
+Logs: `~/lg-board-autodeploy-logs/`. Manual fire:  
+`curl -X POST -H "X-Board-Deploy-Token: <secret>" https://board.lisenbart.games/api/hooks/deploy`
 
-**Optional (GitHub Actions):** `.github/workflows/deploy-studio.yml` SSHs and deploys on each `studio` push. Needs a token with the `workflow` scope, then once:
+**Fallback (VPS timer):** every ~10 minutes polls `origin/studio` if a webhook was missed  
+(`ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'` — also run by the setup script).
 
-```bash
-bash deploy/setup-github-autodeploy.sh
-```
+**Optional (GitHub Actions):** `.github/workflows/deploy-studio.yml` when the token has `workflow` scope:  
+`bash deploy/setup-github-autodeploy.sh`
 
-Watch: https://github.com/lisenbart/lg-board/actions/workflows/deploy-studio.yml
-
-Fallback anytime:
+Manual anytime:
 
 ```bash
 ssh board-update
