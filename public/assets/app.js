@@ -246,6 +246,17 @@ function setNavOpen(on) {
   }
   const btn = $("phoneMenu");
   if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
+  if (!on) setPhoneSettingsOpen(false);
+}
+function phoneSettingsOpen() {
+  return Boolean($("phoneSettingsPop") && !$("phoneSettingsPop").hidden);
+}
+function setPhoneSettingsOpen(on) {
+  const pop = $("phoneSettingsPop");
+  const btn = $("phoneSettingsBtn");
+  if (!pop) return;
+  pop.hidden = !on;
+  if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
 }
 function clientOf(t) {
   const raw = String(t?.clientId || "").toLowerCase();
@@ -2749,9 +2760,19 @@ function renderPhoneBar() {
     const badge = jobMeta(p);
     const soundOn = soundPrefs.on && soundPrefs.volume > 0;
     const pingsOn = pushIsOn();
+    const keepOpen = phoneSettingsOpen();
+    // Phone: boards list owns the drawer. Settings live behind one gear popover
+    // (progressive disclosure — keep secondary chrome out of the primary nav).
     foot.innerHTML = `
-      <div class="phone-who">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
-      <div class="phone-settings">
+      <div class="phone-foot-bar">
+        <div class="phone-who">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
+        <button type="button" class="phone-gear" id="phoneSettingsBtn" aria-label="Settings" aria-haspopup="true" aria-expanded="${keepOpen ? "true" : "false"}" title="Settings">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M10 7.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm7.1 2.1-.9-.2a5.9 5.9 0 0 0-.5-1.2l.5-.8a.8.8 0 0 0-.1-1l-.9-.9a.8.8 0 0 0-1-.1l-.8.5c-.4-.2-.8-.4-1.2-.5l-.2-.9a.8.8 0 0 0-.8-.6H9.8a.8.8 0 0 0-.8.6l-.2.9c-.4.1-.8.3-1.2.5l-.8-.5a.8.8 0 0 0-1 .1l-.9.9a.8.8 0 0 0-.1 1l.5.8c-.2.4-.4.8-.5 1.2l-.9.2a.8.8 0 0 0-.6.8v1.3c0 .4.3.7.6.8l.9.2c.1.4.3.8.5 1.2l-.5.8a.8.8 0 0 0 .1 1l.9.9a.8.8 0 0 0 1 .1l.8-.5c.4.2.8.4 1.2.5l.2.9c.1.3.4.6.8.6h1.3c.4 0 .7-.3.8-.6l.2-.9c.4-.1.8-.3 1.2-.5l.8.5a.8.8 0 0 0 1-.1l.9-.9a.8.8 0 0 0 .1-1l-.5-.8c.2-.4.4-.8.5-1.2l.9-.2a.8.8 0 0 0 .6-.8V10a.8.8 0 0 0-.6-.7z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="phone-settings-pop" id="phoneSettingsPop"${keepOpen ? "" : " hidden"}>
         <div class="phone-toggle" id="phoneSoundRow">
           <div class="phone-toggle-copy">
             <strong>Sound</strong>
@@ -2777,6 +2798,11 @@ function renderPhoneBar() {
       if (soundPrefs.on) playNoticeSound({ preview: true });
       renderPhoneBar();
     };
+    $("phoneSettingsBtn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setPhoneSettingsOpen(!phoneSettingsOpen());
+    });
+    $("phoneSettingsPop")?.addEventListener("click", (e) => e.stopPropagation());
     $("phoneSound")?.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleSound();
@@ -12574,6 +12600,11 @@ function dismissPushHint() {
 $("pushHintClose")?.addEventListener("click", dismissPushHint);
 $("phoneMenu")?.addEventListener("click", () => setNavOpen(!navOpen()));
 $("navScrim")?.addEventListener("click", () => setNavOpen(false));
+document.addEventListener("click", (e) => {
+  if (!phoneSettingsOpen()) return;
+  if (e.target.closest("#phoneSettingsPop, #phoneSettingsBtn")) return;
+  setPhoneSettingsOpen(false);
+});
 window.matchMedia("(max-width: 980px)").addEventListener("change", () => {
   if (!window.matchMedia("(max-width: 980px)").matches) setNavOpen(false);
   if (state.db) render();
