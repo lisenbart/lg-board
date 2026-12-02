@@ -925,7 +925,16 @@ def test_phone_queue_mvp() -> None:
         "font-size: 17px" in css.split("html:not(.hours-host) .month-now strong")[1].split("}")[0]
         and "text-align: center" in css.split("html:not(.hours-host) .month-now strong")[1].split("}")[0]
         and "font-size: 16px" in css.split("html:not(.hours-host) .phone-bar-btn")[1].split("}")[0]
-        and "padding: 0 0 24px" in css.split("html:not(.hours-host) .phone-queue")[1].split("}")[0],
+        and "padding: 0 0 12px" in css.split("html:not(.hours-host) .phone-queue")[1].split("}")[0],
+    )
+    check(
+        "phone content clears the fixed bottom bar",
+        "--phone-bar-clear:" in css
+        and "padding-bottom: var(--phone-bar-clear)" in css
+        and "overflow: hidden" in css.split("html:not(.hours-host) .app {")[1].split("}")[0]
+        and "flex: 1 1 auto" in css.split("html:not(.hours-host) .board {")[1].split("}")[0]
+        and "min-height: 0" in css.split("html:not(.hours-host) .board {")[1].split("}")[0]
+        and "overscroll-behavior-y: contain" in css,
     )
     check(
         "month uses blue only, no This month tip",
