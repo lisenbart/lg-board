@@ -227,9 +227,22 @@ def card(notice: dict | None) -> dict:
             "tag": "push-test",
         }
     spec = notice_io.KINDS.get(notice.get("kind") or "") or {}
-    title = str(spec.get("label") or "Board")
-    name = str((notice.get("payload") or {}).get("name") or "").strip()
-    detail = notice_io.fill(str(spec.get("detail") or ""), notice.get("payload") or {})
+    label = str(spec.get("label") or "Board").strip()
+    payload = notice.get("payload") or {}
+    who = str(payload.get("actorWho") or "").strip()
+    if not who:
+        mark = str(payload.get("actorRole") or "").strip()
+        name_who = str(payload.get("actorName") or "").strip()
+        who = f"{mark} {name_who}".strip() if mark or name_who else ""
+    # Lock screen: "LP Anastasia · Preview · Client" — WHO first, then the action.
+    title = f"{who} · {label}" if who else label
+    name = str(payload.get("name") or "").strip()
+    detail = notice_io.fill(str(spec.get("detail") or ""), payload)
+    # Drop detail bits that already sit in the title label (avoid "Preview · Client" twice).
+    detail_bits = [bit.strip() for bit in detail.split(" · ") if bit.strip() and bit.strip() != label]
+    if label:
+        detail_bits = [bit for bit in detail_bits if bit not in {p.strip() for p in label.split(" · ") if p.strip()}]
+    detail = " · ".join(detail_bits)
     bits = [bit for bit in (name, detail) if bit]
     body = " · ".join(bits) or "New on the board"
     task_id = str(notice.get("taskId") or "")
