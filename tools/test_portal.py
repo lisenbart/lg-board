@@ -768,6 +768,31 @@ def test_slotomania_crew_pay() -> None:
     )
 
 
+def test_deploy_hook() -> None:
+    import hashlib
+    import hmac
+
+    import deploy_io
+
+    secret = "test-deploy-secret"
+    body = b'{"ref":"refs/heads/studio","after":"abc"}'
+    sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    check("GitHub signature verifies", deploy_io.verify_github_signature(secret, body, sig))
+    check("bad GitHub signature fails", not deploy_io.verify_github_signature(secret, body, "sha256=dead"))
+    check("bearer token verifies", deploy_io.verify_bearer_token(secret, f"Bearer {secret}"))
+    go, reason = deploy_io.should_deploy_payload({"ref": "refs/heads/studio"})
+    check("studio push deploys", go and reason == "studio", reason)
+    skip, why = deploy_io.should_deploy_payload({"ref": "refs/heads/main"})
+    check("main push skips", (not skip) and why.startswith("skip"), why)
+    ping, ping_why = deploy_io.should_deploy_payload({"zen": "hello"})
+    check("webhook ping skips", (not ping) and ping_why == "ping", ping_why)
+    py = (ROOT / "server.py").read_text(encoding="utf-8")
+    sh = (ROOT / "deploy" / "update.sh").read_text(encoding="utf-8")
+    check("POST /api/hooks/deploy is wired", 'path == "/api/hooks/deploy"' in py and "deploy_io.schedule_update" in py)
+    check("deploy secret survives board-update", "data/secrets/deploy_hook.json" in sh)
+    check("webhook setup script exists", (ROOT / "deploy" / "setup-deploy-webhook.sh").is_file())
+
+
 def test_phone_queue_mvp() -> None:
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
@@ -6717,6 +6742,7 @@ def main() -> int:
         test_studio_clients_registry,
         test_client_login_names,
         test_slotomania_crew_pay,
+        test_deploy_hook,
         test_phone_queue_mvp,
         test_web_push,
         test_pin_opens,

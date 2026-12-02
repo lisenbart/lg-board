@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import auth_io
 import client_io
+import deploy_io
 import direction_io
 import drive_io
 import drive_sync
@@ -34,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-02r"
+BUILD = "2026-12-02s"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2315,10 +2316,57 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if path == "/api/hooks/deploy":
+            self._guard(self._handle_deploy_hook)
+            return
         if path == "/api/tasks/video/bytes":
             self._guard(self._handle_video_bytes)
             return
         self._guard(self._handle_post)
+
+    def _read_raw(self, max_bytes: int = 2_000_000) -> bytes:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            length = 0
+        if length <= 0:
+            return b""
+        if length > max_bytes:
+            raise ValueError("payload too large")
+        return self.rfile.read(length)
+
+    def _handle_deploy_hook(self) -> None:
+        """GitHub push webhook → run deploy/update.sh immediately (studio only)."""
+        secret = deploy_io.load_secret()
+        if not secret:
+            self._json(503, {"error": "deploy hook secret is not configured"})
+            return
+        raw = self._read_raw()
+        sig = self.headers.get("X-Hub-Signature-256") or ""
+        token = self.headers.get("X-Board-Deploy-Token") or self.headers.get("Authorization") or ""
+        ok = deploy_io.verify_github_signature(secret, raw, sig) or deploy_io.verify_bearer_token(
+            secret, token
+        )
+        if not ok:
+            self._json(401, {"error": "bad deploy signature"})
+            return
+        payload: dict = {}
+        if raw.strip():
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._json(400, {"error": "not json"})
+                return
+            if not isinstance(data, dict):
+                self._json(400, {"error": "payload must be an object"})
+                return
+            payload = data
+        go, reason = deploy_io.should_deploy_payload(payload)
+        if not go:
+            self._json(200, {"ok": True, "skipped": reason, "build": BUILD})
+            return
+        queued = deploy_io.schedule_update()
+        self._json(202, {"ok": True, "accepted": True, "queued": queued, "build": BUILD})
 
     def _handle_video_bytes(self) -> None:
         sess = self._session()

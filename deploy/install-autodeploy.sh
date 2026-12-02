@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-time on the VPS (via: ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh').
-# Polls origin/studio every 2 minutes and deploys when it moves — phone-friendly.
+# Fallback poller if the GitHub webhook is down. Prefer setup-deploy-webhook.sh for instant deploys.
 set -euo pipefail
 ROOT="${HOME}/lg-board"
 UNIT_DIR="${HOME}/.config/systemd/user"
@@ -19,12 +19,12 @@ EOF
 
 cat >"$UNIT_DIR/lg-board-autodeploy.timer" <<'EOF'
 [Unit]
-Description=LG Board auto-deploy poll (every 2 min)
+Description=LG Board auto-deploy poll (fallback every 10 min)
 
 [Timer]
-OnBootSec=1min
-OnUnitActiveSec=2min
-AccuracySec=30s
+OnBootSec=2min
+OnUnitActiveSec=10min
+AccuracySec=1min
 Persistent=true
 Unit=lg-board-autodeploy.service
 

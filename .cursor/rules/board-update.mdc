@@ -1,11 +1,11 @@
 ---
-description: After a studio push, rely on auto-deploy; keep ssh board-update as fallback
+description: After a studio push, rely on instant webhook auto-deploy; keep ssh board-update as fallback
 alwaysApply: true
 ---
 
 After pushing board changes to GitHub `studio` (or `main:studio`):
 
-1. Prefer **auto-deploy**. Once installed on the VPS (`ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'`), a systemd timer pulls `origin/studio` every ~2 minutes and runs `deploy/update.sh`. Optional GitHub Action `Deploy studio` does the same over SSH when repo secrets exist.
+1. Prefer **instant auto-deploy**: GitHub webhook → `POST /api/hooks/deploy` → `deploy/update.sh` within seconds. One-time Mac setup: `bash deploy/setup-deploy-webhook.sh` (after the hook build is live). A 10‑minute VPS timer is only a fallback.
 2. Still always put the manual fallback in a copy box:
 
 ```bash

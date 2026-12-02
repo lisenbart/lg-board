@@ -19,6 +19,7 @@ LIVE_FILES=(
   data/mirror/live_folders.json
   data/push_subs.json
   data/secrets/vapid.json
+  data/secrets/deploy_hook.json
 )
 PRESERVE_FLAG="/tmp/lg-board-preserved"
 
