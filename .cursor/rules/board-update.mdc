@@ -1,17 +1,18 @@
 ---
-description: After a studio push, rely on instant webhook auto-deploy; keep ssh board-update as fallback
+description: After a studio push, rely on webhook auto-deploy; ssh board-update is optional fallback
 alwaysApply: true
 ---
 
 After pushing board changes to GitHub `studio` (or `main:studio`):
 
-1. Prefer **instant auto-deploy**: GitHub webhook → `POST /api/hooks/deploy` → `deploy/update.sh` within seconds. One-time Mac setup: `bash deploy/setup-deploy-webhook.sh` (after the hook build is live). A 10‑minute VPS timer is only a fallback.
-2. Still always put the manual fallback in a copy box:
+1. **Primary:** instant auto-deploy. GitHub webhook → `POST /api/hooks/deploy` → `deploy/update.sh` within seconds. This works for every `studio` push — phone chat, Mac agent, or local git. Dmytro does **not** need a terminal when the webhook is set up (`bash deploy/setup-deploy-webhook.sh` once).
+2. Do **not** tell him he must run a terminal command after every push.
+3. Mention in one short line that auto-deploy should pick it up. Only if he asks, or deploy clearly failed, give the manual fallback in a copy box:
 
 ```bash
 ssh board-update
 ```
 
-Do not skip the copy box, do not bury it in prose, do not wait for him to ask. If this session can actually SSH to the VPS (`Host board-update` in `~/.ssh/config`), run it too, then confirm with `ssh board-status`. This cloud VM often cannot reach `15.235.127.163:22` — still always emit the copy box.
+4. If this session can actually SSH to the VPS (`Host board-update` in `~/.ssh/config`), run update + `ssh board-status` yourself. This cloud VM often cannot reach `15.235.127.163:22`.
 
-Skip only when there was no studio push.
+Skip entirely when there was no studio push.
