@@ -8747,17 +8747,22 @@ function cabinetCardHtml(row, { compact = false } = {}) {
       <p class="ios-section-label">Boards</p>
       <div class="ios-group">
         ${cabinetFieldRow(
-          "Directions",
-          `<div class="ios-segment" role="group" aria-label="Directions">
+          "In menu",
+          `<div class="ios-segment" role="group" aria-label="Boards in menu">
             <label class="ios-seg${dirs.includes("mgx") ? " is-on" : ""}"><input type="checkbox" class="cab-dir-mgx"${dirs.includes("mgx") ? " checked" : ""} /><span>MGX</span></label>
             <label class="ios-seg${dirs.includes("playables") ? " is-on" : ""}"><input type="checkbox" class="cab-dir-play"${dirs.includes("playables") ? " checked" : ""} /><span>Playables</span></label>
           </div>`
         )}
-        ${cabinetFieldRow("MGX rate", `<input class="cab-rate-mgx ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.mgx != null ? rates.mgx : ""}" placeholder="$/h" />`)}
-        ${cabinetFieldRow("Playable rate", `<input class="cab-rate-play ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.playables != null ? rates.playables : ""}" placeholder="$/h" />`)}
-        ${cabinetFieldRow("MGX lines", `<input class="cab-lines-mgx ios-input" value="${escapeHtml(mgxLines)}" placeholder="DX, DD" />`)}
-        ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
+        <div class="cab-dir-block" data-cab-for="mgx"${dirs.includes("mgx") ? "" : " hidden"}>
+          ${cabinetFieldRow("MGX rate", `<input class="cab-rate-mgx ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.mgx != null ? rates.mgx : ""}" placeholder="$/h" />`)}
+          ${cabinetFieldRow("MGX lines", `<input class="cab-lines-mgx ios-input" value="${escapeHtml(mgxLines)}" placeholder="DX, DD" />`)}
+        </div>
+        <div class="cab-dir-block" data-cab-for="playables"${dirs.includes("playables") ? "" : " hidden"}>
+          ${cabinetFieldRow("Playable rate", `<input class="cab-rate-play ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.playables != null ? rates.playables : ""}" placeholder="$/h" />`)}
+          ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
+        </div>
       </div>
+      <p class="ios-footnote">MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.</p>
 
       <p class="ios-section-label">Google Drive</p>
       <div class="ios-group">
@@ -8863,11 +8868,27 @@ function renderCabinets() {
       </header>
       <div class="ios-stack">${body}</div>
     </section>`;
-  $("board").querySelectorAll(".ios-segment").forEach((seg) => {
-    seg.querySelectorAll(".ios-seg input").forEach((input) => {
-      const sync = () => input.closest(".ios-seg")?.classList.toggle("is-on", input.checked);
-      sync();
-      input.addEventListener("change", sync);
+  $("board").querySelectorAll(".ios-cabinet").forEach((card) => {
+    const syncDirs = () => {
+      const mgxOn = Boolean(card.querySelector(".cab-dir-mgx")?.checked);
+      const playOn = Boolean(card.querySelector(".cab-dir-play")?.checked);
+      card.querySelector(".cab-dir-mgx")?.closest(".ios-seg")?.classList.toggle("is-on", mgxOn);
+      card.querySelector(".cab-dir-play")?.closest(".ios-seg")?.classList.toggle("is-on", playOn);
+      card.querySelectorAll('[data-cab-for="mgx"]').forEach((el) => {
+        el.hidden = !mgxOn;
+      });
+      card.querySelectorAll('[data-cab-for="playables"]').forEach((el) => {
+        el.hidden = !playOn;
+      });
+      const blocks = [...card.querySelectorAll(".cab-dir-block")].filter((el) => !el.hidden);
+      card.querySelectorAll(".cab-dir-block .ios-row").forEach((row) => row.classList.remove("is-last"));
+      const lastBlock = blocks[blocks.length - 1];
+      const lastRow = lastBlock?.querySelector(".ios-row:last-child");
+      if (lastRow) lastRow.classList.add("is-last");
+    };
+    syncDirs();
+    card.querySelectorAll(".cab-dir-mgx, .cab-dir-play").forEach((input) => {
+      input.addEventListener("change", syncDirs);
     });
   });
   $("cabRefresh")?.addEventListener("click", () => {
