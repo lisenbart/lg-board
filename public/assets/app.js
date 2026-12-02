@@ -2501,6 +2501,7 @@ function renderBoardsNav() {
   }
   syncBoardClient();
   const cid = activeClientId();
+  const phone = isPhone();
   const onBoard =
     state.view !== "close" &&
     state.view !== "team" &&
@@ -2510,25 +2511,34 @@ function renderBoardsNav() {
     .filter(canSeeClient)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
-      const dirBtns = dirs
-        .map((d) => {
-          const active = onBoard && cid === c.id && state.direction === d.id;
-          return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}">${escapeHtml(d.label)}</button>`;
-        })
-        .join("");
+      // Phone: only the active client stays open (accordion). Desktop keeps every cabinet expanded.
+      const open = !phone || c.id === cid;
+      const dirBtns = open
+        ? dirs
+            .map((d) => {
+              const active = onBoard && cid === c.id && state.direction === d.id;
+              return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}">${escapeHtml(d.label)}</button>`;
+            })
+            .join("")
+        : "";
       const hoursActive = isFinance() && state.view === "report" && (state.hoursClient || cid) === c.id;
       const finActive = isFinance() && state.view === "close" && cid === c.id;
       const cabActive =
         isFinance() && state.view === "cabinets" && state.cabinetsScope === "client" && cid === c.id;
-      const extra = isFinance()
-        ? `<button type="button" class="nav-item nav-child${hoursActive ? " active" : ""}" data-nav="hours" data-client="${escapeHtml(c.id)}">Hours</button>
+      // Phone DL: Hours/Finance live on the bottom bar only — no duplicate under each client.
+      const extra =
+        isFinance() && !phone && open
+          ? `<button type="button" class="nav-item nav-child${hoursActive ? " active" : ""}" data-nav="hours" data-client="${escapeHtml(c.id)}">Hours</button>
            <button type="button" class="nav-item nav-child${finActive ? " active" : ""}" data-nav="finance" data-client="${escapeHtml(c.id)}">Finance</button>`
-        : "";
-      // DL: client title opens that client's Cabinet. Others keep a plain heading.
+          : "";
+      const chev = phone ? `<span class="nav-chev" aria-hidden="true"></span>` : "";
+      // DL: open client title → Cabinet (when already expanded). Collapsed phone row → expand first.
       const head = isFinance()
-        ? `<button type="button" class="nav-group-h nav-client${cabActive ? " active" : ""}" data-nav="cabinet" data-client="${escapeHtml(c.id)}" title="Open ${escapeHtml(c.label)} cabinet">${escapeHtml(c.label)}<span class="nav-cab-cue">Cabinet</span></button>`
-        : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
-      return `<div class="nav-group${cabActive ? " is-cabinet" : ""}" data-client="${escapeHtml(c.id)}">
+        ? `<button type="button" class="nav-group-h nav-client${cabActive ? " active" : ""}" data-nav="${phone && !open ? "expand" : "cabinet"}" data-client="${escapeHtml(c.id)}" title="${phone && !open ? `Show ${escapeHtml(c.label)} boards` : `Open ${escapeHtml(c.label)} cabinet`}">${escapeHtml(c.label)}<span class="nav-cab-cue">Cabinet</span>${chev}</button>`
+        : phone
+          ? `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" title="Show ${escapeHtml(c.label)} boards">${escapeHtml(c.label)}${chev}</button>`
+          : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
+      return `<div class="nav-group${cabActive ? " is-cabinet" : ""}${phone ? (open ? " is-open" : " is-collapsed") : ""}" data-client="${escapeHtml(c.id)}">
         ${head}
         ${dirBtns}${extra}
       </div>`;
@@ -2549,6 +2559,18 @@ function openClientNav(btn) {
   const cid = btn.dataset.client;
   const nav = btn.dataset.nav;
   const dir = btn.dataset.dir;
+  if (nav === "expand") {
+    // Phone accordion: open this client, keep the drawer open so dirs stay visible.
+    const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
+    const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
+    if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "report" || state.view === "inbox") {
+      state.view = "board";
+    }
+    setBoardClient(cid);
+    if (dirs.length) setDirection(dirs[0].id);
+    else render();
+    return;
+  }
   if (nav === "board") {
     if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "report") state.view = "board";
     setNavOpen(false);

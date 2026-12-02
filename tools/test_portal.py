@@ -411,7 +411,7 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Cabinet opens from client name in the sidebar",
-        'data-nav="cabinet"' in js
+        ('data-nav="cabinet"' in js or 'phone && !open ? "expand" : "cabinet"' in js)
         and 'nav === "cabinet"' in js
         and 'tabs.push({ id: "cabinets", label: "Cabinet" })' not in js
         and "Як це працює · ${clientMeta(cid).label}" in js,
@@ -1005,6 +1005,20 @@ def test_phone_queue_mvp() -> None:
         phone_bar[phone_bar.find("phoneTestPing") - 40 : phone_bar.find("phoneTestPing") + 60]
         if "phoneTestPing" in phone_bar
         else "no test ping",
+    )
+    boards_nav = js.split("function renderBoardsNav", 1)[1].split("\nfunction ", 1)[0]
+    check(
+        "phone boards accordion collapses inactive clients",
+        'is-collapsed' in boards_nav
+        and 'data-nav="expand"' in boards_nav
+        and "nav === \"expand\"" in js
+        and ".nav-chev" in css,
+    )
+    check(
+        "phone DL Hours/Finance stay on the bottom bar only",
+        "isFinance() && !phone" in boards_nav
+        and 'items.push({ view: "report", label: "Hours" })' in phone_bar
+        and 'items.push({ view: "close", label: "Finance" })' in phone_bar,
     )
     check(
         "phone pings ask for Home Screen then Allow",

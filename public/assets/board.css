@@ -208,7 +208,7 @@ a { color: var(--blue); }
   letter-spacing: -0.02em;
   text-transform: none;
 }
-button.nav-group-h.nav-client {
+button.nav-group-h {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -222,9 +222,32 @@ button.nav-group-h.nav-client {
   color: inherit;
   border-radius: 8px;
 }
+button.nav-group-h:hover,
 button.nav-group-h.nav-client:hover,
 button.nav-group-h.nav-client.active {
   background: rgba(255, 255, 255, 0.12);
+}
+.nav-chev {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  position: relative;
+}
+.nav-chev::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.55);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.nav-group.is-open > .nav-group-h .nav-chev::before {
+  top: 4px;
+  transform: rotate(45deg);
 }
 .nav-cab-cue {
   flex-shrink: 0;
@@ -5073,6 +5096,9 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   html:not(.hours-host) .nav-group {
     padding: 10px 8px 8px;
+  }
+  html:not(.hours-host) .nav-group.is-collapsed {
+    padding-bottom: 4px;
   }
   html:not(.hours-host) .nav-group-h {
     font-size: 17px;
