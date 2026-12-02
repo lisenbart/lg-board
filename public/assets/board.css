@@ -4328,7 +4328,7 @@ html.nav-open .phone-bar {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(72px + env(safe-area-inset-bottom));
+  bottom: var(--phone-bar-clear, calc(72px + env(safe-area-inset-bottom, 0px)));
   z-index: 18;
   background: #fff;
   border: 1px solid var(--line);
@@ -4647,6 +4647,10 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     box-shadow: 8px 0 24px rgba(20, 22, 40, 0.28);
   }
   html:not(.hours-host) .phone-menu-btn { display: inline-flex; }
+  html:not(.hours-host) {
+    /* Phone bar (~64px chrome) + home-indicator safe area. */
+    --phone-bar-clear: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
   html:not(.hours-host) .phone-bar {
     display: flex;
     position: fixed;
@@ -4660,7 +4664,24 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
     gap: 8px;
   }
-  html:not(.hours-host) .app { padding-bottom: 72px; }
+  /* Keep the shell above the fixed bar; scroll inside .board (not under the bar). */
+  html:not(.hours-host) .app {
+    padding-bottom: var(--phone-bar-clear);
+    overflow: hidden;
+  }
+  html:not(.hours-host) .main {
+    min-height: 0;
+    overflow: hidden;
+  }
+  html:not(.hours-host) .board {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: 28px;
+    scroll-padding-bottom: 28px;
+  }
   html:not(.hours-host) .who-id { display: none; }
   html:not(.hours-host) .board-logo { display: none !important; }
   html:not(.hours-host) .views { display: none; }
@@ -5033,7 +5054,6 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     transform: translate(-50%, -50%);
     max-width: min(360px, calc(100vw - 24px));
   }
-  html:not(.hours-host) .app { padding-bottom: 80px; }
   html:not(.hours-host) .toolbar {
     padding: 8px 12px;
     gap: 8px;
@@ -5166,8 +5186,14 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     font-size: 15px;
   }
   html:not(.hours-host) .phone-queue {
-    padding: 0 0 24px;
+    padding: 0 0 12px;
     gap: 0;
+  }
+  html:not(.hours-host) .ios-page {
+    padding-bottom: 28px;
+  }
+  html:not(.hours-host) .ios-actions {
+    padding-bottom: 8px;
   }
   html:not(.hours-host) .phone-card {
     min-height: 64px;
