@@ -5018,7 +5018,8 @@ def test_superplay_playable_fixed_and_fop() -> None:
         "Finance UI documents DM-only fixed packs",
         "SP_FIXED_LINES" in js_fixed
         and "only DM is fixed-price" in js_fixed
-        and "DS/DD/DX stay on Hourly" in js_fixed
+        and "DS/DD/DX stay hourly" in js_fixed
+        and "hourlyPlay" in js_fixed
         and "PLAYABLE_FIXED_LINES" in (ROOT / "finance_io.py").read_text(encoding="utf-8"),
     )
     fixed = finance_io.superplay_playable_fixed(db, "2026-11", nbu={"rate": 40, "source": "test"})
@@ -5043,9 +5044,16 @@ def test_superplay_playable_fixed_and_fop() -> None:
     snap = finance_io.snapshot(db, "2026-11", {"rate": 40, "source": "test"})
     sp = snap.get("spPlayableFixed") or {}
     check("snapshot exposes spPlayableFixed packs", sp.get("packCount") == 1, str(sp.get("packCount")))
+    hourly_play = sp.get("hourlyPlay") or {}
+    # Early DM 10h + late DD 12h = 22h × $40 = 880
+    check(
+        "fixed mode keeps DS/DD/DX hourly CLIENT IN",
+        hourly_play.get("projects") == 2 and hourly_play.get("clientIn") == 880,
+        str(hourly_play),
+    )
     books = sp.get("books") or {}
-    # MGX 9×35=315 + playable 1100 = 1415
-    check("fixed books CLIENT IN includes MGX", books.get("clientIn") == 1415, str(books.get("clientIn")))
+    # MGX 9×35=315 + DM fixed 1100 + hourly playables 880 = 2295
+    check("fixed books CLIENT IN includes MGX + hourly Playables", books.get("clientIn") == 2295, str(books.get("clientIn")))
 
 
 def test_finance_reads_board_not_xlsx() -> None:
