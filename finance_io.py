@@ -402,6 +402,10 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
 
     packs: list[dict] = []
     hourly_only = 0
+    hourly_hours = 0.0
+    hourly_client_in = 0.0
+    hourly_empl = 0.0
+    hourly_mgr_h = 0.0
     pay_acc: dict[str, dict] = {}
 
     for task in excel_io.tasks_for_finance(db, month):
@@ -409,6 +413,21 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
             continue
         if playable_billing_mode(task) != "fixed":
             hourly_only += 1
+            h = round(hours_of(task, shift_hours), 1)
+            hourly_hours = round(hourly_hours + h, 1)
+            hourly_client_in = round(hourly_client_in + h * play_rate, 2)
+            hourly_mgr_h = round(hourly_mgr_h + playables_io.producer_hours(task), 1)
+            for person in people:
+                pid = str(person.get("id") or "")
+                if not pid or person.get("role") == "manager":
+                    continue
+                ph = excel_io.hours_for_person(task, pid, shift_hours)
+                if ph <= 0:
+                    continue
+                hourly_empl = round(
+                    hourly_empl + ph * person_rate(person, meta=meta, direction=direction_io.PLAYABLES),
+                    2,
+                )
             continue
         seats = superplay_fixed_pack_seats(task, people, fx=fx)
         empl = round(sum(float(s.get("payUsd") or 0) for s in seats), 2)
@@ -476,6 +495,19 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
     empl_fop = round(sum(float(r.get("fopUsd") or 0) for r in payroll), 2)
     empl = round(empl_base + empl_fop, 2)
     hourly_client = round(sum(float(p.get("hourlyClientIn") or 0) for p in packs), 2)
+    mgr = next((p for p in people if p.get("role") == "manager"), None)
+    if hourly_mgr_h > 0 and mgr:
+        hourly_empl = round(
+            hourly_empl + hourly_mgr_h * person_rate(mgr, meta=meta, direction=direction_io.PLAYABLES),
+            2,
+        )
+    hourly_play = {
+        "hours": round(hourly_hours, 1),
+        "projects": hourly_only,
+        "clientIn": round(hourly_client_in, 2),
+        "empl": round(hourly_empl, 2),
+        "rate": play_rate,
+    }
     return {
         "from": PLAYABLE_FIXED_FROM.isoformat(),
         "clientPerPack": PLAYABLE_FIXED_CLIENT,
@@ -492,6 +524,7 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
         "payroll": payroll,
         "packCount": len(packs),
         "hourlyOnlyCount": hourly_only,
+        "hourlyPlay": hourly_play,
         "clientIn": client_in,
         "hourlyClientIn": hourly_client,
         "deltaClientIn": round(client_in - hourly_client, 2),
@@ -917,12 +950,23 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     mgx_only_projects = sum(r["projects"] for r in by_line if r["direction"] == direction_io.MGX)
     mgx_only_shifts = round(sum(r["shifts"] for r in by_line if r["direction"] == direction_io.MGX), 2)
     mgx_empl = round(sum(r.get("payUsdMgx") or 0 for r in payroll), 2)
-    sp_fixed_client_in = round(mgx_only_in + float(sp_fixed.get("clientIn") or 0), 2)
-    sp_fixed_empl = round(mgx_empl + float(sp_fixed.get("empl") or 0), 2)
+    hourly_play = sp_fixed.get("hourlyPlay") or {}
+    hourly_play_in = round(float(hourly_play.get("clientIn") or 0), 2)
+    hourly_play_empl = round(float(hourly_play.get("empl") or 0), 2)
+    hourly_play_hours = round(float(hourly_play.get("hours") or 0), 1)
+    hourly_play_projects = int(hourly_play.get("projects") or 0)
+    # Fixed books = MGX hourly + DM fixed packs + DS/DD/DX (and other) hourly Playables.
+    sp_fixed_client_in = round(mgx_only_in + float(sp_fixed.get("clientIn") or 0) + hourly_play_in, 2)
+    sp_fixed_empl = round(mgx_empl + float(sp_fixed.get("empl") or 0) + hourly_play_empl, 2)
     sp_fixed_after = round(sp_fixed_client_in - sp_fixed_client_in * tax, 2)
     sp_fixed_studio = round(sp_fixed_after - sp_fixed_empl, 2)
-    sp_fixed_hours = round(mgx_only_hours + sum(float(p.get("hours") or 0) for p in sp_fixed.get("packs") or []), 1)
-    sp_fixed_projects = mgx_only_projects + int(sp_fixed.get("packCount") or 0)
+    sp_fixed_hours = round(
+        mgx_only_hours
+        + hourly_play_hours
+        + sum(float(p.get("hours") or 0) for p in sp_fixed.get("packs") or []),
+        1,
+    )
+    sp_fixed_projects = mgx_only_projects + hourly_play_projects + int(sp_fixed.get("packCount") or 0)
     sp_after = round(sp_in - sp_in * tax, 2)
     sl_after = round(sl_bill - sl_bill * tax, 2)
     pt_after = round(pt_bill - pt_bill * tax, 2)

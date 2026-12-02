@@ -1700,11 +1700,27 @@ function superplayFixedFromTasks(tasks, fx, tax, payroll) {
   const playRate = Number(state.db?.meta?.playableClientRateUsd) || 40;
   const packs = [];
   let hourlyOnly = 0;
+  let hourlyHours = 0;
+  let hourlyClientIn = 0;
+  let hourlyEmpl = 0;
+  let hourlyMgrH = 0;
   const payAcc = new Map();
   for (const t of tasks || []) {
     if (clientOf(t) !== "superplay" || !isPlayables(t)) continue;
     if (playableBillingMode(t) !== "fixed") {
       hourlyOnly += 1;
+      const h = hoursOf(t);
+      hourlyHours = roundHours(hourlyHours + h);
+      hourlyClientIn = roundMoney(hourlyClientIn + h * playRate);
+      const ph = roundHours(t?.producerHours);
+      hourlyMgrH = roundHours(hourlyMgrH + (ph || playableCrewTotal(t)));
+      for (const p of crew()) {
+        if (p.role === "manager") continue;
+        const ph = hoursForPerson(t, p.id);
+        if (ph <= 0) continue;
+        const rate = Number(p?.rates?.playables) || (p.role === "manager" ? 7 : personPayRate(p));
+        hourlyEmpl = roundMoney(hourlyEmpl + ph * rate);
+      }
       continue;
     }
     const seats = superplayFixedSeats(t, fx);
@@ -1748,6 +1764,18 @@ function superplayFixedFromTasks(tasks, fx, tax, payroll) {
       payAcc.set(seat.id, cur);
     }
   }
+  const mgr = crew().find((p) => p.role === "manager");
+  if (hourlyMgrH > 0 && mgr) {
+    const mgrRate = Number(mgr?.rates?.playables) || 7;
+    hourlyEmpl = roundMoney(hourlyEmpl + hourlyMgrH * mgrRate);
+  }
+  const hourlyPlay = {
+    hours: roundHours(hourlyHours),
+    projects: hourlyOnly,
+    clientIn: roundMoney(hourlyClientIn),
+    empl: roundMoney(hourlyEmpl),
+    rate: playRate,
+  };
   const fixedPayroll = [...payAcc.values()]
     .map((row) => {
       const base = roundMoney(row.payUsd);
@@ -1774,8 +1802,8 @@ function superplayFixedFromTasks(tasks, fx, tax, payroll) {
   const mgxTasks = (tasks || []).filter((t) => clientOf(t) === "superplay" && !isPlayables(t));
   const mgxHours = mgxTasks.reduce((s, t) => s + hoursOf(t), 0);
   const mgxIn = roundMoney(mgxHours * (Number(state.db?.meta?.clientRateUsd) || 35));
-  const booksIn = roundMoney(mgxIn + clientIn);
-  const booksEmpl = roundMoney(mgxEmpl + empl);
+  const booksIn = roundMoney(mgxIn + clientIn + hourlyPlay.clientIn);
+  const booksEmpl = roundMoney(mgxEmpl + empl + hourlyPlay.empl);
   const booksAfter = roundMoney(booksIn - booksIn * (Number(tax) || 0));
   const booksStudio = roundMoney(booksAfter - booksEmpl);
   return {
@@ -1788,6 +1816,7 @@ function superplayFixedFromTasks(tasks, fx, tax, payroll) {
     payroll: fixedPayroll,
     packCount: packs.length,
     hourlyOnlyCount: hourlyOnly,
+    hourlyPlay,
     clientIn,
     hourlyClientIn: hourlyClient,
     deltaClientIn: roundMoney(clientIn - hourlyClient),
@@ -1808,8 +1837,8 @@ function superplayFixedFromTasks(tasks, fx, tax, payroll) {
       afterTax: booksAfter,
       empl: booksEmpl,
       studio: booksStudio,
-      hours: roundHours(mgxHours + packs.reduce((s, p) => s + (p.hours || 0), 0)),
-      projects: mgxTasks.length + packs.length,
+      hours: roundHours(mgxHours + hourlyPlay.hours + packs.reduce((s, p) => s + (p.hours || 0), 0)),
+      projects: mgxTasks.length + hourlyPlay.projects + packs.length,
       clientInUah: roundMoney(booksIn * fx),
       afterTaxUah: roundMoney(booksAfter * fx),
       emplUah: roundMoney(booksEmpl * fx),
@@ -7692,28 +7721,30 @@ function renderSuperPlayFixedClient(fin) {
       </tr>`;
     })
     .join("");
-  const empty = !packs.length && !(mgx.projects || mgx.clientIn);
+  const hourlyPlay = fixed.hourlyPlay || {};
+  const empty = !packs.length && !(mgx.projects || mgx.clientIn) && !(hourlyPlay.projects || hourlyPlay.clientIn);
   if (empty) {
     return `<div class="fin-empty">No SuperPlay DM fixed packs in ${escapeHtml(fin.month)} (from ${escapeHtml(fixed.from || SP_FIXED_FROM)}; DS/DD/DX stay hourly).</div>`;
   }
+  const playRate = Number(hourlyPlay.rate) || 40;
   return `
     <div class="fin-kpis">
       <div class="kpi"><b>${fixed.packCount || packs.length || 0}</b><span>DM fixed · $1100</span></div>
       <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM CLIENT IN</span></div>
-      <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX CLIENT IN (hourly)</span></div>
+      <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>DS/DD/DX hourly</span></div>
       <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL CLIENT IN</span></div>
     </div>
     <section class="group fin-card">
       <h3 class="fin-client-h">SuperPlay · Fixed DM</h3>
-      <p class="fin-sl-note">From ${escapeHtml(fixed.from || SP_FIXED_FROM)}: only DM = $1100/pack. DS/DD/DX stay on Hourly. ${
-        fixed.hourlyOnlyCount ? `${fixed.hourlyOnlyCount} Playable(s) hourly this month (not DM fixed).` : "MD extras = $15/h · sound $15 → Anna."
+      <p class="fin-sl-note">From ${escapeHtml(fixed.from || SP_FIXED_FROM)}: only DM = $1100/pack. DS/DD/DX stay hourly × $${playRate}. ${
+        fixed.hourlyOnlyCount ? `${fixed.hourlyOnlyCount} Playable(s) hourly this month.` : "MD extras = $15/h · sound $15 → Anna."
       }</p>
       <div class="fin-scroll">
         <table class="fin-table">
           <thead><tr><th>Playable</th><th class="num">Hours</th><th class="num hide-sm">Hourly $</th><th class="num">Fixed $</th><th class="num hide-sm">Δ</th><th class="hide-sm">Seats</th></tr></thead>
           <tbody>${packRows || `<tr><td colspan="6" class="muted">No fixed packs this month.</td></tr>`}</tbody>
           <tfoot><tr>
-            <td>PLAYABLES FIXED</td>
+            <td>DM FIXED</td>
             <td class="num">${hoursLabel(packs.reduce((s, p) => s + (Number(p.hours) || 0), 0))}</td>
             <td class="num hide-sm">${usd(fixed.hourlyClientIn || 0)}</td>
             <td class="num">${usd(fixed.clientIn || 0)}</td>
@@ -7723,6 +7754,18 @@ function renderSuperPlayFixedClient(fin) {
         </table>
       </div>
     </section>
+    ${
+      hourlyPlay.projects || hourlyPlay.clientIn
+        ? `<section class="group fin-card">
+      <h3 class="fin-client-h">SuperPlay · DS/DD/DX (hourly)</h3>
+      <div class="fin-kpis fin-kpis-inline">
+        <div class="kpi"><b>${hourlyPlay.projects || 0}</b><span>projects</span></div>
+        <div class="kpi"><b>${hoursLabel(hourlyPlay.hours || 0)}</b><span>hours × $${playRate}</span></div>
+        <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>CLIENT IN</span></div>
+      </div>
+    </section>`
+        : ""
+    }
     ${
       mgx.projects || mgx.clientIn
         ? `<section class="group fin-card">
@@ -7817,7 +7860,7 @@ function renderSuperPlayFixedStudio(fin) {
         <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
         <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" /><span>%</span></span></label>
       </div>
-      <p class="fin-sl-note">Fixed Playables + MGX hourly. EMPL includes FOP 6% for Bohdan / Yulia / Anastasiia.</p>
+      <p class="fin-sl-note">DM fixed + DS/DD/DX hourly + MGX hourly. EMPL includes FOP 6% on fixed seats for Bohdan / Yulia / Anastasiia.</p>
       ${empty}
       ${renderStudioGroup(group, fin)}
     </section>`;
