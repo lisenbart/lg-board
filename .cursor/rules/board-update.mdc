@@ -1,14 +1,17 @@
 ---
-description: Always ship ssh board-update in a copy box after a studio push
+description: After a studio push, rely on auto-deploy; keep ssh board-update as fallback
 alwaysApply: true
 ---
 
-After pushing board changes to GitHub `studio` (or `main:studio`), always put this command in a copy box in the user reply so Dmytro can run it on his Mac:
+After pushing board changes to GitHub `studio` (or `main:studio`):
+
+1. Prefer **auto-deploy**. Once installed on the VPS (`ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'`), a systemd timer pulls `origin/studio` every ~2 minutes and runs `deploy/update.sh`. Optional GitHub Action `Deploy studio` does the same over SSH when repo secrets exist.
+2. Still always put the manual fallback in a copy box:
 
 ```bash
 ssh board-update
 ```
 
-Do not skip it, do not bury it in prose, do not wait for him to ask. If this session can actually SSH to the VPS (`Host board-update` in `~/.ssh/config`), run it too, then confirm with `ssh board-status`. This cloud VM often cannot reach `15.235.127.163:22` — still always emit the copy box.
+Do not skip the copy box, do not bury it in prose, do not wait for him to ask. If this session can actually SSH to the VPS (`Host board-update` in `~/.ssh/config`), run it too, then confirm with `ssh board-status`. This cloud VM often cannot reach `15.235.127.163:22` — still always emit the copy box.
 
 Skip only when there was no studio push.

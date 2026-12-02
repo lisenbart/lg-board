@@ -14,7 +14,36 @@ Public: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPyqI/It38ySpokUwldQtW0yxrYARJFbmtm
 
 One-time (already done): `bash deploy/mac-login.sh` or the Host block in `deploy/ssh-config`.
 
-Every time after that:
+### Auto-deploy (phone-friendly)
+
+After a **one-time** Mac setup, pushes to GitHub `studio` land on the board by themselves — no terminal on the phone.
+
+**Primary (VPS timer):** every ~2 minutes the VPS checks `origin/studio` and runs `deploy/update.sh` when it moved.
+
+```bash
+# One-time on the Mac (after this code is on studio):
+ssh board-update
+ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'
+```
+
+Logs: `~/lg-board-autodeploy-logs/` on the VPS. Manual tick:  
+`ssh board 'systemctl --user start lg-board-autodeploy.service'`
+
+**Optional (GitHub Actions):** `.github/workflows/deploy-studio.yml` SSHs and deploys on each `studio` push. Needs a token with the `workflow` scope, then once:
+
+```bash
+bash deploy/setup-github-autodeploy.sh
+```
+
+Watch: https://github.com/lisenbart/lg-board/actions/workflows/deploy-studio.yml
+
+Fallback anytime:
+
+```bash
+ssh board-update
+```
+
+### Manual SSH
 
 ```bash
 ssh board           # shell
