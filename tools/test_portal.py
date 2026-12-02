@@ -421,6 +421,13 @@ def test_studio_clients_registry() -> None:
         "ios-page" in js and "ios-group" in js and "ios-segment" in js and "cabinetsScope" in js,
     )
     check(
+        "Cabinet MGX/Playables toggles control menu boards",
+        'aria-label="Boards in menu"' in js
+        and "data-cab-for=" in js
+        and "which boards appear under this client in the side menu" in js
+        and "cab-dir-block[hidden]" in css,
+    )
+    check(
         "Board status colors share one CSS token table",
         "STATUS STYLE TABLE" in css
         and "--st-client: #7c3aed;" in css
