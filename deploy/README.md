@@ -14,7 +14,27 @@ Public: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPyqI/It38ySpokUwldQtW0yxrYARJFbmtm
 
 One-time (already done): `bash deploy/mac-login.sh` or the Host block in `deploy/ssh-config`.
 
-Every time after that:
+### Auto-deploy (phone-friendly)
+
+Push to GitHub branch `studio` runs **Deploy studio** (`.github/workflows/deploy-studio.yml`): SSH into the VPS and run `deploy/update.sh` — same as `ssh board-update`. No Mac terminal needed after secrets are set once.
+
+One-time on the Mac (GitHub CLI + the same VPS key):
+
+```bash
+bash deploy/setup-github-autodeploy.sh
+```
+
+That sets repo secrets `BOARD_HOST`, `BOARD_USER`, `BOARD_SSH_KEY`. Watch runs at  
+https://github.com/lisenbart/lg-board/actions/workflows/deploy-studio.yml  
+Manual retry: Actions → **Deploy studio** → **Run workflow**.
+
+Fallback if Actions fail or secrets are missing:
+
+```bash
+ssh board-update
+```
+
+### Manual SSH
 
 ```bash
 ssh board           # shell
