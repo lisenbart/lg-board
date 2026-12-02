@@ -5045,19 +5045,28 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     padding: 10px 12px;
   }
   html:not(.hours-host) .kpis {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     padding: 8px 12px 0;
     gap: 8px;
   }
   html:not(.hours-host) .kpi {
-    flex: 1;
     min-width: 0;
+    width: auto;
     overflow: hidden;
-    padding: 10px 10px;
+    padding: 10px 12px;
   }
   html:not(.hours-host) .kpi b {
-    font-size: 16px;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html:not(.hours-host) .kpi span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   html:not(.hours-host) .fin-kpis {
     display: grid;

@@ -2625,6 +2625,13 @@ def test_playables_desk() -> None:
             and "playtikaBankKpisHtml" not in board_js
             and "playtikaBankEditHtml" not in board_js,
         )
+        css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
+        check(
+            "phone Playtika KPIs use 2-col grid and drop Carry/Orders",
+            "grid-template-columns: 1fr 1fr" in css
+            and "if (isPhone()) return `${used}${left}`" in js
+            and "Phone: only Used + Left" in js,
+        )
         check(
             "Playtika prefers last month with tasks over empty calendar month",
             "function preferredBoardMonth" in js
