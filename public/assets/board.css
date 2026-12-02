@@ -4429,6 +4429,19 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 .phone-test-ping {
   color: #dce0f3;
 }
+.phone-settings-link {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #9aa3c7;
+  text-align: left;
+  padding: 10px 12px 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.phone-settings-link:active { color: #fff; }
 .phone-bar-count {
   display: inline-flex;
   align-items: center;
@@ -5076,9 +5089,26 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     background: var(--sidebar);
     padding: 6px 8px calc(10px + env(safe-area-inset-bottom));
   }
+  html:not(.hours-host) .brand {
+    padding: 2px 6px 8px;
+  }
+  html:not(.hours-host) .brand-logo {
+    width: 42%;
+    padding: 4px 3px 3px;
+  }
+  html:not(.hours-host) .nav-label {
+    padding-top: 6px;
+  }
+  /* Phone: client title still opens Cabinet for DL — the CABINET chip is noise. */
+  html:not(.hours-host) .nav-cab-cue {
+    display: none;
+  }
   html:not(.hours-host) .phone-signout {
     color: #fff;
     font-weight: 600;
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0 0 10px 10px;
   }
   html:not(.hours-host) .phone-who {
     flex: 1;
