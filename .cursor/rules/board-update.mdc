@@ -1,12 +1,12 @@
 ---
-description: After a studio push, point at auto-deploy (fallback ssh board-update)
+description: After a studio push, rely on auto-deploy; keep ssh board-update as fallback
 alwaysApply: true
 ---
 
 After pushing board changes to GitHub `studio` (or `main:studio`):
 
-1. Prefer **auto-deploy**: GitHub Actions workflow `Deploy studio` runs `deploy/update.sh` on the VPS. Tell Dmytro that phone/Mac no longer need a terminal once secrets are set (`bash deploy/setup-github-autodeploy.sh` one-time). Link or name the Actions workflow when useful.
-2. Still always put the fallback in a copy box:
+1. Prefer **auto-deploy**. Once installed on the VPS (`ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'`), a systemd timer pulls `origin/studio` every ~2 minutes and runs `deploy/update.sh`. Optional GitHub Action `Deploy studio` does the same over SSH when repo secrets exist.
+2. Still always put the manual fallback in a copy box:
 
 ```bash
 ssh board-update

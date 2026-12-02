@@ -16,19 +16,28 @@ One-time (already done): `bash deploy/mac-login.sh` or the Host block in `deploy
 
 ### Auto-deploy (phone-friendly)
 
-Push to GitHub branch `studio` runs **Deploy studio** (`.github/workflows/deploy-studio.yml`): SSH into the VPS and run `deploy/update.sh` — same as `ssh board-update`. No Mac terminal needed after secrets are set once.
+After a **one-time** Mac setup, pushes to GitHub `studio` land on the board by themselves — no terminal on the phone.
 
-One-time on the Mac (GitHub CLI + the same VPS key):
+**Primary (VPS timer):** every ~2 minutes the VPS checks `origin/studio` and runs `deploy/update.sh` when it moved.
+
+```bash
+# One-time on the Mac (after this code is on studio):
+ssh board-update
+ssh board 'bash ~/lg-board/deploy/install-autodeploy.sh'
+```
+
+Logs: `~/lg-board-autodeploy-logs/` on the VPS. Manual tick:  
+`ssh board 'systemctl --user start lg-board-autodeploy.service'`
+
+**Optional (GitHub Actions):** `.github/workflows/deploy-studio.yml` SSHs and deploys on each `studio` push. Needs a token with the `workflow` scope, then once:
 
 ```bash
 bash deploy/setup-github-autodeploy.sh
 ```
 
-That sets repo secrets `BOARD_HOST`, `BOARD_USER`, `BOARD_SSH_KEY`. Watch runs at  
-https://github.com/lisenbart/lg-board/actions/workflows/deploy-studio.yml  
-Manual retry: Actions → **Deploy studio** → **Run workflow**.
+Watch: https://github.com/lisenbart/lg-board/actions/workflows/deploy-studio.yml
 
-Fallback if Actions fail or secrets are missing:
+Fallback anytime:
 
 ```bash
 ssh board-update
