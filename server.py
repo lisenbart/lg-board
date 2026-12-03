@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03g"
+BUILD = "2026-12-03h"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -585,12 +585,12 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
         with LOCK:
             db = load_db()
             live = next((t for t in db.get("tasks") or [] if t.get("id") == task_id), None)
-            snap = dict(live) if live else {
-                "name": name,
-                "line": line,
-                "month": ym,
-                "department": direction_io.DEPT[direction_io.of_name(name)],
-            }
+            if not live:
+                # Never invent a SuperPlay snap — missing clientId used to dump packs under SP.
+                print(f"[drive] create pack aborted (task gone): {name}", flush=True)
+                return
+            snap = dict(live)
+            snap["clientId"] = client_io.of_task(snap)
             meta = dict(db.get("meta") or {})
             meta["month"] = ym
             client_io.ensure_meta({"meta": meta})
@@ -793,6 +793,9 @@ def _ingest_stats(db: dict, ym: str, parsed: dict, before: set[str], before_sig:
                 "id": t.get("id"),
                 "name": str(t.get("name") or "").strip(),
                 "line": t.get("line") or "",
+                "clientId": client_io.of_task(t),
+                "department": t.get("department") or "",
+                "month": t.get("month") or ym,
             }
             for t in need_folders
         ],
@@ -826,12 +829,38 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
         if not name:
             continue
         try:
+            live = by_id.get(spec.get("id"))
+            if live is None:
+                # Spec without a live card must still carry clientId — otherwise packs fall into SuperPlay.
+                cid = client_io.resolve_client_id(
+                    spec.get("clientId") or "",
+                    line=spec.get("line") or "",
+                    name=name,
+                )
+                live = {
+                    "id": spec.get("id"),
+                    "name": name,
+                    "line": spec.get("line") or "",
+                    "month": str(spec.get("month") or ym),
+                    "clientId": cid,
+                    "department": spec.get("department")
+                    or (
+                        "Playables"
+                        if cid == client_io.SLOTOMANIA
+                        else "MGX"
+                        if cid == client_io.PLAYTIKA
+                        else direction_io.DEPT[direction_io.of_name(name)]
+                    ),
+                }
+            else:
+                live = dict(live)
+                live["clientId"] = client_io.of_task(live)
             pack = drive_io.create_live_pack(
                 meta_db,
                 name,
                 str(spec.get("month") or ym),
-                spec.get("line") or "DD",
-                task=by_id.get(spec.get("id")),
+                live.get("line") or spec.get("line") or "DD",
+                task=live,
             )
             attached.append((spec.get("id"), pack))
             created += 1
@@ -854,11 +883,20 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
             task["docUrl"] = pack.get("docUrl") or ""
             drive_io.apply_work_folder(task)
             if missing:
-                root = "Playable" if direction_io.is_playables(task) else "Projects"
+                if client_io.is_slotomania(task):
+                    root, shown = "Slotomania", "SL"
+                    task["line"] = "SL"
+                elif client_io.is_playtika(task):
+                    shown = client_io.playtika_line(task.get("line") or "SGH")
+                    task["line"] = shown
+                    root = "PLAYTIKA"
+                else:
+                    root = "Playable" if direction_io.is_playables(task) else "Projects"
+                    shown = task.get("line") or "DD"
                 task.setdefault("activity", []).append(
                     {
                         "at": utc_now(),
-                        "text": f"Drive folder + brief Doc in {root}/{task.get('line') or 'DD'}",
+                        "text": f"Drive folder + brief Doc in {root}/{shown}",
                     }
                 )
                 notice_io.on_landed(db, task, "")
@@ -2636,6 +2674,9 @@ class Handler(SimpleHTTPRequestHandler):
                         "id": t.get("id"),
                         "name": str(t.get("name") or "").strip(),
                         "line": t.get("line") or "",
+                        "clientId": client_io.of_task(t),
+                        "department": t.get("department") or "",
+                        "month": t.get("month") or month,
                     }
                     for t in (db.get("tasks") or [])
                     if (t.get("month") or month) == month
@@ -2645,15 +2686,20 @@ class Handler(SimpleHTTPRequestHandler):
                 save_db(db, origin=True)
             packs = fill_missing_packs(specs, month) if specs else {"ok": True, "created": 0, "errors": []}
             sgh_fix = {}
+            home_fix = {}
             try:
                 with LOCK:
                     db = load_db()
                     sgh_fix = drive_io.repair_playtika_sgh_packs(db)
-                    if sgh_fix.get("ok") and (sgh_fix.get("moved") or sgh_fix.get("skipped")):
+                    home_fix = drive_io.repair_client_pack_homes(db)
+                    if (sgh_fix.get("ok") and (sgh_fix.get("moved") or sgh_fix.get("skipped"))) or (
+                        home_fix.get("ok") and (home_fix.get("moved") or home_fix.get("skipped"))
+                    ):
                         save_db(db)
             except Exception as e:
-                sgh_fix = {"ok": False, "error": str(e)}
-                print(f"[drive] repair playtika sgh: {e}", flush=True)
+                sgh_fix = sgh_fix or {"ok": False, "error": str(e)}
+                home_fix = home_fix or {"ok": False, "error": str(e)}
+                print(f"[drive] repair client packs: {e}", flush=True)
             with LOCK:
                 db = load_db()
             self._json(
@@ -2664,6 +2710,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "fresh": [str(t.get("name") or "") for t in fresh],
                     "packs": packs,
                     "playtikaSgh": sgh_fix,
+                    "clientHomes": home_fix,
                     "state": db,
                     "drive": drive_sync.status(),
                 },
@@ -2706,6 +2753,17 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = load_db()
                 out = drive_io.repair_playtika_sgh_packs(db)
+                if out.get("ok"):
+                    save_db(db)
+            self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
+            return
+        if path == "/api/drive/repair-client-homes":
+            if data.get("role") not in OPS_ROLES:
+                self._json(403, {"error": "only DL or LP can repair Drive folders"})
+                return
+            with LOCK:
+                db = load_db()
+                out = drive_io.repair_client_pack_homes(db)
                 if out.get("ok"):
                     save_db(db)
             self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
@@ -3251,7 +3309,13 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 undrop_name(db, name)
                 ym = str(data.get("month") or db.get("meta", {}).get("month") or "2026-10")
-                client_id = client_io.norm(data.get("clientId") or client_io.SUPERPLAY)
+                # Infer client from line/name when the payload forgot clientId — never dump SL/SGH into SuperPlay.
+                client_id = client_io.resolve_client_id(
+                    data.get("clientId") or "",
+                    line=data.get("line") or "",
+                    name=name,
+                    default=client_io.SUPERPLAY,
+                )
                 line = drive_io.line_from_name(name)
                 direction = direction_io.norm_dir(
                     data.get("direction") or data.get("department") or direction_io.of_name(name)
@@ -4812,6 +4876,8 @@ def _missing_playable_pack_specs(db: dict, ym: str) -> list[dict]:
                 "name": name,
                 "line": line,
                 "month": month,
+                "clientId": client_io.of_task(task),
+                "department": task.get("department") or "",
             }
         )
     return specs

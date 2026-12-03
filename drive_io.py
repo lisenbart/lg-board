@@ -952,6 +952,19 @@ def remember_line_parent(db: dict, line: str, fid: str) -> None:
     drive_sync.save_json(drive_sync.ROOTS_PATH, cfg)
 
 
+def pack_client_id(task: dict | None = None, client_id: str = "") -> str:
+    """Client that owns a Drive pack. Infers SL / SGH / JPT when clientId was blank."""
+    import client_io
+
+    return client_io.resolve_client_id(
+        client_id or (task or {}).get("clientId") or "",
+        line=(task or {}).get("line") or "",
+        name=(task or {}).get("name") or "",
+        task=task,
+        default=client_io.SUPERPLAY,
+    )
+
+
 def live_line_parent_id(
     db: dict,
     ym: str,
@@ -960,6 +973,7 @@ def live_line_parent_id(
     *,
     playable: bool = False,
     client_id: str = "",
+    task: dict | None = None,
 ) -> str:
     """Line folder for packs: Slotomania/month/SL, Playable/month/…, PLAYTIKA/SGH|JPT, or SuperPlay Projects/month/…."""
     meta = db.get("meta") or {}
@@ -967,7 +981,7 @@ def live_line_parent_id(
     import drive_sync
 
     cfg = drive_sync.roots()
-    cid = client_io.norm(client_id) if client_id else ""
+    cid = pack_client_id(task, client_id)
     # Playtika: packs land in the line folder (SGH_RD / JPT). Never SuperPlay, never 10_October.
     if cid == client_io.PLAYTIKA:
         pt_line = client_io.playtika_line(line or client_io.SPECS[client_io.PLAYTIKA]["lineDefault"]["mgx"])
@@ -993,6 +1007,9 @@ def live_line_parent_id(
         month_id = _mkdir(token, projects, month_folder_name(ym))
         fid, _ = _ensure_folder(token, month_id, "SL")
         return fid
+    # SuperPlay only past this point — refuse any other client id that somehow slipped through.
+    if cid and cid not in {client_io.SUPERPLAY}:
+        raise DriveError(f"{cid} must not use SuperPlay Drive roots")
     line = (line or "DD").upper()
     if not playable and line not in {"DD", "DX", "DS"}:
         line = "DD"
@@ -1116,7 +1133,9 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
 
         import client_io
 
-        cid = client_io.of_task(task) if task else ""
+        cid = pack_client_id(task)
+        if task is not None and not str(task.get("clientId") or "").strip():
+            task["clientId"] = cid
         if cid == client_io.SLOTOMANIA:
             line = "SL"
         elif cid == client_io.PLAYTIKA:
@@ -1127,8 +1146,14 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
             )
         else:
             line = direction_io.line_from_name(name, default=(line or "DD"))
-        playable = direction_io.pack_direction(task, name) == direction_io.PLAYABLES
-        parent = live_line_parent_id(db, ym, line, token, playable=playable, client_id=cid)
+        playable = (
+            False
+            if cid in {client_io.SLOTOMANIA, client_io.PLAYTIKA}
+            else direction_io.pack_direction(task, name) == direction_io.PLAYABLES
+        )
+        parent = live_line_parent_id(
+            db, ym, line, token, playable=playable, client_id=cid, task=task
+        )
         hit = cached_pack(name) or {}
         candidates = _task_folder_candidates(name, task)
         found = _find_child(token, parent, name, FOLDER_MIME)
@@ -1138,7 +1163,7 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
         if prev:
             try:
                 old_parent = live_line_parent_id(
-                    db, prev, line, token, playable=playable, client_id=cid
+                    db, prev, line, token, playable=playable, client_id=cid, task=task
                 )
             except DriveError:
                 old_parent = ""
@@ -1229,32 +1254,48 @@ def rename_live_pack(db: dict, task: dict, new_name: str) -> dict:
     did = did or str(hit.get("docId") or "")
     if not token and (fid or did):
         raise DriveError("Drive is not connected on this server")
-    old_line = str(task.get("line") or line_from_name(old_name) or "DD")
-    new_line = line_from_name(new_name)
+    import client_io
+
+    cid = pack_client_id(task)
+    if not str(task.get("clientId") or "").strip():
+        task["clientId"] = cid
+    if cid == client_io.SLOTOMANIA:
+        old_line = new_line = "SL"
+    elif cid == client_io.PLAYTIKA:
+        old_line = client_io.playtika_line(task.get("line") or "SGH")
+        new_line = client_io.playtika_line(
+            task.get("line") or client_io.playtika_line_from_name(new_name) or "SGH"
+        )
+    else:
+        old_line = str(task.get("line") or line_from_name(old_name) or "DD")
+        new_line = line_from_name(new_name)
     ym = str(task.get("month") or (db.get("meta") or {}).get("month") or "2026-10")
     if fid and token:
         body = {"name": new_name}
         query = {}
-        if new_line != old_line:
+        if new_line != old_line or cid in {client_io.SLOTOMANIA, client_io.PLAYTIKA}:
             import direction_io
 
-            import client_io
-
-            playable = direction_io.pack_direction(task, new_name) == direction_io.PLAYABLES
-            cid = client_io.of_task(task)
+            playable = (
+                False
+                if cid in {client_io.SLOTOMANIA, client_io.PLAYTIKA}
+                else direction_io.pack_direction(task, new_name) == direction_io.PLAYABLES
+            )
             new_parent = live_line_parent_id(
-                db, ym, new_line, token, playable=playable, client_id=cid
+                db, ym, new_line, token, playable=playable, client_id=cid, task=task
             )
             meta = _api(token, "GET", f"files/{fid}", query={"fields": "parents"})
             parents = [str(p) for p in (meta.get("parents") or [])]
             old_parent = live_line_parent_id(
-                db, ym, old_line, token, playable=playable, client_id=cid
+                db, ym, old_line, token, playable=playable, client_id=cid, task=task
             )
-            if new_parent and new_parent not in parents:
-                query["addParents"] = new_parent
-                drop = old_parent if old_parent in parents else (parents[0] if parents else "")
-                if drop and drop != new_parent:
-                    query["removeParents"] = drop
+            # Always re-home Slotomania / Playtika packs into their own root when renaming.
+            if new_parent and (new_line != old_line or new_parent not in parents):
+                if new_parent not in parents:
+                    query["addParents"] = new_parent
+                    drop = old_parent if old_parent in parents else (parents[0] if parents else "")
+                    if drop and drop != new_parent:
+                        query["removeParents"] = drop
         _api(token, "PATCH", f"files/{fid}", query=query or None, body=body)
     if did and token:
         _api(token, "PATCH", f"files/{did}", body={"name": new_name})
@@ -1406,13 +1447,23 @@ def resolve_live_folder_id(task: dict, db: dict | None = None) -> str:
         line = str(task.get("line") or line_from_name(name) or "DD")
         import client_io
 
-        playable = direction_io.pack_direction(task, name) == direction_io.PLAYABLES
-        cid = client_io.of_task(task)
-        other = "DX" if line == "DD" else "DD"
-        for cand in (line, other):
+        cid = pack_client_id(task)
+        playable = (
+            False
+            if cid in {client_io.SLOTOMANIA, client_io.PLAYTIKA}
+            else direction_io.pack_direction(task, name) == direction_io.PLAYABLES
+        )
+        if cid == client_io.SLOTOMANIA:
+            cand_lines = ("SL",)
+        elif cid == client_io.PLAYTIKA:
+            cand_lines = (client_io.playtika_line(line or "SGH"),)
+        else:
+            other = "DX" if line == "DD" else "DD"
+            cand_lines = (line, other)
+        for cand in cand_lines:
             try:
                 pid = live_line_parent_id(
-                    db, ym, cand, token, playable=playable, client_id=cid
+                    db, ym, cand, token, playable=playable, client_id=cid, task=task
                 )
             except DriveError:
                 continue
@@ -1599,6 +1650,72 @@ def _pack_is_empty_brief_clone(token: str, fid: str, name: str) -> bool:
         return False
     one = files[0]
     return str(one.get("mimeType") or "") == DOC_MIME and str(one.get("name") or "") == name
+
+
+def repair_client_pack_homes(db: dict | None = None) -> dict:
+    """Move every Slotomania / Playtika board pack into its own Drive root if it sits under SuperPlay."""
+    import client_io
+
+    token = drive_token()
+    if not token:
+        return {"ok": False, "error": "Drive is not connected", "moved": [], "skipped": [], "errors": []}
+    moved = []
+    skipped = []
+    errors = []
+    for task in list((db or {}).get("tasks") or []):
+        cid = pack_client_id(task)
+        if cid not in {client_io.SLOTOMANIA, client_io.PLAYTIKA}:
+            continue
+        if not str(task.get("clientId") or "").strip():
+            task["clientId"] = cid
+        name = str(task.get("name") or "").strip()
+        if not name:
+            continue
+        fid = (
+            folder_id_from_url(str(task.get("folderUrl") or ""))
+            or studio_pack_folder_id(task)
+            or _folder_id_from_pack(name)
+        )
+        if not fid:
+            skipped.append({"name": name, "clientId": cid, "reason": "no_folder"})
+            continue
+        ym = str(task.get("month") or ((db or {}).get("meta") or {}).get("month") or "2026-10")
+        if cid == client_io.SLOTOMANIA:
+            line = "SL"
+            task["line"] = "SL"
+        else:
+            line = client_io.playtika_line(task.get("line") or client_io.playtika_line_from_name(name) or "SGH")
+            task["line"] = line
+        try:
+            want = live_line_parent_id(
+                db or {}, ym, line, token, playable=False, client_id=cid, task=task
+            )
+            before = _file_state(token, fid)
+            if not before.get("id"):
+                skipped.append({"name": name, "clientId": cid, "reason": "missing", "folderId": fid})
+                continue
+            parents = [str(p) for p in (before.get("parents") or [])]
+            if want in parents:
+                skipped.append({"name": name, "clientId": cid, "reason": "already_home", "folderId": fid})
+                continue
+            placed = _place_folder(token, fid, want)
+            if not placed.get("id"):
+                errors.append({"name": name, "clientId": cid, "error": "move failed"})
+                continue
+            remember_live_folder(name, folder_url(fid))
+            task["folderUrl"] = folder_url(fid)
+            moved.append(
+                {
+                    "name": name,
+                    "clientId": cid,
+                    "folderId": fid,
+                    "folderUrl": folder_url(fid),
+                    "parentId": want,
+                }
+            )
+        except DriveError as e:
+            errors.append({"name": name, "clientId": cid, "error": str(e)})
+    return {"ok": True, "moved": moved, "skipped": skipped, "errors": errors}
 
 
 def _docs_json(token: str, method: str, path: str, body: dict | None = None) -> dict:
