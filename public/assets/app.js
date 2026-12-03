@@ -4165,7 +4165,7 @@ function notesHtml(t) {
     ? `<div class="notes-compose" id="stCommentBox">
         ${loopPick}
         <div class="notes-draft" id="stCommentShots"></div>
-        <textarea id="stComment" rows="3" placeholder="Write a client note"></textarea>
+        <textarea id="stComment" rows="3" placeholder="Write a client note · Enter for a new line · ⌘↵ / Ctrl+Enter or OK to send"></textarea>
         <div class="notes-compose-actions">
           ${attachChipHtml("stCommentFiles")}
           <button class="btn primary" type="button" id="sendNote" disabled>OK</button>
@@ -10635,7 +10635,8 @@ function openTask(id) {
     if (ok) toast("Brief saved");
   });
   $("stComment")?.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || e.shiftKey) return;
+    // Enter = new paragraph. ⌘/Ctrl+Enter sends (OK still works).
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
     e.preventDefault();
     if (noteDraft()) flushNote();
   });
@@ -11123,7 +11124,8 @@ function openTask(id) {
           ev.preventDefault();
           paintNoteBody(item, row);
         }
-        if (ev.key === "Enter" && !ev.shiftKey) {
+        // Enter = new paragraph while editing. ⌘/Ctrl+Enter saves.
+        if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) {
           ev.preventDefault();
           saveNoteEdit(item, row, area.value);
         }
