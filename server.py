@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03m"
+BUILD = "2026-12-03n"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -876,9 +876,20 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
             if not task or not pack:
                 continue
             missing = not (task.get("folderUrl") and task.get("docUrl"))
-            derived = drive_io.line_from_name(str(task.get("name") or pack.get("name") or ""))
-            if derived:
-                task["line"] = derived
+            # Never run SuperPlay line_from_name over Playtika / Slotomania — Monday ids
+            # become "DD", then playtika_line("DD") folds a JPT card into SGH.
+            if client_io.is_slotomania(task):
+                task["line"] = "SL"
+            elif client_io.is_playtika(task):
+                task["line"] = client_io.playtika_line(
+                    task.get("line")
+                    or client_io.playtika_line_from_name(str(task.get("name") or ""))
+                    or "SGH"
+                )
+            else:
+                derived = drive_io.line_from_name(str(task.get("name") or pack.get("name") or ""))
+                if derived:
+                    task["line"] = derived
             task["folderUrl"] = pack.get("folderUrl") or task.get("folderUrl") or ""
             task["docUrl"] = pack.get("docUrl") or ""
             drive_io.apply_work_folder(task)
@@ -886,10 +897,8 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
                 if client_io.is_slotomania(task):
                     root = "Slotomania"
                     shown = drive_io.month_folder_name(str(task.get("month") or ym))
-                    task["line"] = "SL"
                 elif client_io.is_playtika(task):
-                    shown = client_io.playtika_line(task.get("line") or "SGH")
-                    task["line"] = shown
+                    shown = task.get("line") or "SGH"
                     root = "PLAYTIKA"
                 else:
                     root = "Playable" if direction_io.is_playables(task) else "Projects"

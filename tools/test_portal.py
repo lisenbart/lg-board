@@ -5204,6 +5204,17 @@ def test_playtika_zero_hours_assign() -> None:
     src = (ROOT / "server.py").read_text(encoding="utf-8")
     bad = 'float(str(data.get("assigneeHours") or "").replace(",", "."))'
     check("Playtika assigneeHours no longer uses 0-or-empty", bad not in src and "owned = _hours_num(" in src)
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    check(
+        "Playables MD select autosaves like AD/DEV",
+        '$("stMotion")?.addEventListener("change", writeAssign)' in js
+        and 'const liveMotion = String(($("stMotion")?.value || t.motionId || "")).trim()' in js,
+    )
+    check(
+        "fill_missing_packs does not fold Playtika JPT into SGH via DD",
+        "Never run SuperPlay line_from_name over Playtika" in src
+        and "playtika_line_from_name" in src.split("def fill_missing_packs")[1].split("def ")[0],
+    )
 
 
 def test_status_switching_matrix() -> None:
