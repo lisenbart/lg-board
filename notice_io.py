@@ -495,9 +495,8 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
     if new_status and new_status != old_status:
         stamp_status(db, task, old_status, new_status, actor_id)
         if new_status == "revision":
-            # Do not wipe Sequence on Need Fixing · HTML — that soft-locked DEV
-            # behind MD with an empty job (status pill dead → click opened the card).
-            # LP taps WIP · MD when a fresh sequence is required.
+            # Sequence stays: Need Fixing · HTML is DEV's loop. Only WIP · MD
+            # clears sequenceReady / sequenceUrl when a fresh sequence is required.
             emit(db, "task.revision", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.revision"))
         elif new_status == "tlcheck":
             emit(db, "task.tlcheck", actor_id=actor_id, task=task)

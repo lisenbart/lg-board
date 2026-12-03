@@ -423,9 +423,9 @@ def playable_motion_id(task: dict | None) -> str:
 def playable_md_pending(task: dict | None) -> bool:
     """HTML fix waits on MD sequence before DEV owns the card.
 
-    Park DEV only after an explicit WIP · MD (sequenceReady cleared while MD is
-    still on the card). A bare Need Fixing · HTML must not wipe the sequence and
-    soft-lock DEV behind an empty MD job.
+    Contract: MD owns the card iff sequenceReady is false while MD is seated on
+    an open HTML loop. Only WIP · MD clears ready (and the sequence URL). Need
+    Fixing · HTML must leave ready true — it never parks DEV behind MD.
     """
     task = task or {}
     if not is_playables(task) or not playable_in_html(task):
@@ -435,13 +435,7 @@ def playable_md_pending(task: dict | None) -> bool:
     if playable_sequence_ready(task):
         return False
     st = playable_norm_status(task.get("studioStatus"))
-    if st not in {"revision", "wip", "new"}:
-        return False
-    # Orphan wipe (old HTML bounce cleared URL+ready): DEV owns the HTML fix.
-    # LP taps WIP · MD when a fresh sequence is required.
-    if st == "revision" and not playable_sequence_url(task):
-        return False
-    return True
+    return st in {"revision", "wip", "new"}
 
 
 def clear_playable_sequence_ready(task: dict | None) -> None:
@@ -518,8 +512,8 @@ def _receipt_says_html(task: dict | None, st: str) -> bool:
 def playable_both_fix(task: dict | None) -> bool:
     """Client bounce that needs Art and HTML in one go (Need Fixing · Art/HTML).
 
-    Stays true across revision → WIP/Check while either seat still owes a hand —
-    otherwise DEV Send first wiped the flag and soft-locked AD.
+    Flag stays for the whole dual-fix loop (revision / wip / check) until LP
+    picks Art-only or HTML-only, or the card leaves that loop.
     """
     task = task or {}
     if not bool(task.get("playableBothFix")):
@@ -617,13 +611,11 @@ def playable_turn_role(task: dict | None) -> str:
             return "designer"
         if st == "done":
             return "manager"
+        if playable_both_fix(task) and playable_has_ad(task) and not playable_ad_delivered(task) and st in {"revision", "wip", "check"}:
+            return "art_director"
         if st == "revision":
-            if playable_both_fix(task):
-                return "art_director" if playable_has_ad(task) and not playable_ad_delivered(task) else ("programmer" if dev else "manager")
             return "programmer" if dev else "manager"
         if st == "check":
-            if playable_both_fix(task) and playable_has_ad(task) and not playable_ad_delivered(task):
-                return "art_director"
             if playable_dev_delivered(task):
                 return "manager"
             return "programmer" if dev else "manager"
@@ -761,13 +753,12 @@ def touch_playable_html(
     if not task:
         return
     st = playable_norm_status(task.get("studioStatus"))
-    # Explicit Art-only / HTML-only chips leave the dual fix. Both bounce sets the flag after.
+    # Art-only / HTML-only chips leave the dual fix. Otherwise the flag follows
+    # playable_both_fix statuses — do not clear mid-loop when DEV sends first.
     if force_art or force_html:
         clear_playable_both_fix(task)
-    elif st != "revision":
-        # Keep Art/HTML dual fix after DEV Send until AD has also handed (or LP force_art).
-        if not (playable_both_fix(task) and st == "check" and not playable_ad_delivered(task)):
-            clear_playable_both_fix(task)
+    elif task.get("playableBothFix") and st not in {"revision", "wip", "check"}:
+        clear_playable_both_fix(task)
     if force_art and st in {"wip", "revision", "check"}:
         board = str(task.get("storyboardUrl") or "").strip()
         if board:
@@ -899,8 +890,8 @@ def apply_client_note_bounce(
         task["studioStatus"] = "revision"
         task["mondayStatus"] = PLAY_STATUS["revision"]
         if force_both:
-            # Keep HTML shell visible; AD also reopens via playableBothFix.
-            # Do not clear Sequence — that would park the card on WIP · MD and block DEV.
+            # HTML shell stays; AD reopens via playableBothFix. sequenceReady stays
+            # true — dual fix is not WIP · MD.
             touch_playable_html(task, prev=prev, force_html=True)
             task["playableBothFix"] = True
             if playable_motion_id(task):
@@ -914,8 +905,8 @@ def apply_client_note_bounce(
             force_art=bool(force_art),
             force_html=not bool(force_art) and playable_in_html({**task, "studioStatus": prev}),
         )
-        # Keep Sequence on HTML bounce — wiping it parked DEV behind MD with an
-        # empty sequence job. LP taps WIP · MD when a new sequence is required.
+        # Sequence link + ready stay on Need Fixing · HTML. WIP · MD is the only
+        # path that clears them for a fresh sequence.
         task["mondayStatus"] = studio_monday_label(task, "revision")
         return True
     st = str(task.get("studioStatus") or "new")
@@ -1306,6 +1297,18 @@ def ensure_crew(db: dict) -> bool:
         before_html = bool(task.get("playableHtml"))
         touch_playable_html(task)
         if bool(task.get("playableHtml")) != before_html:
+            dirty = True
+        # One-time data repair: old Need Fixing · HTML wiped sequence URL+ready.
+        # That is not WIP · MD (which alone clears ready on status=wip). Restore
+        # ready so playable_md_pending stays a pure sequenceReady gate.
+        if (
+            nxt == "revision"
+            and playable_in_html(task)
+            and playable_motion_id(task)
+            and not playable_sequence_ready(task)
+            and not playable_sequence_url(task)
+        ):
+            mark_playable_sequence_ready(task)
             dirty = True
         # Heal: HTML already on the card but stuck on Art · Client / Sent · Art (Send from HTML Check).
         if nxt == "clientart" and playable_html_url(task):
