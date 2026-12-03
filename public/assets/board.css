@@ -2418,6 +2418,13 @@ body.col-resizing * { cursor: col-resize !important; }
   border-radius: 4px;
 }
 .notes-del:hover { background: #fde8ee; color: #9b2245; }
+.notes-edit-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.notes-edit-box .notes-compose-editor { position: relative; }
 .notes-edit-box textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -2429,6 +2436,7 @@ body.col-resizing * { cursor: col-resize !important; }
   resize: vertical;
   min-height: 72px;
 }
+.pin-body .notes-compose-editor { width: 100%; }
 .notes-body {
   font-size: 13px;
   line-height: 1.5;

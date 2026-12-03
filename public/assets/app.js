@@ -3623,6 +3623,122 @@ function parseNoteMentionIds(text, t) {
   }
   return found;
 }
+function mentionQueryAtCaret(el) {
+  const value = String(el?.value || "");
+  const caret = Number(el?.selectionStart ?? value.length);
+  const before = value.slice(0, caret);
+  const m = before.match(/(^|[\s([{])@([^\s@]*)$/);
+  if (!m) return null;
+  return { start: caret - m[2].length - 1, end: caret, query: m[2] };
+}
+/** One @ autocomplete for brief, new notes, and note edit — same seats, same keys. */
+function bindAtMentions({ input, menu, task, picked }) {
+  const pickedSet = picked instanceof Set ? picked : new Set();
+  const noop = { hide() {}, destroy() {}, picked: pickedSet };
+  if (!input || !menu || !isPlayables(task)) return noop;
+  let active = -1;
+  let matches = [];
+  let range = null;
+  const hide = () => {
+    menu.hidden = true;
+    menu.innerHTML = "";
+    active = -1;
+    matches = [];
+    range = null;
+  };
+  const paint = () => {
+    if (!matches.length) {
+      hide();
+      return;
+    }
+    menu.hidden = false;
+    menu.innerHTML = matches
+      .map(
+        (row, i) =>
+          `<button type="button" class="notes-at-option${i === active ? " is-on" : ""}" role="option" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.name)}" aria-selected="${i === active ? "true" : "false"}">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
+      )
+      .join("");
+    menu.querySelectorAll(".notes-at-option").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        insert(btn.dataset.id, btn.dataset.name);
+      });
+    });
+  };
+  const refresh = () => {
+    const at = mentionQueryAtCaret(input);
+    if (!at) {
+      hide();
+      return;
+    }
+    range = at;
+    const q = String(at.query || "").toLowerCase();
+    matches = noteMentionCandidates(task).filter((row) => {
+      const name = String(row.name || "").toLowerCase();
+      const seat = String(row.seat || "").toLowerCase();
+      return !q || name.includes(q) || seat.includes(q);
+    });
+    active = matches.length ? 0 : -1;
+    paint();
+  };
+  const insert = (id, name) => {
+    if (!id || !name) return;
+    const at = range || mentionQueryAtCaret(input);
+    if (!at) return;
+    const value = String(input.value || "");
+    input.value = `${value.slice(0, at.start)}@${name} ${value.slice(at.end)}`;
+    const caret = at.start + name.length + 2;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    pickedSet.add(id);
+    hide();
+    refreshCardActions();
+  };
+  const onInput = () => refresh();
+  const onKey = (e) => {
+    if (menu.hidden) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      active = (active + 1) % matches.length;
+      paint();
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      active = (active - 1 + matches.length) % matches.length;
+      paint();
+      return;
+    }
+    if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      const row = matches[active];
+      if (row) insert(row.id, row.name);
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+    }
+  };
+  const onBlur = () => setTimeout(hide, 120);
+  input.addEventListener("input", onInput);
+  input.addEventListener("keydown", onKey);
+  input.addEventListener("blur", onBlur);
+  return {
+    hide,
+    picked: pickedSet,
+    destroy() {
+      input.removeEventListener("input", onInput);
+      input.removeEventListener("keydown", onKey);
+      input.removeEventListener("blur", onBlur);
+      hide();
+    },
+  };
+}
 function linkifyNoteBody(text, t) {
   let html = linkifyBrief(text);
   const seats = playablePingSeats(t)
@@ -3649,9 +3765,12 @@ function pinHtml(t) {
   const phone = isPhone();
   const raw = String(t?.brief || "").trim();
   const body = canOps()
-    ? `<div class="pin-body"><textarea id="stBrief" class="pin-edit" rows="${phone ? 4 : 8}">${escapeHtml(raw)}</textarea></div>`
+    ? `<div class="pin-body"><div class="notes-compose-editor">
+        <textarea id="stBrief" class="pin-edit" rows="${phone ? 4 : 8}" placeholder="Brief · @name to ping a seat">${escapeHtml(raw)}</textarea>
+        <div class="notes-at-menu" id="stBriefMentionMenu" hidden role="listbox" aria-label="Mention"></div>
+      </div></div>`
     : raw
-    ? `<div class="pin-body">${linkifyBrief(raw)}</div>`
+    ? `<div class="pin-body">${linkifyNoteBody(raw, t)}</div>`
     : "";
   const pack = packFolderButtons(t);
   const retry = canOps() && t.source === "portal" && !pack.task
@@ -11112,120 +11231,53 @@ function openTask(id) {
     if ($("sendNote")?.disabled) return;
     flushNote();
   });
-  const mentionMenu = $("stMentionMenu");
-  const mentionInput = $("stComment");
-  let mentionActive = -1;
-  let mentionMatches = [];
-  let mentionRange = null;
-  function hideMentionMenu() {
-    if (!mentionMenu) return;
-    mentionMenu.hidden = true;
-    mentionMenu.innerHTML = "";
-    mentionActive = -1;
-    mentionMatches = [];
-    mentionRange = null;
-  }
-  function mentionQueryAtCaret(el) {
-    const value = String(el?.value || "");
-    const caret = Number(el?.selectionStart ?? value.length);
-    const before = value.slice(0, caret);
-    const m = before.match(/(^|[\s([{])@([^\s@]*)$/);
-    if (!m) return null;
-    return { start: caret - m[2].length - 1, end: caret, query: m[2] };
-  }
-  function paintMentionMenu() {
-    if (!mentionMenu) return;
-    if (!mentionMatches.length) {
-      hideMentionMenu();
-      return;
-    }
-    mentionMenu.hidden = false;
-    mentionMenu.innerHTML = mentionMatches
-      .map(
-        (row, i) =>
-          `<button type="button" class="notes-at-option${i === mentionActive ? " is-on" : ""}" role="option" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.name)}" aria-selected="${i === mentionActive ? "true" : "false"}">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
-      )
-      .join("");
-    mentionMenu.querySelectorAll(".notes-at-option").forEach((btn) => {
-      btn.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        insertMention(btn.dataset.id, btn.dataset.name);
-      });
-    });
-  }
-  function refreshMentionMenu() {
-    if (!mentionInput) return;
-    const at = mentionQueryAtCaret(mentionInput);
-    if (!at) {
-      hideMentionMenu();
-      return;
-    }
-    mentionRange = at;
-    const q = String(at.query || "").toLowerCase();
-    mentionMatches = noteMentionCandidates(t).filter((row) => {
-      const name = String(row.name || "").toLowerCase();
-      const seat = String(row.seat || "").toLowerCase();
-      return !q || name.includes(q) || seat.includes(q);
-    });
-    mentionActive = mentionMatches.length ? 0 : -1;
-    paintMentionMenu();
-  }
-  function insertMention(id, name) {
-    if (!mentionInput || !id || !name) return;
-    const at = mentionRange || mentionQueryAtCaret(mentionInput);
-    if (!at) return;
-    const value = String(mentionInput.value || "");
-    const next = `${value.slice(0, at.start)}@${name} ${value.slice(at.end)}`;
-    mentionInput.value = next;
-    const caret = at.start + name.length + 2;
-    mentionInput.focus();
-    mentionInput.setSelectionRange(caret, caret);
-    mentionPicked.add(id);
-    hideMentionMenu();
-    refreshCardActions();
-  }
-  mentionInput?.addEventListener("input", () => {
-    refreshMentionMenu();
+  const noteMentions = bindAtMentions({
+    input: $("stComment"),
+    menu: $("stMentionMenu"),
+    task: t,
+    picked: mentionPicked,
   });
-  mentionInput?.addEventListener("keydown", (e) => {
-    if (!mentionMenu || mentionMenu.hidden) {
-      // Enter = new paragraph. ⌘/Ctrl+Enter sends (OK still works).
-      if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
-      e.preventDefault();
-      if (noteDraft()) flushNote();
-      return;
-    }
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      mentionActive = (mentionActive + 1) % mentionMatches.length;
-      paintMentionMenu();
-      return;
-    }
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      mentionActive = (mentionActive - 1 + mentionMatches.length) % mentionMatches.length;
-      paintMentionMenu();
-      return;
-    }
-    if (e.key === "Enter" || e.key === "Tab") {
-      e.preventDefault();
-      const row = mentionMatches[mentionActive];
-      if (row) insertMention(row.id, row.name);
-      return;
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      hideMentionMenu();
-    }
+  $("stComment")?.addEventListener("keydown", (e) => {
+    // Enter = new paragraph. ⌘/Ctrl+Enter sends when the @ menu is closed.
+    if (!$("stMentionMenu")?.hidden) return;
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    if (noteDraft()) flushNote();
   });
-  mentionInput?.addEventListener("blur", () => {
-    setTimeout(hideMentionMenu, 120);
+  const briefMentions = bindAtMentions({
+    input: $("stBrief"),
+    menu: $("stBriefMentionMenu"),
+    task: t,
+    picked: new Set(),
   });
   $("sendBrief")?.addEventListener("click", async () => {
     if ($("sendBrief")?.disabled || !briefDraft()) return;
     const brief = $("stBrief")?.value ?? "";
+    const prevIds = parseNoteMentionIds(t.brief, t);
+    const nextIds = [...new Set([...parseNoteMentionIds(brief, t), ...briefMentions.picked])];
+    const freshIds = nextIds.filter((id) => !prevIds.includes(id));
     const ok = await updateTask(t.id, { brief, role: me().role }, { quiet: true });
-    if (ok) toast("Brief saved");
+    if (!ok) return;
+    if (freshIds.length && isPlayables(t)) {
+      const ping = await api("/api/tasks/ping", {
+        id: t.id,
+        toIds: freshIds,
+        body: brief,
+        actorId: me().id,
+        role: me().role,
+      });
+      if (ping.error || !ping.state) {
+        toast(ping.error || "Brief saved · ping failed");
+        return;
+      }
+      applyState(ping.state, { render: false });
+      briefMentions.picked.clear();
+      toast("Brief saved · pinged");
+      openTask(t.id);
+      return;
+    }
+    briefMentions.picked.clear();
+    toast("Brief saved");
   });
   $("stCommentFiles")?.addEventListener("change", async (e) => {
     await addCommentFiles([...e.target.files]);
@@ -11656,15 +11708,34 @@ function openTask(id) {
     if (!box) return;
     const next = document.createElement("div");
     next.className = "notes-body";
-    next.innerHTML = linkifyBrief(row.body || "");
+    next.innerHTML = linkifyNoteBody(row.body || "", t);
     box.replaceWith(next);
     item.classList.remove("is-editing");
+    const meta = item.querySelector(".notes-meta");
+    if (meta) {
+      let ping = meta.querySelector(".notes-ping-to");
+      const ids = Array.isArray(row.notifyIds) ? row.notifyIds : [];
+      const label = ids.map((id) => `@${person(id)?.name || id}`).join(" ");
+      if (label) {
+        if (!ping) {
+          ping = document.createElement("span");
+          ping.className = "notes-ping-to";
+          const when = meta.querySelector("span:not(.notes-num):not(.notes-loop):not(.notes-ping-to)");
+          if (when) meta.insertBefore(ping, when);
+          else meta.appendChild(ping);
+        }
+        ping.textContent = label;
+      } else if (ping) {
+        ping.remove();
+      }
+    }
   }
-  async function saveNoteEdit(item, row, body) {
+  async function saveNoteEdit(item, row, body, toIds) {
     const out = await api("/api/tasks/comment", {
       id: t.id,
       editId: row.id,
       body,
+      toIds: toIds || [],
       actorId: me().id,
       role: me().role,
     });
@@ -11677,9 +11748,11 @@ function openTask(id) {
     if (fresh) Object.assign(t, fresh);
     const updated = clientComments(t).find((x) => x.id === row.id) || out.comment || { ...row, body };
     paintNoteBody(item, updated);
-    const when = item.querySelector(".notes-meta span");
+    const when = [...item.querySelectorAll(".notes-meta > span")].find(
+      (el) => !el.classList.contains("notes-num") && !el.classList.contains("notes-loop") && !el.classList.contains("notes-ping-to")
+    );
     if (when) when.textContent = `${commentWhen(updated.editedAt || updated.at)}${updated.editedAt ? " · edited" : ""}`;
-    toast("Note updated");
+    toast(Array.isArray(updated.notifyIds) && updated.notifyIds.length ? "Note updated · pinged" : "Note updated");
   }
   $("drawer")?.querySelectorAll(".notes-edit").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -11693,28 +11766,49 @@ function openTask(id) {
       if (!bodyEl) return;
       const box = document.createElement("div");
       box.className = "notes-edit-box";
-      box.innerHTML = `<textarea class="notes-edit-text" rows="3"></textarea>
+      box.innerHTML = `<div class="notes-compose-editor">
+          <textarea class="notes-edit-text" rows="3" placeholder="Edit note · @name to ping"></textarea>
+          <div class="notes-at-menu notes-edit-mention" hidden role="listbox" aria-label="Mention"></div>
+        </div>
         <div class="notes-compose-actions">
           <button type="button" class="btn ghost notes-edit-cancel">Cancel</button>
           <button type="button" class="btn primary notes-edit-ok">OK</button>
         </div>`;
       const area = box.querySelector(".notes-edit-text");
+      const menu = box.querySelector(".notes-edit-mention");
       area.value = row.body || "";
       bodyEl.replaceWith(box);
       item.classList.add("is-editing");
+      const editMentions = bindAtMentions({
+        input: area,
+        menu,
+        task: t,
+        picked: new Set(Array.isArray(row.notifyIds) ? row.notifyIds : []),
+      });
+      const finish = (nextRow) => {
+        editMentions.destroy();
+        paintNoteBody(item, nextRow || row);
+      };
+      const save = () => {
+        const body = area.value;
+        const toIds = [...new Set([...parseNoteMentionIds(body, t), ...editMentions.picked])];
+        editMentions.destroy();
+        saveNoteEdit(item, row, body, toIds);
+      };
       area.focus();
       area.setSelectionRange(area.value.length, area.value.length);
-      box.querySelector(".notes-edit-cancel")?.addEventListener("click", () => paintNoteBody(item, row));
-      box.querySelector(".notes-edit-ok")?.addEventListener("click", () => saveNoteEdit(item, row, area.value));
+      box.querySelector(".notes-edit-cancel")?.addEventListener("click", () => finish(row));
+      box.querySelector(".notes-edit-ok")?.addEventListener("click", save);
       area.addEventListener("keydown", (ev) => {
+        if (!menu.hidden) return;
         if (ev.key === "Escape") {
           ev.preventDefault();
-          paintNoteBody(item, row);
+          finish(row);
         }
         // Enter = new paragraph while editing. ⌘/Ctrl+Enter saves.
         if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) {
           ev.preventDefault();
-          saveNoteEdit(item, row, area.value);
+          save();
         }
       });
     });

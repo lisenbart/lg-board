@@ -5240,11 +5240,15 @@ def test_lp_can_close_without_send() -> None:
         and '"task.mention"' in src
         and "function canPingSeats" in js
         and "function parseNoteMentionIds" in js
+        and "function bindAtMentions" in js
         and 'id="stMentionMenu"' in js
+        and 'id="stBriefMentionMenu"' in js
+        and "notes-edit-mention" in js
         and "@name to ping" in js
         and 'source !== "ping"' in js
         and ".notes-at-menu" in css
-        and '"task.mention"' in notices_js,
+        and '"task.mention"' in notices_js
+        and "def playable_mention_ids" in src,
     )
     check(
         "LP client note toasts Need Fixing",

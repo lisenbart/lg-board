@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03w"
+BUILD = "2026-12-04a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1211,6 +1211,23 @@ def undrop_name(db: dict, name: str) -> None:
 COMMENT_ROLES = {"manager", "finance", "teamlead"}
 # Seated crew can @-ping a seat without bouncing client-note status.
 PING_ROLES = COMMENT_ROLES | {"designer", "art_director", "programmer"}
+
+
+def playable_mention_ids(task: dict, raw_to, actor_id: str = "") -> list[str]:
+    """One filter for @ pings on Playables: seated crew only, no self."""
+    if not direction_io.is_playables(task):
+        return []
+    seated = set(direction_io.playable_crew_ids(task))
+    actor = str(actor_id or "").strip()
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_to if isinstance(raw_to, list) else []:
+        pid = str(raw or "").strip()
+        if not pid or pid in seen or pid not in seated or pid == actor:
+            continue
+        seen.add(pid)
+        out.append(pid)
+    return out
 COMMENT_FILES = DATA / "comments"
 URL_IN_TEXT = re.compile(r"https?://[^\s<>\"')\]]+", re.I)
 IMAGE_URL = re.compile(r"\.(?:png|jpe?g|gif|webp|bmp)(?:\?|$)", re.I)
@@ -4473,11 +4490,36 @@ class Handler(SimpleHTTPRequestHandler):
                     if not text and not (found.get("attachments") or []):
                         self._json(400, {"error": "paste client text"})
                         return
+                    actor_id = str(data.get("actorId") or "").strip()
+                    prev_mentions = {
+                        str(x).strip()
+                        for x in (found.get("notifyIds") or [])
+                        if str(x or "").strip()
+                    }
+                    mention_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
                     found["body"] = text
                     found["editedAt"] = utc_now()
+                    if mention_ids:
+                        found["notifyIds"] = mention_ids
+                    elif "notifyIds" in found:
+                        found.pop("notifyIds", None)
                     drive_err = push_comment_to_drive(task, found)
                     if drive_err:
                         print(f"[drive] comment edit {found.get('id')}: {drive_err}", flush=True)
+                    fresh_mentions = [pid for pid in mention_ids if pid not in prev_mentions]
+                    if fresh_mentions:
+                        preview = " ".join(text.split())[:140]
+                        notice_io.emit(
+                            db,
+                            "task.mention",
+                            actor_id=actor_id,
+                            task=task,
+                            payload={
+                                "preview": preview,
+                                "actionLabel": "@ Ping",
+                            },
+                            audience_ids=fresh_mentions,
+                        )
                     save_db(db)
                     out = {"comment": found, "task": task, "state": db}
                     if drive_err:
@@ -4500,19 +4542,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if direction_io.is_playables(task):
                     comment["loop"] = direction_io.comment_loop_key(data.get("loop"), task)
                 actor_id = str(data.get("actorId") or "").strip()
-                mention_ids = []
-                if direction_io.is_playables(task):
-                    seated = set(direction_io.playable_crew_ids(task))
-                    raw_to = data.get("toIds") if isinstance(data.get("toIds"), list) else []
-                    seen_to = set()
-                    for raw in raw_to:
-                        pid = str(raw or "").strip()
-                        if not pid or pid in seen_to or pid not in seated or pid == actor_id:
-                            continue
-                        seen_to.add(pid)
-                        mention_ids.append(pid)
-                    if mention_ids:
-                        comment["notifyIds"] = mention_ids
+                mention_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
+                if mention_ids:
+                    comment["notifyIds"] = mention_ids
                 task.setdefault("comments", []).append(comment)
                 if task.get("brief") != brief_before:
                     task["brief"] = brief_before
@@ -4604,18 +4636,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if not direction_io.is_playables(task):
                     self._json(400, {"error": "@ ping is for Playables cards"})
                     return
-                seated = set(direction_io.playable_crew_ids(task))
-                raw_to = data.get("toIds") if isinstance(data.get("toIds"), list) else []
-                to_ids = []
-                seen = set()
-                for raw in raw_to:
-                    pid = str(raw or "").strip()
-                    if not pid or pid in seen or pid not in seated:
-                        continue
-                    seen.add(pid)
-                    to_ids.append(pid)
                 actor_id = str(data.get("actorId") or "").strip()
-                to_ids = [pid for pid in to_ids if pid != actor_id]
+                to_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
                 if not to_ids:
                     self._json(400, {"error": "pick someone seated on this card"})
                     return
