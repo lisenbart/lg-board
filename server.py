@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03e"
+BUILD = "2026-12-03f"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4126,6 +4126,7 @@ class Handler(SimpleHTTPRequestHandler):
                     art_bounce = bool(data.get("artBounce")) and role in {"manager", "finance"}
                     md_wip = bool(data.get("mdWip")) and role in {"manager", "finance"}
                     html_wip = bool(data.get("htmlWip")) and role in {"manager", "finance"}
+                    both_fix = bool(data.get("bothFix")) and role in {"manager", "finance"}
                     if md_wip and st == "wip" and not direction_io.playable_motion_id(task):
                         self._json(400, {"error": "assign MD in Who · hours first"})
                         return
@@ -4134,20 +4135,29 @@ class Handler(SimpleHTTPRequestHandler):
                     ) != st
                     # Who/hours/urgent saves must not re-derive Art↔HTML from a stale
                     # statusLog (LP often has the card open — that used to wipe HTML).
-                    if art_bounce or html_wip or md_wip or status_changed:
+                    if art_bounce or html_wip or md_wip or both_fix or status_changed:
                         direction_io.touch_playable_html(
                             task,
                             prev=before.get("studioStatus"),
-                            force_art=art_bounce,
-                            force_html=bool(html_wip or md_wip),
+                            force_art=art_bounce and not both_fix,
+                            force_html=bool(html_wip or md_wip or both_fix),
                         )
-                    if md_wip and st == "wip":
+                    if both_fix and st == "revision":
+                        task["playableHtml"] = True
+                        task["playableBothFix"] = True
+                        if direction_io.playable_motion_id(task):
+                            direction_io.mark_playable_sequence_ready(task)
+                        task["mondayStatus"] = "Need Fixing · Art/HTML"
+                    elif md_wip and st == "wip":
                         task["playableHtml"] = True
                         direction_io.clear_playable_sequence_ready(task)
                     elif html_wip and st in {"wip", "check", "revision"}:
                         task["playableHtml"] = True
                         if st == "wip":
                             direction_io.mark_playable_sequence_ready(task)
+                    if st == "revision" and (art_bounce or html_wip) and not both_fix:
+                        direction_io.clear_playable_both_fix(task)
+                        task["mondayStatus"] = direction_io.studio_monday_label(task, st)
                 elif nxt or task.get("studioStatus"):
                     # MGX / Playtika — same chip words as the board (no bare Done / Senior Approval).
                     mon = direction_io.studio_monday_label(task, task.get("studioStatus"))
@@ -4322,8 +4332,12 @@ class Handler(SimpleHTTPRequestHandler):
                         "sequenceUrl": task.get("sequenceUrl"),
                         "sequenceReady": task.get("sequenceReady"),
                     }
-                    force_art = direction_io.comment_loop_key(comment.get("loop")) == "art"
-                    if direction_io.apply_client_note_bounce(task, role, force_art=force_art):
+                    loop_now = direction_io.comment_loop_key(comment.get("loop"))
+                    force_both = loop_now == "both"
+                    force_art = loop_now == "art"
+                    if direction_io.apply_client_note_bounce(
+                        task, role, force_art=force_art, force_both=force_both
+                    ):
                         notice_io.on_task_change(
                             db, task, before, actor_id
                         )
@@ -4341,7 +4355,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if not preview:
                     preview = "New note under the brief"
                 loop_key = direction_io.comment_loop_key(comment.get("loop"), task) if direction_io.is_playables(task) else ""
-                if loop_key == "html":
+                if loop_key == "both":
+                    action_label = "Note · Art + HTML"
+                elif loop_key == "html":
                     action_label = "Note · HTML"
                 elif loop_key == "art":
                     action_label = "Note · Art"

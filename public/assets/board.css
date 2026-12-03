@@ -39,6 +39,7 @@
   --st-mdwip: #65a30d;
   --st-fix: #e53935;
   --st-htmlfix: #d81b60;
+  --st-bothfix: #c2185b;
   --st-tlcheck: #b39ddb;
   --st-done: #00c875;
   --st-todev: #5b4cdb;
@@ -55,6 +56,7 @@
   --st-mdwip-border: #4d7c0f;
   --st-fix-border: #c62828;
   --st-htmlfix-border: #ad1457;
+  --st-bothfix-border: #880e4f;
   --st-tlcheck-border: #9575cd;
   --st-done-border: #00a861;
   --st-todev-border: #4a3cc0;
@@ -2254,6 +2256,7 @@ body.col-resizing * { cursor: col-resize !important; }
 }
 .notes-loop-art { background: #fff3d6; color: #9a6700; }
 .notes-loop-html { background: #efe6fb; color: #6b21a8; }
+.notes-loop-both { background: #fce4ec; color: #ad1457; }
 .notes-loop-ping { background: #e8f1ff; color: #1d4f91; text-transform: none; letter-spacing: 0; }
 .notes-item.is-ping { background: #f7faff; }
 .notes-ping-to {
@@ -2331,6 +2334,11 @@ body.col-resizing * { cursor: col-resize !important; }
   background: #7c5cbf;
   color: #fff;
   border-color: #5b3d9a;
+}
+.notes-loop-btn[data-loop="both"].is-on {
+  background: #c2185b;
+  color: #fff;
+  border-color: #880e4f;
 }
 .notes-open {
   font-size: 11px;
@@ -2992,6 +3000,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-mdwip { background: var(--st-mdwip); color: #fff; border-color: var(--st-mdwip-border); }
 .status-btn.is-on.st-fix { background: var(--st-fix); color: #fff; border-color: var(--st-fix-border); }
 .status-btn.is-on.st-htmlfix { background: var(--st-htmlfix); color: #fff; border-color: var(--st-htmlfix-border); }
+.status-btn.is-on.st-bothfix { background: var(--st-bothfix); color: #fff; border-color: var(--st-bothfix-border); }
 .status-btn.is-on.st-tlcheck { background: var(--st-tlcheck); color: #fff; border-color: var(--st-tlcheck-border); }
 .status-btn.is-on.st-done { background: var(--st-done); color: #fff; border-color: var(--st-done-border); }
 .status-btn.is-on.st-appr { background: var(--st-client); color: #fff; border-color: var(--st-client-border); }
@@ -3437,6 +3446,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .status-mdwip,
 .status-revision,
 .status-htmlfix,
+.status-bothfix,
 .status-tlcheck,
 .status-check,
 .status-done,
@@ -3542,6 +3552,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .status-mdwip { background: var(--st-mdwip); }
 .status-revision { background: var(--st-fix); }
 .status-htmlfix { background: var(--st-htmlfix); }
+.status-bothfix { background: var(--st-bothfix); }
 .status-tlcheck { background: var(--st-tlcheck); }
 .status-check {
   background-color: var(--check);

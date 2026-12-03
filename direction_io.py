@@ -289,6 +289,8 @@ def playable_status_receipt_label(task: dict | None, st) -> str:
             return "WIP · Art"
         return "Art · LP"
     if key == "revision":
+        if playable_both_fix(snap):
+            return "Need Fixing · Art/HTML"
         return "Need Fixing · HTML" if html else "Need Fixing · Art"
     return PLAY_STATUS.get(key) or str(st or "")
 
@@ -502,9 +504,37 @@ def _receipt_says_html(task: dict | None, st: str) -> bool:
     return False
 
 
+def playable_both_fix(task: dict | None) -> bool:
+    """Client bounce that needs Art and HTML in one go (Need Fixing · Art/HTML)."""
+    task = task or {}
+    if playable_norm_status(task.get("studioStatus")) != "revision":
+        return False
+    return bool(task.get("playableBothFix"))
+
+
+def clear_playable_both_fix(task: dict | None) -> None:
+    task = task or {}
+    if "playableBothFix" in task:
+        task["playableBothFix"] = False
+
+
 def playable_work_ids(task: dict | None) -> list[str]:
     """Who works this loop: MD while sequence pending, else AD on art / DEV on HTML."""
     task = task or {}
+    if playable_both_fix(task):
+        ids: list[str] = []
+        if playable_has_ad(task):
+            aid = str(task.get("assigneeId") or "").strip()
+            if aid:
+                ids.append(aid)
+        pid = str(task.get("programmerId") or "").strip()
+        if pid and pid not in ids:
+            ids.append(pid)
+        if playable_md_pending(task):
+            mid = playable_motion_id(task)
+            if mid and mid not in ids:
+                ids.append(mid)
+        return ids
     if playable_md_pending(task):
         mid = playable_motion_id(task)
         return [mid] if mid else []
@@ -611,6 +641,8 @@ def playable_part_open(task: dict | None, role: str, person_id: str = "") -> boo
     if role == "art_director":
         if not playable_has_ad(task) or str(task.get("assigneeId") or "") != actor:
             return False
+        if playable_both_fix(task) and st == "revision":
+            return True
         if playable_in_html(task) or st in {"approve", "clientart", "artready", "done"}:
             return False
         return st in {"new", "wip", "revision", "check"}
@@ -709,6 +741,9 @@ def touch_playable_html(
     if not task:
         return
     st = playable_norm_status(task.get("studioStatus"))
+    # Explicit Art-only / HTML-only chips leave the dual fix. Both bounce sets the flag after.
+    if force_art or force_html or st != "revision":
+        clear_playable_both_fix(task)
     if force_art and st in {"wip", "revision", "check"}:
         board = str(task.get("storyboardUrl") or "").strip()
         if board:
@@ -807,19 +842,28 @@ def touch_playable_html(
 
 
 def comment_loop_key(raw, task: dict | None = None) -> str:
-    """Playables client notes are Art or HTML so AD / DEV can see whose fix it is."""
+    """Playables client notes are Art, HTML, or Both so AD / DEV can see whose fix it is."""
     key = str(raw or "").strip().lower()
+    if key in {"both", "art/html", "art+html", "all"}:
+        return "both"
     if key in {"html", "dev", "programmer"}:
         return "html"
     if key in {"art", "ad", "art_director"}:
         return "art"
     if task and is_playables(task):
+        if playable_both_fix(task):
+            return "both"
         return "html" if playable_in_html(task) else "art"
     return ""
 
 
-def apply_client_note_bounce(task: dict | None, role: str, force_art: bool = False) -> bool:
-    """LP/DL client note is a bounce. Art loop → Need Fixing · Art. HTML loop → Need Fixing · HTML. Closed stays closed."""
+def apply_client_note_bounce(
+    task: dict | None,
+    role: str,
+    force_art: bool = False,
+    force_both: bool = False,
+) -> bool:
+    """LP/DL client note is a bounce. Art / HTML / Both. Closed stays closed."""
     if role not in {"manager", "finance"}:
         return False
     task = task or {}
@@ -830,6 +874,16 @@ def apply_client_note_bounce(task: dict | None, role: str, force_art: bool = Fal
         prev = st
         task["studioStatus"] = "revision"
         task["mondayStatus"] = PLAY_STATUS["revision"]
+        if force_both:
+            # Keep HTML shell visible; AD also reopens via playableBothFix.
+            # Do not clear Sequence — that would park the card on WIP · MD and block DEV.
+            touch_playable_html(task, prev=prev, force_html=True)
+            task["playableBothFix"] = True
+            if playable_motion_id(task):
+                mark_playable_sequence_ready(task)
+            task["mondayStatus"] = "Need Fixing · Art/HTML"
+            return True
+        clear_playable_both_fix(task)
         touch_playable_html(
             task,
             prev=prev,
@@ -839,6 +893,7 @@ def apply_client_note_bounce(task: dict | None, role: str, force_art: bool = Fal
         if playable_in_html(task):
             clear_playable_sequence_ready(task)
             task["sequenceUrl"] = ""
+        task["mondayStatus"] = studio_monday_label(task, "revision")
         return True
     st = str(task.get("studioStatus") or "new")
     if st in {"closed", "cancelled", "paused", "revision"}:
@@ -912,6 +967,8 @@ def playable_next_statuses(role: str, task: dict | None) -> list[str]:
     if role in {"manager", "finance"}:
         return list(PLAY_OPS_STATUSES)
     if role == "art_director":
+        if playable_both_fix(task) and st == "revision":
+            return ["wip"]
         if html or not has_ad:
             return []
         if st == "check" and not playable_ad_delivered(task):
@@ -947,7 +1004,7 @@ def playable_handoff_status(role: str, task: dict | None) -> str:
     st = playable_norm_status(task.get("studioStatus"))
     html = playable_in_html(task)
     if role == "art_director":
-        if html:
+        if html and not playable_both_fix(task):
             return ""
         if st in {"new", "wip", "revision"}:
             return "check"

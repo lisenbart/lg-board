@@ -1134,16 +1134,44 @@ function commentIndexLabel(row) {
 }
 function commentLoopKey(row, t) {
   const raw = String(row?.loop || "").trim().toLowerCase();
+  if (raw === "both" || raw === "art/html" || raw === "art+html") return "both";
   if (raw === "html" || raw === "art") return raw;
   return "";
 }
 function commentLoopLabel(loop) {
+  if (loop === "both") return "Art/HTML";
   if (loop === "html") return "HTML";
   if (loop === "art") return "Art";
   return "";
 }
 function defaultNoteLoop(t) {
-  return isPlayables(t) && playableInHtml(t) ? "html" : "art";
+  if (!isPlayables(t)) return "";
+  if (playableBothFix(t)) return "both";
+  return playableInHtml(t) ? "html" : "art";
+}
+function playableBothFix(t) {
+  return isPlayables(t) && playableStatusKey(t) === "revision" && Boolean(t?.playableBothFix);
+}
+function showPlayableSequence(t) {
+  if (!isPlayables(t)) return false;
+  return Boolean(String(t?.motionId || "").trim() || String(t?.sequenceUrl || "").trim() || playableInHtml(t));
+}
+function sequenceRowHtml(t, { canPaste = false } = {}) {
+  if (!showPlayableSequence(t)) return "";
+  const seqVal = String(t.sequenceUrl || "").trim();
+  const paste = Boolean(canPaste && canPasteSequence(t));
+  const waitingMd = `Waiting for ${escapeHtml(person(t.motionId)?.name || "MD")}`;
+  return `<div class="link-sub">
+      <h4>Sequence</h4>
+      ${linkRowHtml({
+        id: paste ? "stSequence" : "stSequenceView",
+        value: seqVal,
+        placeholder: paste ? "Paste sequence link" : "",
+        canPaste: paste,
+        emptyText: paste ? "" : seqVal ? "" : waitingMd,
+        updatedAt: t.sequenceUpdatedAt,
+      })}
+    </div>`;
 }
 function canEditTime() {
   return canOps();
@@ -2005,7 +2033,10 @@ function statusText(key, t) {
       if (playableAdId(t) && !playableAdDelivered(t)) return "WIP · Art";
       return "Art · LP";
     }
-    if (playKey === "revision") return playableInHtml(t) ? "Need Fixing · HTML" : "Need Fixing · Art";
+    if (playKey === "revision") {
+      if (playableBothFix(t)) return "Need Fixing · Art/HTML";
+      return playableInHtml(t) ? "Need Fixing · HTML" : "Need Fixing · Art";
+    }
     if (playKey === "clientart") return "Art · Client";
     if (playKey === "artready") return "to DEV";
     return STATUS[playKey]?.label || STATUS[key]?.label || key;
@@ -4229,6 +4260,7 @@ function notesHtml(t) {
     ? `<div class="notes-loop-pick" role="group" aria-label="Note for">
         <button type="button" class="notes-loop-btn" data-loop="art">Art</button>
         <button type="button" class="notes-loop-btn" data-loop="html">HTML</button>
+        <button type="button" class="notes-loop-btn" data-loop="both">Both</button>
       </div>`
     : "";
   const notePlaceholder = canWrite
@@ -4280,20 +4312,6 @@ function resultHtml(t, performer, canPaste) {
     const board = String(t.storyboardUrl || t.resultUrl || "").trim();
     // Shared Drive pack often equals the storyboard URL — still show the HTML draft.
     const htmlVal = String(t.htmlUrl || "").trim();
-    const seq = String(t.sequenceUrl || "").trim();
-    const seqRow = seq
-      ? `<div class="link-sub">
-        <h4>Sequence</h4>
-        ${linkRowHtml({
-          id: "stSequenceView",
-          value: seq,
-          placeholder: "",
-          canPaste: false,
-          emptyText: "",
-          updatedAt: t.sequenceUpdatedAt,
-        })}
-      </div>`
-      : "";
     return `<section class="io io-result is-focus">
       <h3>Storyboard</h3>
       ${linkRowHtml({
@@ -4304,7 +4322,7 @@ function resultHtml(t, performer, canPaste) {
         emptyText: "Waiting for the storyboard",
         updatedAt: t.storyboardUpdatedAt,
       })}
-      ${seqRow}
+      ${sequenceRowHtml(t)}
       <div class="link-sub">
         <h4>HTML</h4>
         ${linkRowHtml({
@@ -4335,22 +4353,6 @@ function resultHtml(t, performer, canPaste) {
   const htmlDraft = play && !html ? String(t.htmlUrl || "").trim() : "";
   if (html) {
     const seqPaste = canPasteSequence(t);
-    const seqVal = String(t.sequenceUrl || "").trim();
-    const showSeq = seqPaste || seqVal || Boolean(t.motionId);
-    const waitingMd = `Waiting for ${escapeHtml(person(t.motionId)?.name || "MD")}`;
-    const seqRow = showSeq
-      ? `<div class="link-sub">
-        <h4>Sequence</h4>
-        ${linkRowHtml({
-          id: "stSequence",
-          value: seqVal,
-          placeholder: seqPaste ? "Paste sequence link" : "",
-          canPaste: seqPaste,
-          emptyText: seqPaste ? "" : waitingMd,
-          updatedAt: t.sequenceUpdatedAt,
-        })}
-      </div>`
-      : "";
     return `<section class="io io-result${performer || seqPaste ? " is-focus" : ""}">
       <h3>Storyboard</h3>
       ${linkRowHtml({
@@ -4361,7 +4363,7 @@ function resultHtml(t, performer, canPaste) {
         emptyText: waitingAd,
         updatedAt: t.storyboardUpdatedAt,
       })}
-      ${seqRow}
+      ${sequenceRowHtml(t, { canPaste: true })}
       <div class="link-sub">
         <h4>HTML</h4>
         ${body}
@@ -4374,9 +4376,11 @@ function resultHtml(t, performer, canPaste) {
         ${linkRowHtml({ id: "stHtmlView", value: htmlDraft, placeholder: "", canPaste: false, emptyText: "", updatedAt: t.htmlUpdatedAt })}
       </div>`
     : "";
-  return `<section class="io io-result${performer ? " is-focus" : ""}">
+  const seqOnArt = sequenceRowHtml(t, { canPaste: true });
+  return `<section class="io io-result${performer || canPasteSequence(t) ? " is-focus" : ""}">
       <h3>${title}</h3>
       ${body}
+      ${seqOnArt}
       ${htmlDraftRow}
     </section>`;
 }
@@ -4565,7 +4569,11 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
       return { tone: "do", title: "Check", body: "" };
     }
     if (st === "revision") {
-      return { tone: "fix", title: "Need Fixing", body: "" };
+      return {
+        tone: "fix",
+        title: playableBothFix(t) ? "Need Fixing · Art/HTML" : "Need Fixing",
+        body: playableBothFix(t) ? "Art assets need a fix alongside HTML. Update the storyboard, then Send to LP." : "",
+      };
     }
     if (st === "wip") return { tone: "do", title: "WIP", body: "" };
     return { tone: "do", title: "Your job", body: "" };
@@ -4693,7 +4701,8 @@ function showResultField(t) {
   if (isPlayables(t)) {
     if (canOps()) return true;
     if (isProgrammer() && String(t.programmerId || "") === String(me().id)) return true;
-    if (isArtDirector() && playableAdId(t) === me().id && !playableInHtml(t)) return true;
+    if (isDesigner() && String(t.motionId || "") === String(me().id)) return true;
+    if (isArtDirector() && playableAdId(t) === me().id && (!playableInHtml(t) || playableBothFix(t))) return true;
     return false;
   }
   if (t.assigneeId === me().id && (isDesigner() || isTeamLead())) return true;
@@ -6324,8 +6333,14 @@ function statusMark(t) {
         title,
       },
       revision: {
-        cls: html ? "htmlfix" : "fix",
-        label: isPlayables(t) ? (html ? "Need Fixing · HTML" : "Need Fixing · Art") : "Need Fixing",
+        cls: playableBothFix(t) ? "bothfix" : html ? "htmlfix" : "fix",
+        label: isPlayables(t)
+          ? playableBothFix(t)
+            ? "Need Fixing · Art/HTML"
+            : html
+              ? "Need Fixing · HTML"
+              : "Need Fixing · Art"
+          : "Need Fixing",
         title,
       },
       tlcheck: { cls: "tlcheck", label: "TL Check", title },
@@ -6380,6 +6395,7 @@ function statusTonePill(tone) {
     mdwip: "status-mdwip",
     fix: "status-revision",
     htmlfix: "status-htmlfix",
+    bothfix: "status-bothfix",
     revision: "status-revision",
     tlcheck: "status-tlcheck",
     check: "status-check",
@@ -6414,6 +6430,7 @@ function statusPillClass(t) {
   if (isPlayables(t) && key === "clientart") return "status-sentart";
   if (isPlayables(t) && key === "wip" && playableMdPending(t)) return "status-mdwip";
   if (isPlayables(t) && playableInHtml(t) && key === "wip") return "status-htmlwip";
+  if (isPlayables(t) && playableBothFix(t) && key === "revision") return "status-bothfix";
   if (isPlayables(t) && playableInHtml(t) && key === "revision") return "status-htmlfix";
   return (STATUS[key] || STATUS.new).cls;
 }
@@ -6667,7 +6684,7 @@ function playableHandoffStatus(role, t) {
   const st = playableStatusKey(t);
   const html = playableInHtml(t);
   if (role === "art_director") {
-    if (html) return "";
+    if (html && !playableBothFix(t)) return "";
     if (["new", "wip", "revision"].includes(st)) return "check";
     if (playableAdDelivered(t)) return "";
     return "";
@@ -6694,6 +6711,7 @@ function playableNextStatuses(role, t) {
     return PLAY_OPS_STATUSES.slice();
   }
   if (role === "art_director") {
+    if (playableBothFix(t) && st === "revision") return ["wip"];
     if (html || !hasAd) return [];
     if (st === "check" && !playableAdDelivered(t)) return ["wip"];
     return (
@@ -6746,6 +6764,7 @@ function playableLpPopLayout() {
       { key: "revision", label: "Need Fixing · Art", artBounce: true },
       { key: "revision", label: "Need Fixing · HTML", htmlWip: true },
     ],
+    [{ key: "revision", label: "Need Fixing · Art/HTML", bothFix: true }],
     [
       { key: "artready", label: "to DEV" },
       { key: "done", label: "Send · HTML" },
@@ -6889,25 +6908,31 @@ function statusButtonsHtml(t, canEdit, lockedStatus) {
     <p class="status-hint" id="stDoneHint"></p>`;
   }
   const htmlLoop = isPlayables(t) && playableInHtml(t);
-  const paintBtn = (key, label, { artBounce = false, htmlWip = false, on = false } = {}) => {
+  const paintBtn = (key, label, { artBounce = false, htmlWip = false, bothFix = false, on = false } = {}) => {
     const probe = {
       ...t,
       studioStatus: key,
-      playableHtml: artBounce ? false : htmlWip ? true : t.playableHtml,
+      playableHtml: artBounce && !bothFix ? false : htmlWip || bothFix ? true : t.playableHtml,
+      playableBothFix: bothFix && key === "revision",
     };
     const mark = statusMark(probe);
-    const disabled = on || (!(artBounce || htmlWip) && statusButtonDisabled(t, key, opts));
+    const disabled = on || (!(artBounce || htmlWip || bothFix) && statusButtonDisabled(t, key, opts));
     const bounce = artBounce ? ` data-art-bounce="1"` : "";
     const htmlFlag = htmlWip ? ` data-html-wip="1"` : "";
-    return `<button type="button" class="status-btn st-${mark.cls} ${on ? "is-on" : "is-off"}" data-status="${key}"${bounce}${htmlFlag} aria-pressed="${on ? "true" : "false"}" ${disabled ? "disabled" : ""} title="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+    const bothFlag = bothFix ? ` data-both-fix="1"` : "";
+    return `<button type="button" class="status-btn st-${mark.cls} ${on ? "is-on" : "is-off"}" data-status="${key}"${bounce}${htmlFlag}${bothFlag} aria-pressed="${on ? "true" : "false"}" ${disabled ? "disabled" : ""} title="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
   };
   const buttons = keys
     .map((key) => {
-      if (key === "revision" && isPlayables(t) && canOps() && htmlLoop) {
+      if (key === "revision" && isPlayables(t) && canOps()) {
         const curRev = current === "revision";
+        const bothOn = curRev && playableBothFix(t);
+        const htmlOn = curRev && htmlLoop && !bothOn;
+        const artOn = curRev && !htmlLoop && !bothOn;
         return (
-          paintBtn("revision", "Need Fixing · HTML", { htmlWip: true, on: curRev && htmlLoop }) +
-          paintBtn("revision", "Need Fixing · Art", { artBounce: true, on: curRev && !htmlLoop })
+          paintBtn("revision", "Need Fixing · HTML", { htmlWip: true, on: htmlOn }) +
+          paintBtn("revision", "Need Fixing · Art", { artBounce: true, on: artOn }) +
+          paintBtn("revision", "Need Fixing · Art/HTML", { bothFix: true, on: bothOn })
         );
       }
       const on = current === key;
@@ -7076,6 +7101,7 @@ async function pickStatusFromPop(t, key, opts) {
   const artBounce = Boolean(flags.artBounce);
   const mdWip = Boolean(flags.mdWip);
   const htmlWip = Boolean(flags.htmlWip);
+  const bothFix = Boolean(flags.bothFix);
   if (mdWip && !String(t.motionId || "").trim()) {
     toast("Assign MD in Who · hours first");
     return;
@@ -7132,7 +7158,7 @@ async function pickStatusFromPop(t, key, opts) {
       return;
     }
     paintStatusButtons(key);
-    state.commitCard({ fromChip: true, status: key, artBounce, mdWip, htmlWip });
+    state.commitCard({ fromChip: true, status: key, artBounce, mdWip, htmlWip, bothFix });
     return;
   }
   if (isHand) {
@@ -7155,6 +7181,7 @@ async function pickStatusFromPop(t, key, opts) {
   if (artBounce) patch.artBounce = true;
   if (mdWip) patch.mdWip = true;
   if (htmlWip) patch.htmlWip = true;
+  if (bothFix) patch.bothFix = true;
   // Carry a freshly typed result link from the open card so Preview · Client does not
   // race the autosave and bounce back to WIP · MD.
   if (state.openId === t.id && $("stResult")) {
@@ -7164,11 +7191,14 @@ async function pickStatusFromPop(t, key, opts) {
   const probe = {
     ...t,
     studioStatus: key,
-    playableHtml: artBounce ? false : htmlWip || mdWip ? true : t.playableHtml,
-    sequenceReady: mdWip ? false : htmlWip && key === "wip" ? true : t.sequenceReady,
+    playableHtml: artBounce && !bothFix ? false : htmlWip || mdWip || bothFix ? true : t.playableHtml,
+    playableBothFix: bothFix && key === "revision",
+    sequenceReady: mdWip || bothFix ? false : htmlWip && key === "wip" ? true : t.sequenceReady,
     motionId: mdWip ? t.motionId || "__md__" : t.motionId,
   };
-  const label = mdWip
+  const label = bothFix && key === "revision"
+    ? "Need Fixing · Art/HTML"
+    : mdWip
     ? "WIP · MD"
     : htmlWip && key === "wip"
       ? "WIP · DEV"
@@ -7194,15 +7224,25 @@ async function pickStatusFromPop(t, key, opts) {
   const prevStatus = row ? row.studioStatus : null;
   const prevHtml = row ? row.playableHtml : null;
   const prevSeq = row ? row.sequenceReady : null;
+  const prevBoth = row ? row.playableBothFix : null;
   if (row) {
     row.studioStatus = key;
-    if (artBounce) row.playableHtml = false;
+    if (bothFix && key === "revision") {
+      row.playableHtml = true;
+      row.playableBothFix = true;
+      if (String(row.motionId || "").trim()) row.sequenceReady = true;
+    } else if (artBounce) {
+      row.playableHtml = false;
+      row.playableBothFix = false;
+    }
     if (htmlWip) {
       row.playableHtml = true;
+      row.playableBothFix = false;
       if (key === "wip") row.sequenceReady = true;
     }
     if (mdWip) {
       row.playableHtml = true;
+      row.playableBothFix = false;
       row.sequenceReady = false;
     }
     render();
@@ -7220,6 +7260,7 @@ async function pickStatusFromPop(t, key, opts) {
       live.studioStatus = prevStatus;
       if (prevHtml != null) live.playableHtml = prevHtml;
       if (prevSeq != null) live.sequenceReady = prevSeq;
+      if (prevBoth != null) live.playableBothFix = prevBoth;
       render();
     }
   }
@@ -7243,8 +7284,9 @@ function openStatusPop(t) {
       ...t,
       studioStatus:
         key === SEND_CLIENT ? "approve" : key === SEND_PREVIEW ? "preview" : key === "notify" ? "check" : key,
-      playableHtml: opts.artBounce ? false : opts.mdWip || opts.htmlWip ? true : t.playableHtml,
-      sequenceReady: opts.mdWip ? false : opts.htmlWip && key === "wip" ? true : t.sequenceReady,
+      playableHtml: opts.artBounce && !opts.bothFix ? false : opts.mdWip || opts.htmlWip || opts.bothFix ? true : t.playableHtml,
+      playableBothFix: Boolean(opts.bothFix && key === "revision"),
+      sequenceReady: opts.mdWip || opts.bothFix ? false : opts.htmlWip && key === "wip" ? true : t.sequenceReady,
       motionId: opts.mdWip ? t.motionId || "__md__" : t.motionId,
     };
     const mark = statusMark(probe);
@@ -7268,6 +7310,7 @@ function openStatusPop(t) {
           artBounce: Boolean(cell.artBounce),
           mdWip: Boolean(cell.mdWip),
           htmlWip: Boolean(cell.htmlWip),
+          bothFix: Boolean(cell.bothFix),
         });
       });
     });
@@ -10723,7 +10766,8 @@ function openTask(id) {
   }
   document.querySelectorAll(".notes-loop-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      noteLoop = btn.dataset.loop === "html" ? "html" : "art";
+      const loop = btn.dataset.loop;
+      noteLoop = loop === "html" || loop === "both" ? loop : "art";
       paintNoteLoop();
     });
   });
@@ -10785,8 +10829,14 @@ function openTask(id) {
     const bounced = isPlayables(out.task) && playableStatusKey(out.task) === "revision" && playableStatusKey(t) !== "revision";
     if (out.drive && out.drive.ok === false) toast(`Note on the card. Drive: ${out.drive.error}`, 6000);
     else if (bounced) {
-      const loop = commentLoopKey(out.comment, out.task) || (playableInHtml(out.task) ? "html" : "art");
-      toast(loop === "html" ? "Need Fixing · HTML · note on the card" : "Need Fixing · Art · note on the card");
+      const loop = commentLoopKey(out.comment, out.task) || (playableBothFix(out.task) ? "both" : playableInHtml(out.task) ? "html" : "art");
+      toast(
+        loop === "both"
+          ? "Need Fixing · Art/HTML · note on the card"
+          : loop === "html"
+            ? "Need Fixing · HTML · note on the card"
+            : "Need Fixing · Art · note on the card"
+      );
     } else if (toIds.length) toast("Note added · pinged");
     else toast("Note added · Comments folder");
     if (reopen) openTask(t.id);
@@ -11544,6 +11594,7 @@ function openTask(id) {
         status: key,
         artBounce: btn.dataset.artBounce === "1",
         htmlWip: btn.dataset.htmlWip === "1",
+        bothFix: btn.dataset.bothFix === "1",
       });
     });
   });
@@ -11686,6 +11737,7 @@ function openTask(id) {
       patch.mdWip = true;
     }
     if (opts.htmlWip) patch.htmlWip = true;
+    if (opts.bothFix) patch.bothFix = true;
     if (isPlayables(t) && mayAssign && $("stProgrammer")) patch.programmerId = $("stProgrammer").value;
     if (isPlayables(t) && mayAssign && $("stMotion")) patch.motionId = $("stMotion").value;
     if (isPlayables(t) && isFinance() && $("stStudioBuffer")) {
@@ -11868,6 +11920,8 @@ function openTask(id) {
           ? `${me().name} set WIP · DEV`
         : opts.htmlWip && studioStatus === "check"
           ? `${me().name} set HTML · LP`
+        : opts.bothFix && studioStatus === "revision"
+          ? `${me().name} set Need Fixing · Art/HTML`
         : opts.htmlWip && studioStatus === "revision"
           ? `${me().name} set Need Fixing · HTML`
         : opts.artBounce && studioStatus === "wip"

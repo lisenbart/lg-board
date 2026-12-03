@@ -4883,8 +4883,19 @@ def test_lp_can_close_without_send() -> None:
     check("AD still sees Client notes", "function canSeeNotes" in js)
     check("card does not coach Telegram", "Telegram" not in js.split("function resultHtml")[1].split("function hasDriveDoc")[0])
     check(
-        "Playables notes pick Art or HTML",
-        'data-loop="art"' in js and 'data-loop="html"' in js and "function defaultNoteLoop" in js,
+        "Playables notes pick Art, HTML, or Both",
+        'data-loop="art"' in js
+        and 'data-loop="html"' in js
+        and 'data-loop="both"' in js
+        and "function defaultNoteLoop" in js
+        and "Need Fixing · Art/HTML" in js
+        and "playableBothFix" in src,
+    )
+    check(
+        "Sequence shows when MD is seated, not only in live HTML loop",
+        "function showPlayableSequence" in js
+        and "function sequenceRowHtml" in js
+        and "isDesigner() && String(t.motionId" in js.split("function showResultField")[1].split("function fillDrivePackIfMissing")[0],
     )
     check(
         "Art and HTML chips sit on the note",
