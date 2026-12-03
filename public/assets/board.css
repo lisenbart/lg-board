@@ -2254,6 +2254,65 @@ body.col-resizing * { cursor: col-resize !important; }
 }
 .notes-loop-art { background: #fff3d6; color: #9a6700; }
 .notes-loop-html { background: #efe6fb; color: #6b21a8; }
+.notes-loop-ping { background: #e8f1ff; color: #1d4f91; text-transform: none; letter-spacing: 0; }
+.notes-item.is-ping { background: #f7faff; }
+.notes-ping-to {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1d4f91;
+}
+.notes-ping {
+  margin: 10px 0 0;
+  padding: 10px 12px 12px;
+  border-top: 1px dashed #c9d3e6;
+  background: #f7faff;
+}
+.notes-ping-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.notes-ping-head .muted {
+  font-weight: 500;
+  font-size: 11px;
+}
+.notes-ping-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.notes-ping-seat {
+  border: 1px solid #b7c6de;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.notes-ping-seat.is-on {
+  background: #1d4f91;
+  border-color: #163c70;
+  color: #fff;
+}
+.notes-ping-text {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid #c5cad8;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+}
 .notes-loop-pick {
   display: flex;
   gap: 6px;

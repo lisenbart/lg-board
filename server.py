@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03c"
+BUILD = "2026-12-03d"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1126,6 +1126,8 @@ def undrop_name(db: dict, name: str) -> None:
 
 
 COMMENT_ROLES = {"manager", "finance", "teamlead"}
+# Seated crew can @-ping a seat without bouncing client-note status.
+PING_ROLES = COMMENT_ROLES | {"designer", "art_director", "programmer"}
 COMMENT_FILES = DATA / "comments"
 URL_IN_TEXT = re.compile(r"https?://[^\s<>\"')\]]+", re.I)
 IMAGE_URL = re.compile(r"\.(?:png|jpe?g|gif|webp|bmp)(?:\?|$)", re.I)
@@ -1394,7 +1396,7 @@ def make_comment(
         return "could not read those screenshots"
     if not text and not attachments:
         return "paste client text or a screenshot"
-    src = source if source in {"manual", "monday"} else "manual"
+    src = source if source in {"manual", "monday", "ping"} else "manual"
     db.setdefault("meta", {})["commentSeq"] = seq
     person = next((p for p in db.get("people") or [] if p.get("id") == actor_id), None)
     return {
@@ -4324,15 +4326,27 @@ class Handler(SimpleHTTPRequestHandler):
                 preview = " ".join(str(comment.get("body") or "").split())[:140]
                 if not preview:
                     preview = "New note under the brief"
+                loop_key = direction_io.comment_loop_key(comment.get("loop"), task) if direction_io.is_playables(task) else ""
+                if loop_key == "html":
+                    action_label = "Note · HTML"
+                elif loop_key == "art":
+                    action_label = "Note · Art"
+                else:
+                    action_label = "Note"
+                # Wake the whole seated crew (AD+DEV+MD), not only the active loop seat.
                 comment_audience = None
                 if direction_io.is_playables(task):
-                    comment_audience = direction_io.playable_work_ids(task) or None
+                    comment_audience = direction_io.playable_crew_ids(task) or direction_io.playable_work_ids(task) or None
                 notice_io.emit(
                     db,
                     "task.comment",
                     actor_id=str(data.get("actorId") or ""),
                     task=task,
-                    payload={"preview": preview},
+                    payload={
+                        "preview": preview,
+                        "loop": loop_key,
+                        "actionLabel": action_label,
+                    },
                     audience_ids=comment_audience,
                 )
                 save_db(db)
@@ -4340,6 +4354,61 @@ class Handler(SimpleHTTPRequestHandler):
                 if drive_err:
                     out["drive"] = {"ok": False, "error": drive_err}
                 self._json(200, out)
+                return
+            if path == "/api/tasks/ping":
+                role = data.get("role") or ""
+                if role not in PING_ROLES:
+                    self._json(403, {"error": "studio seats only"})
+                    return
+                task = next((t for t in db["tasks"] if t["id"] == data.get("id")), None)
+                if not task:
+                    self._json(404, {"error": "not found"})
+                    return
+                if not direction_io.is_playables(task):
+                    self._json(400, {"error": "@ ping is for Playables cards"})
+                    return
+                seated = set(direction_io.playable_crew_ids(task))
+                raw_to = data.get("toIds") if isinstance(data.get("toIds"), list) else []
+                to_ids = []
+                seen = set()
+                for raw in raw_to:
+                    pid = str(raw or "").strip()
+                    if not pid or pid in seen or pid not in seated:
+                        continue
+                    seen.add(pid)
+                    to_ids.append(pid)
+                actor_id = str(data.get("actorId") or "").strip()
+                to_ids = [pid for pid in to_ids if pid != actor_id]
+                if not to_ids:
+                    self._json(400, {"error": "pick someone seated on this card"})
+                    return
+                text = str(data.get("body") or "").strip() or "Ping on the card"
+                comment = make_comment(
+                    db,
+                    actor_id=actor_id,
+                    body=text,
+                    source="ping",
+                    task=task,
+                )
+                if isinstance(comment, str):
+                    self._json(400, {"error": comment})
+                    return
+                comment["notifyIds"] = to_ids
+                task.setdefault("comments", []).append(comment)
+                preview = " ".join(text.split())[:140]
+                notice_io.emit(
+                    db,
+                    "task.mention",
+                    actor_id=actor_id,
+                    task=task,
+                    payload={
+                        "preview": preview,
+                        "actionLabel": "@ Ping",
+                    },
+                    audience_ids=to_ids,
+                )
+                save_db(db)
+                self._json(200, {"ok": True, "comment": comment, "task": task, "state": db})
                 return
             if path == "/api/meta/update":
                 if (data.get("role") or "") != "finance":

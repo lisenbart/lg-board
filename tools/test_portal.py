@@ -1116,6 +1116,23 @@ def test_web_push() -> None:
             n == 1 and sent and sent[0][1]["title"] == "LP Anastasia · Preview · Client",
             str(sent),
         )
+        note_card = push_io.card(
+            {
+                "kind": "task.comment",
+                "taskId": "t3",
+                "payload": {
+                    "name": "DS-PLAY-1",
+                    "preview": "logo left",
+                    "actorWho": "LP Anastasia",
+                    "actionLabel": "Note · HTML",
+                },
+            }
+        )
+        check(
+            "push note title keeps Art/HTML",
+            note_card.get("title") == "LP Anastasia · Note · HTML",
+            str(note_card),
+        )
         check(
             "push body keeps project without repeating the title label",
             n == 1
@@ -4874,6 +4891,32 @@ def test_lp_can_close_without_send() -> None:
         "notes-loop-${loop}" in js
         and ".notes-loop-art" in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"),
     )
+    css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
+    notices_js = (ROOT / "public" / "assets" / "notices.js").read_text(encoding="utf-8")
+    check(
+        "Playables note wakes seated crew, not only the loop seat",
+        "playable_crew_ids(task)" in src
+        and 'action_label = "Note · HTML"' in src
+        and 'action_label = "Note · Art"' in src
+        and '"actionLabel": action_label' in src,
+    )
+    check(
+        "push titles prefer Note · Art/HTML and @ Ping",
+        'payload.get("actionLabel")' in (ROOT / "push_io.py").read_text(encoding="utf-8")
+        and "actionLabel" in notices_js
+        and 'labelOf(n.kind, n)' in js,
+    )
+    check(
+        "card @ ping does not bounce status",
+        '"/api/tasks/ping"' in src
+        and 'source="ping"' in src
+        and '"task.mention"' in src
+        and "function canPingSeats" in js
+        and 'id="sendPing"' in js
+        and 'source !== "ping"' in js
+        and ".notes-ping-seat" in css
+        and '"task.mention"' in notices_js,
+    )
     check(
         "LP client note toasts Need Fixing",
         "Need Fixing · Art · note on the card" in js and "Need Fixing · HTML · note on the card" in js,
@@ -5994,6 +6037,55 @@ def test_http(base: str) -> str | None:
             and abs(float(saved.get("programmerHours") or 0) - 25) < 0.05
             and abs(float(saved.get("producerHours") or 0) - 35) < 0.05,
             str(payload.get("error") or {k: saved.get(k) for k in ("assigneeId", "assigneeHours", "programmerId", "programmerHours", "producerHours")}),
+        )
+        before_status = saved.get("studioStatus")
+        code, payload, _ = _http(
+            f"{base}/api/tasks/ping",
+            {
+                "id": play_id,
+                "toIds": ["programmer1"],
+                "body": "make a sequence from this video",
+                "actorId": "manager",
+                "role": "manager",
+            },
+            cookie=lp_ck,
+        )
+        pinged = (payload or {}).get("task") or {}
+        ping_comment = (payload or {}).get("comment") or {}
+        notices = ((payload or {}).get("state") or {}).get("notices") or []
+        mention = next((n for n in notices if n.get("kind") == "task.mention" and n.get("taskId") == play_id), None)
+        check(
+            "LP @ ping lands without status bounce",
+            code == 200
+            and ping_comment.get("source") == "ping"
+            and ping_comment.get("notifyIds") == ["programmer1"]
+            and pinged.get("studioStatus") == before_status
+            and isinstance(mention, dict)
+            and mention.get("audience") == ["programmer1"]
+            and (mention.get("payload") or {}).get("actionLabel") == "@ Ping",
+            str(payload.get("error") or {"status": pinged.get("studioStatus"), "comment": ping_comment, "mention": mention}),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/comment",
+            {
+                "id": play_id,
+                "body": "crew note for HTML",
+                "loop": "html",
+                "actorId": "manager",
+                "role": "manager",
+            },
+            cookie=lp_ck,
+        )
+        note_notices = ((payload or {}).get("state") or {}).get("notices") or []
+        note_notice = next((n for n in note_notices if n.get("kind") == "task.comment" and n.get("taskId") == play_id), None)
+        note_audience = set((note_notice or {}).get("audience") or [])
+        check(
+            "Playables note notify labels HTML and wakes AD+DEV",
+            code == 200
+            and isinstance(note_notice, dict)
+            and (note_notice.get("payload") or {}).get("actionLabel") == "Note · HTML"
+            and note_audience >= {"artdir1", "programmer1"},
+            str(payload.get("error") or note_notice),
         )
         code, payload, _ = _http(
             f"{base}/api/tasks/update",

@@ -29,11 +29,20 @@
       channels: ["portal"],
     },
     "task.comment": {
-      label: "Client notes",
+      label: "Note",
       title: "{name}",
       detail: "{preview}",
       mark: "note",
       audience: { assignee: true },
+      skipActor: true,
+      channels: ["portal"],
+    },
+    "task.mention": {
+      label: "@ Ping",
+      title: "{name}",
+      detail: "{preview}",
+      mark: "note",
+      audience: { roles: [] },
       skipActor: true,
       channels: ["portal"],
     },
@@ -399,7 +408,9 @@
     if (when) bits.push(when);
     return bits.filter(Boolean).join(" · ");
   }
-  function labelOf(kind) {
+  function labelOf(kind, notice) {
+    const fromPayload = notice && notice.payload && notice.payload.actionLabel;
+    if (fromPayload) return String(fromPayload);
     return (KINDS[kind] || {}).label || kind;
   }
 

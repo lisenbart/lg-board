@@ -1089,8 +1089,27 @@ function clientComments(t) {
   return Array.isArray(t?.comments) ? t.comments : [];
 }
 function latestClientNote(t) {
-  const rows = clientComments(t);
+  // @ pings stay in the thread but do not drive the queue "Note" cue.
+  const rows = clientComments(t).filter((row) => row?.source !== "ping");
   return rows.length ? rows[rows.length - 1] : null;
+}
+function playablePingSeats(t) {
+  if (!isPlayables(t)) return [];
+  const seats = [];
+  const push = (id, seat) => {
+    const pid = String(id || "").trim();
+    if (!pid || seats.some((row) => row.id === pid)) return;
+    seats.push({ id: pid, seat, name: person(pid)?.name || pid });
+  };
+  push(playableAdId(t), "AD");
+  push(t.programmerId, "DEV");
+  push(t.motionId, "MD");
+  return seats;
+}
+function canPingSeats(t) {
+  if (isClient() || isHoursPage() || !isPlayables(t)) return false;
+  if (!canSeeNotes(t)) return false;
+  return playablePingSeats(t).some((row) => row.id !== me().id);
 }
 function clientCue(t) {
   const note = latestClientNote(t);
@@ -2789,7 +2808,7 @@ function noticeCardHtml(n, { read = false } = {}) {
   const N = window.LGNotices;
   const mark = (N.KINDS[n.kind] || {}).mark || "none";
   return `<button type="button" class="phone-card${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
-      <span class="notice-chip notice-${mark}">${escapeHtml(N.labelOf(n.kind))}</span>
+      <span class="notice-chip notice-${mark}">${escapeHtml(N.labelOf(n.kind, n))}</span>
       <span class="phone-card-name">${escapeHtml(N.titleOf(n))}</span>
       <span class="phone-card-meta"><span>${escapeHtml(N.detailOf(n))}</span></span>
     </button>`;
@@ -4136,18 +4155,25 @@ function notesHtml(t) {
         ? `<a class="notes-open" href="${escapeHtml(row.folderUrl)}" target="_blank" rel="noreferrer">Open</a>`
         : "";
       const loop = commentLoopKey(row, t);
-      const loopChip = loop
-        ? `<span class="notes-loop notes-loop-${loop}">${escapeHtml(commentLoopLabel(loop))}</span>`
+      const isPing = row.source === "ping";
+      const loopChip = isPing
+        ? `<span class="notes-loop notes-loop-ping">@</span>`
+        : loop
+          ? `<span class="notes-loop notes-loop-${loop}">${escapeHtml(commentLoopLabel(loop))}</span>`
+          : "";
+      const pingTo = isPing && Array.isArray(row.notifyIds) && row.notifyIds.length
+        ? `<span class="notes-ping-to">→ ${escapeHtml(row.notifyIds.map((id) => person(id)?.name || id).join(", "))}</span>`
         : "";
-      return `<article class="notes-item" data-id="${escapeHtml(row.id || "")}">
+      return `<article class="notes-item${isPing ? " is-ping" : ""}" data-id="${escapeHtml(row.id || "")}">
         <header class="notes-meta">
           ${num ? `<span class="notes-num">${escapeHtml(num)}</span>` : ""}
           ${loopChip}
           <strong>${escapeHtml(row.authorName || person(row.authorId)?.name || "Client")}</strong>
-          <span>${escapeHtml(commentWhen(row.editedAt || row.at))}${row.editedAt ? " · edited" : ""}${row.source === "monday" ? " · Monday" : ""}</span>
+          ${pingTo}
+          <span>${escapeHtml(commentWhen(row.editedAt || row.at))}${row.editedAt ? " · edited" : ""}${row.source === "monday" ? " · Monday" : ""}${isPing ? " · ping" : ""}</span>
           ${open}
           ${
-            canWrite && row.source !== "monday" && row.id
+            canWrite && row.source !== "monday" && row.source !== "ping" && row.id
               ? `<button type="button" class="notes-edit" data-id="${escapeHtml(row.id)}">Edit</button>
                  <button type="button" class="notes-del" data-id="${escapeHtml(row.id)}" aria-label="Remove note">×</button>`
               : ""
@@ -4175,6 +4201,25 @@ function notesHtml(t) {
         </div>
       </div>`
     : "";
+  const pingSeats = canPingSeats(t)
+    ? playablePingSeats(t)
+        .filter((row) => row.id !== me().id)
+        .map(
+          (row) =>
+            `<button type="button" class="notes-ping-seat" data-id="${escapeHtml(row.id)}" aria-pressed="false">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
+        )
+        .join("")
+    : "";
+  const pingBox = pingSeats
+    ? `<div class="notes-ping" id="stPingBox">
+        <div class="notes-ping-head"><span>@ Ping a seat</span><span class="muted">no status change</span></div>
+        <div class="notes-ping-seats" role="group" aria-label="Ping seats">${pingSeats}</div>
+        <input id="stPingText" class="notes-ping-text" type="text" maxlength="280" placeholder="Optional message · e.g. make a sequence from this video" autocomplete="off" />
+        <div class="notes-compose-actions">
+          <button class="btn primary" type="button" id="sendPing" disabled>Ping</button>
+        </div>
+      </div>`
+    : "";
   const driveLink = folder
     ? `<a class="notes-drive" href="${escapeHtml(folder)}" target="_blank" rel="noreferrer">Open Comments</a>`
     : "";
@@ -4182,6 +4227,7 @@ function notesHtml(t) {
       <header class="notes-head"><span>Client notes</span>${driveLink}</header>
       ${items}
       ${composer}
+      ${pingBox}
     </div>`;
 }
 function sourceHtml(t) {
@@ -10710,6 +10756,50 @@ function openTask(id) {
     if ($("sendNote")?.disabled) return;
     flushNote();
   });
+  const pingSelected = new Set();
+  function refreshSendPing() {
+    setIdleEnabled($("sendPing"), pingSelected.size > 0);
+  }
+  $("stPingBox")?.querySelectorAll(".notes-ping-seat").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id;
+      if (!id) return;
+      if (pingSelected.has(id)) pingSelected.delete(id);
+      else pingSelected.add(id);
+      btn.classList.toggle("is-on", pingSelected.has(id));
+      btn.setAttribute("aria-pressed", pingSelected.has(id) ? "true" : "false");
+      refreshSendPing();
+    });
+  });
+  refreshSendPing();
+  $("sendPing")?.addEventListener("click", async () => {
+    if ($("sendPing")?.disabled || !pingSelected.size) return;
+    const btn = $("sendPing");
+    setBusy(btn, true, "Ping…");
+    try {
+      const out = await api("/api/tasks/ping", {
+        id: t.id,
+        toIds: [...pingSelected],
+        body: String($("stPingText")?.value || "").trim(),
+        actorId: me().id,
+        role: me().role,
+      });
+      if (out.error || !out.state) {
+        toast(out.error || "Could not ping");
+        return;
+      }
+      applyState(out.state, { render: true });
+      toast("Ping sent");
+      openTask(t.id);
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+  $("stPingText")?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    if (!$("sendPing")?.disabled) $("sendPing")?.click();
+  });
   $("sendBrief")?.addEventListener("click", async () => {
     if ($("sendBrief")?.disabled || !briefDraft()) return;
     const brief = $("stBrief")?.value ?? "";
@@ -12545,7 +12635,7 @@ function inboxItemHtml(n, { read = false } = {}) {
   const N = window.LGNotices;
   const mark = (N.KINDS[n.kind] || {}).mark || "none";
   return `<button type="button" class="inbox-item${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
-              <span class="notice-chip notice-${mark}">${escapeHtml(N.labelOf(n.kind))}</span>
+              <span class="notice-chip notice-${mark}">${escapeHtml(N.labelOf(n.kind, n))}</span>
               <span class="inbox-item-text">
                 <strong>${escapeHtml(N.titleOf(n))}</strong>
                 <small>${escapeHtml(N.detailOf(n))}</small>
@@ -12575,7 +12665,7 @@ function renderInboxList() {
   const unreadHtml = groups
     .map((group) => {
       return `<div class="inbox-group">
-        <div class="inbox-kind">${escapeHtml(N.labelOf(group.kind))} · ${group.items.length}</div>
+        <div class="inbox-kind">${escapeHtml(N.labelOf(group.kind, group.items[0]))} · ${group.items.length}</div>
         ${group.items.map((n) => inboxItemHtml(n)).join("")}
       </div>`;
     })
