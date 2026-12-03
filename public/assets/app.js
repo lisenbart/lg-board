@@ -4533,14 +4533,14 @@ function cardJob(t) {
   if (t.studioStatus === "preview") {
     return {
       tone: "do",
-      title: "Preview · Client",
-      body: "Client has the first pass. If they ok it → Finalize · MD (Sergey then sets WIP · MD). Bounce → Need Fixing. Full accept with nothing left → Closed.",
+      title: "Finalize · MD",
+      body: "Preview is with the client. If they ok it → Finalize · MD (Sergey then sets WIP · MD himself). Bounce → Need Fixing. Full accept with nothing left → Closed.",
     };
   }
   if (t.studioStatus === "finalize") {
     return {
       tone: "wait",
-      title: "Finalize · MD",
+      title: "Waiting for MD",
       body: `${name || "Designer"} must set WIP · MD and finish. You send again only after Sent to LP.`,
     };
   }
@@ -6398,7 +6398,7 @@ function statusMark(t) {
       },
       approve: { cls: isPlayables(t) ? "senthtml" : "appr", label: isPlayables(t) ? "HTML · Client" : "Client", title },
       preview: { cls: "preview", label: "Preview · Client", title },
-      finalize: { cls: "final", label: "Finalize · MD", title },
+      finalize: { cls: "finalize", label: "Finalize · MD", title },
       closed: { cls: "closed", label: "Closed", title },
       paused: { cls: "paused", label: "On Pause", title },
       cancelled: { cls: "cancelled", label: "Cancelled", title },
@@ -6832,6 +6832,10 @@ function statusPopChoices(t) {
     if (hand && (hand === "notify" || hand !== playableStatusKey(t) || handoffLeavesStatus(t, hand))) add(hand);
     return keys;
   }
+  // Playtika Preview · Client → LP next step is Finalize · MD (put it first so the pop is obvious).
+  if (canOps() && isPlaytika(t) && (t.studioStatus || "") === "preview") {
+    add("finalize");
+  }
   // LP/DL: full board vocabulary (override), plus Send preview / Send to client when ball is with LP.
   if (canOps() && (t.studioStatus || "new") === "done") {
     if (isPlaytika(t) && !isPlayables(t)) add(SEND_PREVIEW);
@@ -6931,7 +6935,11 @@ function statusButtonDisabled(task, key, opts) {
 function statusButtonsHtml(t, canEdit, lockedStatus) {
   const current = t.studioStatus || "new";
   const opts = { canEdit, locked: lockedStatus };
-  const keys = statusActions(t);
+  let keys = statusActions(t);
+  // Playtika Preview · Client: surface Finalize · MD first in the chip row.
+  if (isPlaytika(t) && !isPlayables(t) && current === "preview" && keys.includes("finalize")) {
+    keys = ["finalize", ...keys.filter((k) => k !== "finalize")];
+  }
   if (!keys.length) {
     return `<input type="hidden" id="stStatus" value="${escapeHtml(current)}" />
     <p class="status-hint" id="stDoneHint"></p>`;
@@ -10535,6 +10543,9 @@ function openTask(id) {
   const resultBlock = resultHtml(t, performer, canPaste);
   const phone = isPhone();
   const opsMain = [
+    canOps() && isPlaytika(t) && !isPlayables(t) && t.studioStatus === "preview"
+      ? `<button type="button" class="btn primary" id="finalizeOne">Finalize · MD</button>`
+      : "",
     canOps() && isSendable(t) ? `<button type="button" class="btn green" id="exportOne">Send this to client</button>` : "",
     canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
     canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="closeOne">Mark Closed</button>` : "",
@@ -12005,6 +12016,15 @@ function openTask(id) {
     }
   }
   $("saveTask")?.addEventListener("click", () => commitCard());
+  $("finalizeOne")?.addEventListener("click", () => {
+    if (!canOps() || !isPlaytika(t) || isPlayables(t) || t.studioStatus !== "preview") return;
+    if (!canSetStatus("finalize", t)) {
+      toast("This role cannot set Finalize · MD");
+      return;
+    }
+    paintStatusButtons("finalize");
+    commitCard({ fromChip: true, status: "finalize" });
+  });
   $("exportOne")?.addEventListener("click", async () => {
     const btn = $("exportOne");
     setBusy(btn, true, "Copying…");
