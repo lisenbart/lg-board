@@ -4828,13 +4828,14 @@ def test_lp_can_close_without_send() -> None:
         and "OK still sends the note" in js,
     )
     check(
-        "Client notes send with OK or Enter",
+        "Client notes: Enter makes a paragraph, Ctrl/Cmd+Enter sends",
         "function postClientNote" in js
         and 'id="sendNote"' in js
         and ">OK</button>" in js
         and 'id="addNote"' not in js
         and "MAX_NOTE_BYTES" in js
-        and 'e.key !== "Enter"' in js,
+        and "Enter = new paragraph" in js
+        and "(e.metaKey || e.ctrlKey)" in js.split('$("stComment")')[1].split("stCommentFiles")[0],
     )
     check(
         "empty notes do not show a filler line",
