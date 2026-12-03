@@ -5219,6 +5219,15 @@ def test_playtika_zero_hours_assign() -> None:
         "Never run SuperPlay line_from_name over Playtika" in src
         and "playtika_line_from_name" in src.split("def fill_missing_packs")[1].split("def ")[0],
     )
+    check(
+        "Playtika lengths roll into lead hours after assigneeId",
+        "Lengths + first assign often land in one save" in src
+        and "pending_length_rows" in src,
+    )
+    check(
+        "Playtika MD from Finalize can only WIP on server",
+        "from Finalize · MD set WIP · MD first" in src,
+    )
 
 
 def test_status_switching_matrix() -> None:
