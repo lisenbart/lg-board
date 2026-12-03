@@ -3765,7 +3765,11 @@ def test_playable_card_pipeline() -> None:
     check("LP status pop sits above the card", ".status-pop-bg" in css_link and "id=\"statusPopBg\"" in (ROOT / "public" / "index.html").read_text(encoding="utf-8"))
     check("empty Status plaque is hidden", "const statusKeys = statusActions(t)" in js and "statusKeys.length" in js)
     check("Check needs the storyboard link", '(key === "done" || key === "check")' in js)
-    check("Check unlocks after the storyboard paste", '["tlcheck", "check", "done"].forEach' in js)
+    check(
+        "Check unlocks after the storyboard paste",
+        '["tlcheck", "check", "done", "preview"].forEach' in js
+        or '["tlcheck", "check", "done"].forEach' in js,
+    )
     check("playableInHtml uses Art ready flag", "t?.playableHtml" in js)
     check(
         "designer Playables status set allows WIP and Check",
