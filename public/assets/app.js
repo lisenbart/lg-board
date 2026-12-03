@@ -1158,7 +1158,9 @@ function defaultNoteLoop(t) {
   return playableInHtml(t) ? "html" : "art";
 }
 function playableBothFix(t) {
-  return isPlayables(t) && playableStatusKey(t) === "revision" && Boolean(t?.playableBothFix);
+  if (!isPlayables(t) || !t?.playableBothFix) return false;
+  const st = playableStatusKey(t);
+  return ["revision", "wip", "check"].includes(st);
 }
 function showPlayableSequence(t) {
   if (!isPlayables(t)) return false;
@@ -2018,10 +2020,14 @@ function slotomaniaPayFromTasks(tasks, payroll, fx) {
   return { slPlayables: playables, slPay };
 }
 
+function hoursApprovedOf(t) {
+  const raw = t?.hoursApproved;
+  return raw === true || raw === 1 || raw === "1" || raw === "true" || raw === "yes";
+}
 function crewPayStatus(t) {
   if (!isSlotomania(t)) return "";
   if (t.crewPaid) return "paid";
-  if (t.hoursApproved === false) return "waiting";
+  if (!hoursApprovedOf(t)) return "waiting";
   return "due";
 }
 
@@ -4649,6 +4655,13 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
     if (st === "approve") return { tone: "ok", title: "Sent to client", body: "LP already sent the HTML. Nothing else on this card." };
     if (st === "artready") return { tone: "wait", title: "to DEV", body: "" };
     if (st === "done") return { tone: "wait", title: "Waiting for LP", body: "" };
+    if (playableBothFix(t) && !playableAdDelivered(t)) {
+      return {
+        tone: "fix",
+        title: "Need Fixing · Art/HTML",
+        body: "Art still needs a fix alongside HTML. Update the storyboard, then Send to LP.",
+      };
+    }
     if (html) return { tone: "wait", title: "Waiting for DEV / LP", body: "" };
     if (st === "clientart") return { tone: "wait", title: "Art · Client", body: "" };
     if (st === "check") {
@@ -4660,8 +4673,8 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
     if (st === "revision") {
       return {
         tone: "fix",
-        title: playableBothFix(t) ? "Need Fixing · Art/HTML" : "Need Fixing",
-        body: playableBothFix(t) ? "Art assets need a fix alongside HTML. Update the storyboard, then Send to LP." : "",
+        title: "Need Fixing",
+        body: "",
       };
     }
     if (st === "wip") return { tone: "do", title: "WIP", body: "" };
@@ -6700,8 +6713,12 @@ function playableTurnRole(t) {
   if (html) {
     if (playableMdPending(t)) return "designer";
     if (st === "done") return "manager";
-    if (st === "revision") return dev ? "programmer" : "manager";
+    if (st === "revision") {
+      if (playableBothFix(t) && ad && !playableAdDelivered(t)) return "art_director";
+      return dev ? "programmer" : "manager";
+    }
     if (st === "artready" || st === "wip" || st === "new" || st === "check") {
+      if (playableBothFix(t) && ad && !playableAdDelivered(t) && st === "check") return "art_director";
       if (playableDevDelivered(t)) return "manager";
       return dev ? "programmer" : "manager";
     }
@@ -6725,6 +6742,7 @@ function playablePartOpen(t, role, personId) {
   const actor = String(personId || "");
   if (role === "art_director") {
     if (playableAdId(t) !== actor) return false;
+    if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "wip", "check"].includes(st)) return true;
     if (playableInHtml(t) || ["approve", "clientart", "artready", "done"].includes(st)) return false;
     return ["new", "wip", "revision", "check"].includes(st);
   }
@@ -6804,7 +6822,9 @@ function playableNextStatuses(role, t) {
     return PLAY_OPS_STATUSES.slice();
   }
   if (role === "art_director") {
-    if (playableBothFix(t) && st === "revision") return ["wip"];
+    if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "check", "wip"].includes(st)) {
+      return st === "wip" ? [] : ["wip"];
+    }
     if (html || !hasAd) return [];
     if (st === "check" && !playableAdDelivered(t)) return ["wip"];
     return (
@@ -6935,8 +6955,13 @@ function statusPopWaitReason(t) {
       return "Only LP / DL moves this status from here.";
     }
   }
-  if (role === "designer" && String(t.motionId || "") === id && !playableMdPending(t)) {
-    return "No sequence job on this card right now.";
+  if (role === "designer" && String(t.motionId || "") === id) {
+    if (playableMdPending(t)) return "";
+    const st = playableStatusKey(t);
+    // Only when MD was explicitly parked (WIP · MD) and then cleared — not every seated card.
+    if (playableInHtml(t) && st === "wip" && !playableSequenceReady(t) && String(t.sequenceUrl || "").trim()) {
+      return "Sequence already with DEV. LP taps WIP · MD if you must redo it.";
+    }
   }
   return "";
 }
@@ -7260,6 +7285,7 @@ async function pickStatusFromPop(t, key, opts) {
         studioStatus: key,
         sequenceUrl: seq,
         role: me().role,
+        fromStatus: t.studioStatus || "new",
         note: `${me().name} sent the sequence to DEV`,
       },
       { toast: "Sent to DEV" },
@@ -7306,7 +7332,7 @@ async function pickStatusFromPop(t, key, opts) {
   }
   if (isHand) {
     const toTl = handoffLabel(t) === "Send to TL";
-    const patch = { role: me().role, handed: true };
+    const patch = { role: me().role, handed: true, fromStatus: t.studioStatus || "new" };
     if (!handoffLeavesStatus(t, key)) patch.studioStatus = key;
     await updateTask(
       t.id,
@@ -9666,7 +9692,7 @@ function moneyStatusOf(t) {
   if (invoiced === "invoiced") return "invoiced";
   if (String(t.poNumber || "").trim()) return "has_po";
   const quoted = Number(t.quoteHours) > 0 || String(t.quoteStatus || "").trim();
-  if (quoted && t.hoursApproved === false) return "quote_pending";
+  if (quoted && !hoursApprovedOf(t)) return "quote_pending";
   if (quoted) return "waiting_po";
   return "no_quote";
 }

@@ -551,6 +551,12 @@ def test_slotomania_crew_pay() -> None:
         client_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": False}) == "waiting",
     )
     check(
+        "missing hoursApproved is waiting, never silent Due",
+        client_io.crew_pay_status({"clientId": "slotomania"}) == "waiting"
+        and client_io.hours_approved({"clientId": "slotomania"}) is False
+        and client_io.money_status({"clientId": "slotomania", "quoteHours": 10}) == "quote_pending",
+    )
+    check(
         "approved playable is due until stamped",
         client_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": True}) == "due",
     )
@@ -1709,9 +1715,10 @@ def test_ops_status_any_month() -> None:
     )
     check(
         "status writes send fromStatus and reject stale desk races",
-        "fromStatus: t.studioStatus || \"new\"" in js
+        js.count('fromStatus: t.studioStatus || "new"') >= 3
+        and "handed: true, fromStatus: t.studioStatus || \"new\"" in js
         and "status changed on the desk" in srv
-        and "force_html=bool(html_wip or md_wip)" in srv
+        and "force_html=bool(html_wip or md_wip" in srv
         and "HTML loop did not stick" in js,
     )
 
@@ -2338,7 +2345,7 @@ def test_playables_desk() -> None:
         check(
             "playable split writes remainder into owner hours",
             "applyPlayablePoolToOwner" in js
-            and 'el.value = rest > 0 ? String(rest)' in js
+            and "String(Math.max(0, rest))" in js
             and "play-seat-keep" not in js
             and "keeps</span>" not in js
             and "Split hours cannot exceed the AD hours" in js,
@@ -2561,7 +2568,8 @@ def test_playables_desk() -> None:
             and "Billed = sum of everyone" in js
             and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "Lead MD hours = sum of that MD's length rows" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8"),
+            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
+            and "pending_length_rows" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         length_task = {
             "clientId": "playtika",
@@ -3744,7 +3752,7 @@ def test_playable_card_pipeline() -> None:
     check(
         "DEV-only Ready is a HTML turn in JS",
         'st === "artready" || st === "wip" || st === "new" || st === "check"' in js
-        and 'st === "revision") return dev ? "programmer"' in js,
+        and 'return dev ? "programmer" : "manager"' in js.split("function playableTurnRole")[1].split("function playablePartOpen")[0],
     )
     notices_js = (ROOT / "public" / "assets" / "notices.js").read_text(encoding="utf-8")
     check(
@@ -4208,6 +4216,7 @@ def test_playable_team_scenarios() -> None:
     # Explicit WIP · MD still parks the card on sequence before DEV.
     t["studioStatus"] = "wip"
     direction_io.clear_playable_sequence_ready(t)
+    t["sequenceUrl"] = ""
     direction_io.touch_playable_html(t, prev="revision", force_html=True)
     check("WIP · MD parks Сергій", turn(t) == "designer" and direction_io.playable_md_pending(t))
     apply(board, t, serg, status="wip")
@@ -4650,6 +4659,66 @@ def test_playable_team_scenarios() -> None:
     check("MGX Closed: nobody", not seat(mgx_closed, "manager") and not seat(mgx_closed, "designer", "md1"))
 
 
+def test_board_hole_regressions() -> None:
+    """Zeus soft-lock, bothFix DEV-first, Slotomania Due, handoff fromStatus."""
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    # Zeus orphan: Need Fixing · HTML wiped sequence — DEV must still own the card.
+    zeus = {
+        "department": "Playables",
+        "studioStatus": "revision",
+        "assigneeId": "artdir2",
+        "programmerId": "programmer1",
+        "motionId": "designer3",
+        "playableHtml": True,
+        "sequenceUrl": "",
+        "sequenceReady": False,
+        "htmlUrl": "https://drive.example/zeus",
+        "resultUrl": "https://drive.example/zeus",
+    }
+    check("Zeus orphan is not MD-pending", direction_io.playable_md_pending(zeus) is False)
+    check("Zeus orphan turn is DEV", direction_io.playable_turn_role(zeus) == "programmer")
+    check(
+        "Zeus orphan DEV can WIP and Send",
+        direction_io.playable_can_set("programmer", zeus, "wip", actor_id="programmer1")[0]
+        and direction_io.playable_handoff_status("programmer", zeus) == "check",
+    )
+    check(
+        "status pop never opens the card on phone status chip",
+        "statusPopWaitReason" in js
+        and "[data-status-pop], [data-who-pop], .phone-status" in js
+        and "Seated wait states" in js,
+    )
+    check(
+        "board-pop handoffs send fromStatus",
+        "handed: true, fromStatus: t.studioStatus || \"new\"" in js
+        and "fromStatus: t.studioStatus || \"new\",\n        note: `${me().name} sent the sequence to DEV`" in js,
+    )
+
+    # Need Fixing · Art/HTML: DEV Send first must not soft-lock AD.
+    both = {
+        "department": "Playables",
+        "studioStatus": "revision",
+        "assigneeId": "artdir1",
+        "programmerId": "programmer1",
+        "playableHtml": True,
+        "playableBothFix": True,
+        "htmlUrl": "https://html.example/both",
+        "resultUrl": "https://html.example/both",
+        "storyboardUrl": "https://board.example/both",
+    }
+    both["studioStatus"] = "check"
+    both["handedToLp"] = True
+    both["handedBy"] = "programmer1"
+    direction_io.touch_playable_html(both, prev="revision")
+    check("bothFix survives DEV Send", both.get("playableBothFix") is True and direction_io.playable_both_fix(both))
+    check(
+        "AD can WIP after DEV Send on Art/HTML",
+        direction_io.playable_can_set("art_director", both, "wip", actor_id="artdir1")[0]
+        and direction_io.playable_part_open(both, "art_director", "artdir1"),
+    )
+    check("AD owns turn after DEV-first bothFix", direction_io.playable_turn_role(both) == "art_director")
+
+
 def test_card_presence() -> None:
     server._PRESENCE.clear()
     server.touch_presence("tok-a", {"personId": "manager", "role": "manager"}, "t-card")
@@ -4925,10 +4994,11 @@ def test_lp_can_close_without_send() -> None:
     check(
         "empty notes do not show a filler line",
         "No client notes yet" not in js
-        and "No brief yet" not in js
         and "No Drive folder yet" not in js
         and "OK or Enter sends the note" not in js
-        and "notes-empty" not in js,
+        and "notes-empty" not in js
+        # Phone Brief fold may say "No brief yet" as a collapsed preview — not a notes filler.
+        and 'class="notes-empty"' not in js,
     )
     check("AD still sees Client notes", "function canSeeNotes" in js)
     check("card does not coach Telegram", "Telegram" not in js.split("function resultHtml")[1].split("function hasDriveDoc")[0])

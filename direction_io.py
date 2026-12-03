@@ -516,11 +516,16 @@ def _receipt_says_html(task: dict | None, st: str) -> bool:
 
 
 def playable_both_fix(task: dict | None) -> bool:
-    """Client bounce that needs Art and HTML in one go (Need Fixing · Art/HTML)."""
+    """Client bounce that needs Art and HTML in one go (Need Fixing · Art/HTML).
+
+    Stays true across revision → WIP/Check while either seat still owes a hand —
+    otherwise DEV Send first wiped the flag and soft-locked AD.
+    """
     task = task or {}
-    if playable_norm_status(task.get("studioStatus")) != "revision":
+    if not bool(task.get("playableBothFix")):
         return False
-    return bool(task.get("playableBothFix"))
+    st = playable_norm_status(task.get("studioStatus"))
+    return st in {"revision", "wip", "check"}
 
 
 def clear_playable_both_fix(task: dict | None) -> None:
@@ -613,8 +618,12 @@ def playable_turn_role(task: dict | None) -> str:
         if st == "done":
             return "manager"
         if st == "revision":
+            if playable_both_fix(task):
+                return "art_director" if playable_has_ad(task) and not playable_ad_delivered(task) else ("programmer" if dev else "manager")
             return "programmer" if dev else "manager"
         if st == "check":
+            if playable_both_fix(task) and playable_has_ad(task) and not playable_ad_delivered(task):
+                return "art_director"
             if playable_dev_delivered(task):
                 return "manager"
             return "programmer" if dev else "manager"
@@ -652,7 +661,7 @@ def playable_part_open(task: dict | None, role: str, person_id: str = "") -> boo
     if role == "art_director":
         if not playable_has_ad(task) or str(task.get("assigneeId") or "") != actor:
             return False
-        if playable_both_fix(task) and st == "revision":
+        if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"revision", "wip", "check"}:
             return True
         if playable_in_html(task) or st in {"approve", "clientart", "artready", "done"}:
             return False
@@ -753,8 +762,12 @@ def touch_playable_html(
         return
     st = playable_norm_status(task.get("studioStatus"))
     # Explicit Art-only / HTML-only chips leave the dual fix. Both bounce sets the flag after.
-    if force_art or force_html or st != "revision":
+    if force_art or force_html:
         clear_playable_both_fix(task)
+    elif st != "revision":
+        # Keep Art/HTML dual fix after DEV Send until AD has also handed (or LP force_art).
+        if not (playable_both_fix(task) and st == "check" and not playable_ad_delivered(task)):
+            clear_playable_both_fix(task)
     if force_art and st in {"wip", "revision", "check"}:
         board = str(task.get("storyboardUrl") or "").strip()
         if board:
@@ -977,8 +990,8 @@ def playable_next_statuses(role: str, task: dict | None) -> list[str]:
     if role in {"manager", "finance"}:
         return list(PLAY_OPS_STATUSES)
     if role == "art_director":
-        if playable_both_fix(task) and st == "revision":
-            return ["wip"]
+        if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"revision", "check", "wip"}:
+            return ["wip"] if st in {"revision", "check"} else []
         if html or not has_ad:
             return []
         if st == "check" and not playable_ad_delivered(task):
@@ -1016,6 +1029,8 @@ def playable_handoff_status(role: str, task: dict | None) -> str:
     if role == "art_director":
         if html and not playable_both_fix(task):
             return ""
+        if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"new", "wip", "revision"}:
+            return "check"
         if st in {"new", "wip", "revision"}:
             return "check"
         if playable_ad_delivered(task):
