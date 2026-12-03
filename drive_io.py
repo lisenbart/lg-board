@@ -975,7 +975,7 @@ def live_line_parent_id(
     client_id: str = "",
     task: dict | None = None,
 ) -> str:
-    """Line folder for packs: Slotomania/month/SL, Playable/month/…, PLAYTIKA/SGH|JPT, or SuperPlay Projects/month/…."""
+    """Line folder for packs: Slotomania/month/, Playable/month/…, PLAYTIKA/SGH|JPT, or SuperPlay Projects/month/…."""
     meta = db.get("meta") or {}
     import client_io
     import drive_sync
@@ -997,16 +997,14 @@ def live_line_parent_id(
         title = "SGH_RD" if pt_line == "SGH" else pt_line
         fid, _ = _ensure_folder(token, root, title)
         return fid
-    # Slotomania: own shared-drive tree. Never SuperPlay Playable / Projects.
+    # Slotomania: own shared-drive tree — packs sit directly in month/ (no SL subfolder).
     if cid == client_io.SLOTOMANIA:
         projects = str(cfg.get("slotomaniaProjects") or "") or folder_id_from_url(
             meta.get("driveSlotomaniaProjects") or ""
         )
         if not projects:
             raise DriveError("Slotomania Drive projects root is not configured")
-        month_id = _mkdir(token, projects, month_folder_name(ym))
-        fid, _ = _ensure_folder(token, month_id, "SL")
-        return fid
+        return _mkdir(token, projects, month_folder_name(ym))
     # SuperPlay only past this point — refuse any other client id that somehow slipped through.
     if cid and cid not in {client_io.SUPERPLAY}:
         raise DriveError(f"{cid} must not use SuperPlay Drive roots")
@@ -1073,13 +1071,16 @@ def ensure_live_pack(db: dict, task: dict, ym: str | None = None) -> dict:
 
         if client_io.is_slotomania(task):
             root = "Slotomania"
+            shown = month_folder_name(ym)
         elif client_io.is_playtika(task):
             root = "PLAYTIKA"
+            shown = line
         elif direction_io.pack_direction(task, name) == direction_io.PLAYABLES:
             root = "Playable"
+            shown = line
         else:
             root = "Projects"
-        shown = "SL" if client_io.is_slotomania(task) else line
+            shown = line
         task.setdefault("activity", []).append(
             {
                 "at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),

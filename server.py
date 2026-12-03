@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03h"
+BUILD = "2026-12-03i"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -602,7 +602,7 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
                 if client_io.is_slotomania(task):
                     task["line"] = "SL"
                     root = "Slotomania"
-                    shown = "SL"
+                    shown = drive_io.month_folder_name(ym)
                 elif client_io.is_playtika(task):
                     derived = client_io.playtika_line(task.get("line") or line or "SGH")
                     task["line"] = derived
@@ -884,7 +884,8 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
             drive_io.apply_work_folder(task)
             if missing:
                 if client_io.is_slotomania(task):
-                    root, shown = "Slotomania", "SL"
+                    root = "Slotomania"
+                    shown = drive_io.month_folder_name(str(task.get("month") or ym))
                     task["line"] = "SL"
                 elif client_io.is_playtika(task):
                     shown = client_io.playtika_line(task.get("line") or "SGH")
