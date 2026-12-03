@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03n"
+BUILD = "2026-12-03o"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3870,6 +3870,17 @@ class Handler(SimpleHTTPRequestHandler):
                 if playtika_mgx and role == "teamlead" and nxt and nxt != task.get("studioStatus"):
                     _status_err(403, "Playtika has no Team Lead seat")
                     return
+                # After Finalize · MD the only MD move is WIP · MD (UI already limits chips).
+                if (
+                    playtika_mgx
+                    and role == "designer"
+                    and nxt
+                    and nxt != task.get("studioStatus")
+                    and str(task.get("studioStatus") or "") == "finalize"
+                    and nxt != "wip"
+                ):
+                    _status_err(403, "from Finalize · MD set WIP · MD first")
+                    return
                 if nxt == "preview" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     # Playtika MD may set Preview · Client himself (result link required below).
                     if not (playtika_mgx and role == "designer"):
@@ -4112,18 +4123,15 @@ class Handler(SimpleHTTPRequestHandler):
                     task["assigneeHours"] = round(owned, 1)
                     data.pop("assigneeHours", None)
                 length_hours_touched = False
+                pending_length_rows = None
                 if "lengthHours" in data and client_io.is_playtika(task) and not playable:
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only LP can set length hours"})
                         return
-                    length_rows = excel_io.normalize_length_rows(data.get("lengthHours") or [])
-                    task["lengthHours"] = length_rows
+                    pending_length_rows = excel_io.normalize_length_rows(data.get("lengthHours") or [])
+                    task["lengthHours"] = pending_length_rows
                     data.pop("lengthHours", None)
                     length_hours_touched = True
-                    # Lead MD hours = sum of that MD's length rows when present.
-                    if length_rows and str(task.get("assigneeId") or "").strip():
-                        task["assigneeHours"] = excel_io.length_rows_total(length_rows)
-                        data.pop("assigneeHours", None)
                 brief_before = task.get("brief")
                 for key in (
                     "studioStatus",
@@ -4145,6 +4153,27 @@ class Handler(SimpleHTTPRequestHandler):
                 ):
                     if key in data:
                         task[key] = data[key]
+                # Lengths + first assign often land in one save — roll lead hours AFTER assigneeId.
+                if (
+                    not playable
+                    and client_io.is_playtika(task)
+                    and pending_length_rows is not None
+                    and str(task.get("assigneeId") or "").strip()
+                ):
+                    task["assigneeHours"] = excel_io.length_rows_total(pending_length_rows)
+                    data.pop("assigneeHours", None)
+                elif (
+                    not playable
+                    and client_io.is_playtika(task)
+                    and pending_length_rows is None
+                    and "assigneeId" in data
+                    and excel_io.normalize_length_rows(task.get("lengthHours") or [])
+                    and str(task.get("assigneeId") or "").strip()
+                ):
+                    # Assignee changed while lengths already on the card — keep lead = sum(lengths).
+                    task["assigneeHours"] = excel_io.length_rows_total(
+                        excel_io.normalize_length_rows(task.get("lengthHours") or [])
+                    )
                 if playable:
                     task["assigneeId"] = playables_io.ad_id(task, db.get("people") or [])
                 brief_changed = "brief" in data and str(task.get("brief") or "") != str(brief_before or "")
