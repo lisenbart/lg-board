@@ -878,7 +878,7 @@ def test_phone_queue_mvp() -> None:
         "phone card footer stays a compact row",
         "html:not(.hours-host) .drawer-actions-end" in css
         and "justify-content: flex-end" in css.split("@media (max-width: 980px)")[-1]
-        and "flex-wrap: nowrap" in css.split("html:not(.hours-host) .drawer-actions {")[-1].split("}")[0]
+        and "flex-wrap: wrap" in css.split("html:not(.hours-host) .drawer-actions {")[-1].split("}")[0]
         and "width: auto;\n    min-width: 96px" in css.split("@media (max-width: 980px)")[-1],
     )
     check(
@@ -3270,25 +3270,38 @@ def test_playable_card_pipeline() -> None:
         "sequenceReady": True,
         "sequenceUrl": "https://seq.example/old",
     }
-    check("client HTML bounce clears sequence ready", direction_io.apply_client_note_bounce(md_fix, "manager"))
-    check("client HTML bounce clears sequence url", md_fix.get("sequenceUrl") == "")
-    check("MD pending after Sent HTML bounce", direction_io.playable_md_pending(md_fix) is True)
-    check("MD owns HTML Need Fixing turn", direction_io.playable_turn_role(md_fix) == "designer")
-    check("MD part open on HTML fix", direction_io.playable_part_open(md_fix, "designer", "designer1"))
-    check("DEV waits while MD pending", not direction_io.playable_part_open(md_fix, "programmer", "programmer1"))
-    check("MD can WIP from HTML fix", direction_io.playable_next_statuses("designer", md_fix) == ["wip"])
-    check("DEV has no WIP while MD pending", direction_io.playable_next_statuses("programmer", md_fix) == [])
+    check("client HTML bounce keeps sequence for DEV", direction_io.apply_client_note_bounce(md_fix, "manager"))
+    check("client HTML bounce keeps sequence url", md_fix.get("sequenceUrl") == "https://seq.example/old")
+    check("client HTML bounce keeps sequence ready", md_fix.get("sequenceReady") is True)
+    check("DEV owns HTML Need Fixing after bounce", direction_io.playable_md_pending(md_fix) is False)
+    check("DEV owns HTML Need Fixing turn", direction_io.playable_turn_role(md_fix) == "programmer")
+    check("DEV part open on HTML fix", direction_io.playable_part_open(md_fix, "programmer", "programmer1"))
+    check("DEV can WIP after HTML bounce", direction_io.playable_next_statuses("programmer", md_fix) == ["wip"])
     check(
-        "MD pending work ping is the MD not DEV",
-        direction_io.playable_work_ids(md_fix) == ["designer1"],
+        "HTML bounce work ping is DEV not MD",
+        direction_io.playable_work_ids(md_fix) == ["programmer1"],
         str(direction_io.playable_work_ids(md_fix)),
     )
+    # Explicit WIP · MD still parks the card on sequence before DEV.
     md_wip = {**md_fix, "studioStatus": "wip"}
-    ok_md, err_md = direction_io.playable_can_set("designer", md_wip, "check", actor_id="designer1")
+    direction_io.clear_playable_sequence_ready(md_wip)
+    check("WIP · MD parks MD", direction_io.playable_md_pending(md_wip) is True)
+    check("MD owns turn after WIP · MD", direction_io.playable_turn_role(md_wip) == "designer")
+    check("MD part open after WIP · MD", direction_io.playable_part_open(md_wip, "designer", "designer1"))
+    check("DEV waits after WIP · MD", not direction_io.playable_part_open(md_wip, "programmer", "programmer1"))
+    check("MD parked on WIP offers Send to DEV", direction_io.playable_handoff_status("designer", md_wip) == "check")
+    check("DEV has no WIP while MD pending", direction_io.playable_next_statuses("programmer", md_wip) == [])
+    check(
+        "MD pending work ping is the MD not DEV",
+        direction_io.playable_work_ids(md_wip) == ["designer1"],
+        str(direction_io.playable_work_ids(md_wip)),
+    )
+    blank = {**md_wip, "sequenceUrl": ""}
+    ok_md, err_md = direction_io.playable_can_set("designer", blank, "check", actor_id="designer1")
     check("MD Send to DEV needs sequence link", not ok_md and "sequence" in err_md.lower(), err_md)
-    md_wip["sequenceUrl"] = "https://seq.example/new"
     ok_md2, err_md2 = direction_io.playable_can_set("designer", md_wip, "check", actor_id="designer1")
     check("MD Send to DEV with sequence link", ok_md2, err_md2)
+    md_wip["sequenceUrl"] = "https://seq.example/new"
     check("MD handoff is Check for DEV", direction_io.playable_handoff_status("designer", md_wip) == "check")
     direction_io.mark_playable_sequence_ready(md_wip)
     md_wip["studioStatus"] = "check"
@@ -3594,9 +3607,10 @@ def test_playable_card_pipeline() -> None:
         and 'return "WIP · DEV"' in js.split("function statusText")[1].split("function isExecView")[0],
     )
     check(
-        "status pop has no Now line and fixed chip size",
-        'now.hidden = true' in js.split("function openStatusPop")[1].split("function bindStatusPop")[0]
-        and ".status-pop-now {\n  display: none;" in css
+        "status pop wait reason + fixed chip size",
+        "statusPopWaitReason" in js
+        and "now.hidden = false" in js.split("function openStatusPop")[1].split("function bindStatusPop")[0]
+        and ".status-pop-now[hidden]" in css
         and "--status-pill-w: 148px" in css
         and "flex: 0 0 var(--status-pill-w)" in css.split(".status-pop-grid .status-btn")[1].split("}")[0]
         and "is-wide" not in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0],
@@ -4186,9 +4200,16 @@ def test_playable_team_scenarios() -> None:
     notice_io.on_task_change(board, t, before_seat, lp, handed=False)
     check("seating MD pings MD", serg in audience(board, "task.assigned"), str(audience(board, "task.assigned")))
     apply(board, t, lp, status="revision")
-    check("HTML+MD bounce is Сергій", turn(t) == "designer" and direction_io.playable_md_pending(t))
-    check("HTML+MD bounce pings Сергій not Bohdan", audience(board, "task.revision") == [serg], str(audience(board, "task.revision")))
-    check("HTML+MD bounce cleared sequence", t.get("sequenceUrl") == "" and t.get("sequenceReady") is False)
+    # Need Fixing · HTML keeps Sequence — DEV owns the HTML fix. WIP · MD parks MD when needed.
+    check("HTML+MD bounce keeps sequence for DEV", t.get("sequenceUrl") == "https://seq.example/old" and t.get("sequenceReady") is True)
+    check("HTML+MD bounce is Bohdan", turn(t) == "programmer" and not direction_io.playable_md_pending(t))
+    check("HTML+MD bounce pings Bohdan not Сергій", audience(board, "task.revision") == [bohdan], str(audience(board, "task.revision")))
+    check("DEV can WIP / Send after HTML bounce", can("programmer", t, "wip", bohdan) and direction_io.playable_handoff_status("programmer", t) == "check")
+    # Explicit WIP · MD still parks the card on sequence before DEV.
+    t["studioStatus"] = "wip"
+    direction_io.clear_playable_sequence_ready(t)
+    direction_io.touch_playable_html(t, prev="revision", force_html=True)
+    check("WIP · MD parks Сергій", turn(t) == "designer" and direction_io.playable_md_pending(t))
     apply(board, t, serg, status="wip")
     t["sequenceUrl"] = "https://drive.google.com/open?id=seq-new"
     apply(board, t, serg, status="check")

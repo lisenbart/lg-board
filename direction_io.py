@@ -421,7 +421,12 @@ def playable_motion_id(task: dict | None) -> str:
 
 
 def playable_md_pending(task: dict | None) -> bool:
-    """HTML fix waits on MD sequence before DEV owns the card."""
+    """HTML fix waits on MD sequence before DEV owns the card.
+
+    Park DEV only after an explicit WIP · MD (sequenceReady cleared while MD is
+    still on the card). A bare Need Fixing · HTML must not wipe the sequence and
+    soft-lock DEV behind an empty MD job.
+    """
     task = task or {}
     if not is_playables(task) or not playable_in_html(task):
         return False
@@ -430,7 +435,13 @@ def playable_md_pending(task: dict | None) -> bool:
     if playable_sequence_ready(task):
         return False
     st = playable_norm_status(task.get("studioStatus"))
-    return st in {"revision", "wip", "new"}
+    if st not in {"revision", "wip", "new"}:
+        return False
+    # Orphan wipe (old HTML bounce cleared URL+ready): DEV owns the HTML fix.
+    # LP taps WIP · MD when a fresh sequence is required.
+    if st == "revision" and not playable_sequence_url(task):
+        return False
+    return True
 
 
 def clear_playable_sequence_ready(task: dict | None) -> None:
@@ -890,9 +901,8 @@ def apply_client_note_bounce(
             force_art=bool(force_art),
             force_html=not bool(force_art) and playable_in_html({**task, "studioStatus": prev}),
         )
-        if playable_in_html(task):
-            clear_playable_sequence_ready(task)
-            task["sequenceUrl"] = ""
+        # Keep Sequence on HTML bounce — wiping it parked DEV behind MD with an
+        # empty sequence job. LP taps WIP · MD when a new sequence is required.
         task["mondayStatus"] = studio_monday_label(task, "revision")
         return True
     st = str(task.get("studioStatus") or "new")

@@ -2833,13 +2833,14 @@ function renderPhoneQueue() {
   }</div>`;
   $("board").querySelectorAll(".phone-card").forEach((el) => {
     el.addEventListener("click", (e) => {
-      if (e.target.closest("[data-status-pop], [data-who-pop]")) return;
+      // Status / who chips never open the card — even a dead status span.
+      if (e.target.closest("[data-status-pop], [data-who-pop], .phone-status")) return;
       closeNamePop();
       openTask(el.dataset.id);
     });
     el.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      if (e.target.closest("[data-status-pop], [data-who-pop]")) return;
+      if (e.target.closest("[data-status-pop], [data-who-pop], .phone-status")) return;
       e.preventDefault();
       closeNamePop();
       openTask(el.dataset.id);
@@ -6671,7 +6672,11 @@ function playableMdPending(t) {
   if (!String(t?.motionId || "").trim()) return false;
   if (playableSequenceReady(t)) return false;
   const st = playableStatusKey(t);
-  return ["revision", "wip", "new"].includes(st);
+  if (!["revision", "wip", "new"].includes(st)) return false;
+  // Orphan wipe after old Need Fixing · HTML: empty sequence must not soft-lock DEV.
+  // LP taps WIP · MD when a fresh sequence is required.
+  if (st === "revision" && !String(t?.sequenceUrl || "").trim()) return false;
+  return true;
 }
 function playableAdDelivered(t) {
   if (!t?.handedToLp) return false;
@@ -6906,8 +6911,37 @@ function statusPopChoices(t) {
   add(handoffStatus(t));
   return keys;
 }
+function statusPopWaitReason(t) {
+  if (!t || canOps()) return "";
+  if (!isPlayables(t)) return "";
+  const role = me().role;
+  const id = String(me().id || "");
+  if (role === "programmer" && String(t.programmerId || "") === id) {
+    if (playableMdPending(t)) {
+      const md = person(t.motionId);
+      return `Waiting for ${md ? displayName(md) : "MD"} — sequence, then Send to DEV`;
+    }
+    if (!playableInHtml(t)) return "Art is still in progress. HTML starts after LP taps to DEV.";
+    const st = playableStatusKey(t);
+    if (st === "done") return "Waiting for LP — Send · HTML or Need Fixing.";
+    if (st === "approve") return "Already with the client. LP sets Need Fixing if they bounce.";
+    if (st === "clientart") return "Art · Client — waiting on the client / LP.";
+    if (["closed", "paused", "cancelled"].includes(st)) return "Only LP / DL can leave this status.";
+  }
+  if (role === "art_director" && playableAdId(t) === id) {
+    if (playableInHtml(t) && !playableBothFix(t)) return "HTML loop — AD status is with LP / DEV.";
+    const st = playableStatusKey(t);
+    if (["approve", "clientart", "closed", "paused", "cancelled", "done", "artready"].includes(st)) {
+      return "Only LP / DL moves this status from here.";
+    }
+  }
+  if (role === "designer" && String(t.motionId || "") === id && !playableMdPending(t)) {
+    return "No sequence job on this card right now.";
+  }
+  return "";
+}
 function canUseStatusPop(t) {
-  return statusPopChoices(t).length > 0;
+  return statusPopChoices(t).length > 0 || Boolean(statusPopWaitReason(t));
 }
 function statusActionLabel(t, key) {
   // Handoff action = Send to LP; board state after that = Sent to LP (never bare Done on Playtika).
@@ -7381,11 +7415,17 @@ function openStatusPop(t) {
   const grid = $("statusPopGrid");
   const now = $("statusPopNow");
   if (!bg || !grid) return;
-  if (now) {
-    now.hidden = true;
-    now.textContent = "";
-  }
   const keys = statusPopChoices(t);
+  const wait = statusPopWaitReason(t);
+  if (now) {
+    if (wait) {
+      now.hidden = false;
+      now.textContent = wait;
+    } else {
+      now.hidden = true;
+      now.textContent = "";
+    }
+  }
   grid.replaceChildren();
   const paint = (key, label, flags = {}) => {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
@@ -7427,6 +7467,11 @@ function openStatusPop(t) {
     keys.forEach((key) => paint(key, statusPopLabel(t, key)));
   }
   if (!grid.children.length) {
+    // Seated wait states: still open the sheet with the reason — never fall through to open card.
+    if (wait) {
+      bg.classList.add("show");
+      return;
+    }
     toast("No next step from this status");
     return;
   }
