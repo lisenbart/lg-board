@@ -522,8 +522,19 @@ def test_client_login_names() -> None:
     check("Playtika login folds to playtika", client_io.parse_login("Playtika") == "playtika")
     check("waiting PO before the number arrives", client_io.money_status({"clientId": "slotomania", "quoteHours": 37, "hoursApproved": True}) == "waiting_po")
     check(
-        "quote sent hours pending",
-        client_io.money_status({"clientId": "slotomania", "quoteHours": 44, "hoursApproved": False}) == "quote_pending",
+        "quote sent hours pending is Quoted",
+        client_io.money_status({"clientId": "slotomania", "quoteHours": 44, "hoursApproved": False}) == "quoted",
+    )
+    check(
+        "Drive quoteUrl alone lights Quoted",
+        client_io.money_status(
+            {
+                "clientId": "slotomania",
+                "quoteUrl": "https://drive.google.com/file/d/q1/view",
+                "quoteStatus": "sent",
+            }
+        )
+        == "quoted",
     )
     with tempfile.TemporaryDirectory() as raw:
         orig = auth_io.PINS_PATH
@@ -554,7 +565,7 @@ def test_slotomania_crew_pay() -> None:
         "missing hoursApproved is waiting, never silent Due",
         client_io.crew_pay_status({"clientId": "slotomania"}) == "waiting"
         and client_io.hours_approved({"clientId": "slotomania"}) is False
-        and client_io.money_status({"clientId": "slotomania", "quoteHours": 10}) == "quote_pending",
+        and client_io.money_status({"clientId": "slotomania", "quoteHours": 10}) == "quoted",
     )
     check(
         "approved playable is due until stamped",
@@ -784,6 +795,96 @@ def test_slotomania_crew_pay() -> None:
             ],
         )
         is False,
+    )
+    check(
+        "invoice freeform stem matches quote-style name",
+        client_io.apply_slotomania_drive_invoices(
+            drive_db,
+            [
+                {
+                    "id": "file-fresh-same",
+                    "name": "Fresh Game.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/file-fresh-same/view",
+                }
+            ],
+        )
+        is False
+        or fresh.get("invoiceStatus") == "invoiced",
+    )
+    quote_db = {
+        "meta": {"month": "2026-12"},
+        "tasks": [
+            {
+                "id": "t-cleo",
+                "name": "Reskin_Cleopatra_Choose_A_Box",
+                "clientId": "slotomania",
+                "line": "SL",
+                "department": "Playables",
+            },
+            {
+                "id": "t-snakes",
+                "name": "Snakes and Ladders",
+                "clientId": "slotomania",
+                "line": "SL",
+                "department": "Playables",
+            },
+        ],
+    }
+    check(
+        "Drive quote folder stamps Quoted on matching cards",
+        client_io.apply_slotomania_drive_quotes(
+            quote_db,
+            [
+                {
+                    "id": "q-cleo",
+                    "name": "Reskin_Cleopatra_Choose_A_Box.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
+                },
+                {
+                    "id": "q-snakes",
+                    "name": "SLM_PA_quote_2026.10.01_SNL.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-snakes/view",
+                },
+            ],
+        )
+        is True,
+    )
+    cleo = next(t for t in quote_db["tasks"] if t["id"] == "t-cleo")
+    snakes_q = next(t for t in quote_db["tasks"] if t["id"] == "t-snakes")
+    check(
+        "Cleopatra quote file → quoteStatus sent + quoteUrl",
+        cleo.get("quoteStatus") == "sent" and str(cleo.get("quoteUrl") or "").endswith("q-cleo/view"),
+        str(cleo),
+    )
+    check(
+        "SNL dated quote file → Quoted chip",
+        snakes_q.get("quoteStatus") == "sent"
+        and snakes_q.get("quoteDate") == "2026-10-01"
+        and client_io.money_status(snakes_q) == "quoted",
+        str(snakes_q),
+    )
+    check(
+        "Drive quote apply is idempotent",
+        client_io.apply_slotomania_drive_quotes(
+            quote_db,
+            [
+                {
+                    "id": "q-cleo",
+                    "name": "Reskin_Cleopatra_Choose_A_Box.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
+                }
+            ],
+        )
+        is False,
+    )
+    drive_js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    drive_py = (ROOT / "drive_io.py").read_text(encoding="utf-8")
+    check(
+        "board lists Slotomania quote Drive folder",
+        "list_slotomania_quotes" in drive_py
+        and 'slotomaniaQuote"' in (ROOT / "data" / "drive_roots.json").read_text(encoding="utf-8")
+        and "quoted: \"Quoted\"" in drive_js
+        and "quoteOnDrive" in drive_js,
     )
 
 
