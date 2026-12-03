@@ -2483,6 +2483,9 @@ def test_playables_desk() -> None:
             and 'preview: { label: "Preview · Client"' in js
             and 'finalize: { label: "Finalize · MD"' in js
             and "PT_OPS_STATUSES" in js
+            and 'id="finalizeOne"' in js
+            and 'add("finalize")' in js.split("function statusPopChoices")[1].split("function canUseStatusPop")[0]
+            and 'title: "Finalize · MD"' in js.split('if (t.studioStatus === "preview")')[2][:400]
             and 'PLAYTIKA_STATUS' in (ROOT / "direction_io.py").read_text(encoding="utf-8")
             and '"preview": "Preview · Client"' in (ROOT / "direction_io.py").read_text(encoding="utf-8")
             and '"finalize": "Finalize · MD"' in (ROOT / "direction_io.py").read_text(encoding="utf-8")
