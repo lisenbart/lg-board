@@ -489,7 +489,13 @@ def test_studio_clients_registry() -> None:
         "Slotomania Employeers is per playable",
         "function renderSlotomaniaEmployees" in js and "function slPackPeople" in js and 'data-nav="finance"' in js,
     )
-    check("SuperPlay Employeers stay MGX then Playables", "function employeeTable" in js)
+    check(
+        "SuperPlay Employeers is MGX + Hourly Playables + Fixed DM",
+        "function employeeTable" in js
+        and "1 · MGX (hourly)" in js
+        and "2 · Playables · Hourly (all except DM)" in js
+        and "3 · Playables · Fixed DM" in js,
+    )
     with tempfile.TemporaryDirectory() as raw:
         path = Path(raw) / "SLOTOMANIA_Calculator.xlsx"
         out = finance_io.write_slotomania_month(db, "2026-10", nbu_rate=44.8, path=path)
@@ -5105,11 +5111,15 @@ def test_superplay_playable_fixed_and_fop() -> None:
     )
     js_fixed = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check(
-        "Finance UI documents DM-only fixed packs",
+        "Finance UI is one SuperPlay invoice layout (no Hourly/Fixed toggle)",
         "SP_FIXED_LINES" in js_fixed
         and "only DM is fixed-price" in js_fixed
-        and "DS/DD/DX stay hourly" in js_fixed
         and "hourlyPlay" in js_fixed
+        and "isSpInvoiceBooks" in js_fixed
+        and "Playables · Hourly (all except DM)" in js_fixed
+        and "Playables · Fixed DM" in js_fixed
+        and "fin-mode-btn" not in js_fixed
+        and "finPayMode" not in js_fixed
         and "PLAYABLE_FIXED_LINES" in (ROOT / "finance_io.py").read_text(encoding="utf-8"),
     )
     fixed = finance_io.superplay_playable_fixed(db, "2026-11", nbu={"rate": 40, "source": "test"})
