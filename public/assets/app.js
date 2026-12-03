@@ -7161,7 +7161,9 @@ async function pickStatusFromPop(t, key, opts) {
   const mdWip = Boolean(flags.mdWip);
   const htmlWip = Boolean(flags.htmlWip);
   const bothFix = Boolean(flags.bothFix);
-  if (mdWip && !String(t.motionId || "").trim()) {
+  // Prefer the live Who · hours select — MD is not autosaved until change/writeAssign.
+  const liveMotion = String(($("stMotion")?.value || t.motionId || "")).trim();
+  if (mdWip && !liveMotion) {
     toast("Assign MD in Who · hours first");
     return;
   }
@@ -9690,13 +9692,13 @@ function playableSeatHtml(kind, t, editable) {
     const ownerRow = editable
       ? `<div class="play-seat-row is-owner">
            ${ownerPick}
-           <input id="stMotionHours" type="number" min="0" step="0.1" value="${hours || ""}" aria-label="${title} hours" />
+           <input id="stMotionHours" type="number" min="0" step="0.1" value="${ownerId ? String(hours) : ""}" aria-label="${title} hours" />
          </div>`
       : `<div class="play-seat-row is-owner">
            <div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>
-           <span class="help-h">${ownerId ? `${hours || 0}h` : "—"}</span>
+           <span class="help-h">${ownerId ? `${hours}h` : "—"}</span>
          </div>`;
-    return `<div class="play-seat play-seat-md" data-pool="${hours || ""}">
+    return `<div class="play-seat play-seat-md" data-pool="${String(hours)}">
         <div class="play-seat-head">
           <span class="job-badge job-md">${title}</span>
         </div>
@@ -9732,11 +9734,11 @@ function playableSeatHtml(kind, t, editable) {
   const ownerRow = editable
     ? `<div class="play-seat-row is-owner">
          ${ownerPick}
-         <input id="${hoursId}" type="number" min="0" step="0.1" value="${hours || ""}" aria-label="${title} hours" />
+         <input id="${hoursId}" type="number" min="0" step="0.1" value="${ownerId || splits.length ? String(hours) : ""}" aria-label="${title} hours" />
        </div>`
     : `<div class="play-seat-row is-owner">
          <div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>
-         <span class="help-h">${ownerId ? `${hours || 0}h` : "—"}</span>
+         <span class="help-h">${ownerId ? `${hours}h` : "—"}</span>
        </div>`;
   const splitEdit = editable && canEditPlayableCrew();
   const splitRows = splits
@@ -9747,7 +9749,7 @@ function playableSeatHtml(kind, t, editable) {
     )
     .join("");
   const add = splitEdit ? `<button type="button" class="play-seat-add" id="${addId}">Add ${title}</button>` : "";
-  return `<div class="play-seat play-seat-${kind}" data-pool="${pool || ""}">
+  return `<div class="play-seat play-seat-${kind}" data-pool="${String(pool)}">
       <div class="play-seat-head">
         <span class="job-badge job-${kind}">${title}</span>
         <b class="play-seat-sum" id="${sumId}" ${splits.length ? "" : "hidden"}>${pool}h</b>
@@ -9815,13 +9817,14 @@ function playableSplitGiven(kind, ownerId) {
   return roundHours(readPlayableSplits(kind, ownerId).reduce((s, row) => s + row.hours, 0));
 }
 function readPlayableSeatPool(kind, ownerId) {
-  const stored = roundHours(playableSeatBox(kind)?.dataset.pool);
-  if (stored) return stored;
+  const raw = playableSeatBox(kind)?.dataset.pool;
+  // dataset.pool "0" is a real pool — do not treat falsy 0 as unset.
+  if (raw != null && String(raw).trim() !== "") return roundHours(raw);
   return roundHours(readPlayableOwnerHours(kind) + playableSplitGiven(kind, ownerId));
 }
 function writePlayableSeatPool(kind, pool) {
   const box = playableSeatBox(kind);
-  if (box) box.dataset.pool = String(roundHours(pool) || 0);
+  if (box) box.dataset.pool = String(roundHours(pool));
 }
 function playableSeatLive(kind, ownerId) {
   const given = playableSplitGiven(kind, ownerId);
@@ -9835,13 +9838,14 @@ function applyPlayablePoolToOwner(kind) {
   const box = playableSeatBox(kind);
   if (!el || !box) return;
   const given = playableSplitGiven(kind, ownerId);
-  let pool = roundHours(box.dataset.pool);
-  if (!pool) {
-    pool = roundHours(readPlayableOwnerHours(kind) + given);
-    box.dataset.pool = String(pool || 0);
-  }
+  const raw = box.dataset.pool;
+  let pool =
+    raw != null && String(raw).trim() !== ""
+      ? roundHours(raw)
+      : roundHours(readPlayableOwnerHours(kind) + given);
+  box.dataset.pool = String(pool);
   const rest = roundHours(pool - given);
-  el.value = rest > 0 ? String(rest) : given || pool ? "0" : "";
+  el.value = ownerId || given || pool ? String(Math.max(0, rest)) : "";
   el.classList.toggle("is-over", given > pool + 0.001);
 }
 function updatePlayablePoolFromOwner(kind) {
@@ -10073,7 +10077,8 @@ function readLengthRowsFrom(box) {
 function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, leadOptionsHtml, leadId }) {
   const fromLengths = lengths.length > 0;
   const total = fromLengths ? lengthRowsTotal(lengths) : roundHours(hours);
-  const hoursVal = personId ? (total || "") : "";
+  // Keep literal 0 visible — `total || ""` made a saved 0h look unsaved.
+  const hoursVal = personId ? String(total) : "";
   const hoursAttrs = fromLengths
     ? `value="${hoursVal}" readonly title="Sum of this MD's lengths"`
     : `value="${hoursVal}" ${personId ? "" : "disabled"}`;
@@ -12071,6 +12076,7 @@ function openTask(id) {
       t.id,
       {
         studioStatus: "closed",
+        fromStatus: t.studioStatus || "new",
         urgent: false,
         role: me().role,
         note: `${me().name} marked Closed (client accepted)`,
@@ -12084,6 +12090,8 @@ function openTask(id) {
   const writeAssign = () => commitCard({ fromChip: true });
   $("stPerson")?.addEventListener("change", writeAssign);
   $("stProgrammer")?.addEventListener("change", writeAssign);
+  // Playables MD must autosave like AD / DEV — otherwise WIP · MD sees empty motionId.
+  $("stMotion")?.addEventListener("change", writeAssign);
   state.commitCard = commitCard;
   $("ensureDrive")?.addEventListener("click", () => retryDrivePack(t));
   fillDrivePackIfMissing(t);
