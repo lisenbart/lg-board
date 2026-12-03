@@ -4907,14 +4907,16 @@ def test_lp_can_close_without_send() -> None:
         and 'labelOf(n.kind, n)' in js,
     )
     check(
-        "card @ ping does not bounce status",
+        "card @ mention in notes pings a seat",
         '"/api/tasks/ping"' in src
         and 'source="ping"' in src
         and '"task.mention"' in src
         and "function canPingSeats" in js
-        and 'id="sendPing"' in js
+        and "function parseNoteMentionIds" in js
+        and 'id="stMentionMenu"' in js
+        and "@name to ping" in js
         and 'source !== "ping"' in js
-        and ".notes-ping-seat" in css
+        and ".notes-at-menu" in css
         and '"task.mention"' in notices_js,
     )
     check(
@@ -6086,6 +6088,38 @@ def test_http(base: str) -> str | None:
             and (note_notice.get("payload") or {}).get("actionLabel") == "Note · HTML"
             and note_audience >= {"artdir1", "programmer1"},
             str(payload.get("error") or note_notice),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/comment",
+            {
+                "id": play_id,
+                "body": "@Bohdan make a sequence from this video",
+                "loop": "html",
+                "toIds": ["programmer1"],
+                "actorId": "manager",
+                "role": "manager",
+            },
+            cookie=lp_ck,
+        )
+        at_comment = (payload or {}).get("comment") or {}
+        at_notices = ((payload or {}).get("state") or {}).get("notices") or []
+        at_mention = next(
+            (
+                n
+                for n in at_notices
+                if n.get("kind") == "task.mention"
+                and n.get("taskId") == play_id
+                and (n.get("payload") or {}).get("preview", "").startswith("@Bohdan")
+            ),
+            None,
+        )
+        check(
+            "note @mention also sends task.mention",
+            code == 200
+            and at_comment.get("notifyIds") == ["programmer1"]
+            and isinstance(at_mention, dict)
+            and at_mention.get("audience") == ["programmer1"],
+            str(payload.get("error") or {"comment": at_comment, "mention": at_mention}),
         )
         code, payload, _ = _http(
             f"{base}/api/tasks/update",

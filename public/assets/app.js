@@ -3513,6 +3513,45 @@ function linkifyBrief(text) {
     '<a class="pin-link" href="$1" target="_blank" rel="noreferrer">$1</a>'
   );
 }
+function escapeRegExp(s) {
+  return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function noteMentionCandidates(t) {
+  if (!isPlayables(t)) return [];
+  return playablePingSeats(t).filter((row) => row.id && row.id !== me().id);
+}
+function parseNoteMentionIds(text, t) {
+  const seats = noteMentionCandidates(t)
+    .slice()
+    .sort((a, b) => String(b.name || "").length - String(a.name || "").length);
+  const body = String(text || "");
+  const found = [];
+  const seen = new Set();
+  for (const seat of seats) {
+    const name = String(seat.name || "").trim();
+    if (!name) continue;
+    const re = new RegExp(`(?:^|[^\\w])@${escapeRegExp(name)}(?=$|[^\\w])`, "i");
+    if (!re.test(body) || seen.has(seat.id)) continue;
+    seen.add(seat.id);
+    found.push(seat.id);
+  }
+  return found;
+}
+function linkifyNoteBody(text, t) {
+  let html = linkifyBrief(text);
+  const seats = playablePingSeats(t)
+    .slice()
+    .sort((a, b) => String(b.name || "").length - String(a.name || "").length);
+  const seen = new Set();
+  for (const seat of seats) {
+    const name = String(seat.name || "").trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    const re = new RegExp(`@(${escapeRegExp(name)})(?=$|[^\\w])`, "gi");
+    html = html.replace(re, '<span class="notes-at">@$1</span>');
+  }
+  return html;
+}
 function attachChipHtml(inputId) {
   return `<label class="btn ghost notes-attach" for="${escapeHtml(inputId)}" title="Attach a screenshot, video, or file">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21.4 11.6 12 21a6 6 0 1 1-8.5-8.5l9.9-9.9a4 4 0 0 1 5.7 5.7l-9.9 9.9a2 2 0 1 1-2.8-2.8l8.5-8.5"/></svg>
@@ -4161,15 +4200,16 @@ function notesHtml(t) {
         : loop
           ? `<span class="notes-loop notes-loop-${loop}">${escapeHtml(commentLoopLabel(loop))}</span>`
           : "";
-      const pingTo = isPing && Array.isArray(row.notifyIds) && row.notifyIds.length
-        ? `<span class="notes-ping-to">→ ${escapeHtml(row.notifyIds.map((id) => person(id)?.name || id).join(", "))}</span>`
-        : "";
+      const mentionTo =
+        Array.isArray(row.notifyIds) && row.notifyIds.length
+          ? `<span class="notes-ping-to">${escapeHtml(row.notifyIds.map((id) => `@${person(id)?.name || id}`).join(" "))}</span>`
+          : "";
       return `<article class="notes-item${isPing ? " is-ping" : ""}" data-id="${escapeHtml(row.id || "")}">
         <header class="notes-meta">
           ${num ? `<span class="notes-num">${escapeHtml(num)}</span>` : ""}
           ${loopChip}
           <strong>${escapeHtml(row.authorName || person(row.authorId)?.name || "Client")}</strong>
-          ${pingTo}
+          ${mentionTo}
           <span>${escapeHtml(commentWhen(row.editedAt || row.at))}${row.editedAt ? " · edited" : ""}${row.source === "monday" ? " · Monday" : ""}${isPing ? " · ping" : ""}</span>
           ${open}
           ${
@@ -4179,44 +4219,32 @@ function notesHtml(t) {
               : ""
           }
         </header>
-        <div class="notes-body">${linkifyBrief(row.body || "")}</div>
+        <div class="notes-body">${linkifyNoteBody(row.body || "", t)}</div>
         ${notesShotsHtml(row)}
       </article>`;
     })
     .join("");
+  const canCompose = canWrite || canPingSeats(t);
   const loopPick = isPlayables(t) && canWrite
     ? `<div class="notes-loop-pick" role="group" aria-label="Note for">
         <button type="button" class="notes-loop-btn" data-loop="art">Art</button>
         <button type="button" class="notes-loop-btn" data-loop="html">HTML</button>
       </div>`
     : "";
-  const composer = canWrite
+  const notePlaceholder = canWrite
+    ? "Write a client note · @name to ping · Enter for a new line · ⌘↵ / Ctrl+Enter or OK to send"
+    : "Write a note · @name to ping a seat · ⌘↵ / Ctrl+Enter or OK to send";
+  const composer = canCompose
     ? `<div class="notes-compose" id="stCommentBox">
         ${loopPick}
         <div class="notes-draft" id="stCommentShots"></div>
-        <textarea id="stComment" rows="3" placeholder="Write a client note · Enter for a new line · ⌘↵ / Ctrl+Enter or OK to send"></textarea>
-        <div class="notes-compose-actions">
-          ${attachChipHtml("stCommentFiles")}
-          <button class="btn primary" type="button" id="sendNote" disabled>OK</button>
+        <div class="notes-compose-editor">
+          <textarea id="stComment" rows="3" placeholder="${escapeHtml(notePlaceholder)}"></textarea>
+          <div class="notes-at-menu" id="stMentionMenu" hidden role="listbox" aria-label="Mention"></div>
         </div>
-      </div>`
-    : "";
-  const pingSeats = canPingSeats(t)
-    ? playablePingSeats(t)
-        .filter((row) => row.id !== me().id)
-        .map(
-          (row) =>
-            `<button type="button" class="notes-ping-seat" data-id="${escapeHtml(row.id)}" aria-pressed="false">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
-        )
-        .join("")
-    : "";
-  const pingBox = pingSeats
-    ? `<div class="notes-ping" id="stPingBox">
-        <div class="notes-ping-head"><span>@ Ping a seat</span><span class="muted">no status change</span></div>
-        <div class="notes-ping-seats" role="group" aria-label="Ping seats">${pingSeats}</div>
-        <input id="stPingText" class="notes-ping-text" type="text" maxlength="280" placeholder="Optional message · e.g. make a sequence from this video" autocomplete="off" />
         <div class="notes-compose-actions">
-          <button class="btn primary" type="button" id="sendPing" disabled>Ping</button>
+          ${canWrite ? attachChipHtml("stCommentFiles") : ""}
+          <button class="btn primary" type="button" id="sendNote" disabled>OK</button>
         </div>
       </div>`
     : "";
@@ -4227,7 +4255,6 @@ function notesHtml(t) {
       <header class="notes-head"><span>Client notes</span>${driveLink}</header>
       ${items}
       ${composer}
-      ${pingBox}
     </div>`;
 }
 function sourceHtml(t) {
@@ -10701,9 +10728,35 @@ function openTask(id) {
     });
   });
   paintNoteLoop();
+  const canWriteNote = canWriteNotes();
+  const mentionPicked = new Set();
   async function postClientNote({ reopen } = { reopen: true }) {
     const body = String($("stComment")?.value || "").trim();
+    const toIds = [...new Set([...parseNoteMentionIds(body, t), ...mentionPicked])];
     if (!body && !pendingShots.length) return true;
+    if (!canWriteNote) {
+      if (!toIds.length) {
+        toast("Type @ and pick someone to ping");
+        return false;
+      }
+      const out = await api("/api/tasks/ping", {
+        id: t.id,
+        toIds,
+        body,
+        actorId: me().id,
+        role: me().role,
+      });
+      if (out.error || !out.state) {
+        toast(out.error || "Could not ping");
+        return false;
+      }
+      mentionPicked.clear();
+      applyState(out.state, { render: reopen !== false });
+      toast("Ping sent");
+      if (reopen) openTask(t.id);
+      else if ($("stComment")) $("stComment").value = "";
+      return true;
+    }
     const rawBytes = pendingShots.reduce((n, s) => n + String(s.data || "").length, 0);
     if (rawBytes > MAX_NOTE_BYTES) {
       toast(noteError("payload too large"), 5000);
@@ -10715,6 +10768,7 @@ function openTask(id) {
         id: t.id,
         body,
         loop: isPlayables(t) ? noteLoop : "",
+        toIds,
         attachments: pendingShots.map((s) => ({ name: s.name, mime: s.mime, data: s.data })),
         actorId: me().id,
         role: me().role,
@@ -10726,13 +10780,14 @@ function openTask(id) {
       return false;
     }
     pendingShots.length = 0;
+    mentionPicked.clear();
     applyState(out.state, { render: reopen !== false });
     const bounced = isPlayables(out.task) && playableStatusKey(out.task) === "revision" && playableStatusKey(t) !== "revision";
     if (out.drive && out.drive.ok === false) toast(`Note on the card. Drive: ${out.drive.error}`, 6000);
     else if (bounced) {
       const loop = commentLoopKey(out.comment, out.task) || (playableInHtml(out.task) ? "html" : "art");
       toast(loop === "html" ? "Need Fixing · HTML · note on the card" : "Need Fixing · Art · note on the card");
-    }
+    } else if (toIds.length) toast("Note added · pinged");
     else toast("Note added · Comments folder");
     if (reopen) openTask(t.id);
     else {
@@ -10756,61 +10811,120 @@ function openTask(id) {
     if ($("sendNote")?.disabled) return;
     flushNote();
   });
-  const pingSelected = new Set();
-  function refreshSendPing() {
-    setIdleEnabled($("sendPing"), pingSelected.size > 0);
+  const mentionMenu = $("stMentionMenu");
+  const mentionInput = $("stComment");
+  let mentionActive = -1;
+  let mentionMatches = [];
+  let mentionRange = null;
+  function hideMentionMenu() {
+    if (!mentionMenu) return;
+    mentionMenu.hidden = true;
+    mentionMenu.innerHTML = "";
+    mentionActive = -1;
+    mentionMatches = [];
+    mentionRange = null;
   }
-  $("stPingBox")?.querySelectorAll(".notes-ping-seat").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.id;
-      if (!id) return;
-      if (pingSelected.has(id)) pingSelected.delete(id);
-      else pingSelected.add(id);
-      btn.classList.toggle("is-on", pingSelected.has(id));
-      btn.setAttribute("aria-pressed", pingSelected.has(id) ? "true" : "false");
-      refreshSendPing();
-    });
-  });
-  refreshSendPing();
-  $("sendPing")?.addEventListener("click", async () => {
-    if ($("sendPing")?.disabled || !pingSelected.size) return;
-    const btn = $("sendPing");
-    setBusy(btn, true, "Ping…");
-    try {
-      const out = await api("/api/tasks/ping", {
-        id: t.id,
-        toIds: [...pingSelected],
-        body: String($("stPingText")?.value || "").trim(),
-        actorId: me().id,
-        role: me().role,
+  function mentionQueryAtCaret(el) {
+    const value = String(el?.value || "");
+    const caret = Number(el?.selectionStart ?? value.length);
+    const before = value.slice(0, caret);
+    const m = before.match(/(^|[\s([{])@([^\s@]*)$/);
+    if (!m) return null;
+    return { start: caret - m[2].length - 1, end: caret, query: m[2] };
+  }
+  function paintMentionMenu() {
+    if (!mentionMenu) return;
+    if (!mentionMatches.length) {
+      hideMentionMenu();
+      return;
+    }
+    mentionMenu.hidden = false;
+    mentionMenu.innerHTML = mentionMatches
+      .map(
+        (row, i) =>
+          `<button type="button" class="notes-at-option${i === mentionActive ? " is-on" : ""}" role="option" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.name)}" aria-selected="${i === mentionActive ? "true" : "false"}">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
+      )
+      .join("");
+    mentionMenu.querySelectorAll(".notes-at-option").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        insertMention(btn.dataset.id, btn.dataset.name);
       });
-      if (out.error || !out.state) {
-        toast(out.error || "Could not ping");
-        return;
-      }
-      applyState(out.state, { render: true });
-      toast("Ping sent");
-      openTask(t.id);
-    } finally {
-      setBusy(btn, false);
+    });
+  }
+  function refreshMentionMenu() {
+    if (!mentionInput) return;
+    const at = mentionQueryAtCaret(mentionInput);
+    if (!at) {
+      hideMentionMenu();
+      return;
+    }
+    mentionRange = at;
+    const q = String(at.query || "").toLowerCase();
+    mentionMatches = noteMentionCandidates(t).filter((row) => {
+      const name = String(row.name || "").toLowerCase();
+      const seat = String(row.seat || "").toLowerCase();
+      return !q || name.includes(q) || seat.includes(q);
+    });
+    mentionActive = mentionMatches.length ? 0 : -1;
+    paintMentionMenu();
+  }
+  function insertMention(id, name) {
+    if (!mentionInput || !id || !name) return;
+    const at = mentionRange || mentionQueryAtCaret(mentionInput);
+    if (!at) return;
+    const value = String(mentionInput.value || "");
+    const next = `${value.slice(0, at.start)}@${name} ${value.slice(at.end)}`;
+    mentionInput.value = next;
+    const caret = at.start + name.length + 2;
+    mentionInput.focus();
+    mentionInput.setSelectionRange(caret, caret);
+    mentionPicked.add(id);
+    hideMentionMenu();
+    refreshCardActions();
+  }
+  mentionInput?.addEventListener("input", () => {
+    refreshMentionMenu();
+  });
+  mentionInput?.addEventListener("keydown", (e) => {
+    if (!mentionMenu || mentionMenu.hidden) {
+      // Enter = new paragraph. ⌘/Ctrl+Enter sends (OK still works).
+      if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+      e.preventDefault();
+      if (noteDraft()) flushNote();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      mentionActive = (mentionActive + 1) % mentionMatches.length;
+      paintMentionMenu();
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      mentionActive = (mentionActive - 1 + mentionMatches.length) % mentionMatches.length;
+      paintMentionMenu();
+      return;
+    }
+    if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      const row = mentionMatches[mentionActive];
+      if (row) insertMention(row.id, row.name);
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      hideMentionMenu();
     }
   });
-  $("stPingText")?.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || e.isComposing) return;
-    e.preventDefault();
-    if (!$("sendPing")?.disabled) $("sendPing")?.click();
+  mentionInput?.addEventListener("blur", () => {
+    setTimeout(hideMentionMenu, 120);
   });
   $("sendBrief")?.addEventListener("click", async () => {
     if ($("sendBrief")?.disabled || !briefDraft()) return;
     const brief = $("stBrief")?.value ?? "";
     const ok = await updateTask(t.id, { brief, role: me().role }, { quiet: true });
     if (ok) toast("Brief saved");
-  });
-  $("stComment")?.addEventListener("keydown", (e) => {
-    // Enter = new paragraph. ⌘/Ctrl+Enter sends (OK still works).
-    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
-    e.preventDefault();
-    if (noteDraft()) flushNote();
   });
   $("stCommentFiles")?.addEventListener("change", async (e) => {
     await addCommentFiles([...e.target.files]);
