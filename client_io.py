@@ -1219,6 +1219,7 @@ SLOTOMANIA_MONEY_AUDIT = {
 
 
 # Filename tags → board task name (casefold). Newer files use full game name.
+# Drive quote folder uses Quote_SL_<tag>_YYYY.MM.DD.pdf (BShip, Cleopatra2_ReSkin, …).
 SLOTOMANIA_INVOICE_ALIASES = {
     "snl": "snakes and ladders",
     "bs": "battle ship",
@@ -1227,6 +1228,12 @@ SLOTOMANIA_INVOICE_ALIASES = {
     "characters": "characters playable",
     "char": "characters playable",
     "char pl": "characters playable",
+    "char_pl": "characters playable",
+    "cleopatra2_reskin": "cleopatra",
+    "cleopatra2 reskin": "cleopatra",
+    "cleopatra reskin": "cleopatra",
+    "crazytrain": "crazy train",
+    "sad lucy": "sad lucy",
 }
 _INVOICE_NAME_RE = re.compile(
     r"^SLM_PA_invoice_(\d{4})\.(\d{2})\.(\d{2})(?:_(.+))?$",
@@ -1236,8 +1243,14 @@ _QUOTE_NAME_RE = re.compile(
     r"^SLM_PA_quote_(\d{4})\.(\d{2})\.(\d{2})(?:_(.+))?$",
     re.I,
 )
+# Live Drive names: Quote_SL_BShip_2026.09.29.pdf / Quote_SL_Snakes and Ladders_2026.10.01.pdf
+_QUOTE_SL_RE = re.compile(
+    r"^Quote_SL_(.+)_(\d{4})\.(\d{2})\.(\d{2})$",
+    re.I,
+)
 _INVOICE_SYNC_GAP_SEC = 300
 _QUOTE_SYNC_GAP_SEC = 300
+_MONEY_EXTS = {"pdf", "docx", "doc", "xlsx", "xls"}
 
 
 def _parse_slotomania_dated_money_filename(name: str, pattern: re.Pattern[str]) -> dict | None:
@@ -1245,7 +1258,7 @@ def _parse_slotomania_dated_money_filename(name: str, pattern: re.Pattern[str]) 
     if not raw:
         return None
     stem, _, ext = raw.rpartition(".")
-    if not stem or ext.lower() not in {"pdf", "docx", "doc"}:
+    if not stem or ext.lower() not in _MONEY_EXTS:
         return None
     m = pattern.match(stem)
     if not m:
@@ -1272,7 +1285,26 @@ def parse_slotomania_invoice_filename(name: str) -> dict | None:
 
 
 def parse_slotomania_quote_filename(name: str) -> dict | None:
-    """Parse SLM_PA_quote_YYYY.MM.DD[_tag].pdf|docx → date + project tag."""
+    """Parse Drive quote names → date + project tag.
+
+    Live folder uses Quote_SL_<tag>_YYYY.MM.DD.pdf (and .xlsx). Also accepts
+    SLM_PA_quote_YYYY.MM.DD[_tag] for older experiments.
+    """
+    raw = str(name or "").strip()
+    if not raw:
+        return None
+    stem, _, ext = raw.rpartition(".")
+    if not stem or ext.lower() not in _MONEY_EXTS:
+        return None
+    m = _QUOTE_SL_RE.match(stem)
+    if m:
+        tag, year, month, day = m.group(1).strip(), m.group(2), m.group(3), m.group(4)
+        return {
+            "date": f"{year}-{month}-{day}",
+            "tag": tag,
+            "seq": "",
+            "ext": ext.lower(),
+        }
     parsed = _parse_slotomania_dated_money_filename(name, _QUOTE_NAME_RE)
     if parsed:
         parsed.pop("invoiceNumber", None)
@@ -1281,30 +1313,38 @@ def parse_slotomania_quote_filename(name: str) -> dict | None:
 
 
 def parse_slotomania_money_filename(name: str, *, kind: str = "invoice") -> dict | None:
-    """Invoice/quote SLM_PA_* pattern, else freeform stem as the project tag.
+    """Invoice/quote dated patterns, else freeform stem as the project tag.
 
-    Invoices are named like the quote when possible — freeform stems match the
-    same board card as the quote folder file.
+    Quotes on Drive are Quote_SL_<game>_YYYY.MM.DD. Invoices may reuse that
+    stem or keep SLM_PA_invoice_DATE_tag.
     """
     kind = str(kind or "invoice").strip().lower()
     if kind == "quote":
         parsed = parse_slotomania_quote_filename(name)
     else:
         parsed = parse_slotomania_invoice_filename(name)
+        if not parsed:
+            # Same basename as the quote PDF (Quote_SL_…_DATE) dropped into invoice/.
+            parsed = parse_slotomania_quote_filename(name)
+            if parsed:
+                parsed = {
+                    **parsed,
+                    "invoiceNumber": "",
+                }
     if parsed:
         return parsed
     raw = str(name or "").strip()
     if not raw:
         return None
     stem, _, ext = raw.rpartition(".")
-    if not stem or ext.lower() not in {"pdf", "docx", "doc"}:
+    if not stem or ext.lower() not in _MONEY_EXTS:
         return None
     tag = stem
-    for prefix in ("SLM_PA_invoice_", "SLM_PA_quote_", "SLM_PA_"):
+    for prefix in ("SLM_PA_invoice_", "SLM_PA_quote_", "Quote_SL_", "SLM_PA_"):
         if tag.lower().startswith(prefix.lower()):
             tag = tag[len(prefix) :]
             break
-    tag = tag.strip(" _-")
+    tag = re.sub(r"_\d{4}\.\d{2}\.\d{2}$", "", tag).strip(" _-")
     if not tag:
         return None
     out = {"date": "", "tag": tag, "seq": "", "ext": ext.lower()}
@@ -1314,31 +1354,48 @@ def parse_slotomania_money_filename(name: str, *, kind: str = "invoice") -> dict
 
 
 def _norm_invoice_key(text: str) -> str:
-    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(text or "")).casefold()).strip()
+    return re.sub(r"[\s_]+", " ", unicodedata.normalize("NFKC", str(text or "")).casefold()).strip()
 
 
-def resolve_slotomania_invoice_task(db: dict, tag: str) -> dict | None:
-    """Match a Drive invoice tag/alias to a live Slotomania board card."""
+def resolve_slotomania_money_tasks(db: dict, tag: str) -> list[dict]:
+    """Match a Drive quote/invoice tag to one or more live Slotomania cards.
+
+    Pack quotes (Cleopatra2_ReSkin) can light every Cleopatra reskin card.
+    """
     key = _norm_invoice_key(tag)
     if not key:
-        return None
-    mapped = SLOTOMANIA_INVOICE_ALIASES.get(key) or key
+        return []
+    underscored = key.replace(" ", "_")
+    mapped = (
+        SLOTOMANIA_INVOICE_ALIASES.get(key)
+        or SLOTOMANIA_INVOICE_ALIASES.get(underscored)
+        or key
+    )
     mapped = _norm_invoice_key(mapped)
     tasks = [t for t in (db.get("tasks") or []) if isinstance(t, dict) and is_slotomania(t)]
+    hits: list[dict] = []
     for task in tasks:
         name = _norm_invoice_key(task.get("name") or task.get("game") or "")
         if not name:
             continue
         if name == mapped or mapped in name or name in mapped:
-            return task
+            hits.append(task)
+    if hits:
+        return hits
     # Loose: every word of the tag appears in the task name.
-    parts = [p for p in re.split(r"[\s_\-]+", mapped) if p]
-    if len(parts) >= 2:
+    parts = [p for p in re.split(r"[\s_\-]+", mapped) if p and p not in {"sl", "quote", "reskin", "2"}]
+    if len(parts) >= 1:
         for task in tasks:
             name = _norm_invoice_key(task.get("name") or task.get("game") or "")
             if name and all(p in name for p in parts):
-                return task
-    return None
+                hits.append(task)
+    return hits
+
+
+def resolve_slotomania_invoice_task(db: dict, tag: str) -> dict | None:
+    """Match a Drive invoice tag/alias to a live Slotomania board card."""
+    hits = resolve_slotomania_money_tasks(db, tag)
+    return hits[0] if hits else None
 
 
 def _slotomania_drive_link(row: dict, ext: str) -> str:
@@ -1350,13 +1407,15 @@ def _slotomania_drive_link(row: dict, ext: str) -> str:
         return ""
     if ext == "pdf":
         return f"https://drive.google.com/file/d/{file_id}/view"
+    if ext in {"xlsx", "xls"}:
+        return f"https://docs.google.com/spreadsheets/d/{file_id}/edit"
     return f"https://docs.google.com/document/d/{file_id}/edit"
 
 
 def _pick_slotomania_drive_matches(
     db: dict, files: list[dict] | None, *, kind: str
 ) -> dict[str, dict]:
-    """Best PDF/Word per task for quote or invoice Drive files."""
+    """Best PDF/sheet per task for quote or invoice Drive files."""
     best: dict[str, dict] = {}
     for row in files or []:
         if not isinstance(row, dict):
@@ -1364,21 +1423,23 @@ def _pick_slotomania_drive_matches(
         parsed = parse_slotomania_money_filename(row.get("name") or "", kind=kind)
         if not parsed or not parsed.get("tag"):
             continue
-        task = resolve_slotomania_invoice_task(db, parsed["tag"])
-        if not task:
+        tasks = resolve_slotomania_money_tasks(db, parsed["tag"])
+        if not tasks:
             continue
-        tid = str(task.get("id") or "")
-        if not tid:
-            continue
-        score = 2 if parsed["ext"] == "pdf" else 1
-        prev = best.get(tid)
-        if prev and prev["score"] > score:
-            continue
-        if prev and prev["score"] == score and str(prev["parsed"].get("date") or "") >= str(
-            parsed.get("date") or ""
-        ):
-            continue
-        best[tid] = {"task": task, "row": row, "parsed": parsed, "score": score}
+        ext = parsed["ext"]
+        score = 3 if ext == "pdf" else 2 if ext in {"docx", "doc"} else 1
+        for task in tasks:
+            tid = str(task.get("id") or "")
+            if not tid:
+                continue
+            prev = best.get(tid)
+            if prev and prev["score"] > score:
+                continue
+            if prev and prev["score"] == score and str(prev["parsed"].get("date") or "") >= str(
+                parsed.get("date") or ""
+            ):
+                continue
+            best[tid] = {"task": task, "row": row, "parsed": parsed, "score": score}
     return best
 
 
@@ -1444,13 +1505,15 @@ def apply_slotomania_drive_quotes(db: dict, files: list[dict] | None) -> bool:
         if parsed.get("date") and task.get("quoteDate") != parsed["date"]:
             task["quoteDate"] = parsed["date"]
             changed = True
-        if link and parsed["ext"] == "pdf" and task.get("quoteUrl") != link:
-            task["quoteUrl"] = link
-            changed = True
-        elif link and parsed["ext"] != "pdf" and not str(task.get("quoteUrl") or "").strip():
-            # Word-only quote still counts as sent; keep URL for the open link.
-            task["quoteUrl"] = link
-            changed = True
+        if link:
+            if parsed["ext"] == "pdf":
+                if task.get("quoteUrl") != link:
+                    task["quoteUrl"] = link
+                    changed = True
+            elif not str(task.get("quoteUrl") or "").strip():
+                # Excel/Word-only quote still counts as sent.
+                task["quoteUrl"] = link
+                changed = True
         if changed:
             dirty = True
             note = f"Drive quote · {row.get('name')}"

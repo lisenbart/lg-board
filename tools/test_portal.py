@@ -835,33 +835,68 @@ def test_slotomania_crew_pay() -> None:
         ],
     }
     check(
+        "parses live Quote_SL_BShip filename",
+        (client_io.parse_slotomania_quote_filename("Quote_SL_BShip_2026.09.29.pdf") or {}).get("tag") == "BShip",
+    )
+    check(
         "Drive quote folder stamps Quoted on matching cards",
         client_io.apply_slotomania_drive_quotes(
             quote_db,
             [
                 {
                     "id": "q-cleo",
-                    "name": "Reskin_Cleopatra_Choose_A_Box.pdf",
+                    "name": "Quote_SL_Cleopatra2_ReSkin_2026.12.03.pdf",
                     "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
                 },
                 {
                     "id": "q-snakes",
-                    "name": "SLM_PA_quote_2026.10.01_SNL.pdf",
+                    "name": "Quote_SL_Snakes and Ladders_2026.10.01.pdf",
                     "webViewLink": "https://drive.google.com/file/d/q-snakes/view",
+                },
+                {
+                    "id": "q-bs",
+                    "name": "Quote_SL_BShip_2026.09.29.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-bs/view",
                 },
             ],
         )
         is True,
     )
+    # Pack quote lights every Cleopatra reskin card on the board.
+    quote_db["tasks"].append(
+        {
+            "id": "t-cleo-2",
+            "name": "Reskin_Cleopatra_FullExprience",
+            "clientId": "slotomania",
+            "line": "SL",
+            "department": "Playables",
+        }
+    )
+    client_io.apply_slotomania_drive_quotes(
+        quote_db,
+        [
+            {
+                "id": "q-cleo",
+                "name": "Quote_SL_Cleopatra2_ReSkin_2026.12.03.pdf",
+                "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
+            }
+        ],
+    )
     cleo = next(t for t in quote_db["tasks"] if t["id"] == "t-cleo")
+    cleo2 = next(t for t in quote_db["tasks"] if t["id"] == "t-cleo-2")
     snakes_q = next(t for t in quote_db["tasks"] if t["id"] == "t-snakes")
     check(
-        "Cleopatra quote file → quoteStatus sent + quoteUrl",
+        "Cleopatra Quote_SL file → quoteStatus sent + quoteUrl",
         cleo.get("quoteStatus") == "sent" and str(cleo.get("quoteUrl") or "").endswith("q-cleo/view"),
         str(cleo),
     )
     check(
-        "SNL dated quote file → Quoted chip",
+        "Cleopatra pack quote lights every Cleopatra card",
+        cleo2.get("quoteStatus") == "sent" and str(cleo2.get("quoteUrl") or "").endswith("q-cleo/view"),
+        str(cleo2),
+    )
+    check(
+        "SNL Quote_SL file → Quoted chip",
         snakes_q.get("quoteStatus") == "sent"
         and snakes_q.get("quoteDate") == "2026-10-01"
         and client_io.money_status(snakes_q) == "quoted",
@@ -874,7 +909,7 @@ def test_slotomania_crew_pay() -> None:
             [
                 {
                     "id": "q-cleo",
-                    "name": "Reskin_Cleopatra_Choose_A_Box.pdf",
+                    "name": "Quote_SL_Cleopatra2_ReSkin_2026.12.03.pdf",
                     "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
                 }
             ],
