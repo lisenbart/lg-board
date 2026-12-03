@@ -3492,6 +3492,20 @@ function showBoardMoneyCols() {
 function showBoardCrewPaidCol() {
   return showBoardMoneyCols();
 }
+function quoteCellHtml(t) {
+  if (!showBoardMoneyCols() || !isSlotomania(t)) {
+    return showBoardMoneyCols() ? `<span class="empty">—</span>` : "";
+  }
+  const on = quoteOnDrive(t) || Number(t.quoteHours) > 0;
+  const title = on
+    ? hrefOf(t.quoteUrl || "")
+      ? "Quote PDF on Drive"
+      : t.quoteNumber
+        ? `Quote ${t.quoteNumber}`
+        : "Quote sent"
+    : "No quote file in Drive · SLOTOMANIA/quote yet";
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">Quote</span>`;
+}
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
     return showBoardMoneyCols() ? `<span class="empty">—</span>` : "";
@@ -6232,7 +6246,7 @@ function renderBoard() {
   const moneyCols = showBoardMoneyCols();
   const moneyCls = moneyCols ? " sl-money-cols" : "";
   const moneyHead = moneyCols
-    ? `<div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
+    ? `<div class="cell cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
     : "";
   const frozenHead =
     mode === "ops"
@@ -6562,7 +6576,7 @@ function rowHtml(t, mode, gap) {
   const moneyCols = showBoardMoneyCols();
   const moneyCls = moneyCols ? " sl-money-cols" : "";
   const moneyCells = moneyCols
-    ? `<div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
+    ? `<div class="cell cell-quote">${quoteCellHtml(t)}</div><div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
     : "";
   const frozen =
     mode === "ops"
@@ -6575,7 +6589,7 @@ function rowHtml(t, mode, gap) {
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
-  // Money markers live in Dead Line | Invoiced | Paid — not inside Status.
+  // Money markers live in Dead Line | Quote | Invoiced | Paid — not inside Status.
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
     <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">

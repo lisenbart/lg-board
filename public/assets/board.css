@@ -1266,6 +1266,7 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 .frozen > .cell { min-width: 0; }
 .cols.ops .frozen, .row.ops .frozen { grid-template-columns: 40px 28px minmax(0, 1fr); }
 .cols.exec .frozen, .row.exec .frozen { grid-template-columns: 40px minmax(0, 1fr); }
+.cell-quote,
 .cell-invoiced,
 .cell-paid {
   display: flex;
@@ -1273,15 +1274,16 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
   justify-content: center;
   padding: 0 2px;
 }
+.cell-quote .inv-pay-chip,
 .cell-invoiced .inv-pay-chip,
 .cell-paid .crew-pay-chip { margin-left: 0; }
-/* Slotomania Finance/Ops: … Dead Line | Invoiced | Paid */
-.group.sheet.sl-money-cols { --meta-width: 636px; }
+/* Slotomania Finance/Ops: … Dead Line | Quote | Invoiced | Paid */
+.group.sheet.sl-money-cols { --meta-width: 692px; }
 .cols.ops.sl-money-cols .meta,
 .row.ops.sl-money-cols .meta,
 .cols.exec.sl-money-cols .meta,
 .row.exec.sl-money-cols .meta {
-  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px;
+  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px 56px;
 }
 .due {
   position: relative;
@@ -3734,7 +3736,8 @@ a.pack-work:hover { background: #e2e4ec; }
 .crew-pay-chip.unpaid,
 .inv-pay-chip.unpaid { background: #e4f5ea; color: #5f8f6f; }
 .crew-pay-chip.paid,
-.inv-pay-chip.invoiced { background: #1f9d55; color: #fff; }
+.inv-pay-chip.invoiced,
+.inv-pay-chip.quoted { background: #1f9d55; color: #fff; }
 .crew-pay-chip.waiting { background: #eceef4; color: #676879; }
 .sl-wait-note { font-size: 12px; color: var(--muted); max-width: 16ch; text-align: right; }
 .sl-copy-only { max-width: 280px; }
@@ -4836,7 +4839,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   html.hours-host .top-end { width: auto; }
   .team-row { grid-template-columns: 1fr; }
   .group.sheet { --meta-width: 524px; }
-  .group.sheet.sl-money-cols { --meta-width: 636px; }
+  .group.sheet.sl-money-cols { --meta-width: 692px; }
   .group.sheet.no-time { --meta-width: 420px; }
   .cols.ops .meta, .row.ops .meta,
   .cols.exec .meta, .row.exec .meta {
@@ -4844,7 +4847,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   .cols.ops.sl-money-cols .meta, .row.ops.sl-money-cols .meta,
   .cols.exec.sl-money-cols .meta, .row.exec.sl-money-cols .meta {
-    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px;
+    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px 56px;
   }
   .group.sheet.no-time .cols.ops .meta,
   .group.sheet.no-time .row.ops .meta,

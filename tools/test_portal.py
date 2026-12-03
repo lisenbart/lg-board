@@ -675,12 +675,16 @@ def test_slotomania_crew_pay() -> None:
         money_fn[:200],
     )
     check(
-        "board Dead Line | Invoiced | Paid columns",
-        "cell-invoiced" in js
+        "board Dead Line | Quote | Invoiced | Paid columns",
+        "cell-quote" in js
+        and "quoteCellHtml" in js
+        and "cell-invoiced" in js
         and "invoiceCellHtml" in js
         and "sl-money-cols" in css
+        and "inv-pay-chip.quoted" in css
         and "inv-pay-chip.invoiced" in css
         and "inv-pay-chip.unpaid" in css
+        and 'cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced' in js
         and ">Dead Line</div>\n        ${moneyHead}" in js
         and "crewPayCellHtml" in js,
     )
