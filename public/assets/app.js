@@ -2147,7 +2147,8 @@ function handoffLabel(t) {
   if (st === "check" && isDesigner() && isPlayables(t) && playableMdPending(t)) return "Send to DEV";
   if (st === "check" || st === "notify") return "Send to LP";
   if (st === "done" && isPlaytika(t) && !isPlayables(t)) return "Send to LP";
-  if (st === "tlcheck") return "Send to TL";
+  // TL seated as MD: the chip is TL Check on their own work, not "Send to TL".
+  if (st === "tlcheck") return isTeamLead() ? "TL Check" : "Send to TL";
   return "";
 }
 function hidePerformerSave(t) {
@@ -4443,6 +4444,12 @@ function cardJob(t) {
     if (t.studioStatus === "closed") {
       return { tone: "ok", title: "Closed", body: "Client accepted. This task is finished." };
     }
+    if (t.studioStatus === "cancelled") {
+      return { tone: "ok", title: "Cancelled", body: "LP / DL stopped this. Hours stay if logged." };
+    }
+    if (t.studioStatus === "paused") {
+      return { tone: "wait", title: "On Pause", body: "Waiting. LP / DL resumes when the project is back." };
+    }
     if (t.studioStatus === "approve") {
       return { tone: "ok", title: "Sent to client", body: "LP already sent this. Nothing else on this card." };
     }
@@ -4456,7 +4463,7 @@ function cardJob(t) {
     if (t.studioStatus === "finalize") {
       return {
         tone: "do",
-        title: "Finalize · MD",
+        title: "WIP · MD",
         body: "Preview is approved. Set WIP · MD, finish the rest, paste the link, then Send to LP.",
       };
     }
@@ -4492,6 +4499,12 @@ function cardJob(t) {
     if (pt) {
       return { tone: "wait", title: "Playtika", body: "No Team Lead on Playtika. Anastasia (LP) owns this board." };
     }
+    if (t.studioStatus === "cancelled") {
+      return { tone: "ok", title: "Cancelled", body: "LP / DL stopped this. Hours stay if logged." };
+    }
+    if (t.studioStatus === "paused") {
+      return { tone: "wait", title: "On Pause", body: "Waiting. LP / DL resumes when the project is back." };
+    }
     if (!t.assigneeId) {
       return { tone: "do", title: "Your job", body: "Assign a designer. They see it in their queue after Save." };
     }
@@ -4526,6 +4539,12 @@ function cardJob(t) {
   }
   if (t.studioStatus === "closed") {
     return { tone: "ok", title: "Closed", body: "Client accepted. Hours stay on this month." };
+  }
+  if (t.studioStatus === "cancelled") {
+    return { tone: "ok", title: "Cancelled", body: "Stopped. Reopen with Ready / WIP when needed." };
+  }
+  if (t.studioStatus === "paused") {
+    return { tone: "do", title: "On Pause", body: "Resume with WIP · MD (or Ready) when the project is back." };
   }
   if (t.studioStatus === "approve") {
     return { tone: "ok", title: "Already sent", body: "Copy the Monday reply if External Weekly still needs it. Mark Closed when the client accepts." };
@@ -6879,12 +6898,13 @@ function statusActions(task) {
   const mine = String(task?.assigneeId || "") === String(me().id);
   const pt = isPlaytika(task);
   if (role === "designer") {
-    // Waiting on LP / client — MD does not touch the chip once preview/final client is on.
-    if (!mine || ["approve", "preview", "closed"].includes(cur)) return [];
+    // Waiting on LP / client / pause — MD does not leave these alone.
+    if (!mine || ["approve", "preview", "closed", "paused", "cancelled"].includes(cur)) return [];
     // Playtika: no TL — WIP · MD, Send to LP, or Preview · Client (MD may set preview himself).
     // From Finalize · MD Sergey starts with WIP · MD himself (LP never sets WIP).
     // From Sent to LP he can still flip to Preview · Client if that pass is the preview.
     if (pt) {
+      if (cur === "finalize") return ["wip"];
       if (cur === "done") return ["wip", "preview"];
       return ["wip", "done", "preview"];
     }
@@ -6895,8 +6915,10 @@ function statusActions(task) {
   if (role === "teamlead") {
     // Playtika has no TL seat — Team Lead actions stay SuperPlay-only.
     if (pt) return [];
+    // Only LP/DL leave Pause / Cancelled / Client / Closed.
+    if (["approve", "closed", "paused", "cancelled"].includes(cur)) return [];
     const out = [];
-    if (mine && !["done", "approve", "closed", "tlcheck"].includes(cur)) {
+    if (mine && !["done", "tlcheck"].includes(cur)) {
       out.push("wip", "tlcheck");
     }
     if (cur === "tlcheck") {
@@ -7172,8 +7194,8 @@ async function pickStatusFromPop(t, key, opts) {
     toast(handoffLabel(t) === "Send to TL" ? "Paste the link, then Send to TL" : "Paste the link, then Send to LP");
     return;
   }
-  // Preview · Client needs the result link (same gate as Send to LP). Status pop used to
-  // skip the check → optimistic Preview, server 400, long-poll snaps back to WIP · MD.
+  // Link gates on the board pop (same as drawer chips). Without these the chip paints
+  // optimistically, server 400s, and long-poll snaps the status back.
   if (
     key === "preview" &&
     isPlaytika(t) &&
@@ -7182,6 +7204,14 @@ async function pickStatusFromPop(t, key, opts) {
     !popHasLink(t)
   ) {
     toast("Paste the result link before Preview · Client");
+    return;
+  }
+  if (key === "done" && isPlaytika(t) && !isPlayables(t) && !canOps() && !popHasLink(t)) {
+    toast("Paste the result link, then Send to LP");
+    return;
+  }
+  if (key === "tlcheck" && !isPlaytika(t) && !isPlayables(t) && !canOps() && !popHasLink(t)) {
+    toast("Paste the result link before TL Check");
     return;
   }
   if (state.openId === t.id && typeof state.commitCard === "function") {
@@ -11565,7 +11595,8 @@ function openTask(id) {
     btn.addEventListener("click", () => {
       const key = btn.dataset.status;
       if (!key || btn.disabled) return;
-      if (key === "approve" && !(isPlayables(t) && canOps())) {
+      // Preferred path is Send to client; LP/DL may still force Client as override.
+      if (key === "approve" && !canOps()) {
         toast(isPlayables(t) ? "HTML · Client is set only when you Send to client" : "Client is set only when you Send to client");
         return;
       }

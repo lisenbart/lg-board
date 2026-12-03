@@ -4835,13 +4835,14 @@ def test_lp_can_close_without_send() -> None:
         "const MGX_OPS_STATUSES" in js
         and '"approve"' in js.split("const MGX_OPS_STATUSES")[1].split("const SEND_CLIENT")[0]
         and "MGX_OPS_STATUSES.slice()" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0]
-        and "s !== \"tlcheck\"" in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
+        and 'return pt ? PT_OPS_STATUSES.slice() : MGX_OPS_STATUSES.slice()'
+        in js.split("function statusActions")[1].split("function statusButtonDisabled")[0],
     )
     check(
         "LP/DL may force Client status as override",
         'nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES'
         in (ROOT / "server.py").read_text(encoding="utf-8")
-        and "if (studioStatus === \"approve\" && !canOps())" in js,
+        and 'if (key === "approve" && !canOps())' in js,
     )
     check(
         "MD on TL Check does not get WIP",
@@ -5192,6 +5193,69 @@ def test_finance_reads_board_not_xlsx() -> None:
         check("snapshot hours match the board", snap.get("hours") == 9, str(snap.get("hours")))
     finally:
         excel_io.parse_workbook = orig
+
+
+def test_status_switching_matrix() -> None:
+    """Hard gates for Playtika / SuperPlay MGX / Playables status switching."""
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    actions = js.split("function statusActions")[1].split("function statusButtonDisabled")[0]
+    pick = js.split("function pickStatusFromPop")[1].split("function openStatusPop")[0]
+    handoff = js.split("function handoffLabel")[1].split("function hidePerformerSave")[0]
+    card = js.split("function cardJob")[1].split("function playableCardJob")[0]
+
+    check(
+        "MD/TL cannot leave Pause / Cancelled via chips",
+        '["approve", "preview", "closed", "paused", "cancelled"].includes(cur)' in actions
+        and '["approve", "closed", "paused", "cancelled"].includes(cur)' in actions,
+    )
+    check(
+        "server blocks non-ops leaving Pause / Cancelled / Client",
+        "locked_leave" in src and "only LP can leave" in src and '{"paused", "cancelled", "closed", "approve"}' in src,
+    )
+    check(
+        "Playtika TL status writes are 403",
+        'Playtika has no Team Lead seat' in src
+        and "if (pt) return [];" in actions,
+    )
+    check(
+        "Playtika MD from Finalize only gets WIP",
+        'if (cur === "finalize") return ["wip"];' in actions,
+    )
+    check(
+        "board pop gates Playtika Done and SuperPlay TL Check links",
+        'key === "done" && isPlaytika(t)' in pick
+        and 'key === "tlcheck" && !isPlaytika(t)' in pick
+        and "Paste the result link, then Send to LP" in pick
+        and "Paste the result link before TL Check" in pick,
+    )
+    check(
+        "LP Client chip override matches server",
+        'if (key === "approve" && !canOps())' in js
+        and 'nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES' in src,
+    )
+    check(
+        "TL self-handoff label is TL Check not Send to TL",
+        'return isTeamLead() ? "TL Check" : "Send to TL"' in handoff,
+    )
+    check(
+        "cardJob names Pause / Cancel for MD + LP",
+        'title: "On Pause"' in card and 'title: "Cancelled"' in card and 'title: "WIP · MD"' in card,
+    )
+    check(
+        "Playables seats cannot leave Pause / Cancelled",
+        'if cur in {"paused", "cancelled", "closed", "approve", "clientart"}' in (ROOT / "direction_io.py").read_text(encoding="utf-8"),
+    )
+    check(
+        "Playtika ops list has preview/finalize, no tlcheck",
+        set(direction_io.PLAYTIKA_OPS_STATUSES)
+        == {"new", "wip", "revision", "done", "preview", "finalize", "approve", "closed", "paused", "cancelled"}
+        and "tlcheck" not in direction_io.PLAYTIKA_OPS_STATUSES,
+    )
+    check(
+        "MGX ops list keeps tlcheck + pause/cancel",
+        {"tlcheck", "paused", "cancelled", "approve", "closed"} <= set(server.MGX_OPS_STATUSES),
+    )
 
 
 def test_playtika_preview_stays() -> None:
@@ -6544,6 +6608,396 @@ def test_http(base: str) -> str | None:
             cookie=lp_ck,
         )
 
+        # --- Playtika status switching matrix (HTTP) ---
+        pt_name = f"131-STATUS-{stamp}"
+        code, payload, _ = _http(
+            f"{base}/api/tasks/create",
+            {
+                "name": pt_name,
+                "month": "2026-10",
+                "role": "manager",
+                "actorId": "manager",
+                "clientId": "playtika",
+                "line": "SGH",
+            },
+            cookie=lp_ck,
+        )
+        pt = (payload or {}).get("task") or {}
+        pt_id = str(pt.get("id") or "")
+        check(
+            "LP creates Playtika MGX task for status matrix",
+            code == 200 and pt_id.startswith("t-") and pt.get("clientId") == "playtika",
+            str(payload.get("error") or pt),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "manager",
+                "actorId": "manager",
+                "assigneeId": "designer3",
+                "studioStatus": "wip",
+                "resultUrl": "https://miro.com/app/board/pt-status",
+            },
+            cookie=lp_ck,
+        )
+        check(
+            "LP assigns Playtika MD + WIP",
+            code == 200 and ((payload or {}).get("task") or {}).get("assigneeId") == "designer3",
+            str(payload.get("error") or payload),
+        )
+        code, payload, headers = _http(
+            f"{base}/api/login",
+            {"door": "studio", "role": "designer", "pin": "4429", "seatId": "designer3"},
+        )
+        md_ck = (headers.get("Set-Cookie") or "").split(";", 1)[0] if headers.get("Set-Cookie") else ""
+        md_sess = (payload or {}).get("session") or {}
+        md_id = str(md_sess.get("personId") or md_sess.get("seatId") or "designer3")
+        check(
+            "Sergey MD login for Playtika status matrix",
+            code == 200 and md_id == "designer3" and bool(md_ck),
+            str(payload.get("error") or md_sess),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "done",
+                "fromStatus": "wip",
+                "resultUrl": "https://miro.com/app/board/pt-status",
+            },
+            cookie=md_ck,
+        )
+        sent = (payload or {}).get("task") or {}
+        check(
+            "Playtika MD Send to LP → done",
+            code == 200 and sent.get("studioStatus") == "done",
+            str(payload.get("error") or sent.get("studioStatus")),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "preview",
+                "fromStatus": "done",
+                "resultUrl": "https://miro.com/app/board/pt-status",
+            },
+            cookie=md_ck,
+        )
+        prev = (payload or {}).get("task") or {}
+        check(
+            "Playtika MD may set Preview · Client",
+            code == 200 and prev.get("studioStatus") == "preview",
+            str(payload.get("error") or prev.get("studioStatus")),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "wip",
+                "fromStatus": "preview",
+            },
+            cookie=md_ck,
+        )
+        check(
+            "Playtika MD cannot leave Preview · Client",
+            code == 403 and "only LP can leave" in str((payload or {}).get("error") or ""),
+            str(payload),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "finalize",
+                "fromStatus": "preview",
+            },
+            cookie=lp_ck,
+        )
+        fin = (payload or {}).get("task") or {}
+        check(
+            "Playtika LP Preview → Finalize · MD",
+            code == 200
+            and fin.get("studioStatus") == "finalize"
+            and fin.get("mondayStatus") == "Finalize · MD",
+            str(payload.get("error") or {k: fin.get(k) for k in ("studioStatus", "mondayStatus")}),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "wip",
+                "fromStatus": "finalize",
+            },
+            cookie=md_ck,
+        )
+        back = (payload or {}).get("task") or {}
+        check(
+            "Playtika MD Finalize → WIP · MD",
+            code == 200 and back.get("studioStatus") == "wip",
+            str(payload.get("error") or back.get("studioStatus")),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "finalize",
+                "fromStatus": "wip",
+            },
+            cookie=md_ck,
+        )
+        check(
+            "Playtika MD cannot set Finalize · MD",
+            code == 403,
+            str(payload),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "paused",
+                "fromStatus": "wip",
+            },
+            cookie=lp_ck,
+        )
+        check(
+            "Playtika LP can Pause",
+            code == 200 and ((payload or {}).get("task") or {}).get("studioStatus") == "paused",
+            str(payload.get("error") or payload),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "wip",
+                "fromStatus": "paused",
+            },
+            cookie=md_ck,
+        )
+        check(
+            "Playtika MD cannot leave Pause",
+            code == 403 and "only LP can leave" in str((payload or {}).get("error") or ""),
+            str(payload),
+        )
+        if tl_ck:
+            code, payload, _ = _http(
+                f"{base}/api/tasks/update",
+                {
+                    "id": pt_id,
+                    "role": "teamlead",
+                    "actorId": "teamlead",
+                    "studioStatus": "wip",
+                    "fromStatus": "paused",
+                },
+                cookie=tl_ck,
+            )
+            check(
+                "Playtika TL cannot set status",
+                code == 403
+                and (
+                    "Playtika has no Team Lead" in str((payload or {}).get("error") or "")
+                    or "only LP can leave" in str((payload or {}).get("error") or "")
+                ),
+                str(payload),
+            )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "done",
+                "fromStatus": "paused",
+                "resultUrl": "https://miro.com/app/board/pt-status",
+            },
+            cookie=md_ck,
+        )
+        # Card is still paused — MD must not jump statuses without LP resume.
+        check(
+            "Playtika MD Done while paused is blocked",
+            code == 403 and "only LP can leave" in str((payload or {}).get("error") or ""),
+            str(payload),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "wip",
+                "fromStatus": "paused",
+            },
+            cookie=lp_ck,
+        )
+        check(
+            "Playtika LP resumes Pause → WIP",
+            code == 200 and ((payload or {}).get("task") or {}).get("studioStatus") == "wip",
+            str(payload.get("error") or payload),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "done",
+                "fromStatus": "wip",
+            },
+            cookie=md_ck,
+        )
+        # No resultUrl in this write — server must keep existing or 400 if wiped; we omit resultUrl so existing stays.
+        check(
+            "Playtika MD Send to LP after resume",
+            code == 200 and ((payload or {}).get("task") or {}).get("studioStatus") == "done",
+            str(payload.get("error") or payload),
+        )
+        code, payload, _ = _http(
+            f"{base}/api/export-monday",
+            {"ids": [pt_id], "preview": True, "role": "manager", "actorId": "manager"},
+            cookie=lp_ck,
+        )
+        rows = ((payload or {}).get("state") or {}).get("tasks") or []
+        sent_prev = next((t for t in rows if t.get("id") == pt_id), {}) or {}
+        exported = (payload or {}).get("exported") or []
+        check(
+            "Playtika Send preview sets Preview · Client not Client",
+            code == 200
+            and sent_prev.get("studioStatus") == "preview"
+            and sent_prev.get("mondayStatus") == "Preview · Client",
+            str(
+                {
+                    "error": (payload or {}).get("error"),
+                    "status": sent_prev.get("studioStatus"),
+                    "monday": sent_prev.get("mondayStatus"),
+                    "exported": exported[:1],
+                }
+            ),
+        )
+        _http(
+            f"{base}/api/tasks/delete",
+            {"id": pt_id, "role": "manager", "actorId": "manager"},
+            cookie=lp_ck,
+        )
+
+        # SuperPlay: MD cannot Done before TL Check; MD cannot leave Pause
+        sp_name = f"DD-STATUS-{stamp}"
+        code, payload, _ = _http(
+            f"{base}/api/tasks/create",
+            {"name": sp_name, "month": "2026-10", "role": "manager", "actorId": "manager"},
+            cookie=lp_ck,
+        )
+        sp = (payload or {}).get("task") or {}
+        sp_id = str(sp.get("id") or "")
+        _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": sp_id,
+                "role": "manager",
+                "actorId": "manager",
+                "assigneeId": "designer3",
+                "studioStatus": "wip",
+                "resultUrl": "https://board.example/sp-status",
+            },
+            cookie=lp_ck,
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": sp_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "done",
+                "fromStatus": "wip",
+                "resultUrl": "https://board.example/sp-status",
+            },
+            cookie=md_ck,
+        )
+        check(
+            "SuperPlay MD Done before TL Check is 403",
+            code == 403
+            and (
+                "TL Check" in str((payload or {}).get("error") or "")
+                or "cannot set done" in str((payload or {}).get("error") or "")
+            ),
+            str(payload),
+        )
+        _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": sp_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "paused",
+                "fromStatus": "wip",
+            },
+            cookie=lp_ck,
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": sp_id,
+                "role": "designer",
+                "actorId": md_id or "designer3",
+                "studioStatus": "wip",
+                "fromStatus": "paused",
+            },
+            cookie=md_ck,
+        )
+        check(
+            "SuperPlay MD cannot leave Pause",
+            code == 403 and "only LP can leave" in str((payload or {}).get("error") or ""),
+            str(payload),
+        )
+        # LP may force Client as override
+        _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": sp_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "done",
+                "fromStatus": "paused",
+                "resultUrl": "https://board.example/sp-status",
+            },
+            cookie=lp_ck,
+        )
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": sp_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "approve",
+                "fromStatus": "done",
+            },
+            cookie=lp_ck,
+        )
+        check(
+            "LP can force Client status as override",
+            code == 200 and ((payload or {}).get("task") or {}).get("studioStatus") == "approve",
+            str(payload.get("error") or payload),
+        )
+        _http(
+            f"{base}/api/tasks/delete",
+            {"id": sp_id, "role": "manager", "actorId": "manager"},
+            cookie=lp_ck,
+        )
+
     code, payload, _ = _http(f"{base}/api/hours/file?month=2026-10")
     check("hours xlsx requires sign in", code == 401)
 
@@ -7213,6 +7667,7 @@ def main() -> int:
         test_card_folder_buttons,
         test_superplay_visits_and_status,
         test_lp_can_close_without_send,
+        test_status_switching_matrix,
         test_playtika_preview_stays,
         test_status_receipt,
         test_comment_shots,
