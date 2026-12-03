@@ -3112,8 +3112,12 @@ function renderToolbar() {
     return;
   }
   if (isPhone() && state.view !== "report") {
-    $("toolbar").innerHTML = searchHtml();
+    $("toolbar").innerHTML = `
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${searchHtml()}
+    `;
     bindSearch();
+    $("btnCreateTask")?.addEventListener("click", openCreateTask);
     return;
   }
   if (state.view === "report") {
@@ -3621,9 +3625,10 @@ function attachChipHtml(inputId) {
           <input id="${escapeHtml(inputId)}" type="file" accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv,.rtf" multiple hidden />`;
 }
 function pinHtml(t) {
+  const phone = isPhone();
   const raw = String(t?.brief || "").trim();
   const body = canOps()
-    ? `<div class="pin-body"><textarea id="stBrief" class="pin-edit" rows="8">${escapeHtml(raw)}</textarea></div>`
+    ? `<div class="pin-body"><textarea id="stBrief" class="pin-edit" rows="${phone ? 4 : 8}">${escapeHtml(raw)}</textarea></div>`
     : raw
     ? `<div class="pin-body">${linkifyBrief(raw)}</div>`
     : "";
@@ -3641,12 +3646,31 @@ function pinHtml(t) {
         </div>
       </div>`
     : "";
-  return `<article class="pin">
+  if (!phone) {
+    return `<article class="pin">
       <header class="pin-head">Brief</header>
       ${body}
       ${actions}
       ${files}
       ${composer}
+    </article>`;
+  }
+  const preview = raw
+    ? escapeHtml(raw.replace(/\s+/g, " ").slice(0, 110)) + (raw.length > 110 ? "…" : "")
+    : canOps()
+      ? "Tap to write brief"
+      : "No brief yet";
+  return `<article class="pin phone-fold is-folded" id="pinFold">
+      <button type="button" class="pin-head pin-fold-btn" id="pinFoldBtn" aria-expanded="false">
+        Brief<span class="pin-fold-cue">Show</span>
+      </button>
+      <p class="pin-preview">${preview}</p>
+      <div class="pin-fold-body">
+        ${body}
+        ${actions}
+        ${files}
+        ${composer}
+      </div>
     </article>`;
 }
 function isDriveVideo(v) {
@@ -4313,10 +4337,26 @@ function notesHtml(t) {
   const driveLink = folder
     ? `<a class="notes-drive" href="${escapeHtml(folder)}" target="_blank" rel="noreferrer">Open Comments</a>`
     : "";
-  return `<div class="notes${rows.length ? "" : " is-empty"}">
+  const phone = isPhone();
+  const foldEmpty = phone && !rows.length;
+  if (!foldEmpty) {
+    return `<div class="notes${rows.length ? "" : " is-empty"}">
       <header class="notes-head"><span>Client notes</span>${driveLink}</header>
       ${items}
       ${composer}
+    </div>`;
+  }
+  return `<div class="notes is-empty phone-fold is-folded" id="notesFold">
+      <div class="notes-head notes-fold-bar">
+        <button type="button" class="notes-fold-btn" id="notesFoldBtn" aria-expanded="false">
+          <span>Client notes</span><span class="pin-fold-cue">Show</span>
+        </button>
+        ${driveLink}
+      </div>
+      <div class="notes-fold-body">
+        ${items}
+        ${composer}
+      </div>
     </div>`;
 }
 function sourceHtml(t) {
@@ -10577,17 +10617,40 @@ function openTask(id) {
   const sourceBlock = sourceHtml(t);
   const resultBlock = resultHtml(t, performer, canPaste);
   const phone = isPhone();
-  const opsMain = [
+  const hoursBlock = play
+    ? playableHoursHtml(t, canEditPlayableCrew())
+    : pt
+      ? playtikaHoursHtml(t, canEditHelp() || mayAssign || canOps())
+      : helpSplitHtml(t, canEditHelp());
+  const moneyBlock = slotomaniaMoneyHtml(t);
+  const ioStack = sourceBlock || resultBlock ? `<div class="io-stack">${sourceBlock}${resultBlock}</div>` : "";
+  const assignStack = `${whoBlock}${hoursBlock}${moneyBlock}`;
+  // Phone: put the role's next control above Brief (paste for seats, assign for LP/TL).
+  const phonePasteFirst =
+    phone &&
+    Boolean(
+      canPaste ||
+        canPasteHtmlDraft(t) ||
+        canPasteSequence(t) ||
+        (performer && ioStack),
+    );
+  const phoneAssignFirst = phone && !phonePasteFirst && (canOps() || mayAssign);
+  const stickyOps = [
     canOps() && isPlaytika(t) && !isPlayables(t) && t.studioStatus === "preview"
       ? `<button type="button" class="btn primary" id="finalizeOne">Finalize · MD</button>`
       : "",
     canOps() && isSendable(t) ? `<button type="button" class="btn green" id="exportOne">Send this to client</button>` : "",
+  ]
+    .filter(Boolean)
+    .join("");
+  const bodyOps = [
     canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
     canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="closeOne">Mark Closed</button>` : "",
     canOps() && isDeletableTask(t) ? `<button type="button" class="btn danger" id="deleteTask">Delete</button>` : "",
   ]
     .filter(Boolean)
     .join("");
+  const opsMain = [stickyOps, bodyOps].filter(Boolean).join("");
   const handLabel = handoffLabel(t);
   const handReady =
     handLabel === "Send to DEV"
@@ -10625,23 +10688,17 @@ function openTask(id) {
       </div>
     </div>
     ${heroAssign}
+    ${phonePasteFirst ? ioStack : ""}
+    ${phoneAssignFirst ? assignStack : ""}
     ${pinHtml(t)}
     ${notesHtml(t)}
-    ${sourceBlock || resultBlock ? `<div class="io-stack">${sourceBlock}${resultBlock}</div>` : ""}
-    ${whoBlock}
-    ${
-      play
-        ? playableHoursHtml(t, canEditPlayableCrew())
-        : pt
-          ? playtikaHoursHtml(t, canEditHelp() || mayAssign || canOps())
-          : helpSplitHtml(t, canEditHelp())
-    }
-    ${slotomaniaMoneyHtml(t)}
+    ${phonePasteFirst ? "" : ioStack}
+    ${phoneAssignFirst ? "" : assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
-    ${phone ? (opsMain ? `<div class="card-ops-actions">${opsMain}</div>` : "") : ""}
+    ${phone ? (bodyOps ? `<div class="card-ops-actions">${bodyOps}</div>` : "") : ""}
     </div>
     <div class="drawer-actions">
-      ${phone ? "" : `<div class="drawer-actions-main">${opsMain}</div>`}
+      ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${opsMain}</div>`}
       <div class="drawer-actions-end">
         <span class="save-wait" id="saveWait" hidden></span>
         ${endActions}
@@ -10660,6 +10717,22 @@ function openTask(id) {
     grid.replaceChildren(...keepFiles, ...extra);
   }
   bindCardVideoButtons();
+  function bindPhoneFold(btnId, rootId) {
+    const btn = $(btnId);
+    const root = $(rootId);
+    if (!btn || !root) return;
+    btn.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const open = root.classList.contains("is-folded");
+      root.classList.toggle("is-folded", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      const cue = btn.querySelector(".pin-fold-cue");
+      if (cue) cue.textContent = open ? "Hide" : "Show";
+      if (open && rootId === "pinFold") $("stBrief")?.focus();
+    });
+  }
+  bindPhoneFold("pinFoldBtn", "pinFold");
+  bindPhoneFold("notesFoldBtn", "notesFold");
   const pendingShots = [];
   const MAX_COMMENT_FILE = 8 * 1024 * 1024;
   function cardFingerprint() {
