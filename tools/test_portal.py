@@ -1957,9 +1957,11 @@ def test_playables_desk() -> None:
     )
     create_fn = (ROOT / "server.py").read_text(encoding="utf-8").split("def _create_pack_then_excel")[1].split("def _rename_then_excel")[0]
     check(
-        "new Drive packs see the Playables task, not only the name",
-        "task=snap" in create_fn and "direction_io.of_name" in create_fn,
-        create_fn[:500],
+        "new Drive packs see the live task with stamped clientId",
+        "task=snap" in create_fn
+        and 'snap["clientId"] = client_io.of_task(snap)' in create_fn
+        and "create pack aborted (task gone)" in create_fn,
+        create_fn[:700],
     )
     create_api = (ROOT / "server.py").read_text(encoding="utf-8")
     check(
@@ -2756,7 +2758,8 @@ def test_playables_desk() -> None:
             "Slotomania Drive packs use slotomaniaProjects, never SuperPlay Playable",
             'cid == client_io.SLOTOMANIA' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
             and "slotomaniaProjects" in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
-            and 'line = "SL"' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def create_live_pack")[1].split("def _doc_id_from_url")[0],
+            and 'line = "SL"' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def create_live_pack")[1].split("def _doc_id_from_url")[0]
+            and "must not use SuperPlay Drive roots" in (ROOT / "drive_io.py").read_text(encoding="utf-8"),
         )
         drive_pt = (ROOT / "drive_io.py").read_text(encoding="utf-8")
         check(
@@ -6961,6 +6964,139 @@ def test_http(base: str) -> str | None:
             server.sync_excel = original_excel
 
 
+def test_client_drive_isolation() -> None:
+    """Hard matrix: Slotomania / Playtika / SuperPlay never share Drive roots — even with blank clientId."""
+    import drive_sync
+
+    roots = drive_sync.roots()
+    sl_root = str(roots.get("slotomaniaProjects") or "")
+    sp_play = str(roots.get("playableProjects") or "")
+    sgh_id = drive_io.folder_id_from_url(client_io.playtika_line_folder_url("SGH"))
+    check("Slotomania projects root configured", bool(sl_root), sl_root)
+    check("SuperPlay playable root configured", bool(sp_play), sp_play)
+    check("Playtika SGH folder configured", bool(sgh_id), sgh_id or "")
+    check(
+        "client roots are distinct",
+        len({sl_root, sp_play, sgh_id}) == 3,
+        str({"sl": sl_root, "sp": sp_play, "sgh": sgh_id}),
+    )
+
+    # Blank clientId + SL / SGH must not resolve to SuperPlay.
+    check(
+        "of_task infers Slotomania from SL line",
+        client_io.of_task({"name": "Battle Ship", "line": "SL"}) == client_io.SLOTOMANIA,
+    )
+    check(
+        "of_task infers Playtika from SGH line",
+        client_io.of_task({"name": "13580276486", "line": "SGH"}) == client_io.PLAYTIKA,
+    )
+    check(
+        "resolve_client_id keeps SuperPlay when no hints",
+        client_io.resolve_client_id("", name="DD-AIV-202-004_SettAI") == client_io.SUPERPLAY,
+    )
+    check(
+        "create API resolves SL payload without clientId",
+        client_io.resolve_client_id("", line="SL", name="Coin Cruiser") == client_io.SLOTOMANIA,
+    )
+
+    calls: list[tuple] = []
+    orig_mkdir = drive_io._mkdir
+    orig_ensure = drive_io._ensure_folder
+    drive_io._CREATED_FOLDERS.clear()
+
+    def fake_mkdir(token, parent_id, title):
+        calls.append(("mkdir", str(parent_id), str(title)))
+        return f"month::{parent_id}::{title}"
+
+    def fake_ensure(token, parent_id, title):
+        calls.append(("ensure", str(parent_id), str(title)))
+        return (f"line::{parent_id}::{title}", False)
+
+    drive_io._mkdir = fake_mkdir
+    drive_io._ensure_folder = fake_ensure
+    db = {"meta": {}}
+    try:
+        # Explicit clients
+        drive_io.live_line_parent_id(db, "2026-12", "DD", "tok", playable=True, client_id="slotomania")
+        check(
+            "Slotomania pack parent is under slotomaniaProjects",
+            any(c[0] == "mkdir" and c[1] == sl_root for c in calls),
+            str(calls),
+        )
+        check(
+            "Slotomania never touches SuperPlay playableProjects",
+            all(c[1] != sp_play for c in calls),
+            str(calls),
+        )
+        calls.clear()
+        pt = drive_io.live_line_parent_id(db, "2026-12", "SGH", "tok", client_id="playtika")
+        check("Playtika SGH pack parent is SGH_RD", pt == sgh_id, pt)
+        check(
+            "Playtika never mkdir under SuperPlay playableProjects",
+            all(c[1] != sp_play for c in calls),
+            str(calls),
+        )
+        calls.clear()
+        drive_io.live_line_parent_id(db, "2026-12", "DM", "tok", playable=True, client_id="superplay")
+        check(
+            "SuperPlay playable pack uses playableProjects",
+            any(c[0] == "mkdir" and c[1] == sp_play for c in calls),
+            str(calls),
+        )
+
+        # Blank clientId but durable line — the regression that dumped Slotomania under SuperPlay.
+        calls.clear()
+        drive_io.live_line_parent_id(
+            db,
+            "2026-12",
+            "SL",
+            "tok",
+            playable=True,
+            task={"name": "Snakes and Ladders", "line": "SL"},
+        )
+        check(
+            "blank clientId + SL still uses slotomaniaProjects",
+            any(c[0] == "mkdir" and c[1] == sl_root for c in calls)
+            and all(c[1] != sp_play for c in calls),
+            str(calls),
+        )
+        calls.clear()
+        pt2 = drive_io.live_line_parent_id(
+            db,
+            "2026-12",
+            "SGH",
+            "tok",
+            playable=False,
+            task={"name": "13580276486", "line": "SGH_RD"},
+        )
+        check("blank clientId + SGH still uses Playtika SGH_RD", pt2 == sgh_id, pt2)
+
+        # pack_client_id stamps via create path helpers
+        check(
+            "pack_client_id(SL task) is slotomania",
+            drive_io.pack_client_id({"name": "X", "line": "SL"}) == client_io.SLOTOMANIA,
+        )
+        check(
+            "pack_client_id(SGH task) is playtika",
+            drive_io.pack_client_id({"name": "Y", "line": "JPT"}) == client_io.PLAYTIKA,
+        )
+        check(
+            "repair_client_pack_homes exists for misplaced packs",
+            "def repair_client_pack_homes" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
+            and "/api/drive/repair-client-homes" in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+        check(
+            "board clientOf also infers SL / SGH when clientId blank",
+            'if (line === "SL") return "slotomania"' in js
+            and "line.startsWith(\"SGH\")" in js,
+        )
+    finally:
+        drive_io._mkdir = orig_mkdir
+        drive_io._ensure_folder = orig_ensure
+        drive_io._CREATED_FOLDERS.clear()
+
+
 def test_drive_folder_lock() -> None:
     posts: list = []
     orig_find = drive_io._find_child
@@ -7025,6 +7161,7 @@ def main() -> int:
         test_studio_clients_registry,
         test_client_login_names,
         test_slotomania_crew_pay,
+        test_client_drive_isolation,
         test_deploy_hook,
         test_phone_queue_mvp,
         test_web_push,

@@ -265,6 +265,15 @@ function clientOf(t) {
   const raw = String(t?.clientId || "").toLowerCase();
   if (raw === "slotomania") return "slotomania";
   if (raw === "playtika" || raw === "playtica") return "playtika";
+  if (raw === "superplay") return "superplay";
+  // Durable hints when clientId was lost — never show SL / SGH cards on SuperPlay.
+  const line = String(t?.line || "").trim().toUpperCase().replace(/-/g, "_");
+  if (line === "SL") return "slotomania";
+  if (line === "SGH" || line === "SGH_RD" || line === "SGHRD" || line.startsWith("SGH")) return "playtika";
+  if (line === "JPT" || line.startsWith("JPT")) return "playtika";
+  const name = String(t?.name || "").trim().toUpperCase();
+  if (name.startsWith("SL-") || name.startsWith("SL_") || name.startsWith("SL ")) return "slotomania";
+  if (name.startsWith("SGH") || name.startsWith("JPT")) return "playtika";
   return "superplay";
 }
 function isSlotomania(t) {

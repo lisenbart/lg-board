@@ -689,6 +689,39 @@ def norm(client_id: str) -> str:
     return parsed or SUPERPLAY
 
 
+def resolve_client_id(
+    raw: str = "",
+    *,
+    line: str = "",
+    name: str = "",
+    task: dict | None = None,
+    default: str = SUPERPLAY,
+) -> str:
+    """Pick superplay / playtika / slotomania from explicit id, then durable line/name hints.
+
+    Never silently treat a Slotomania (SL) or Playtika (SGH/JPT) card as SuperPlay just because
+    clientId was blank — that is how packs used to land under the wrong Drive root.
+    """
+    text = str(raw or (task or {}).get("clientId") or "").strip().lower()
+    if text in {"playtica", PLAYTIKA}:
+        return PLAYTIKA
+    if text in known_ids():
+        return text
+    ln = str(line or (task or {}).get("line") or "").strip().upper().replace("-", "_")
+    if ln == "SL":
+        return SLOTOMANIA
+    if ln in {"SGH", "SGH_RD", "SGHRD"} or ln.startswith("SGH"):
+        return PLAYTIKA
+    if ln == "JPT" or ln.startswith("JPT"):
+        return PLAYTIKA
+    title = str(name or (task or {}).get("name") or "").strip().upper()
+    if title.startswith(("SL-", "SL_", "SL ")):
+        return SLOTOMANIA
+    if title.startswith("SGH") or title.startswith("JPT"):
+        return PLAYTIKA
+    return default
+
+
 def of_email(email: str) -> str:
     want = str(email or "").strip().lower()
     if want in {"playtica@lg-board", EMAILS[PLAYTIKA]}:
@@ -711,12 +744,13 @@ def is_client_email(email: str) -> bool:
 def of_task(task: dict | None) -> str:
     if not task:
         return SUPERPLAY
-    raw = str(task.get("clientId") or "").strip().lower()
-    if raw in {"playtica", PLAYTIKA}:
-        return PLAYTIKA
-    if raw in known_ids():
-        return raw
-    return SUPERPLAY
+    return resolve_client_id(
+        task.get("clientId"),
+        line=task.get("line"),
+        name=task.get("name"),
+        task=task,
+        default=SUPERPLAY,
+    )
 
 
 def is_slotomania(task: dict | None) -> bool:
