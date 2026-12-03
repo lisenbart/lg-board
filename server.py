@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03f"
+BUILD = "2026-12-03g"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -599,7 +599,11 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
             db = load_db()
             task = next((t for t in db.get("tasks") or [] if t.get("id") == task_id), None)
             if task:
-                if client_io.is_playtika(task):
+                if client_io.is_slotomania(task):
+                    task["line"] = "SL"
+                    root = "Slotomania"
+                    shown = "SL"
+                elif client_io.is_playtika(task):
                     derived = client_io.playtika_line(task.get("line") or line or "SGH")
                     task["line"] = derived
                     root = "PLAYTIKA"
@@ -3299,8 +3303,8 @@ class Handler(SimpleHTTPRequestHandler):
                 }
                 given_folder = str(data.get("folderUrl") or "").strip()
                 given_doc = str(data.get("docUrl") or "").strip()
-                # Slotomania: LP pastes the working folder. Playtika packs land in the Playtika Drive.
-                need_pack = client_id != client_io.SLOTOMANIA
+                # Slotomania packs land under slotomaniaProjects (never SuperPlay Playable).
+                need_pack = True
                 if given_folder and given_doc:
                     pack = {
                         "folderUrl": given_folder,

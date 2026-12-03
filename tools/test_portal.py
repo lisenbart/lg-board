@@ -2750,7 +2750,13 @@ def test_playables_desk() -> None:
         check(
             "Playtika Drive packs leave SuperPlay",
             "cid == client_io.PLAYTIKA" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
-            and "need_pack = client_id != client_io.SLOTOMANIA" in (ROOT / "server.py").read_text(encoding="utf-8"),
+            and "need_pack = client_id != client_io.SLOTOMANIA" not in (ROOT / "server.py").read_text(encoding="utf-8"),
+        )
+        check(
+            "Slotomania Drive packs use slotomaniaProjects, never SuperPlay Playable",
+            'cid == client_io.SLOTOMANIA' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
+            and "slotomaniaProjects" in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
+            and 'line = "SL"' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def create_live_pack")[1].split("def _doc_id_from_url")[0],
         )
         drive_pt = (ROOT / "drive_io.py").read_text(encoding="utf-8")
         check(
@@ -2897,8 +2903,9 @@ def test_playables_desk() -> None:
         )
         check(
             "MD sequence link gates Send to DEV",
-            'id: "stSequence"' in js
+            ('id: "stSequence"' in js or 'id: paste ? "stSequence"' in js)
             and "function playableMdPending" in js
+            and "function showPlayableSequence" in js
             and "Send to DEV" in js
             and "Paste the sequence link, then Send to DEV" in js
             and "playable_md_pending" in Path("direction_io.py").read_text(encoding="utf-8")
@@ -2982,8 +2989,10 @@ def test_playables_desk() -> None:
         )
         check(
             "phone/excel Need Fixing labels match board",
-            'label: isPlayables(t) ? (html ? "Need Fixing · HTML" : "Need Fixing · Art") : "Fix"' in js
-            or 'html ? "Need Fixing · HTML" : "Need Fixing · Art"' in js,
+            '"Need Fixing · HTML"' in js
+            and '"Need Fixing · Art"' in js
+            and '"Need Fixing · Art/HTML"' in js
+            and "function playableBothFix" in js,
         )
         check(
             "Slotomania money chip stacks under Status pill",

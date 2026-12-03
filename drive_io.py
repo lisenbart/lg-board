@@ -961,7 +961,7 @@ def live_line_parent_id(
     playable: bool = False,
     client_id: str = "",
 ) -> str:
-    """Line folder for packs: Playable/month/…, PLAYTIKA/SGH|JPT (no month), or SuperPlay Projects/month/…."""
+    """Line folder for packs: Slotomania/month/SL, Playable/month/…, PLAYTIKA/SGH|JPT, or SuperPlay Projects/month/…."""
     meta = db.get("meta") or {}
     import client_io
     import drive_sync
@@ -982,6 +982,16 @@ def live_line_parent_id(
         # Fallback title matches the shared-drive folder names (SGH_RD, JPT).
         title = "SGH_RD" if pt_line == "SGH" else pt_line
         fid, _ = _ensure_folder(token, root, title)
+        return fid
+    # Slotomania: own shared-drive tree. Never SuperPlay Playable / Projects.
+    if cid == client_io.SLOTOMANIA:
+        projects = str(cfg.get("slotomaniaProjects") or "") or folder_id_from_url(
+            meta.get("driveSlotomaniaProjects") or ""
+        )
+        if not projects:
+            raise DriveError("Slotomania Drive projects root is not configured")
+        month_id = _mkdir(token, projects, month_folder_name(ym))
+        fid, _ = _ensure_folder(token, month_id, "SL")
         return fid
     line = (line or "DD").upper()
     if not playable and line not in {"DD", "DX", "DS"}:
@@ -1044,16 +1054,19 @@ def ensure_live_pack(db: dict, task: dict, ym: str | None = None) -> dict:
 
         import client_io
 
-        if client_io.is_playtika(task):
+        if client_io.is_slotomania(task):
+            root = "Slotomania"
+        elif client_io.is_playtika(task):
             root = "PLAYTIKA"
         elif direction_io.pack_direction(task, name) == direction_io.PLAYABLES:
             root = "Playable"
         else:
             root = "Projects"
+        shown = "SL" if client_io.is_slotomania(task) else line
         task.setdefault("activity", []).append(
             {
                 "at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "text": f"Drive folder + brief Doc in {root}/{line}",
+                "text": f"Drive folder + brief Doc in {root}/{shown}",
             }
         )
     return {"ok": True, "created": missing, "moved": bool(moved or restored), **pack}
@@ -1104,7 +1117,9 @@ def create_live_pack(db: dict, name: str, ym: str, line: str, task: dict | None 
         import client_io
 
         cid = client_io.of_task(task) if task else ""
-        if cid == client_io.PLAYTIKA:
+        if cid == client_io.SLOTOMANIA:
+            line = "SL"
+        elif cid == client_io.PLAYTIKA:
             line = client_io.playtika_line(
                 (task or {}).get("line")
                 or line
