@@ -2754,10 +2754,13 @@ def test_playables_desk() -> None:
             "cid == client_io.PLAYTIKA" in (ROOT / "drive_io.py").read_text(encoding="utf-8")
             and "need_pack = client_id != client_io.SLOTOMANIA" not in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
+        parent_sl = (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
         check(
-            "Slotomania Drive packs use slotomaniaProjects, never SuperPlay Playable",
-            'cid == client_io.SLOTOMANIA' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
-            and "slotomaniaProjects" in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def live_line_parent_id")[1].split("def remember_live_folder")[0]
+            "Slotomania Drive packs use slotomaniaProjects/month/, never SuperPlay Playable or SL subfolder",
+            'cid == client_io.SLOTOMANIA' in parent_sl
+            and "slotomaniaProjects" in parent_sl
+            and 'month_folder_name(ym)' in parent_sl
+            and '_ensure_folder(token, month_id, "SL")' not in parent_sl
             and 'line = "SL"' in (ROOT / "drive_io.py").read_text(encoding="utf-8").split("def create_live_pack")[1].split("def _doc_id_from_url")[0]
             and "must not use SuperPlay Drive roots" in (ROOT / "drive_io.py").read_text(encoding="utf-8"),
         )
@@ -7017,11 +7020,19 @@ def test_client_drive_isolation() -> None:
     db = {"meta": {}}
     try:
         # Explicit clients
-        drive_io.live_line_parent_id(db, "2026-12", "DD", "tok", playable=True, client_id="slotomania")
+        sl_parent = drive_io.live_line_parent_id(
+            db, "2026-12", "DD", "tok", playable=True, client_id="slotomania"
+        )
         check(
             "Slotomania pack parent is under slotomaniaProjects",
             any(c[0] == "mkdir" and c[1] == sl_root for c in calls),
             str(calls),
+        )
+        check(
+            "Slotomania pack parent is the month folder (no SL subfolder)",
+            sl_parent.startswith(f"month::{sl_root}::")
+            and not any(c[0] == "ensure" and c[2] == "SL" for c in calls),
+            str({"parent": sl_parent, "calls": calls}),
         )
         check(
             "Slotomania never touches SuperPlay playableProjects",
