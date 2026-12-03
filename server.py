@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03k"
+BUILD = "2026-12-03l"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3829,6 +3829,24 @@ class Handler(SimpleHTTPRequestHandler):
                         },
                     )
 
+                if (
+                    not playable
+                    and nxt
+                    and nxt != task.get("studioStatus")
+                    and role not in OPS_ROLES
+                ):
+                    cur_st = str(task.get("studioStatus") or "new")
+                    # Only LP/DL leave parked / closed / client. Playtika Preview · Client
+                    # is also LP territory (MD waits for Finalize · MD).
+                    locked_leave = {"paused", "cancelled", "closed", "approve"}
+                    if playtika_mgx:
+                        locked_leave = locked_leave | {"preview"}
+                    if cur_st in locked_leave:
+                        _status_err(403, f"only LP can leave {cur_st}")
+                        return
+                if playtika_mgx and role == "teamlead" and nxt and nxt != task.get("studioStatus"):
+                    _status_err(403, "Playtika has no Team Lead seat")
+                    return
                 if nxt == "preview" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     # Playtika MD may set Preview · Client himself (result link required below).
                     if not (playtika_mgx and role == "designer"):

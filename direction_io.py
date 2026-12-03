@@ -1044,6 +1044,9 @@ def playable_can_set(role: str, task: dict | None, nxt: str, *, actor_id: str = 
         if role in {"manager", "finance"}:
             return True, ""
         return False, "Only LP / DL can set Closed, On Pause, or Cancelled"
+    # Only LP/DL leave parked / closed / client — seats cannot unpause themselves.
+    if cur in {"paused", "cancelled", "closed", "approve", "clientart"} and role not in {"manager", "finance"}:
+        return False, f"only LP can leave {cur}"
     if role in {"manager", "finance"}:
         if nxt in PLAY_OPS_STATUSES:
             return True, ""
