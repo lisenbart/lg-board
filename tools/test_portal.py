@@ -2794,7 +2794,9 @@ def test_playables_desk() -> None:
             and "XL_NAME_WIDTH_KEY" in js
             and 'class="xl-col-splitter"' in js
             and "--xl-name-width: 420px" in css
-            and "cursor: col-resize" in css.split(".xl-col-splitter {")[1].split("}")[0],
+            and "cursor: col-resize" in css.split(".xl-col-splitter {")[1].split("}")[0]
+            and "double-click to reset" in js
+            and "Do not preventDefault here" in js.split("function bindXlSplitter")[1].split("function ensureExcelHours")[0],
         )
         check(
             "Playtika/Slotomania Hours hide Shifts",
