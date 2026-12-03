@@ -4834,8 +4834,9 @@ def test_lp_can_close_without_send() -> None:
         and ">OK</button>" in js
         and 'id="addNote"' not in js
         and "MAX_NOTE_BYTES" in js
-        and "Enter = new paragraph" in js
-        and "(e.metaKey || e.ctrlKey)" in js.split('$("stComment")')[1].split("stCommentFiles")[0],
+        and "Enter = new paragraph. ⌘/Ctrl+Enter sends" in js
+        and 'e.key !== "Enter" || !(e.metaKey || e.ctrlKey)' in js
+        and "Enter = new paragraph while editing" in js,
     )
     check(
         "empty notes do not show a filler line",
