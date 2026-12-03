@@ -4660,9 +4660,25 @@ def test_playable_team_scenarios() -> None:
 
 
 def test_board_hole_regressions() -> None:
-    """Zeus soft-lock, bothFix DEV-first, Slotomania Due, handoff fromStatus."""
+    """Clean contracts: md_pending = !sequenceReady; bothFix survives the loop; handoff CAS."""
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
-    # Zeus orphan: Need Fixing · HTML wiped sequence — DEV must still own the card.
+    # Pure MD gate: WIP · MD parks DEV; Need Fixing · HTML does not.
+    md_wip = {
+        "department": "Playables",
+        "studioStatus": "wip",
+        "programmerId": "programmer1",
+        "motionId": "designer3",
+        "playableHtml": True,
+        "sequenceUrl": "",
+        "sequenceReady": False,
+        "htmlUrl": "https://drive.example/md",
+        "resultUrl": "https://drive.example/md",
+    }
+    check("WIP · MD is MD-pending", direction_io.playable_md_pending(md_wip) is True)
+    check("WIP · MD turn is MD", direction_io.playable_turn_role(md_wip) == "designer")
+
+    # Broken historical card: revision + empty sequence + ready false. ensure_crew
+    # repairs ready once; the gate itself has no orphan special-case.
     zeus = {
         "department": "Playables",
         "studioStatus": "revision",
@@ -4675,12 +4691,21 @@ def test_board_hole_regressions() -> None:
         "htmlUrl": "https://drive.example/zeus",
         "resultUrl": "https://drive.example/zeus",
     }
-    check("Zeus orphan is not MD-pending", direction_io.playable_md_pending(zeus) is False)
-    check("Zeus orphan turn is DEV", direction_io.playable_turn_role(zeus) == "programmer")
+    check("raw wiped Need Fixing would park MD before heal", direction_io.playable_md_pending(zeus) is True)
+    board = {"meta": {}, "people": [], "tasks": [zeus]}
+    direction_io.ensure_crew(board)
+    check("ensure_crew restores sequenceReady on wiped Need Fixing", zeus.get("sequenceReady") is True)
+    check("healed Need Fixing is not MD-pending", direction_io.playable_md_pending(zeus) is False)
+    check("healed Need Fixing turn is DEV", direction_io.playable_turn_role(zeus) == "programmer")
     check(
-        "Zeus orphan DEV can WIP and Send",
+        "healed DEV can WIP and Send",
         direction_io.playable_can_set("programmer", zeus, "wip", actor_id="programmer1")[0]
         and direction_io.playable_handoff_status("programmer", zeus) == "check",
+    )
+    check(
+        "JS md_pending is a pure sequenceReady gate",
+        "Pure gate: MD owns the card only while sequenceReady is false" in js
+        and "st === \"revision\" && !String(t?.sequenceUrl" not in js,
     )
     check(
         "status pop never opens the card on phone status chip",
@@ -4694,7 +4719,7 @@ def test_board_hole_regressions() -> None:
         and "fromStatus: t.studioStatus || \"new\",\n        note: `${me().name} sent the sequence to DEV`" in js,
     )
 
-    # Need Fixing · Art/HTML: DEV Send first must not soft-lock AD.
+    # Need Fixing · Art/HTML: flag follows revision/wip/check — no mid-loop clear.
     both = {
         "department": "Playables",
         "studioStatus": "revision",
@@ -4711,12 +4736,17 @@ def test_board_hole_regressions() -> None:
     both["handedBy"] = "programmer1"
     direction_io.touch_playable_html(both, prev="revision")
     check("bothFix survives DEV Send", both.get("playableBothFix") is True and direction_io.playable_both_fix(both))
+    both["studioStatus"] = "wip"
+    both["handedToLp"] = False
+    both["handedBy"] = ""
+    direction_io.touch_playable_html(both, prev="check")
+    check("bothFix survives AD WIP", both.get("playableBothFix") is True and direction_io.playable_both_fix(both))
     check(
         "AD can WIP after DEV Send on Art/HTML",
         direction_io.playable_can_set("art_director", both, "wip", actor_id="artdir1")[0]
         and direction_io.playable_part_open(both, "art_director", "artdir1"),
     )
-    check("AD owns turn after DEV-first bothFix", direction_io.playable_turn_role(both) == "art_director")
+    check("AD owns turn on bothFix WIP", direction_io.playable_turn_role(both) == "art_director")
 
 
 def test_card_presence() -> None:

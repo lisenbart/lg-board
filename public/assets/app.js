@@ -6681,15 +6681,13 @@ function playableSequenceReady(t) {
   return Boolean(t?.sequenceReady);
 }
 function playableMdPending(t) {
+  // Pure gate: MD owns the card only while sequenceReady is false.
+  // WIP · MD clears ready; Need Fixing · HTML must leave it true.
   if (!isPlayables(t) || !playableInHtml(t)) return false;
   if (!String(t?.motionId || "").trim()) return false;
   if (playableSequenceReady(t)) return false;
   const st = playableStatusKey(t);
-  if (!["revision", "wip", "new"].includes(st)) return false;
-  // Orphan wipe after old Need Fixing · HTML: empty sequence must not soft-lock DEV.
-  // LP taps WIP · MD when a fresh sequence is required.
-  if (st === "revision" && !String(t?.sequenceUrl || "").trim()) return false;
-  return true;
+  return ["revision", "wip", "new"].includes(st);
 }
 function playableAdDelivered(t) {
   if (!t?.handedToLp) return false;
@@ -6713,12 +6711,11 @@ function playableTurnRole(t) {
   if (html) {
     if (playableMdPending(t)) return "designer";
     if (st === "done") return "manager";
-    if (st === "revision") {
-      if (playableBothFix(t) && ad && !playableAdDelivered(t)) return "art_director";
-      return dev ? "programmer" : "manager";
+    if (playableBothFix(t) && ad && !playableAdDelivered(t) && ["revision", "wip", "check"].includes(st)) {
+      return "art_director";
     }
+    if (st === "revision") return dev ? "programmer" : "manager";
     if (st === "artready" || st === "wip" || st === "new" || st === "check") {
-      if (playableBothFix(t) && ad && !playableAdDelivered(t) && st === "check") return "art_director";
       if (playableDevDelivered(t)) return "manager";
       return dev ? "programmer" : "manager";
     }
