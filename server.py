@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03l"
+BUILD = "2026-12-03m"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1104,6 +1104,20 @@ def apply_person_job(db: dict, person: dict, job: str, *, check_last: bool = Tru
     return None
 
 OPS_ROLES = {"manager", "finance"}
+
+
+def _hours_num(raw, *, empty: float = 0.0) -> float:
+    """Parse hours. Keep literal 0 — `0 or \"\"` used to become float(\"\") → 400."""
+    if raw is None:
+        return empty
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return float(raw)
+    text = str(raw).strip().replace(",", ".")
+    if not text:
+        return empty
+    return float(text)
+
+
 # LP/DL override includes Client (approve) — preferred path is still Send to client.
 MGX_OPS_STATUSES = {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
 # Playtika: no TL Check; Preview · Client + Finalize · MD for one-pass approve before rest.
@@ -4079,7 +4093,7 @@ class Handler(SimpleHTTPRequestHandler):
                         self._json(403, {"error": "only LP can set person hours"})
                         return
                     try:
-                        owned = float(str(data.get("assigneeHours") or "").replace(",", "."))
+                        owned = _hours_num(data.get("assigneeHours"))
                     except (TypeError, ValueError):
                         self._json(400, {"error": "hours must be a number"})
                         return
@@ -4138,7 +4152,7 @@ class Handler(SimpleHTTPRequestHandler):
                         pid = str((row or {}).get("id") or "").strip()
                         lengths = excel_io.normalize_length_rows((row or {}).get("lengthHours") or [])
                         try:
-                            hours = float(str((row or {}).get("hours") or "").replace(",", "."))
+                            hours = _hours_num((row or {}).get("hours"))
                         except (TypeError, ValueError):
                             self._json(400, {"error": "help hours must be a number"})
                             return
@@ -4172,7 +4186,7 @@ class Handler(SimpleHTTPRequestHandler):
                     for row in data.get("programmerHelp") or []:
                         pid = str((row or {}).get("id") or "").strip()
                         try:
-                            hours = float(str((row or {}).get("hours") or "").replace(",", "."))
+                            hours = _hours_num((row or {}).get("hours"))
                         except (TypeError, ValueError):
                             self._json(400, {"error": "help hours must be a number"})
                             return
