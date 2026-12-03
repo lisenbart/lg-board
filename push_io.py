@@ -227,14 +227,15 @@ def card(notice: dict | None) -> dict:
             "tag": "push-test",
         }
     spec = notice_io.KINDS.get(notice.get("kind") or "") or {}
-    label = str(spec.get("label") or "Board").strip()
     payload = notice.get("payload") or {}
+    # Prefer payload.actionLabel so notes can say "Note · HTML" / "@ Ping".
+    label = str(payload.get("actionLabel") or spec.get("label") or "Board").strip()
     who = str(payload.get("actorWho") or "").strip()
     if not who:
         mark = str(payload.get("actorRole") or "").strip()
         name_who = str(payload.get("actorName") or "").strip()
         who = f"{mark} {name_who}".strip() if mark or name_who else ""
-    # Lock screen: "LP Anastasia · Preview · Client" — WHO first, then the action.
+    # Lock screen: "LP Anastasia · Note · HTML" — WHO first, then the action.
     title = f"{who} · {label}" if who else label
     name = str(payload.get("name") or "").strip()
     detail = notice_io.fill(str(spec.get("detail") or ""), payload)
