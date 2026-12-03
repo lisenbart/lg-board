@@ -4912,6 +4912,71 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     flex: 1 1 calc(50% - 8px);
     min-height: 44px;
   }
+  html:not(.hours-host) .pin.phone-fold .pin-fold-btn,
+  html:not(.hours-host) .notes.phone-fold .notes-fold-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 0;
+    background: #eef1f7;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+  html:not(.hours-host) .notes.phone-fold .notes-fold-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f6f7fb;
+    border-bottom: 1.5px solid #d5d9e6;
+  }
+  html:not(.hours-host) .notes.phone-fold .notes-fold-btn {
+    flex: 1;
+    border-bottom: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+  html:not(.hours-host) .notes.phone-fold .notes-fold-bar .notes-drive {
+    margin-right: 12px;
+    flex: 0 0 auto;
+  }
+  html:not(.hours-host) .pin-fold-cue {
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  html:not(.hours-host) .pin-preview {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #5b6172;
+    display: none;
+  }
+  html:not(.hours-host) .pin.phone-fold.is-folded .pin-preview {
+    display: block;
+  }
+  html:not(.hours-host) .pin.phone-fold.is-folded .pin-fold-body,
+  html:not(.hours-host) .notes.phone-fold.is-folded .notes-fold-body {
+    display: none;
+  }
+  html:not(.hours-host) .pin.phone-fold:not(.is-folded) .pin-preview {
+    display: none;
+  }
+  html:not(.hours-host) .drawer-actions-main .btn {
+    min-height: 44px;
+  }
   html:not(.hours-host) .status-pop {
     width: min(420px, 100%);
     margin-top: auto;
@@ -5043,7 +5108,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   html:not(.hours-host) .drawer-actions {
     flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
@@ -5051,6 +5116,13 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
     background: #fff;
     border-top: 1px solid #eceef5;
+  }
+  html:not(.hours-host) .drawer-actions-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  html:not(.hours-host) .drawer-actions-main .btn {
+    flex: 1 1 auto;
   }
   html:not(.hours-host) {
     --fs: 15px;
@@ -5180,8 +5252,17 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   html:not(.hours-host) .toolbar {
     padding: 8px 12px;
     gap: 8px;
+    flex-wrap: wrap;
   }
   html:not(.hours-host) .toolbar:empty { display: none; min-height: 0; padding: 0; }
+  html:not(.hours-host) .toolbar #btnCreateTask {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  html:not(.hours-host) .toolbar .search-wrap {
+    flex: 1 1 140px;
+  }
   html:not(.hours-host) .search {
     min-height: 44px;
     font-size: 16px;
