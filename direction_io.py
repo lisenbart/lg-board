@@ -1323,32 +1323,41 @@ def ensure_crew(db: dict) -> bool:
             dirty = True
             nxt = "approve"
         if nxt == "approve":
-            wanted_html = PLAY_STATUS["approve"]
-            if str(task.get("mondayStatus") or "") in {
-                "Send",
-                "Client art",
-                "Sent",
-                "Sent · Art",
-                "Art · Client",
-                "Sent · HTML",
-                "Done",
-            }:
-                if str(task.get("mondayStatus") or "") != wanted_html:
-                    task["mondayStatus"] = wanted_html
-                    dirty = True
-            if not task.get("playableHtml"):
+            # HTML · Client without an HTML link is a lie — park back on HTML · LP.
+            if not playable_html_url(task):
+                task["studioStatus"] = "check"
                 task["playableHtml"] = True
+                task["mondayStatus"] = PLAY_STATUS["check"]
+                touch_playable_html(task, prev="approve")
                 dirty = True
-            # Backfill storyboard if art only lived in resultUrl before HTML mode.
-            story = playable_storyboard_url(task)
-            result = str(task.get("resultUrl") or "").strip()
-            html = str(task.get("htmlUrl") or "").strip()
-            if not story and result:
-                task["storyboardUrl"] = result
-                dirty = True
-            elif not story and html:
-                task["storyboardUrl"] = html
-                dirty = True
+                nxt = "check"
+            else:
+                wanted_html = PLAY_STATUS["approve"]
+                if str(task.get("mondayStatus") or "") in {
+                    "Send",
+                    "Client art",
+                    "Sent",
+                    "Sent · Art",
+                    "Art · Client",
+                    "Sent · HTML",
+                    "Done",
+                }:
+                    if str(task.get("mondayStatus") or "") != wanted_html:
+                        task["mondayStatus"] = wanted_html
+                        dirty = True
+                if not task.get("playableHtml"):
+                    task["playableHtml"] = True
+                    dirty = True
+                # Backfill storyboard if art only lived in resultUrl before HTML mode.
+                story = playable_storyboard_url(task)
+                result = str(task.get("resultUrl") or "").strip()
+                html = str(task.get("htmlUrl") or "").strip()
+                if not story and result:
+                    task["storyboardUrl"] = result
+                    dirty = True
+                elif not story and html:
+                    task["storyboardUrl"] = html
+                    dirty = True
         elif nxt == "clientart":
             wanted_art = PLAY_STATUS["clientart"]
             if str(task.get("mondayStatus") or "") in {"Client art", "Sent", "Send", "Sent · Art"}:
