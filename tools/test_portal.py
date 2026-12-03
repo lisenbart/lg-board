@@ -2781,6 +2781,21 @@ def test_playables_desk() -> None:
             and ".sp-table td.sp-st" in css
             and "overflow: hidden" in css.split(".sp-table td.sp-st")[1].split("}")[0],
         )
+        xl_st_pill = css.split(".xl-table td.xl-st .pill {")[1].split("}")[0]
+        check(
+            "Excel status pills fit their sticky column",
+            "min-width: 0" in xl_st_pill
+            and "max-width: 100%" in xl_st_pill
+            and "Fit the cell: global status pills force 148px" in css,
+        )
+        check(
+            "Excel name column has a Pipeline-like drag splitter",
+            "function bindXlSplitter" in js
+            and "XL_NAME_WIDTH_KEY" in js
+            and 'class="xl-col-splitter"' in js
+            and "--xl-name-width: 420px" in css
+            and "cursor: col-resize" in css.split(".xl-col-splitter {")[1].split("}")[0],
+        )
         check(
             "Playtika/Slotomania Hours hide Shifts",
             'activeClientId() === "playtika" || activeClientId() === "slotomania"' in js

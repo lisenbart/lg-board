@@ -60,6 +60,9 @@ const TEAM_GROUPS = [
 const NAME_WIDTH_KEY = "lg-name-width";
 const NAME_WIDTH_DEFAULT = 412;
 const NAME_WIDTH_MIN = 240;
+const XL_NAME_WIDTH_KEY = "lg-xl-name-width";
+const XL_NAME_WIDTH_DEFAULT = 420;
+const XL_NAME_WIDTH_MIN = 200;
 
 // LP/DL override list — full MGX vocabulary including Client (approve).
 const MGX_OPS_STATUSES = ["new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"];
@@ -5622,7 +5625,7 @@ function renderExcelSheet() {
       : `<th>SHIFTS</th><th>HOURS</th><th>DEADLINE</th>`;
     return `<tbody>
       <tr class="xl-sec">
-        <th class="xl-line">${line}</th><th>${xlLabel}</th>${metaHeads}${emplHeads}
+        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}
       </tr>
       ${rows.map(rowHtml).join("")}
     </tbody>`;
@@ -5635,15 +5638,16 @@ function renderExcelSheet() {
               <td class="xl-num"><b>${fmtHours(allHours)}</b></td>
               <td></td>`;
   const headPad = play ? `<th></th>` : `<th></th><th></th><th></th>`;
+  const nameW = savedXlNameWidth();
 
   $("board").innerHTML = `
-    <section class="xl-wrap">
+    <section class="xl-wrap" style="--xl-name-width:${nameW}px">
       <div class="xl-scroll">
         <table class="xl-table">
           <thead>
             <tr>
               <th class="xl-st-h"></th>
-              <th class="xl-proj-h">${state.month.slice(0, 4)} PROJECT NAME</th>
+              <th class="xl-proj-h">${state.month.slice(0, 4)} PROJECT NAME<span class="xl-col-splitter" title="Drag to resize name column" role="separator" aria-orientation="vertical"></span></th>
               ${headPad}
               ${nameHeads}
             </tr>
@@ -5655,7 +5659,7 @@ function renderExcelSheet() {
           <tfoot>
             <tr>
               <td></td>
-              <td>total</td>
+              <td class="xl-name-f">total</td>
               ${footMeta}
               ${totals}
             </tr>
@@ -5664,8 +5668,10 @@ function renderExcelSheet() {
       </div>
     </section>`;
 
+  bindXlSplitter($("board").querySelector(".xl-wrap"));
   $("board").querySelectorAll(".xl-row").forEach((row) => {
-    row.addEventListener("click", () => {
+    row.addEventListener("click", (e) => {
+      if (e.target.closest(".xl-col-splitter")) return;
       const t = state.db.tasks.find((x) => x.id === row.dataset.id);
       if (!t) return;
       if (isPerformer() && !onMyPlayable(t) && t.assigneeId !== me().id && !helpedOn(t, me().id)) {
@@ -7321,6 +7327,58 @@ function bindSplitter(group) {
     handle.addEventListener("pointercancel", onUp);
   });
   handle.addEventListener("dblclick", () => applyNameWidth(group, NAME_WIDTH_DEFAULT));
+}
+
+function savedXlNameWidth() {
+  const n = Number(localStorage.getItem(XL_NAME_WIDTH_KEY));
+  if (!Number.isFinite(n)) return XL_NAME_WIDTH_DEFAULT;
+  return n >= XL_NAME_WIDTH_MIN ? n : XL_NAME_WIDTH_DEFAULT;
+}
+
+function xlNameWidthMax(wrap) {
+  const scroll = wrap?.querySelector(".xl-scroll");
+  const visible = scroll?.clientWidth || wrap?.clientWidth || 0;
+  return Math.max(XL_NAME_WIDTH_MIN, visible - 220);
+}
+
+function applyXlNameWidth(wrap, px) {
+  if (!wrap) return;
+  const max = xlNameWidthMax(wrap);
+  const w = Math.round(Math.min(Math.max(XL_NAME_WIDTH_MIN, px), max));
+  wrap.style.setProperty("--xl-name-width", `${w}px`);
+  localStorage.setItem(XL_NAME_WIDTH_KEY, String(w));
+}
+
+function bindXlSplitter(wrap) {
+  const handle = wrap?.querySelector(".xl-col-splitter");
+  if (!handle || handle.dataset.bound) return;
+  handle.dataset.bound = "1";
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    handle.setPointerCapture(e.pointerId);
+    wrap.classList.add("is-resizing");
+    document.body.classList.add("col-resizing");
+    const startX = e.clientX;
+    const startW = parseFloat(getComputedStyle(wrap).getPropertyValue("--xl-name-width")) || XL_NAME_WIDTH_DEFAULT;
+    const onMove = (ev) => applyXlNameWidth(wrap, startW + (ev.clientX - startX));
+    const onUp = () => {
+      wrap.classList.remove("is-resizing");
+      document.body.classList.remove("col-resizing");
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  });
+  handle.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    applyXlNameWidth(wrap, XL_NAME_WIDTH_DEFAULT);
+  });
 }
 
 function ensureExcelHours() {
