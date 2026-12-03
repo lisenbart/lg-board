@@ -734,6 +734,8 @@ def ensure_comments_folder(task: dict) -> dict:
 def comment_slot_title(index: int, loop: str = "") -> str:
     label = f"{int(index):02d}"
     key = str(loop or "").strip().lower()
+    if key in {"both", "art/html", "art+html"}:
+        return f"{label} Art-HTML"
     if key == "html":
         return f"{label} HTML"
     if key == "art":
