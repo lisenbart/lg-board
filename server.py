@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03v"
+BUILD = "2026-12-03w"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -131,8 +131,11 @@ def _read_db_file() -> dict:
     return _empty_db()
 
 
+_SLOTOMANIA_MONEY_SYNCED = False
+
+
 def load_db() -> dict:
-    global _FILES_SYNCED, _PLAYABLES_SEEDED
+    global _FILES_SYNCED, _PLAYABLES_SEEDED, _SLOTOMANIA_MONEY_SYNCED
     DATA.mkdir(exist_ok=True)
     if not DB_PATH.exists():
         db = _empty_db()
@@ -204,6 +207,20 @@ def load_db() -> dict:
         save_db(db)
     if _link_live_briefs(db):
         save_db(db)
+    # Once per process: pull Slotomania quote/invoice folders so Quote | Invoiced
+    # columns light up even when ensure_crew had nothing else dirty.
+    if not _SLOTOMANIA_MONEY_SYNCED:
+        money_dirty = False
+        try:
+            if client_io.sync_slotomania_quotes_from_drive(db, force=True):
+                money_dirty = True
+            if client_io.sync_slotomania_invoices_from_drive(db, force=True):
+                money_dirty = True
+        except Exception as e:
+            print(f"[slotomania] money sync: {e}", flush=True)
+        _SLOTOMANIA_MONEY_SYNCED = True
+        if money_dirty:
+            save_db(db)
     return db
 
 
