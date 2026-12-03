@@ -802,10 +802,9 @@ def po_number(task: dict | None) -> str:
 
 
 def hours_approved(task: dict | None) -> bool:
+    """Explicit approve only. Missing/None is waiting — never silent Due."""
     raw = (task or {}).get("hoursApproved")
-    if raw in (False, 0, "0", "false", "no"):
-        return False
-    return True
+    return raw in (True, 1, "1", "true", "yes")
 
 
 def money_status(task: dict | None) -> str:

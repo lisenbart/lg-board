@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03q"
+BUILD = "2026-12-03r"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4279,6 +4279,7 @@ class Handler(SimpleHTTPRequestHandler):
                             task,
                             prev=before.get("studioStatus"),
                             force_art=art_bounce and not both_fix,
+                            # Lead MD hours = sum of that MD's length rows when lengths exist.
                             force_html=bool(html_wip or md_wip or both_fix),
                         )
                     if both_fix and st == "revision":
@@ -4290,6 +4291,8 @@ class Handler(SimpleHTTPRequestHandler):
                     elif md_wip and st == "wip":
                         task["playableHtml"] = True
                         direction_io.clear_playable_sequence_ready(task)
+                        # Fresh sequence required — stale URL must not unlock Send to DEV.
+                        task["sequenceUrl"] = ""
                     elif html_wip and st in {"wip", "check", "revision"}:
                         task["playableHtml"] = True
                         if st == "wip":
