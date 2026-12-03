@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03s"
+BUILD = "2026-12-03t"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -3837,6 +3837,20 @@ class Handler(SimpleHTTPRequestHandler):
                 elif nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     self._json(403, {"error": "Client is set only when you Send to client"})
                     return
+                if (
+                    playable
+                    and nxt == "approve"
+                    and nxt != task.get("studioStatus")
+                    and role in OPS_ROLES
+                ):
+                    trial = dict(task)
+                    if "htmlUrl" in data:
+                        trial["htmlUrl"] = data.get("htmlUrl")
+                    if "resultUrl" in data:
+                        trial["resultUrl"] = data.get("resultUrl")
+                    if not direction_io.playable_html_url(trial):
+                        self._json(400, {"error": "Paste the HTML link before HTML · Client"})
+                        return
                 playtika_mgx = (not playable) and client_io.is_playtika(task)
                 def _status_err(code: int, error: str):
                     # Always return state so an optimistic Preview · Client chip cannot
@@ -4102,7 +4116,26 @@ class Handler(SimpleHTTPRequestHandler):
                 if role not in OPS_ROLES:
                     data.pop("poNumber", None)
                     data.pop("quoteStatus", None)
+                    data.pop("quoteHours", None)
+                    data.pop("quoteAmount", None)
                     data.pop("hoursApproved", None)
+                if "quoteHours" in data:
+                    try:
+                        data["quoteHours"] = round(float(data.get("quoteHours") or 0), 1)
+                    except (TypeError, ValueError):
+                        self._json(400, {"error": "quote hours must be a number"})
+                        return
+                    if data["quoteHours"] < 0:
+                        self._json(400, {"error": "quote hours must be 0 or more"})
+                        return
+                if "quoteAmount" in data:
+                    try:
+                        data["quoteAmount"] = round(float(data.get("quoteAmount") or 0), 2)
+                    except (TypeError, ValueError):
+                        self._json(400, {"error": "quote amount must be a number"})
+                        return
+                if "hoursApproved" in data:
+                    data["hoursApproved"] = data.get("hoursApproved") in (True, 1, "1", "true", "yes")
                 if role != "finance":
                     data.pop("crewPaid", None)
                     data.pop("crewPaidAt", None)
@@ -4149,6 +4182,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "docUrl",
                     "poNumber",
                     "quoteStatus",
+                    "quoteHours",
+                    "quoteAmount",
                     "hoursApproved",
                 ):
                     if key in data:

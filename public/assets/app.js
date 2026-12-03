@@ -9713,9 +9713,11 @@ function moneyChipHtml(t) {
 }
 function slotomaniaMoneyHtml(t) {
   if (!isSlotomania(t) || !canOps()) return "";
+  const boardHours = Number(t.hours) || 0;
   const hours = Number(t.quoteHours) || 0;
   const amount = Number(t.quoteAmount) || hours * 40;
   const po = escapeHtml(t.poNumber || "");
+  const approved = hoursApprovedOf(t);
   const status = moneyLabelOf(t);
   const invUrl = hrefOf(t.invoiceUrl || "");
   const quoteUrl = hrefOf(t.quoteUrl || "");
@@ -9732,10 +9734,23 @@ function slotomaniaMoneyHtml(t) {
   ]
     .filter(Boolean)
     .join(" · ");
+  const amountHint = hours
+    ? `quoted ${hours} h × $40 = $${amount}`
+    : boardHours
+      ? `board ${boardHours} h — set quote hours, then Approve`
+      : "set quote hours after the client agrees";
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
-      <p class="status-hint">${escapeHtml(status)}${hours ? ` · quoted ${hours} h × $40 = $${amount}` : " · quote hours come from the board / Excel"}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
+      <p class="status-hint">${escapeHtml(status)} · ${escapeHtml(amountHint)}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
       ${links ? `<p class="status-hint">${links}</p>` : ""}
+      <div class="field">
+        <label for="stQuoteHours">Quote hours</label>
+        <input id="stQuoteHours" type="number" min="0" step="0.1" inputmode="decimal" placeholder="${boardHours || "0"}" value="${hours || ""}" />
+      </div>
+      <label class="sl-approve">
+        <input id="stHoursApproved" type="checkbox" ${approved ? "checked" : ""} />
+        <span>Approve hours → Due for crew pay</span>
+      </label>
       <div class="field">
         <label for="stPoNumber">PO</label>
         <input id="stPoNumber" type="text" spellcheck="false" placeholder="PO12020151" value="${po}" />
@@ -11885,6 +11900,15 @@ function openTask(id) {
       toast(isPlayables(t) ? "HTML · Client is set only when you Send to client" : "Client is set only when you Send to client");
       return;
     }
+    if (
+      isPlayables(t) &&
+      studioStatus === "approve" &&
+      t.studioStatus !== "approve" &&
+      !hrefOf(htmlTyped || playableHtmlUrl({ ...t, htmlUrl: htmlTyped || t.htmlUrl, resultUrl }))
+    ) {
+      toast("Paste the HTML link before HTML · Client");
+      return;
+    }
     if (studioStatus === "closed" && t.studioStatus !== "closed" && !canOps()) {
       toast("Only LP can mark Closed");
       return;
@@ -11941,7 +11965,13 @@ function openTask(id) {
     }
     const mayAssign = isPlayables(t) ? canAssignPlayable() : canAssign();
     let assigneeId = mayAssign && $("stPerson") ? $("stPerson").value : isPlayables(t) ? playableAdId(t) : t.assigneeId;
-    const patch = { studioStatus, role: me().role, fromStatus: t.studioStatus || "new" };
+    // Status CAS only when status actually moves or a handoff fires — Who/hours/PO
+    // saves must not 409 against a parallel status change on the desk.
+    const statusMoving = String(studioStatus || "") !== String(t.studioStatus || "");
+    const patch = { studioStatus, role: me().role };
+    if (statusMoving || opts.handed || opts.notifyLp) {
+      patch.fromStatus = t.studioStatus || "new";
+    }
     if (opts.artBounce) patch.artBounce = true;
     if (opts.mdWip) {
       const motionId = mayAssign && $("stMotion") ? $("stMotion").value : t.motionId;
@@ -12103,6 +12133,19 @@ function openTask(id) {
     }
     if (canOps() && $("stPoNumber")) {
       patch.poNumber = String($("stPoNumber").value || "").trim();
+    }
+    if (canOps() && isSlotomania(t) && $("stQuoteHours")) {
+      const qh = parseShifts($("stQuoteHours").value);
+      if ($("stQuoteHours").value && qh === null) {
+        toast("Quote hours must be 0 or more");
+        return;
+      }
+      patch.quoteHours = qh == null ? 0 : qh;
+      patch.quoteAmount = roundHours(patch.quoteHours * 40);
+      if (patch.quoteHours > 0 && !String(t.quoteStatus || "").trim()) patch.quoteStatus = "sent";
+    }
+    if (canOps() && isSlotomania(t) && $("stHoursApproved")) {
+      patch.hoursApproved = Boolean($("stHoursApproved").checked);
     }
     if (studioStatus === "closed" || studioStatus === "cancelled") patch.urgent = false;
     const helpNote = patch.help

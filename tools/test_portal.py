@@ -4748,6 +4748,32 @@ def test_board_hole_regressions() -> None:
     )
     check("AD owns turn on bothFix WIP", direction_io.playable_turn_role(both) == "art_director")
 
+    # Slotomania money is writable: quote hours + Approve hours → Due.
+    check(
+        "Slotomania money UI writes quoteHours and hoursApproved",
+        "stQuoteHours" in js and "stHoursApproved" in js and "patch.hoursApproved" in js,
+    )
+    check(
+        "Who/hours saves do not CAS status",
+        "Status CAS only when status actually moves" in js
+        and 'if (statusMoving || opts.handed || opts.notifyLp)' in js,
+    )
+    # HTML · Client without a link demotes to HTML · LP.
+    ghost = {
+        "department": "Playables",
+        "studioStatus": "approve",
+        "playableHtml": True,
+        "storyboardUrl": "https://miro.example/ghost",
+        "htmlUrl": "",
+        "resultUrl": "",
+    }
+    direction_io.ensure_crew({"meta": {}, "people": [], "tasks": [ghost]})
+    check(
+        "approve without HTML heals to Check",
+        ghost.get("studioStatus") == "check" and ghost.get("mondayStatus") == "Check",
+        str(ghost),
+    )
+
 
 def test_card_presence() -> None:
     server._PRESENCE.clear()
