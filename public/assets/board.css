@@ -2261,57 +2261,50 @@ body.col-resizing * { cursor: col-resize !important; }
   font-weight: 600;
   color: #1d4f91;
 }
-.notes-ping {
-  margin: 10px 0 0;
-  padding: 10px 12px 12px;
-  border-top: 1px dashed #c9d3e6;
-  background: #f7faff;
-}
-.notes-ping-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 8px;
-  font-size: 12px;
+.notes-at {
+  display: inline;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #e8f1ff;
+  color: #1d4f91;
   font-weight: 700;
-  color: var(--ink);
 }
-.notes-ping-head .muted {
-  font-weight: 500;
-  font-size: 11px;
+.notes-compose-editor {
+  position: relative;
 }
-.notes-ping-seats {
+.notes-at-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 6;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 8px;
-}
-.notes-ping-seat {
-  border: 1px solid #b7c6de;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #c5cad8;
+  border-radius: 8px;
   background: #fff;
+  box-shadow: 0 8px 24px rgba(24, 39, 75, 0.12);
+}
+.notes-at-menu[hidden] { display: none; }
+.notes-at-option {
+  border: 0;
+  background: transparent;
   color: var(--ink);
+  text-align: left;
   border-radius: 6px;
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
-.notes-ping-seat.is-on {
-  background: #1d4f91;
-  border-color: #163c70;
-  color: #fff;
-}
-.notes-ping-text {
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  border: 1px solid #c5cad8;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 13px;
-  background: #fff;
+.notes-at-option.is-on,
+.notes-at-option:hover {
+  background: #e8f1ff;
+  color: #1d4f91;
 }
 .notes-loop-pick {
   display: flex;

@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-03d"
+BUILD = "2026-12-03e"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4295,6 +4295,20 @@ class Handler(SimpleHTTPRequestHandler):
                 comment["driveIndex"] = next_comment_index(task)
                 if direction_io.is_playables(task):
                     comment["loop"] = direction_io.comment_loop_key(data.get("loop"), task)
+                actor_id = str(data.get("actorId") or "").strip()
+                mention_ids = []
+                if direction_io.is_playables(task):
+                    seated = set(direction_io.playable_crew_ids(task))
+                    raw_to = data.get("toIds") if isinstance(data.get("toIds"), list) else []
+                    seen_to = set()
+                    for raw in raw_to:
+                        pid = str(raw or "").strip()
+                        if not pid or pid in seen_to or pid not in seated or pid == actor_id:
+                            continue
+                        seen_to.add(pid)
+                        mention_ids.append(pid)
+                    if mention_ids:
+                        comment["notifyIds"] = mention_ids
                 task.setdefault("comments", []).append(comment)
                 if task.get("brief") != brief_before:
                     task["brief"] = brief_before
@@ -4311,7 +4325,7 @@ class Handler(SimpleHTTPRequestHandler):
                     force_art = direction_io.comment_loop_key(comment.get("loop")) == "art"
                     if direction_io.apply_client_note_bounce(task, role, force_art=force_art):
                         notice_io.on_task_change(
-                            db, task, before, str(data.get("actorId") or "")
+                            db, task, before, actor_id
                         )
                 if not drive_io.studio_pack_folder_id(task):
                     try:
@@ -4340,7 +4354,7 @@ class Handler(SimpleHTTPRequestHandler):
                 notice_io.emit(
                     db,
                     "task.comment",
-                    actor_id=str(data.get("actorId") or ""),
+                    actor_id=actor_id,
                     task=task,
                     payload={
                         "preview": preview,
@@ -4349,6 +4363,19 @@ class Handler(SimpleHTTPRequestHandler):
                     },
                     audience_ids=comment_audience,
                 )
+                # Monday-style @: also fire a direct @ Ping for named seats.
+                if mention_ids:
+                    notice_io.emit(
+                        db,
+                        "task.mention",
+                        actor_id=actor_id,
+                        task=task,
+                        payload={
+                            "preview": preview,
+                            "actionLabel": "@ Ping",
+                        },
+                        audience_ids=mention_ids,
+                    )
                 save_db(db)
                 out = {"comment": comment, "task": task, "state": db}
                 if drive_err:
