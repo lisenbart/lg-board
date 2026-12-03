@@ -5195,6 +5195,17 @@ def test_finance_reads_board_not_xlsx() -> None:
         excel_io.parse_workbook = orig
 
 
+def test_playtika_zero_hours_assign() -> None:
+    """Assigning Sergey with 0h must not 400 — `0 or \"\"` used to break Who · hours + Brief."""
+    check("hours parser keeps literal 0", server._hours_num(0) == 0.0 and server._hours_num("0") == 0.0)
+    check("hours parser empty → 0", server._hours_num(None) == 0.0 and server._hours_num("") == 0.0)
+    check("hours parser accepts decimals", abs(server._hours_num("1,5") - 1.5) < 1e-9)
+    # Guard the old foot-gun does not return in Playtika assigneeHours parse.
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    bad = 'float(str(data.get("assigneeHours") or "").replace(",", "."))'
+    check("Playtika assigneeHours no longer uses 0-or-empty", bad not in src and "owned = _hours_num(" in src)
+
+
 def test_status_switching_matrix() -> None:
     """Hard gates for Playtika / SuperPlay MGX / Playables status switching."""
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
@@ -7667,6 +7678,7 @@ def main() -> int:
         test_card_folder_buttons,
         test_superplay_visits_and_status,
         test_lp_can_close_without_send,
+        test_playtika_zero_hours_assign,
         test_status_switching_matrix,
         test_playtika_preview_stays,
         test_status_receipt,
