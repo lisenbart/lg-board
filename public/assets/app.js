@@ -5647,7 +5647,7 @@ function renderExcelSheet() {
           <thead>
             <tr>
               <th class="xl-st-h"></th>
-              <th class="xl-proj-h">${state.month.slice(0, 4)} PROJECT NAME<span class="xl-col-splitter" title="Drag to resize name column" role="separator" aria-orientation="vertical"></span></th>
+              <th class="xl-proj-h">${state.month.slice(0, 4)} PROJECT NAME<span class="xl-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span></th>
               ${headPad}
               ${nameHeads}
             </tr>
@@ -7353,22 +7353,45 @@ function bindXlSplitter(wrap) {
   const handle = wrap?.querySelector(".xl-col-splitter");
   if (!handle || handle.dataset.bound) return;
   handle.dataset.bound = "1";
+  let lastTapAt = 0;
+  const resetWidth = () => applyXlNameWidth(wrap, XL_NAME_WIDTH_DEFAULT);
   handle.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    e.preventDefault();
+    // Do not preventDefault here — it kills dblclick. Start drag only after a move.
     e.stopPropagation();
-    handle.setPointerCapture(e.pointerId);
-    wrap.classList.add("is-resizing");
-    document.body.classList.add("col-resizing");
     const startX = e.clientX;
     const startW = parseFloat(getComputedStyle(wrap).getPropertyValue("--xl-name-width")) || XL_NAME_WIDTH_DEFAULT;
-    const onMove = (ev) => applyXlNameWidth(wrap, startW + (ev.clientX - startX));
+    let dragging = false;
+    const onMove = (ev) => {
+      if (!dragging) {
+        if (Math.abs(ev.clientX - startX) < 4) return;
+        dragging = true;
+        lastTapAt = 0;
+        try {
+          handle.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        wrap.classList.add("is-resizing");
+        document.body.classList.add("col-resizing");
+      }
+      applyXlNameWidth(wrap, startW + (ev.clientX - startX));
+    };
     const onUp = () => {
-      wrap.classList.remove("is-resizing");
-      document.body.classList.remove("col-resizing");
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", onUp);
+      if (dragging) {
+        wrap.classList.remove("is-resizing");
+        document.body.classList.remove("col-resizing");
+        return;
+      }
+      // Fallback when the browser still suppresses dblclick after a capture.
+      const now = Date.now();
+      if (now - lastTapAt < 450) {
+        resetWidth();
+        lastTapAt = 0;
+      } else {
+        lastTapAt = now;
+      }
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onUp);
@@ -7377,7 +7400,8 @@ function bindXlSplitter(wrap) {
   handle.addEventListener("dblclick", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    applyXlNameWidth(wrap, XL_NAME_WIDTH_DEFAULT);
+    lastTapAt = 0;
+    resetWidth();
   });
 }
 
