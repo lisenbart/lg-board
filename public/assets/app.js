@@ -9682,14 +9682,20 @@ function playableRoleOptions(list, selected, taken, kind) {
     .join("");
   return `<option value="">— ${label}</option>${opts}`;
 }
+function quoteOnDrive(t) {
+  if (hrefOf(t?.quoteUrl || "")) return true;
+  const st = String(t?.quoteStatus || "").trim().toLowerCase();
+  return st === "sent" || st === "quoted" || st === "quote";
+}
 function moneyStatusOf(t) {
   if (!isSlotomania(t)) return "";
   const invoiced = String(t.invoiceStatus || "").toLowerCase();
   if (invoiced === "paid") return "paid";
   if (invoiced === "invoiced") return "invoiced";
   if (String(t.poNumber || "").trim()) return "has_po";
-  const quoted = Number(t.quoteHours) > 0 || String(t.quoteStatus || "").trim();
-  if (quoted && !hoursApprovedOf(t)) return "quote_pending";
+  // Drive quote folder (or quote hours) → Quoted before Invoiced.
+  const quoted = Number(t.quoteHours) > 0 || quoteOnDrive(t) || String(t.quoteStatus || "").trim();
+  if (quoted && !hoursApprovedOf(t)) return "quoted";
   if (quoted) return "waiting_po";
   return "no_quote";
 }
@@ -9698,7 +9704,8 @@ function moneyLabelOf(t) {
   if (key === "has_po") return String(t.poNumber || "").trim() || "PO in";
   return {
     no_quote: "No quote",
-    quote_pending: "Quote sent · hours pending",
+    quoted: "Quoted",
+    quote_pending: "Quoted",
     waiting_po: "Waiting PO",
     invoiced: "Invoiced",
     paid: "Paid",
@@ -9738,10 +9745,11 @@ function slotomaniaMoneyHtml(t) {
     ? `quoted ${hours} h × $40 = $${amount}`
     : boardHours
       ? `board ${boardHours} h — set quote hours, then Approve`
-      : "set quote hours after the client agrees";
+      : "quote PDF in Drive lights Quoted; then set hours + Approve";
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
       <p class="status-hint">${escapeHtml(status)} · ${escapeHtml(amountHint)}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
+      <p class="status-hint">Flow: Quote (Drive folder) → Approve hours → PO → Invoiced. Name invoices like the quote file.</p>
       ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stQuoteHours">Quote hours</label>

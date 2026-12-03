@@ -807,8 +807,21 @@ def hours_approved(task: dict | None) -> bool:
     return raw in (True, 1, "1", "true", "yes")
 
 
+def quote_on_drive(task: dict | None) -> bool:
+    """True when the LLC quote folder (or card) already has a sent quote for this pack."""
+    task = task or {}
+    if str(task.get("quoteUrl") or "").strip():
+        return True
+    status = str(task.get("quoteStatus") or "").strip().lower()
+    return status in {"sent", "quoted", "quote"}
+
+
 def money_status(task: dict | None) -> str:
-    """Studio money chip for Slotomania. SuperPlay stays empty."""
+    """Studio money chip for Slotomania. Quote → PO → Invoiced.
+
+    Drive quote folder is the source of truth for the Quoted marker: a file there
+    (synced onto quoteUrl / quoteStatus) lights Quoted before Invoiced.
+    """
     if not is_slotomania(task):
         return ""
     if str((task or {}).get("invoiceStatus") or "").strip().lower() in {"paid", "invoiced"}:
@@ -816,16 +829,18 @@ def money_status(task: dict | None) -> str:
         return "paid" if status == "paid" else "invoiced"
     if po_number(task):
         return "has_po"
-    if quote_hours(task) or str((task or {}).get("quoteStatus") or "").strip():
+    if quote_hours(task) or quote_on_drive(task) or str((task or {}).get("quoteStatus") or "").strip():
         if not hours_approved(task):
-            return "quote_pending"
+            return "quoted"
         return "waiting_po"
     return "no_quote"
 
 
 MONEY_LABEL = {
     "no_quote": "No quote",
-    "quote_pending": "Quote sent · hours pending",
+    "quoted": "Quoted",
+    # Legacy key kept for old chips / snapshots.
+    "quote_pending": "Quoted",
     "waiting_po": "Waiting PO",
     "has_po": "PO in",
     "invoiced": "Invoiced",
@@ -1217,18 +1232,22 @@ _INVOICE_NAME_RE = re.compile(
     r"^SLM_PA_invoice_(\d{4})\.(\d{2})\.(\d{2})(?:_(.+))?$",
     re.I,
 )
+_QUOTE_NAME_RE = re.compile(
+    r"^SLM_PA_quote_(\d{4})\.(\d{2})\.(\d{2})(?:_(.+))?$",
+    re.I,
+)
 _INVOICE_SYNC_GAP_SEC = 300
+_QUOTE_SYNC_GAP_SEC = 300
 
 
-def parse_slotomania_invoice_filename(name: str) -> dict | None:
-    """Parse SLM_PA_invoice_YYYY.MM.DD[_tag].pdf|docx → date + project tag."""
+def _parse_slotomania_dated_money_filename(name: str, pattern: re.Pattern[str]) -> dict | None:
     raw = str(name or "").strip()
     if not raw:
         return None
     stem, _, ext = raw.rpartition(".")
     if not stem or ext.lower() not in {"pdf", "docx", "doc"}:
         return None
-    m = _INVOICE_NAME_RE.match(stem)
+    m = pattern.match(stem)
     if not m:
         return None
     year, month, day, tag = m.group(1), m.group(2), m.group(3), (m.group(4) or "").strip()
@@ -1245,6 +1264,53 @@ def parse_slotomania_invoice_filename(name: str) -> dict | None:
         "ext": ext.lower(),
         "invoiceNumber": f"{month}/{day}_{seq}" if seq else f"{month}/{day}",
     }
+
+
+def parse_slotomania_invoice_filename(name: str) -> dict | None:
+    """Parse SLM_PA_invoice_YYYY.MM.DD[_tag].pdf|docx → date + project tag."""
+    return _parse_slotomania_dated_money_filename(name, _INVOICE_NAME_RE)
+
+
+def parse_slotomania_quote_filename(name: str) -> dict | None:
+    """Parse SLM_PA_quote_YYYY.MM.DD[_tag].pdf|docx → date + project tag."""
+    parsed = _parse_slotomania_dated_money_filename(name, _QUOTE_NAME_RE)
+    if parsed:
+        parsed.pop("invoiceNumber", None)
+        return parsed
+    return None
+
+
+def parse_slotomania_money_filename(name: str, *, kind: str = "invoice") -> dict | None:
+    """Invoice/quote SLM_PA_* pattern, else freeform stem as the project tag.
+
+    Invoices are named like the quote when possible — freeform stems match the
+    same board card as the quote folder file.
+    """
+    kind = str(kind or "invoice").strip().lower()
+    if kind == "quote":
+        parsed = parse_slotomania_quote_filename(name)
+    else:
+        parsed = parse_slotomania_invoice_filename(name)
+    if parsed:
+        return parsed
+    raw = str(name or "").strip()
+    if not raw:
+        return None
+    stem, _, ext = raw.rpartition(".")
+    if not stem or ext.lower() not in {"pdf", "docx", "doc"}:
+        return None
+    tag = stem
+    for prefix in ("SLM_PA_invoice_", "SLM_PA_quote_", "SLM_PA_"):
+        if tag.lower().startswith(prefix.lower()):
+            tag = tag[len(prefix) :]
+            break
+    tag = tag.strip(" _-")
+    if not tag:
+        return None
+    out = {"date": "", "tag": tag, "seq": "", "ext": ext.lower()}
+    if kind != "quote":
+        out["invoiceNumber"] = ""
+    return out
 
 
 def _norm_invoice_key(text: str) -> str:
@@ -1275,19 +1341,27 @@ def resolve_slotomania_invoice_task(db: dict, tag: str) -> dict | None:
     return None
 
 
-def apply_slotomania_drive_invoices(db: dict, files: list[dict] | None) -> bool:
-    """Set invoiceStatus=invoiced when a matching invoice file is on Drive.
+def _slotomania_drive_link(row: dict, ext: str) -> str:
+    link = str(row.get("webViewLink") or "").strip()
+    file_id = str(row.get("id") or "").strip()
+    if link:
+        return link
+    if not file_id:
+        return ""
+    if ext == "pdf":
+        return f"https://drive.google.com/file/d/{file_id}/view"
+    return f"https://docs.google.com/document/d/{file_id}/edit"
 
-    Prefers PDF over Word for the same game. One-way: appearing files mark
-    Invoiced; removing a file does not clear the stamp.
-    """
-    dirty = False
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def _pick_slotomania_drive_matches(
+    db: dict, files: list[dict] | None, *, kind: str
+) -> dict[str, dict]:
+    """Best PDF/Word per task for quote or invoice Drive files."""
     best: dict[str, dict] = {}
     for row in files or []:
         if not isinstance(row, dict):
             continue
-        parsed = parse_slotomania_invoice_filename(row.get("name") or "")
+        parsed = parse_slotomania_money_filename(row.get("name") or "", kind=kind)
         if not parsed or not parsed.get("tag"):
             continue
         task = resolve_slotomania_invoice_task(db, parsed["tag"])
@@ -1300,28 +1374,36 @@ def apply_slotomania_drive_invoices(db: dict, files: list[dict] | None) -> bool:
         prev = best.get(tid)
         if prev and prev["score"] > score:
             continue
-        if prev and prev["score"] == score and str(prev["parsed"]["date"]) >= str(parsed["date"]):
+        if prev and prev["score"] == score and str(prev["parsed"].get("date") or "") >= str(
+            parsed.get("date") or ""
+        ):
             continue
         best[tid] = {"task": task, "row": row, "parsed": parsed, "score": score}
-    for pack in best.values():
+    return best
+
+
+def apply_slotomania_drive_invoices(db: dict, files: list[dict] | None) -> bool:
+    """Set invoiceStatus=invoiced when a matching invoice file is on Drive.
+
+    Prefers PDF over Word for the same game. One-way: appearing files mark
+    Invoiced; removing a file does not clear the stamp. Filenames may match the
+    quote name (freeform stem) or SLM_PA_invoice_DATE_tag.
+    """
+    dirty = False
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for pack in _pick_slotomania_drive_matches(db, files, kind="invoice").values():
         task = pack["task"]
         row = pack["row"]
         parsed = pack["parsed"]
-        link = str(row.get("webViewLink") or "").strip()
-        file_id = str(row.get("id") or "").strip()
-        if not link and file_id:
-            if parsed["ext"] == "pdf":
-                link = f"https://drive.google.com/file/d/{file_id}/view"
-            else:
-                link = f"https://docs.google.com/document/d/{file_id}/edit"
+        link = _slotomania_drive_link(row, parsed["ext"])
         changed = False
         if str(task.get("invoiceStatus") or "").strip().lower() not in {"invoiced", "paid"}:
             task["invoiceStatus"] = "invoiced"
             changed = True
-        if parsed["date"] and task.get("invoiceDate") != parsed["date"]:
+        if parsed.get("date") and task.get("invoiceDate") != parsed["date"]:
             task["invoiceDate"] = parsed["date"]
             changed = True
-        if parsed["invoiceNumber"] and task.get("invoiceNumber") != parsed["invoiceNumber"]:
+        if parsed.get("invoiceNumber") and task.get("invoiceNumber") != parsed["invoiceNumber"]:
             task["invoiceNumber"] = parsed["invoiceNumber"]
             changed = True
         if link:
@@ -1342,16 +1424,60 @@ def apply_slotomania_drive_invoices(db: dict, files: list[dict] | None) -> bool:
     return dirty
 
 
-def sync_slotomania_invoices_from_drive(db: dict, *, force: bool = False) -> bool:
-    """Throttled Drive pull of Slotomania invoice files → board Invoiced stamps."""
+def apply_slotomania_drive_quotes(db: dict, files: list[dict] | None) -> bool:
+    """Mark Quoted when a matching file is in LLC/.../SLOTOMANIA/quote.
+
+    File in the folder = quote sent. Prefers PDF over Word. One-way stamp —
+    removing a Drive file does not clear quoteStatus / quoteUrl.
+    """
+    dirty = False
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for pack in _pick_slotomania_drive_matches(db, files, kind="quote").values():
+        task = pack["task"]
+        row = pack["row"]
+        parsed = pack["parsed"]
+        link = _slotomania_drive_link(row, parsed["ext"])
+        changed = False
+        if str(task.get("quoteStatus") or "").strip().lower() not in {"sent", "quoted", "quote"}:
+            task["quoteStatus"] = "sent"
+            changed = True
+        if parsed.get("date") and task.get("quoteDate") != parsed["date"]:
+            task["quoteDate"] = parsed["date"]
+            changed = True
+        if link and parsed["ext"] == "pdf" and task.get("quoteUrl") != link:
+            task["quoteUrl"] = link
+            changed = True
+        elif link and parsed["ext"] != "pdf" and not str(task.get("quoteUrl") or "").strip():
+            # Word-only quote still counts as sent; keep URL for the open link.
+            task["quoteUrl"] = link
+            changed = True
+        if changed:
+            dirty = True
+            note = f"Drive quote · {row.get('name')}"
+            activity = task.setdefault("activity", [])
+            if not any(str(r.get("text") or "") == note for r in activity if isinstance(r, dict)):
+                activity.append({"at": stamp, "text": note})
+    return dirty
+
+
+def _sync_slotomania_money_from_drive(
+    db: dict,
+    *,
+    meta_key: str,
+    gap_sec: int,
+    list_fn_name: str,
+    apply_fn,
+    label: str,
+    force: bool = False,
+) -> bool:
     meta = db.setdefault("meta", {})
     now = datetime.now(timezone.utc)
     if not force:
-        raw = str(meta.get("slotomaniaInvoiceSyncAt") or "").strip()
+        raw = str(meta.get(meta_key) or "").strip()
         if raw:
             try:
                 prev = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-                if (now - prev).total_seconds() < _INVOICE_SYNC_GAP_SEC:
+                if (now - prev).total_seconds() < gap_sec:
                     return False
             except ValueError:
                 pass
@@ -1360,14 +1486,40 @@ def sync_slotomania_invoices_from_drive(db: dict, *, force: bool = False) -> boo
 
         if not drive_io.drive_token():
             return False
-        files = drive_io.list_slotomania_invoices()
+        files = getattr(drive_io, list_fn_name)()
     except Exception as e:
-        print(f"[slotomania] invoice list: {e}", flush=True)
+        print(f"[slotomania] {label} list: {e}", flush=True)
         return False
-    before = str(meta.get("slotomaniaInvoiceSyncAt") or "")
-    meta["slotomaniaInvoiceSyncAt"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-    applied = apply_slotomania_drive_invoices(db, files)
-    return applied or before != meta["slotomaniaInvoiceSyncAt"]
+    before = str(meta.get(meta_key) or "")
+    meta[meta_key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    applied = apply_fn(db, files)
+    return applied or before != meta[meta_key]
+
+
+def sync_slotomania_invoices_from_drive(db: dict, *, force: bool = False) -> bool:
+    """Throttled Drive pull of Slotomania invoice files → board Invoiced stamps."""
+    return _sync_slotomania_money_from_drive(
+        db,
+        meta_key="slotomaniaInvoiceSyncAt",
+        gap_sec=_INVOICE_SYNC_GAP_SEC,
+        list_fn_name="list_slotomania_invoices",
+        apply_fn=apply_slotomania_drive_invoices,
+        label="invoice",
+        force=force,
+    )
+
+
+def sync_slotomania_quotes_from_drive(db: dict, *, force: bool = False) -> bool:
+    """Throttled Drive pull of Slotomania quote folder → Quoted markers on cards."""
+    return _sync_slotomania_money_from_drive(
+        db,
+        meta_key="slotomaniaQuoteSyncAt",
+        gap_sec=_QUOTE_SYNC_GAP_SEC,
+        list_fn_name="list_slotomania_quotes",
+        apply_fn=apply_slotomania_drive_quotes,
+        label="quote",
+        force=force,
+    )
 
 
 def actualize_slotomania(db: dict) -> bool:
@@ -1422,6 +1574,8 @@ def actualize_slotomania(db: dict) -> bool:
             activity = task.setdefault("activity", [])
             if not any(str(row.get("text") or "") == note for row in activity if isinstance(row, dict)):
                 activity.append({"at": stamp, "text": note})
+    if sync_slotomania_quotes_from_drive(db):
+        dirty = True
     if sync_slotomania_invoices_from_drive(db):
         dirty = True
     return dirty

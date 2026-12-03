@@ -3637,7 +3637,8 @@ a.pack-work:hover { background: #e2e4ec; }
   color: #5b4b8a;
 }
 .money-chip.no_quote { background: #eceef4; color: #676879; }
-.money-chip.quote_pending { background: #fde8ee; color: #9b2245; }
+.money-chip.quoted,
+.money-chip.quote_pending { background: #e7f0ff; color: #1a4f9c; }
 .money-chip.waiting_po { background: #fde8c8; color: #8a5a12; }
 .money-chip.has_po { background: #d8f3e3; color: #0f6b3c; }
 .money-chip.invoiced,
