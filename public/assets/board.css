@@ -1814,6 +1814,8 @@ body.col-resizing * { cursor: col-resize !important; }
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 10px 28px rgba(50, 51, 56, 0.16);
+  /* Hover/pin name card only — never intercept clicks meant for other rows. */
+  pointer-events: none;
 }
 .who-pop.show { display: block; }
 .who-pop-row {

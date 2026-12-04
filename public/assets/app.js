@@ -7797,11 +7797,15 @@ function placeWhoPop(anchor) {
   const r = anchor.getBoundingClientRect();
   const w = pop.offsetWidth;
   const h = pop.offsetHeight;
-  let left = r.left;
-  let top = r.bottom + 6;
+  const gap = 6;
+  // Sit to the LEFT of Who (vertically centered). The pop is pointer-events:none
+  // so even if it overlaps cells it never steals clicks from other rows.
+  let left = r.left - w - gap;
+  let top = r.top + (r.height - h) / 2;
+  if (left < 8) left = Math.min(r.right + gap, window.innerWidth - w - 8);
   if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
-  if (left < 8) left = 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  if (top < 8) top = 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;
 }
@@ -7825,13 +7829,13 @@ function bindWhoPop(root) {
       whoPopTimer = setTimeout(() => {
         const t = taskOf();
         if (t) openWhoPop(t, el, false);
-      }, 80);
+      }, 220);
     });
     el.addEventListener("mouseleave", (e) => {
       if (whoPopPinned) return;
       if (e.relatedTarget && $("whoPop")?.contains(e.relatedTarget)) return;
       clearTimeout(whoPopTimer);
-      whoPopTimer = setTimeout(closeWhoPop, 140);
+      whoPopTimer = setTimeout(closeWhoPop, 80);
     });
     el.addEventListener("click", (e) => {
       e.preventDefault();
@@ -14215,7 +14219,7 @@ $("whoPop")?.addEventListener("mouseenter", () => {
 $("whoPop")?.addEventListener("mouseleave", () => {
   if (whoPopPinned) return;
   clearTimeout(whoPopTimer);
-  whoPopTimer = setTimeout(closeWhoPop, 140);
+  whoPopTimer = setTimeout(closeWhoPop, 80);
 });
 window.addEventListener("scroll", closeWhoPop, true);
 window.addEventListener("resize", closeWhoPop);
@@ -14411,8 +14415,23 @@ $("drawerBg").addEventListener("click", (e) => {
   if (e.target === $("drawerBg")) closeDrawer();
 });
 $("statusPopClose")?.addEventListener("click", closeStatusPop);
-$("statusPopBg")?.addEventListener("click", (e) => {
-  if (e.target === $("statusPopBg")) closeStatusPop();
+// Outside click closes the status sheet AND activates whatever was under the dimmer
+// (sidebar, another status chip, etc.) so the first click is not "eaten".
+$("statusPopBg")?.addEventListener("pointerdown", (e) => {
+  if (e.target !== $("statusPopBg")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const x = e.clientX;
+  const y = e.clientY;
+  closeStatusPop();
+  requestAnimationFrame(() => {
+    const under = document.elementFromPoint(x, y);
+    if (!under || $("statusPopBg")?.contains(under)) return;
+    const hit = under.closest(
+      "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .ios-seg, .team-chip, .month-btn, .desk-hop-seat"
+    );
+    if (hit && !hit.disabled) hit.click();
+  });
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
