@@ -641,6 +641,27 @@ def test_mirror_login_door_is_gated() -> None:
     check("mirror login door exists", 'door == "mirror"' in chunk)
     check("mirror login requires mirror mode", "board_env.mirror_on()" in chunk)
     check("live desk still checks studio PIN", "pin_unlocks" in chunk)
+    check("login throttles failed attempts", "login_blocked" in chunk and "note_login_fail" in chunk)
+
+
+def test_pins_are_not_shipped_in_source() -> None:
+    auth = (ROOT / "auth_io.py").read_text(encoding="utf-8")
+    client = (ROOT / "client_io.py").read_text(encoding="utf-8")
+    check("auth has no DEFAULT_PINS table", "DEFAULT_PINS" not in auth)
+    check("client has no DEFAULT_PINS table", "DEFAULT_PINS" not in client)
+    check("ensure_pins reads deploy overlay env", "BOARD_PINS_JSON" in auth)
+    # Working desk PINs must not be baked into modules that ship with the app.
+    for pin in ("3245", "1726", "4429", "3500", "3535", "4182"):
+        check(f"auth_io does not embed {pin}", pin not in auth)
+        check(f"client_io does not embed {pin}", pin not in client)
+    import auth_io
+
+    auth_io.clear_login_fails("test-throttle")
+    for _ in range(auth_io.LOGIN_MAX_FAILS):
+        auth_io.note_login_fail("test-throttle")
+    check("login lockout engages after max fails", bool(auth_io.login_blocked("test-throttle")))
+    auth_io.clear_login_fails("test-throttle")
+    check("login lockout clears", auth_io.login_blocked("test-throttle") == "")
 
 
 def test_route_is_read_only() -> None:
@@ -763,6 +784,7 @@ def main() -> int:
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,
         test_mirror_login_door_is_gated,
+        test_pins_are_not_shipped_in_source,
         test_route_is_read_only,
         test_mirror_guard,
     ):

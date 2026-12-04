@@ -2549,28 +2549,38 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/login":
             pin = str(data.get("pin") or "")
             door = str(data.get("door") or "")
+            peer = self._peer_ip()
             # Mirror desk only: open as manager without a studio PIN so the real UI
             # can be checked on the track branch. Live desk never takes this door.
             if door == "mirror":
                 if not board_env.mirror_on():
                     self._json(403, {"error": "mirror login only on the mirror desk"})
                     return
-            elif door == "client":
-                got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
-                if got.get("error"):
-                    self._json(403, {"error": got["error"]})
-                    return
-            elif door == "studio":
-                role = str(data.get("role") or "").strip()
-                if role and role not in auth_io.STUDIO_ROLE_IDS:
-                    self._json(403, {"error": "wrong login or PIN"})
-                    return
-                if not auth_io.pin_unlocks(pin):
-                    self._json(403, {"error": "wrong login or PIN"})
-                    return
             else:
-                self._json(403, {"error": "wrong login or PIN"})
-                return
+                blocked = auth_io.login_blocked(peer)
+                if blocked:
+                    self._json(429, {"error": blocked})
+                    return
+                if door == "client":
+                    got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
+                    if got.get("error"):
+                        auth_io.note_login_fail(peer)
+                        self._json(403, {"error": got["error"]})
+                        return
+                elif door == "studio":
+                    role = str(data.get("role") or "").strip()
+                    if role and role not in auth_io.STUDIO_ROLE_IDS:
+                        auth_io.note_login_fail(peer)
+                        self._json(403, {"error": "wrong login or PIN"})
+                        return
+                    if not auth_io.pin_unlocks(pin):
+                        auth_io.note_login_fail(peer)
+                        self._json(403, {"error": "wrong login or PIN"})
+                        return
+                else:
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "wrong login or PIN"})
+                    return
             with LOCK:
                 db = peek_db()
                 people = db.get("people") or []
@@ -2614,10 +2624,12 @@ class Handler(SimpleHTTPRequestHandler):
                         people, pin, str(data.get("role") or ""), data.get("seatId")
                     )
                     if got.get("error"):
+                        auth_io.note_login_fail(peer)
                         code = 403 if "PIN" in str(got.get("error") or "") else 400
                         self._json(code, {"error": got["error"]})
                         return
                     if got.get("needSeat"):
+                        auth_io.clear_login_fails(peer)
                         self._json(
                             200,
                             {"ok": True, "needSeat": True, "seats": got.get("seats") or []},
@@ -2634,6 +2646,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "role": person.get("role") or "",
                     }
                 else:
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
                 if seat is None:
@@ -2654,6 +2667,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "session": sess,
                     "state": auth_io.view_state(db, sess),
                 }
+            auth_io.clear_login_fails(peer)
             self._json(200, payload, cookie=cookie)
             return
         if path == "/api/logout":

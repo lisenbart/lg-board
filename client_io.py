@@ -17,7 +17,6 @@ EMAILS = {
     SLOTOMANIA: "slotomania@lg-board",
 }
 PATHS = {SUPERPLAY: "/superplay", PLAYTIKA: "/playtika", SLOTOMANIA: "/slotomania"}
-DEFAULT_PINS = {SUPERPLAY: "3500", PLAYTIKA: "3535", SLOTOMANIA: "4182"}
 RATE_USD = {SUPERPLAY: 40.0, PLAYTIKA: 35.0, SLOTOMANIA: 40.0}
 
 # One record per client. Mirror id/directions in public/assets/app.js CLIENTS.
@@ -672,11 +671,12 @@ def path_of(client_id: str) -> str:
 
 
 def pin_default(client_id: str) -> str:
+    """Cabinet overlay PIN only. Role/client desk PINs live in secrets, not source."""
     cid = norm(client_id)
     cab = _CABINETS.get(cid) or {}
     if cab.get("pin"):
         return str(cab.get("pin"))
-    return DEFAULT_PINS.get(cid, "")
+    return ""
 
 
 def norm(client_id: str) -> str:
