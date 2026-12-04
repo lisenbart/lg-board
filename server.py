@@ -2680,7 +2680,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(401, {"error": "sign in"})
             return
         if path == "/api/seat":
-            self._json(403, {"error": "sign out and pick your name again"})
+            # DL desk-hop: switch studio seat without PIN. Everyone else still re-signs.
+            if not auth_io.finance_can_hop(sess):
+                self._json(403, {"error": "sign out and pick your name again"})
+                return
+            seat_id = str(data.get("seatId") or "")
+            with LOCK:
+                db = peek_db()
+                people = db.get("people") or []
+                nxt, err = auth_io.hop_seat(self._token(), people, seat_id)
+                if err or not nxt:
+                    self._json(403, {"error": err or "cannot switch seat"})
+                    return
+                payload = {
+                    "ok": True,
+                    "session": nxt,
+                    "state": auth_io.view_state(db, nxt),
+                }
+            self._json(200, payload)
             return
         if auth_io.is_client_session(sess):
             self._json(403, {"error": "client cannot edit"})

@@ -644,6 +644,34 @@ def test_mirror_login_door_is_gated() -> None:
     check("login throttles failed attempts", "login_blocked" in chunk and "note_login_fail" in chunk)
 
 
+def test_finance_desk_hop() -> None:
+    import auth_io
+
+    people = [
+        {"id": "dl", "name": "D", "role": "finance"},
+        {"id": "lp", "name": "A", "role": "manager"},
+        {"id": "md", "name": "M", "role": "designer"},
+        {"id": "sp", "name": "Client", "role": "client"},
+    ]
+    token = auth_io.create_session("dmytro@lisenbart.games", people[0])
+    sess = auth_io.session_of(token)
+    check("finance session can hop", auth_io.finance_can_hop(sess) is True)
+    nxt, err = auth_io.hop_seat(token, people, "lp")
+    check("hop to LP works", err == "" and (nxt or {}).get("role") == "manager", str(err or nxt))
+    check("hop keeps homeRole finance", (nxt or {}).get("homeRole") == "finance")
+    check("hop still allowed as LP view", auth_io.finance_can_hop(nxt) is True)
+    back, err2 = auth_io.hop_seat(token, people, "dl")
+    check("hop back to DL", err2 == "" and (back or {}).get("role") == "finance", str(err2 or back))
+    bad, err3 = auth_io.hop_seat(token, people, "sp")
+    check("hop refuses client seat", bad is None and "studio" in err3, err3)
+    lp_token = auth_io.create_session("anastasiia@lisenbart.games", people[1])
+    refused, err4 = auth_io.hop_seat(lp_token, people, "dl")
+    check("LP cannot desk-hop", refused is None and "finance" in err4, err4)
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    chunk = src.split('if path == "/api/seat":', 1)[1].split("if path ==", 1)[0]
+    check("seat route uses finance hop", "finance_can_hop" in chunk and "hop_seat" in chunk)
+
+
 def test_static_preview_pack_ships() -> None:
     pack_path = ROOT / "public" / "assets" / "preview-state.json"
     check("preview-state.json exists", pack_path.is_file())
@@ -796,6 +824,7 @@ def main() -> int:
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,
         test_mirror_login_door_is_gated,
+        test_finance_desk_hop,
         test_static_preview_pack_ships,
         test_pins_are_not_shipped_in_source,
         test_route_is_read_only,

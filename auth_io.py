@@ -789,6 +789,57 @@ def switch_seat(token: str, people: list[dict], seat_id: str) -> dict | None:
     return cur
 
 
+def finance_can_hop(sess: dict | None) -> bool:
+    """DL may sit any studio seat without PIN (desk hop)."""
+    if not sess:
+        return False
+    if str(sess.get("homeRole") or "") == "finance":
+        return True
+    if str(sess.get("role") or "") == "finance":
+        return True
+    email = str(sess.get("email") or "").strip().lower()
+    return LOCK_ROLE.get(email) == "finance"
+
+
+def hop_seat(token: str, people: list[dict], seat_id: str) -> tuple[dict | None, str]:
+    """Finance desk-hop into another studio person. Clients are refused."""
+    row = session_of(token)
+    if not row:
+        return None, "sign in"
+    if not finance_can_hop(row):
+        return None, "finance only"
+    person = person_by_id(people, seat_id)
+    if not person:
+        return None, "no seat"
+    role = str(person.get("role") or "")
+    if role == "client" or role not in STUDIO_ROLE_IDS:
+        return None, "studio seats only"
+    rows = _sessions()
+    cur = dict(rows.get(token) or row)
+    if str(cur.get("role") or "") == "finance" and not cur.get("homeSeatId"):
+        cur["homeRole"] = "finance"
+        cur["homeSeatId"] = str(cur.get("seatId") or cur.get("personId") or "")
+    elif not cur.get("homeRole"):
+        cur["homeRole"] = "finance"
+        home = next((p for p in people or [] if p.get("role") == "finance"), None)
+        if home:
+            cur["homeSeatId"] = str(home.get("id") or "")
+    cur.update(
+        {
+            "seatId": person.get("id"),
+            "role": role,
+            "personId": person.get("id"),
+            "at": utc_now(),
+        }
+    )
+    # Keep the DL mailbox so hop permission survives across seats.
+    if not cur.get("email"):
+        cur["email"] = row.get("email")
+    rows[token] = cur
+    _save_sessions(rows)
+    return cur, ""
+
+
 def cookie_header(token: str, *, clear: bool = False, secure: bool = False) -> str:
     if clear:
         parts = [f"{COOKIE}=", "Path=/", "Max-Age=0", "HttpOnly", "SameSite=Lax"]

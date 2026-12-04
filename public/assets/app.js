@@ -530,6 +530,9 @@ function applySession(session) {
     role: seat.role,
     clientId,
   };
+  if (session?.homeRole) state.session.homeRole = session.homeRole;
+  if (session?.homeSeatId) state.session.homeSeatId = session.homeSeatId;
+  if (session?.preview) state.session.preview = true;
   writeSession(state.session);
   return true;
 }
@@ -548,6 +551,11 @@ function enterStudio() {
   }
   paintPreviewBanner();
 }
+function canDeskHop() {
+  if (state.previewMode) return true;
+  if (String(state.session?.homeRole || "") === "finance") return true;
+  return isFinance();
+}
 function previewSeatChoices() {
   const people = state.db?.people || [];
   const order = ["finance", "manager", "teamlead", "designer", "art_director", "programmer"];
@@ -562,27 +570,39 @@ function previewSeatChoices() {
       id: person.id,
       role,
       label: door?.label || JOB_BADGE[role]?.code || role,
-      title: door?.blurb || ROLE_LABEL[role] || role,
+      title: `${door?.blurb || ROLE_LABEL[role] || role}${person.name ? ` · ${person.name}` : ""}`,
       name: person.name || "",
     });
   }
   return out;
 }
-function switchPreviewSeat(personId) {
-  if (!state.previewMode) return;
+async function switchPreviewSeat(personId) {
+  if (!canDeskHop()) return;
   const person = (state.db?.people || []).find((p) => p.id === personId);
   if (!person?.id) return;
-  if (
-    !applySession({
-      email: person.email || "preview@lg-board",
+  if (state.previewMode || !apiAlive()) {
+    const base = {
+      email: state.session?.email || person.email || "preview@lg-board",
       seatId: person.id,
       personId: person.id,
       role: person.role || "",
       clientId: "",
+      homeRole: "finance",
+      homeSeatId: state.session?.homeSeatId || state.db?.people?.find((p) => p.role === "finance")?.id || "",
       preview: true,
-    })
-  ) {
-    return;
+    };
+    if (!applySession(base)) return;
+  } else {
+    const out = await api("/api/seat", { seatId: person.id });
+    if (!out || out.error) {
+      toast(out?.error || "cannot switch seat");
+      return;
+    }
+    if (out.state) applyState(out.state, { render: false });
+    if (!applySession(out.session || { ...state.session, seatId: person.id, personId: person.id, role: person.role })) {
+      toast("cannot switch seat");
+      return;
+    }
   }
   if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
     if (!isFinance()) state.view = "board";
@@ -592,7 +612,7 @@ function switchPreviewSeat(personId) {
 }
 function paintPreviewBanner() {
   let bar = $("previewBanner");
-  if (!state.previewMode) {
+  if (!canDeskHop()) {
     bar?.remove();
     return;
   }
@@ -604,8 +624,11 @@ function paintPreviewBanner() {
   }
   const seats = previewSeatChoices();
   const cur = state.session?.seatId || state.roleId || "";
+  const copy = state.previewMode
+    ? "Preview — look only. Switch seat:"
+    : "DL desk — Switch seat:";
   bar.innerHTML =
-    `<span class="preview-banner-copy">Preview — look only. Switch seat:</span>` +
+    `<span class="preview-banner-copy">${escapeHtml(copy)}</span>` +
     `<span class="preview-seats">` +
     seats
       .map((s) => {
@@ -2717,6 +2740,8 @@ function renderWho() {
     hint.textContent = client ? "" : badge.title || "";
     hint.className = `who-role who-role-${(badge.code || "").toLowerCase()}`;
   }
+  if (canDeskHop()) paintPreviewBanner();
+  else $("previewBanner")?.remove();
 }
 
 function renderMonth() {
