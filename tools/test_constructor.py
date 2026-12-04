@@ -451,6 +451,40 @@ def test_custom_cabinet() -> None:
         client_io._CABINETS = saved_cabs
 
 
+def test_sync_task_matches_roundtrip() -> None:
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {},
+        "people": [{"id": "ada", "name": "Ada", "role": "designer"}],
+        "tasks": [
+            {
+                "id": "t-sync",
+                "name": "DD-SYNC-1",
+                "clientId": "superplay",
+                "department": "MGX",
+                "line": "DD",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 4,
+                "deadline": "2026-10-18",
+                "assigneeId": "ada",
+                "help": [],
+                "brief": "stay",
+                "activity": [{"at": "2026-10-02T10:00:00Z", "text": "hi"}],
+            }
+        ],
+    }
+    try:
+        n = constructor_io.sync_db_tasks(db)
+        task = db["tasks"][0]
+        check("sync walks every task", n == 1)
+        check("sync keeps brief", task["brief"] == "stay")
+        check("sync keeps assignee and hours", task["assigneeId"] == "ada" and task["hours"] == 4)
+        check("sync keeps status and line", task["studioStatus"] == "wip" and task["line"] == "DD")
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
 def test_order_roundtrip_keeps_live_card() -> None:
     saved_cabs = client_io._CABINETS
     db = {
@@ -715,6 +749,7 @@ def main() -> int:
         test_cabinets_and_orders,
         test_fields,
         test_blueprints,
+        test_sync_task_matches_roundtrip,
         test_order_roundtrip_keeps_live_card,
         test_custom_cabinet,
         test_seed_orders_match_cards,

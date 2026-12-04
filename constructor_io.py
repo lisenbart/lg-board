@@ -510,6 +510,30 @@ def draft_order(cabinet: dict, raw: dict | None = None) -> dict:
     }
 
 
+def sync_task(db: dict, task: dict) -> dict:
+    """Project a live card through the constructor and write those fields back.
+
+    Other task keys stay. Does not save the db. Safe to call on the mirror
+    before a future thin transfer into the live desk UI path.
+    """
+    if not isinstance(task, dict):
+        raise ValueError("task required")
+    client_io.load_cabinets(db)
+    cid = client_io.of_task(task)
+    order = project_order(task, cid, _people(db))
+    return apply_order_to_task(task, order)
+
+
+def sync_db_tasks(db: dict) -> int:
+    """Run sync_task on every task. Returns how many cards were walked."""
+    n = 0
+    for task in db.get("tasks") or []:
+        if isinstance(task, dict):
+            sync_task(db, task)
+            n += 1
+    return n
+
+
 def apply_order_to_task(task: dict, order: dict) -> dict:
     """Write constructor fields back onto a live task. Other keys stay put.
 
