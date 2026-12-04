@@ -48,7 +48,13 @@ def _has_key(obj, key: str) -> bool:
 
 
 def _restore_env(saved: dict) -> None:
-    for key in ("LG_BOARD_MIRROR", "LG_BOARD_PORT", "LG_BOARD_DB", "LG_BOARD_BIND"):
+    for key in (
+        "LG_BOARD_MIRROR",
+        "LG_BOARD_PORT",
+        "LG_BOARD_DB",
+        "LG_BOARD_BIND",
+        "LG_BOARD_CONSTRUCTOR_WRITES",
+    ):
         if key in saved:
             os.environ[key] = saved[key]
         else:
@@ -697,13 +703,32 @@ def test_static_preview_pack_ships() -> None:
     check("yellow preview banner removed from UI path", "preview-banner" not in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"))
 
 
+def test_constructor_writes_gate() -> None:
+    saved = {
+        k: os.environ[k]
+        for k in ("LG_BOARD_MIRROR", "LG_BOARD_CONSTRUCTOR_WRITES")
+        if k in os.environ
+    }
+    try:
+        os.environ.pop("LG_BOARD_MIRROR", None)
+        os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
+        check("live default: constructor writes off", board_env.constructor_writes() is False)
+        os.environ["LG_BOARD_CONSTRUCTOR_WRITES"] = "1"
+        check("live canary flag enables writes", board_env.constructor_writes() is True)
+        os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
+        os.environ["LG_BOARD_MIRROR"] = "1"
+        check("mirror always enables writes", board_env.constructor_writes() is True)
+    finally:
+        _restore_env(saved)
+
+
 def test_mirror_writes_run_constructor_sync() -> None:
     src = (ROOT / "server.py").read_text(encoding="utf-8")
-    helper = src.split("def _mirror_sync_task(", 1)
-    check("mirror sync helper exists", len(helper) > 1)
+    helper = src.split("def _constructor_sync_task(", 1)
+    check("constructor sync helper exists", len(helper) > 1)
     helper_body = helper[1].split("def ", 1)[0] if len(helper) > 1 else ""
     check("helper calls constructor sync", "constructor_io.sync_task(db, task)" in helper_body)
-    check("helper gated on mirror", "board_env.mirror_on()" in helper_body)
+    check("helper gated on constructor_writes", "board_env.constructor_writes()" in helper_body)
     for route, label in (
         ("/api/tasks/update", "update"),
         ("/api/tasks/create", "create"),
@@ -714,11 +739,11 @@ def test_mirror_writes_run_constructor_sync() -> None:
     ):
         marker = f'if path == "{route}":'
         parts = src.split(marker, 1)
-        check(f"mirror {label} route present", len(parts) > 1)
+        check(f"constructor {label} route present", len(parts) > 1)
         chunk = parts[1].split("if path ==", 1)[0] if len(parts) > 1 else ""
         check(
-            f"mirror {label} syncs via helper",
-            "_mirror_sync_task" in chunk or "_mirror_sync_tasks" in chunk,
+            f"constructor {label} syncs via helper",
+            "_constructor_sync_task" in chunk or "_constructor_sync_tasks" in chunk,
             chunk[-160:] if chunk else "empty chunk",
         )
 
@@ -865,6 +890,7 @@ def main() -> int:
         test_mirror_login_door_is_gated,
         test_finance_desk_hop,
         test_static_preview_pack_ships,
+        test_constructor_writes_gate,
         test_mirror_writes_run_constructor_sync,
         test_pins_are_not_shipped_in_source,
         test_route_is_read_only,

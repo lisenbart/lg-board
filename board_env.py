@@ -18,6 +18,18 @@ def mirror_on() -> bool:
     return os.environ.get("LG_BOARD_MIRROR", "").strip().lower() in _ON
 
 
+def constructor_writes() -> bool:
+    """True when desk saves should walk cards through constructor_io.sync_task.
+
+    Always on the mirror. On the live desk, set LG_BOARD_CONSTRUCTOR_WRITES=1
+    (thin transfer / canary) — default stays off so studio is unchanged until
+    that flag is flipped or this branch lands with the flag in the unit.
+    """
+    if mirror_on():
+        return True
+    return os.environ.get("LG_BOARD_CONSTRUCTOR_WRITES", "").strip().lower() in _ON
+
+
 def port() -> int:
     """Live desk stays on 43141. A mirror with no port uses 43151 and cannot take 43141."""
     raw = os.environ.get("LG_BOARD_PORT", "").strip()
