@@ -16,6 +16,8 @@ Adaptivity (model, not deploy):
 - Missing people on a card are marked missing=True; sync clears seats that
   are no longer in `who`.
 
+Live cabinet writes go through save_cabinet / archive_cabinet, then
+sync_cabinet_orders so places stay coherent with order.line after line edits.
 The /constructor/ page is a lab, not the team desk. Draft boards stay in the
 browser and never write data/db.json.
 """
@@ -544,6 +546,40 @@ def sync_db_tasks(db: dict) -> int:
             sync_task(db, task)
             n += 1
     return n
+
+
+def sync_cabinet_orders(db: dict, cabinet_id: str) -> int:
+    """Walk every order in one cabinet through sync_task. Returns how many."""
+    client_io.load_cabinets(db)
+    cid = str(cabinet_id or "").strip().lower()
+    if not cid:
+        return 0
+    n = 0
+    for task in db.get("tasks") or []:
+        if not isinstance(task, dict):
+            continue
+        raw = str(task.get("clientId") or "").strip().lower()
+        if raw != cid and client_io.of_task(task) != cid:
+            continue
+        sync_task(db, task)
+        n += 1
+    return n
+
+
+def save_cabinet(db: dict, payload: dict | None = None) -> dict:
+    """Persist a cabinet via client_io, then return the constructor projection.
+
+    Places and conveyors rebuild on the next view() from the saved lines /
+    directions. Does not save the db file — caller does.
+    """
+    row = client_io.save_cabinet(db, payload)
+    return project_cabinet(row)
+
+
+def archive_cabinet(db: dict, cabinet_id: str, archived: bool = True) -> dict:
+    """Archive or restore a cabinet, then return the constructor projection."""
+    row = client_io.set_cabinet_archived(db, cabinet_id, archived)
+    return project_cabinet(row)
 
 
 def apply_order_to_task(task: dict, order: dict) -> dict:

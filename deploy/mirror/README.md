@@ -18,7 +18,9 @@
 2. Підняти **дзеркало** з **тим самим UI**, що й живий борд (`/` — не лабораторія).
 3. Тонкими кроками ганяти `sync_task` / записи через конструктор лише на дзеркалі.
    `_constructor_sync_task` викликає `constructor_io.sync_task` перед `save_db`
-   на create / update / comment / move-month / parse-email / export-monday.
+   на create / update / comment / move-month / parse-email / export-monday /
+   excel import / people delete. Кабінети йдуть через `constructor_io.save_cabinet`
+   / `archive_cabinet` + `_constructor_sync_cabinet` (ресник ордерів після зміни ліній).
    На дзеркалі це завжди увімкнено. На живому столі — лише з
    `LG_BOARD_CONSTRUCTOR_WRITES=1` (канарейка тонкого переносу; за замовчуванням вимкнено).
 4. Коли сценарії зелені — перенос у `studio` (merge + прапорець / unit). Люди не мають

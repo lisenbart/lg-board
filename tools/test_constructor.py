@@ -858,6 +858,48 @@ def test_model_adaptivity() -> None:
             ),
         )
 
+        # Whole layer: add a line → declared place appears; remove → shelf gone.
+        cab = constructor_io.save_cabinet(
+            db,
+            {
+                "id": "acme",
+                "label": "Acme",
+                "directions": ["mgx"],
+                "lines": {"mgx": ["AA", "BB"]},
+                "money": "month_end",
+            },
+        )
+        check("save_cabinet returns projected cabinet", cab.get("kind") == "cabinet" and cab.get("id") == "acme")
+        n = constructor_io.sync_cabinet_orders(db, "acme")
+        check("sync_cabinet_orders walks acme cards", n >= 2, str(n))
+        with_bb = constructor_io.view(db, "acme", "2026-10")
+        place_ids = [row["id"] for row in with_bb["places"]]
+        check("added line BB is a declared place", "acme:mgx:BB" in place_ids, str(place_ids))
+        check(
+            "BB place is declared",
+            any(row["id"] == "acme:mgx:BB" and row.get("declared") for row in with_bb["places"]),
+            str(with_bb["places"]),
+        )
+        constructor_io.save_cabinet(
+            db,
+            {
+                "id": "acme",
+                "label": "Acme",
+                "directions": ["mgx"],
+                "lines": {"mgx": ["AA"]},
+                "money": "month_end",
+            },
+        )
+        constructor_io.sync_cabinet_orders(db, "acme")
+        without_bb = constructor_io.view(db, "acme", "2026-10")
+        place_ids = [row["id"] for row in without_bb["places"]]
+        check("removed line BB drops declared place", "acme:mgx:BB" not in place_ids, str(place_ids))
+        check(
+            "AA order placeId stays coherent after line edit",
+            any(row["id"] == "t-ok" and row.get("placeId") == "acme:mgx:AA" for row in without_bb["orders"]),
+            str([(row["id"], row.get("placeId")) for row in without_bb["orders"]]),
+        )
+
         # Whole layer: remove custom cabinet → places/conveyors gone; orphan remains.
         db["meta"]["clientCabinets"] = {}
         client_io.load_cabinets(db)
@@ -951,6 +993,8 @@ def test_mirror_writes_run_constructor_sync() -> None:
         ("/api/tasks/move-month", "move-month"),
         ("/api/parse-email", "parse-email"),
         ("/api/export-monday", "export-monday"),
+        ("/api/excel/import", "excel-import"),
+        ("/api/people/delete", "people-delete"),
     ):
         marker = f'if path == "{route}":'
         parts = src.split(marker, 1)
@@ -961,6 +1005,22 @@ def test_mirror_writes_run_constructor_sync() -> None:
             "_constructor_sync_task" in chunk or "_constructor_sync_tasks" in chunk,
             chunk[-160:] if chunk else "empty chunk",
         )
+    for route, label in (
+        ("/api/clients/cabinets/save", "cabinets-save"),
+        ("/api/clients/cabinets/archive", "cabinets-archive"),
+    ):
+        marker = f'if path == "{route}":'
+        parts = src.split(marker, 1)
+        check(f"constructor {label} route present", len(parts) > 1)
+        chunk = parts[1].split("if path ==", 1)[0] if len(parts) > 1 else ""
+        check(
+            f"constructor {label} uses cabinet helpers",
+            "constructor_io.save_cabinet" in chunk
+            or "constructor_io.archive_cabinet" in chunk
+            or "_constructor_sync_cabinet" in chunk,
+            chunk[-200:] if chunk else "empty chunk",
+        )
+    check("constructor sync_cabinet helper exists", "def _constructor_sync_cabinet(" in src)
 
 
 def test_pins_are_not_shipped_in_source() -> None:

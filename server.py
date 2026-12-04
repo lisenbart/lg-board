@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-04c"
+BUILD = "2026-12-04d"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -116,6 +116,16 @@ def _constructor_sync_task(db: dict, task: dict | None) -> None:
 def _constructor_sync_tasks(db: dict, tasks) -> None:
     for task in tasks or []:
         _constructor_sync_task(db, task)
+
+
+def _constructor_sync_cabinet(db: dict, cabinet_id: str) -> None:
+    """Resync every order in a cabinet after lines/directions change."""
+    if not board_env.constructor_writes():
+        return
+    try:
+        constructor_io.sync_cabinet_orders(db, cabinet_id)
+    except Exception as exc:
+        print(f"[constructor] sync_cabinet_orders: {exc}", flush=True)
 
 
 def _empty_db() -> dict:
@@ -3190,6 +3200,12 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Excel import {month}: {stats['updated']} updated, {stats['added']} new",
                     },
                 )
+                month_tasks = [
+                    t
+                    for t in (db.get("tasks") or [])
+                    if isinstance(t, dict) and str(t.get("month") or "") == str(month)
+                ]
+                _constructor_sync_tasks(db, month_tasks)
                 save_db(db)
             self._json(200, {**stats, "state": db})
             return
@@ -3298,10 +3314,11 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 try:
-                    row = client_io.save_cabinet(db, data)
+                    row = constructor_io.save_cabinet(db, data)
                 except Exception as e:
                     self._json(400, {"error": str(e)})
                     return
+                _constructor_sync_cabinet(db, str(row.get("id") or ""))
                 save_db(db)
             self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
@@ -3316,7 +3333,12 @@ class Handler(SimpleHTTPRequestHandler):
             archived = data.get("archived") not in (False, 0, "0", "false", "no")
             with LOCK:
                 db = peek_db()
-                row = client_io.set_cabinet_archived(db, cid, archived)
+                try:
+                    row = constructor_io.archive_cabinet(db, cid, archived)
+                except Exception as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                _constructor_sync_cabinet(db, cid)
                 save_db(db)
             self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
@@ -5123,6 +5145,8 @@ class Handler(SimpleHTTPRequestHandler):
                         notice_io.on_task_change(db, task, before, actor_id)
                 db["people"] = [p for p in db["people"] if p["id"] != pid]
                 auth_io.drop_person_pin(pid)
+                # Adaptive seats: clear any leftover references through constructor.
+                _constructor_sync_tasks(db, db.get("tasks") or [])
                 save_db(db)
                 self._json(200, {"deleted": pid, "reassigned": len(held), "state": auth_io.attach_pins(db)})
                 _spawn(_sync_files_bg, db.get("meta", {}).get("month"), True)
