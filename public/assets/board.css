@@ -307,7 +307,21 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   opacity: 1;
   transform: none;
 }
-.top-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.top-row > .board-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-row > .month-switch { flex: 0 1 auto; }
+.top-row > .pill { flex: 0 0 auto; }
 .month-switch {
   display: flex;
   align-items: stretch;
@@ -574,6 +588,7 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 0 0 auto;
 }
 .who {
   display: flex;
@@ -775,22 +790,32 @@ html.hours-host .who-tools {
 }
 .who-id {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 4px 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
   text-align: right;
-  max-width: 240px;
-  min-width: 0;
+  width: 148px;
+  min-width: 148px;
+  max-width: 148px;
+  flex: 0 0 148px;
+  min-height: 32px;
 }
 .who-id #whoMail {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .who-role {
-  font-size: 13px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.01em;
@@ -1058,17 +1083,17 @@ html.in-app .login-gate { display: none !important; }
 }
 .who-preview[hidden] { display: none !important; }
 .desk-hop {
+  position: relative;
   display: inline-flex;
   flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 0;
-  flex: 0 1 auto;
-  max-width: min(100%, 280px);
+  flex: 0 0 auto;
   margin: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
+  border-radius: 9px;
   background: #f7f8fc;
+  z-index: 6;
 }
 .desk-hop[hidden] { display: none !important; }
 .desk-hop-seat {
@@ -1076,13 +1101,13 @@ html.in-app .login-gate { display: none !important; }
   border-right: 1px solid var(--line);
   background: transparent;
   color: #5c6178;
-  padding: 6px 9px;
+  padding: 7px 10px;
   font: 650 11px/1.1 inherit;
   letter-spacing: 0.02em;
   cursor: pointer;
-  min-width: 34px;
+  min-width: 36px;
 }
-.desk-hop-seat:last-child { border-right: 0; }
+.desk-hop-seat:last-of-type { border-right: 0; }
 .desk-hop-seat:hover { background: #eef2fb; color: var(--ink); }
 .desk-hop-seat.is-on {
   background: #fff;
@@ -1090,41 +1115,85 @@ html.in-app .login-gate { display: none !important; }
   font-weight: 700;
   box-shadow: inset 0 -2px 0 var(--blue);
 }
+.desk-hop-seat.is-open {
+  background: #fff;
+  color: var(--blue);
+}
 .desk-hop-seat.is-multi::after {
   content: "";
   display: inline-block;
   width: 0;
   height: 0;
-  margin-left: 4px;
+  margin-left: 5px;
   vertical-align: middle;
-  border-left: 3px solid transparent;
-  border-right: 3px solid transparent;
-  border-top: 4px solid currentColor;
-  opacity: 0.7;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4.5px solid currentColor;
+  opacity: 0.65;
 }
-.desk-hop-people {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  max-width: min(100%, 360px);
+.desk-hop-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 196px;
+  max-width: min(260px, 70vw);
+  padding: 5px;
+  border-radius: 12px;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.04),
+    0 10px 28px rgba(15, 23, 42, 0.14);
+  z-index: 40;
 }
-.desk-hop-people[hidden] { display: none !important; }
-.desk-hop-person {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-  color: #5c6178;
-  padding: 3px 9px;
-  font: 600 11px/1.2 inherit;
+.desk-hop-menu[hidden] { display: none !important; }
+.desk-hop-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  padding: 9px 10px;
+  text-align: left;
   cursor: pointer;
+  font: 500 13px/1.2 inherit;
 }
-.desk-hop-person:hover { background: #eef2fb; color: var(--ink); }
-.desk-hop-person.is-on {
-  border-color: #c9d7f5;
-  background: #eef5ff;
+.desk-hop-menu-item:hover,
+.desk-hop-menu-item:focus-visible {
+  background: rgba(0, 122, 255, 0.1);
+  outline: none;
+}
+.desk-hop-menu-item.is-on {
+  background: rgba(0, 122, 255, 0.12);
+  font-weight: 600;
+}
+.desk-hop-menu-check {
+  width: 14px;
+  flex: 0 0 14px;
   color: var(--blue);
-  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+}
+.desk-hop-menu-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.desk-hop-menu-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.desk-hop-menu-copy small {
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 500;
 }
 .home-doors {
   display: grid;
@@ -4919,10 +4988,12 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     padding-bottom: 28px;
     scroll-padding-bottom: 28px;
   }
-  html:not(.hours-host) .who-id { display: none; }
   html:not(.hours-host) .who-rail {
     width: 100%;
     justify-content: stretch;
+  }
+  html:not(.hours-host) .who-id {
+    display: none;
   }
   html:not(.hours-host) .desk-hop {
     max-width: none;
@@ -4930,12 +5001,12 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     justify-content: stretch;
   }
   html:not(.hours-host) .desk-hop-seat { flex: 1 1 0; min-width: 0; }
-  html:not(.hours-host) .desk-hop-people {
+  html:not(.hours-host) .desk-hop-menu {
+    left: 8px;
+    right: 8px;
+    min-width: 0;
     max-width: none;
-    width: 100%;
-    justify-content: stretch;
   }
-  html:not(.hours-host) .desk-hop-person { flex: 1 1 0; text-align: center; }
   html:not(.hours-host) .board-logo { display: none !important; }
   html:not(.hours-host) .views { display: none; }
   .top-end { width: 100%; justify-content: flex-end; }
