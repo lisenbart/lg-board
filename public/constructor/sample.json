@@ -248,7 +248,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -287,7 +288,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -326,7 +328,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -365,7 +368,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 4.5
+                "hours": 4.5,
+                "missing": false
               }
             ]
           },
@@ -404,7 +408,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -443,7 +448,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 13.5
+                "hours": 13.5,
+                "missing": false
               }
             ]
           },
@@ -482,7 +488,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 13.5
+                "hours": 13.5,
+                "missing": false
               }
             ]
           },
@@ -521,7 +528,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 13.5
+                "hours": 13.5,
+                "missing": false
               }
             ]
           },
@@ -560,7 +568,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 7.2
+                "hours": 7.2,
+                "missing": false
               }
             ]
           },
@@ -599,7 +608,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 13.5
+                "hours": 13.5,
+                "missing": false
               }
             ]
           },
@@ -638,7 +648,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 4.5
+                "hours": 4.5,
+                "missing": false
               }
             ]
           },
@@ -677,7 +688,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -716,7 +728,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 4.5
+                "hours": 4.5,
+                "missing": false
               }
             ]
           },
@@ -755,7 +768,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -794,7 +808,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 4.5
+                "hours": 4.5,
+                "missing": false
               }
             ]
           },
@@ -833,7 +848,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -872,7 +888,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 4.5
+                "hours": 4.5,
+                "missing": false
               }
             ]
           },
@@ -911,7 +928,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 13.5
+                "hours": 13.5,
+                "missing": false
               }
             ]
           },
@@ -950,7 +968,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 9.0
+                "hours": 9.0,
+                "missing": false
               }
             ]
           },
@@ -989,7 +1008,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 13.0
+                "hours": 13.0,
+                "missing": false
               },
               {
                 "personId": "designer3",
@@ -997,7 +1017,8 @@
                 "role": "designer",
                 "seat": "help",
                 "seatLabel": "Дизайнер",
-                "hours": 0.5
+                "hours": 0.5,
+                "missing": false
               }
             ]
           },
@@ -1036,7 +1057,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1075,7 +1097,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1114,7 +1137,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1153,7 +1177,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1192,7 +1217,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1231,7 +1257,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1270,7 +1297,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1309,7 +1337,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1348,7 +1377,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1387,7 +1417,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1426,7 +1457,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1465,7 +1497,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1504,7 +1537,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1543,7 +1577,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1582,7 +1617,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1621,7 +1657,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1660,7 +1697,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1699,7 +1737,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1738,7 +1777,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1777,7 +1817,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1816,7 +1857,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1932,7 +1974,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -1971,7 +2014,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -2010,7 +2054,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -2049,7 +2094,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -2088,7 +2134,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -2127,7 +2174,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -2166,7 +2214,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -2205,7 +2254,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 7.2
+                "hours": 7.2,
+                "missing": false
               }
             ]
           },
@@ -2391,7 +2441,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -2399,7 +2450,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 16.0
+                "hours": 16.0,
+                "missing": false
               },
               {
                 "personId": "artdir2",
@@ -2407,7 +2459,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 6.0
+                "hours": 6.0,
+                "missing": false
               }
             ]
           },
@@ -2621,7 +2674,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -2996,7 +3050,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 4.0
+                "hours": 4.0,
+                "missing": false
               }
             ]
           },
@@ -3112,7 +3167,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 9.0
+                "hours": 9.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -3120,7 +3176,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 20.0
+                "hours": 20.0,
+                "missing": false
               }
             ]
           },
@@ -3187,7 +3244,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -3195,7 +3253,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 16.0
+                "hours": 16.0,
+                "missing": false
               },
               {
                 "personId": "artdir2",
@@ -3203,7 +3262,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 8.0
+                "hours": 8.0,
+                "missing": false
               }
             ]
           },
@@ -3270,7 +3330,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -3278,7 +3339,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 18.0
+                "hours": 18.0,
+                "missing": false
               },
               {
                 "personId": "artdir2",
@@ -3286,7 +3348,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               }
             ]
           },
@@ -3563,7 +3626,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 8.0
+                "hours": 8.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -3571,7 +3635,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 18.0
+                "hours": 18.0,
+                "missing": false
               }
             ]
           },
@@ -3722,7 +3787,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 11.0
+                "hours": 11.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -3730,7 +3796,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 16.0
+                "hours": 16.0,
+                "missing": false
               }
             ]
           },
@@ -3811,7 +3878,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -3955,7 +4023,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -4064,7 +4133,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4103,7 +4173,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4142,7 +4213,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4181,7 +4253,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4220,7 +4293,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4259,7 +4333,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4298,7 +4373,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 1.7
+                "hours": 1.7,
+                "missing": false
               },
               {
                 "personId": "designer4",
@@ -4306,7 +4382,8 @@
                 "role": "designer",
                 "seat": "help",
                 "seatLabel": "Дизайнер",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -4436,7 +4513,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -4552,7 +4630,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4591,7 +4670,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4630,7 +4710,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -4732,7 +4813,8 @@
                 "role": "teamlead",
                 "seat": "assignee",
                 "seatLabel": "Тімлід",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4771,7 +4853,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 2.7
+                "hours": 2.7,
+                "missing": false
               }
             ]
           },
@@ -4810,7 +4893,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -4933,7 +5017,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -5098,7 +5183,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -5228,7 +5314,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -5393,7 +5480,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 7.0
+                "hours": 7.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -5401,7 +5489,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -5496,7 +5585,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 6.0
+                "hours": 6.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -5504,7 +5594,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -5512,7 +5603,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -5768,7 +5860,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 7.0
+                "hours": 7.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -5776,7 +5869,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -5784,7 +5878,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -6019,7 +6114,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 7.0
+                "hours": 7.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -6027,7 +6123,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 12.0
+                "hours": 12.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -6035,7 +6132,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -6228,7 +6326,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 7.0
+                "hours": 7.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -6236,7 +6335,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -6244,7 +6344,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -6367,7 +6468,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 8.0
+                "hours": 8.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -6375,7 +6477,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               },
               {
                 "personId": "designer3",
@@ -6383,7 +6486,8 @@
                 "role": "designer",
                 "seat": "md",
                 "seatLabel": "Дизайнер",
-                "hours": 3.0
+                "hours": 3.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -6391,7 +6495,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -6661,7 +6766,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -6669,7 +6775,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               },
               {
                 "personId": "designer3",
@@ -6677,7 +6784,8 @@
                 "role": "designer",
                 "seat": "md",
                 "seatLabel": "Дизайнер",
-                "hours": 2.5
+                "hours": 2.5,
+                "missing": false
               }
             ]
           },
@@ -6898,7 +7006,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 8.0
+                "hours": 8.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -6906,7 +7015,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -6914,7 +7024,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -7037,7 +7148,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 8.0
+                "hours": 8.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -7045,7 +7157,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 14.0
+                "hours": 14.0,
+                "missing": false
               },
               {
                 "personId": "artdir1",
@@ -7053,7 +7166,8 @@
                 "role": "art_director",
                 "seat": "help",
                 "seatLabel": "AD",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -7232,7 +7346,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -7240,7 +7355,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -7335,7 +7451,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -7343,7 +7460,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -7424,7 +7542,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -7432,7 +7551,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -7499,7 +7619,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -7507,7 +7628,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -12121,6 +12243,22 @@
           "DS": 9,
           "DM": 8
         }
+      },
+      "integrity": {
+        "adaptive": true,
+        "ok": true,
+        "orphanOrders": [],
+        "missingPeople": [],
+        "undeclaredPlaces": [],
+        "undeclaredConveyors": [],
+        "counts": {
+          "orphanOrders": 0,
+          "missingPeople": 0,
+          "undeclaredPlaces": 0,
+          "undeclaredConveyors": 0,
+          "people": 13,
+          "cabinets": 3
+        }
       }
     },
     "playtika": {
@@ -12234,7 +12372,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 12.0
+                "hours": 12.0,
+                "missing": false
               }
             ]
           },
@@ -12315,7 +12454,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 13.0
+                "hours": 13.0,
+                "missing": false
               }
             ]
           },
@@ -12445,7 +12585,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 4.0
+                "hours": 4.0,
+                "missing": false
               }
             ]
           },
@@ -12505,7 +12646,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 7.0
+                "hours": 7.0,
+                "missing": false
               }
             ]
           },
@@ -12558,7 +12700,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -12646,7 +12789,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 1.0
+                "hours": 1.0,
+                "missing": false
               }
             ]
           },
@@ -12734,7 +12878,8 @@
                 "role": "designer",
                 "seat": "assignee",
                 "seatLabel": "Дизайнер",
-                "hours": 0.0
+                "hours": 0.0,
+                "missing": false
               }
             ]
           },
@@ -13302,6 +13447,22 @@
         "byLine": {
           "SGH": 7
         }
+      },
+      "integrity": {
+        "adaptive": true,
+        "ok": true,
+        "orphanOrders": [],
+        "missingPeople": [],
+        "undeclaredPlaces": [],
+        "undeclaredConveyors": [],
+        "counts": {
+          "orphanOrders": 0,
+          "missingPeople": 0,
+          "undeclaredPlaces": 0,
+          "undeclaredConveyors": 0,
+          "people": 13,
+          "cabinets": 3
+        }
       }
     },
     "slotomania": {
@@ -13413,7 +13574,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -13421,7 +13583,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 24.0
+                "hours": 24.0,
+                "missing": false
               },
               {
                 "personId": "designer3",
@@ -13429,7 +13592,8 @@
                 "role": "designer",
                 "seat": "md",
                 "seatLabel": "Дизайнер",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               }
             ]
           },
@@ -13552,7 +13716,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 10.0
+                "hours": 10.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -13560,7 +13725,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 18.0
+                "hours": 18.0,
+                "missing": false
               },
               {
                 "personId": "designer3",
@@ -13568,7 +13734,8 @@
                 "role": "designer",
                 "seat": "md",
                 "seatLabel": "Дизайнер",
-                "hours": 15.0
+                "hours": 15.0,
+                "missing": false
               }
             ]
           },
@@ -13649,7 +13816,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 12.0
+                "hours": 12.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -13657,7 +13825,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 20.0
+                "hours": 20.0,
+                "missing": false
               }
             ]
           },
@@ -13829,7 +13998,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 5.0
+                "hours": 5.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -13837,7 +14007,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 2.0
+                "hours": 2.0,
+                "missing": false
               }
             ]
           },
@@ -13911,7 +14082,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 5.0
+                "hours": 5.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -13919,7 +14091,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 2.0
+                "hours": 2.0,
+                "missing": false
               }
             ]
           },
@@ -13986,7 +14159,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 5.0
+                "hours": 5.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -13994,7 +14168,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 2.0
+                "hours": 2.0,
+                "missing": false
               }
             ]
           },
@@ -14068,7 +14243,8 @@
                 "role": "art_director",
                 "seat": "assignee",
                 "seatLabel": "AD",
-                "hours": 5.0
+                "hours": 5.0,
+                "missing": false
               },
               {
                 "personId": "programmer1",
@@ -14076,7 +14252,8 @@
                 "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
-                "hours": 2.0
+                "hours": 2.0,
+                "missing": false
               }
             ]
           },
@@ -14733,6 +14910,22 @@
         },
         "byLine": {
           "SL": 7
+        }
+      },
+      "integrity": {
+        "adaptive": true,
+        "ok": true,
+        "orphanOrders": [],
+        "missingPeople": [],
+        "undeclaredPlaces": [],
+        "undeclaredConveyors": [],
+        "counts": {
+          "orphanOrders": 0,
+          "missingPeople": 0,
+          "undeclaredPlaces": 0,
+          "undeclaredConveyors": 0,
+          "people": 13,
+          "cabinets": 3
         }
       }
     }

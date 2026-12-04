@@ -6,6 +6,16 @@ An order is the same card: order id == task id. Places, conveyors, fields, and
 updates are read off that card. apply_order_to_task writes those fields back
 onto the task dict without touching unrelated keys.
 
+Adaptivity (model, not deploy):
+- Small change: add/remove a person on a card, hours, status, activity →
+  projection and sync_task follow the live task / people map.
+- Whole layer: add/remove a cabinet, line, or status column → places and
+  conveyors rebuild (declared shelves stay; undeclared extras appear from
+  orders; empty declared columns stay). Orphan seats and unknown cabinets
+  show up in integrity().
+- Missing people on a card are marked missing=True; sync clears seats that
+  are no longer in `who`.
+
 The /constructor/ page is a lab, not the team desk. Draft boards stay in the
 browser and never write data/db.json.
 """
@@ -165,6 +175,7 @@ def project_fields(cabinet_id: str) -> list[dict]:
 
 def _seat(slot: str, person_id: str, hours: float, people: dict) -> dict:
     person = people.get(person_id) or {}
+    missing = person_id not in people
     role = str(person.get("role") or "")
     return {
         "personId": person_id,
@@ -173,6 +184,7 @@ def _seat(slot: str, person_id: str, hours: float, people: dict) -> dict:
         "seat": slot,
         "seatLabel": _ROLE_LABEL.get(role) or _SEAT_LABEL.get(slot) or slot,
         "hours": hours,
+        "missing": missing,
     }
 
 
@@ -539,6 +551,9 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
 
     Used so the new construction can feed the same card the desk already shows:
     name, line, status, hours, deadline, assignee, activity. Does not save the db.
+
+    Adaptive seats: `who` is the source of truth. Missing assignee/dev/md rows
+    clear those task fields so a removed person does not stick on the card.
     """
     if not isinstance(task, dict) or not isinstance(order, dict):
         raise ValueError("task and order required")
@@ -554,10 +569,15 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
     task["deadline"] = str(values.get("deadline") or "")
     if "month" in order and order.get("month") is not None:
         task["month"] = str(order.get("month") or "")
-    who = values.get("who") or []
+    who = [row for row in (values.get("who") or []) if isinstance(row, dict)]
+    # Drop seats that point at people already gone from the crew map.
+    who = [row for row in who if not row.get("missing")]
     lead = next((row for row in who if row.get("seat") == "assignee"), None)
     if lead is None and who:
-        lead = who[0]
+        # Lab drafts may omit seat tags; never promote DEV/MD/help into lead.
+        seats = {str(row.get("seat") or "").strip() for row in who}
+        if not any(seats):
+            lead = who[0]
     if lead is not None:
         task["assigneeId"] = str(lead.get("personId") or "")
         task["assigneeHours"] = _num(lead.get("hours"))
@@ -565,27 +585,33 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
         task["assigneeId"] = ""
         task["assigneeHours"] = 0
     help_rows = []
+    has_dev = False
+    has_md = False
     for row in who:
-        if not isinstance(row, dict):
-            continue
         if lead is not None and row is lead:
             continue
-        if str(row.get("seat") or "") in {"dev", "md"}:
-            continue
+        seat = str(row.get("seat") or "")
         pid = str(row.get("personId") or "").strip()
         if not pid:
             continue
+        if seat == "dev":
+            has_dev = True
+            task["programmerId"] = pid
+            task["programmerHours"] = _num(row.get("hours"))
+            continue
+        if seat == "md":
+            has_md = True
+            task["motionId"] = pid
+            task["motionHours"] = _num(row.get("hours"))
+            continue
         help_rows.append({"id": pid, "hours": _num(row.get("hours"))})
     task["help"] = help_rows
-    for row in who:
-        if not isinstance(row, dict):
-            continue
-        if row.get("seat") == "dev":
-            task["programmerId"] = str(row.get("personId") or "")
-            task["programmerHours"] = _num(row.get("hours"))
-        elif row.get("seat") == "md":
-            task["motionId"] = str(row.get("personId") or "")
-            task["motionHours"] = _num(row.get("hours"))
+    if not has_dev:
+        task["programmerId"] = ""
+        task["programmerHours"] = 0
+    if not has_md:
+        task["motionId"] = ""
+        task["motionHours"] = 0
     activity = []
     for row in order.get("updates") or []:
         if not isinstance(row, dict):
@@ -897,12 +923,102 @@ def _counts(orders: list[dict]) -> dict:
     }
 
 
+def integrity(
+    db: dict,
+    *,
+    cabinet: dict | None = None,
+    orders: list[dict] | None = None,
+    places: list[dict] | None = None,
+    conveyors: list[dict] | None = None,
+) -> dict:
+    """Relationship health for the constructor graph.
+
+    Adaptive to add/remove at every layer: reports orphan orders (unknown
+    cabinet), missing people on seats, and undeclared places/conveyors that
+    still appear because live cards point at them.
+    """
+    client_io.load_cabinets(db)
+    known = set(client_io.known_ids())
+    people = _people(db)
+    orphan_orders: list[dict] = []
+    missing_people: list[dict] = []
+    seen_missing: set[tuple[str, str]] = set()
+    all_tasks = [t for t in (db.get("tasks") or []) if isinstance(t, dict)]
+
+    scope_tasks = []
+    if orders is not None:
+        by_id = {str(t.get("id") or ""): t for t in all_tasks}
+        for order in orders:
+            tid = str(order.get("id") or "")
+            task = by_id.get(tid)
+            if task is not None:
+                scope_tasks.append(task)
+    else:
+        scope_tasks = list(all_tasks)
+
+    # Whole-layer: deleted cabinets stay visible as orphans even when the
+    # current cabinet view only scopes to its own orders.
+    for task in all_tasks:
+        tid = str(task.get("id") or "")
+        raw_cid = str(task.get("clientId") or "").strip().lower()
+        # Raw cabinet id wins: of_task remaps unknowns to a live default.
+        if raw_cid and raw_cid not in known:
+            orphan_orders.append(
+                {"orderId": tid, "cabinetId": raw_cid, "reason": "unknown cabinet"}
+            )
+
+    for task in scope_tasks:
+        tid = str(task.get("id") or "")
+        for seat in project_who(task, people):
+            if not seat.get("missing"):
+                continue
+            key = (tid, str(seat.get("personId") or ""))
+            if key in seen_missing:
+                continue
+            seen_missing.add(key)
+            missing_people.append(
+                {
+                    "orderId": tid,
+                    "personId": seat.get("personId") or "",
+                    "seat": seat.get("seat") or "",
+                }
+            )
+
+    place_rows = places if places is not None else []
+    conv_rows = conveyors if conveyors is not None else []
+    if cabinet is not None and places is None:
+        place_rows = project_places(cabinet, orders or [])
+    if cabinet is not None and conveyors is None:
+        conv_rows = project_conveyor(cabinet, orders or [])
+
+    undeclared_places = [row["id"] for row in place_rows if isinstance(row, dict) and not row.get("declared")]
+    undeclared_conveyors = [row["id"] for row in conv_rows if isinstance(row, dict) and not row.get("declared")]
+
+    return {
+        "adaptive": True,
+        "ok": not orphan_orders and not missing_people,
+        "orphanOrders": orphan_orders,
+        "missingPeople": missing_people,
+        "undeclaredPlaces": undeclared_places,
+        "undeclaredConveyors": undeclared_conveyors,
+        "counts": {
+            "orphanOrders": len(orphan_orders),
+            "missingPeople": len(missing_people),
+            "undeclaredPlaces": len(undeclared_places),
+            "undeclaredConveyors": len(undeclared_conveyors),
+            "people": len(people),
+            "cabinets": len(known),
+        },
+    }
+
+
 def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
     """Read model for GET /api/constructor. Does not write the db."""
     rows = cabinets(db)
     ids = [row["id"] for row in rows]
     want = str(cabinet_id or "").strip().lower()
     if not want:
+        health = integrity(db)
         return {
             "ok": True,
             "track": "constructor",
@@ -918,6 +1034,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "fields": [],
             "updates": [],
             "counts": _counts([]),
+            "integrity": health,
         }
     picked = next((row for row in rows if row["id"] == want), None)
     if picked is None:
@@ -926,12 +1043,14 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "error": "unknown cabinet",
             "track": "constructor",
             "cabinetIds": ids,
+            "integrity": integrity(db),
         }
     orders = project_orders(db, want, month)
     places = project_places(picked, orders)
     conveyors = project_conveyor(picked, orders)
     fields = project_fields(want)
     updates = [row for order in orders for row in order.get("updates") or []]
+    health = integrity(db, cabinet=picked, orders=orders, places=places, conveyors=conveyors)
     return {
         "ok": True,
         "track": "constructor",
@@ -947,6 +1066,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
         "fields": fields,
         "updates": updates,
         "counts": _counts(orders),
+        "integrity": health,
     }
 
 

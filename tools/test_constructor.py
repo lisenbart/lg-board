@@ -678,6 +678,168 @@ def test_finance_desk_hop() -> None:
     check("seat route uses finance hop", "finance_can_hop" in chunk and "hop_seat" in chunk)
 
 
+def test_model_adaptivity() -> None:
+    """Small and whole-layer changes keep the constructor graph coherent."""
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {
+            "clientCabinets": {
+                "acme": {
+                    "id": "acme",
+                    "label": "Acme",
+                    "directions": ["mgx"],
+                    "lines": {"mgx": ["AA"]},
+                    "money": "month_end",
+                }
+            }
+        },
+        "people": [
+            {"id": "ada", "name": "Ada", "role": "designer"},
+            {"id": "dev", "name": "Bea", "role": "programmer"},
+            {"id": "mo", "name": "Mo", "role": "designer"},
+        ],
+        "tasks": [
+            {
+                "id": "t-ok",
+                "name": "AA-KEEP",
+                "clientId": "acme",
+                "line": "AA",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 10,
+                "assigneeId": "ada",
+                "assigneeHours": 4,
+                "programmerId": "dev",
+                "programmerHours": 4,
+                "motionId": "mo",
+                "motionHours": 2,
+            },
+            {
+                "id": "t-ghost-person",
+                "name": "Ghost card",
+                "clientId": "acme",
+                "line": "ZZ",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "weird",
+                "hours": 5,
+                "assigneeId": "gone",
+                "programmerId": "dev",
+                "programmerHours": 2,
+                "motionId": "vanished",
+                "motionHours": 1,
+            },
+            {
+                "id": "t-orphan-cab",
+                "name": "ORPHAN",
+                "clientId": "deleted-cab",
+                "line": "XX",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "new",
+                "hours": 1,
+                "assigneeId": "ada",
+            },
+        ],
+    }
+    try:
+        client_io.load_cabinets(db)
+        shown = constructor_io.view(db, "acme", "2026-10")
+        health = shown["integrity"]
+        check("view carries integrity", health.get("adaptive") is True, str(health))
+        missing_ids = {(row["orderId"], row["personId"], row["seat"]) for row in health["missingPeople"]}
+        check(
+            "missing people flagged on seats",
+            ("t-ghost-person", "gone", "assignee") in missing_ids
+            and ("t-ghost-person", "vanished", "md") in missing_ids,
+            str(sorted(missing_ids)),
+        )
+        check(
+            "undeclared place appears from order line",
+            "acme:mgx:ZZ" in health["undeclaredPlaces"],
+            str(health["undeclaredPlaces"]),
+        )
+        check(
+            "undeclared conveyor appears from order status",
+            "acme:mgx:weird" in health["undeclaredConveyors"],
+            str(health["undeclaredConveyors"]),
+        )
+        check(
+            "orphan cabinet order is reported",
+            any(row["orderId"] == "t-orphan-cab" and row["cabinetId"] == "deleted-cab" for row in health["orphanOrders"]),
+            str(health["orphanOrders"]),
+        )
+        check("integrity not ok while relations break", health["ok"] is False)
+
+        ghost = next(row for row in shown["orders"] if row["id"] == "t-ghost-person")
+        who = {row["personId"]: row for row in ghost["values"]["who"]}
+        check("ghost assignee marked missing", who["gone"]["missing"] is True and who["gone"]["name"] == "")
+        check("known DEV not missing", who["dev"]["missing"] is False and who["dev"]["name"] == "Bea")
+
+        # Small change: drop DEV and MD from who → sync clears those seats.
+        order = constructor_io.project_order(db["tasks"][0], "acme", constructor_io._people(db))
+        order["values"]["who"] = [row for row in order["values"]["who"] if row["seat"] == "assignee"]
+        constructor_io.apply_order_to_task(db["tasks"][0], order)
+        check(
+            "removed seats clear programmer/motion",
+            db["tasks"][0]["programmerId"] == ""
+            and db["tasks"][0]["motionId"] == ""
+            and db["tasks"][0]["assigneeId"] == "ada",
+            str(
+                {
+                    "programmerId": db["tasks"][0].get("programmerId"),
+                    "motionId": db["tasks"][0].get("motionId"),
+                    "assigneeId": db["tasks"][0].get("assigneeId"),
+                }
+            ),
+        )
+
+        # Missing people on sync: project marks missing, apply drops them.
+        constructor_io.sync_task(db, db["tasks"][1])
+        ghost_task = db["tasks"][1]
+        check(
+            "sync clears missing assignee and md",
+            ghost_task.get("assigneeId") == ""
+            and ghost_task.get("motionId") == ""
+            and ghost_task.get("programmerId") == "dev",
+            str(
+                {
+                    "assigneeId": ghost_task.get("assigneeId"),
+                    "motionId": ghost_task.get("motionId"),
+                    "programmerId": ghost_task.get("programmerId"),
+                }
+            ),
+        )
+
+        # Whole layer: remove custom cabinet → places/conveyors gone; orphan remains.
+        db["meta"]["clientCabinets"] = {}
+        client_io.load_cabinets(db)
+        after = constructor_io.integrity(db)
+        check(
+            "deleted cabinet leaves orphan orders",
+            any(row["cabinetId"] == "acme" for row in after["orphanOrders"]),
+            str(after["orphanOrders"]),
+        )
+        # Declared AA place vanishes with the cabinet; undeclared ZZ only when viewed.
+        bare = constructor_io.view(db, "acme")
+        check("removed cabinet view fails cleanly", bare.get("ok") is False, str(bare.get("error")))
+
+        # Add person back → missing clears on next projection.
+        db["people"].append({"id": "gone", "name": "Gone", "role": "designer"})
+        db["tasks"][1]["assigneeId"] = "gone"
+        db["tasks"][1]["motionId"] = ""
+        healed = constructor_io.project_who(db["tasks"][1], constructor_io._people(db))
+        check(
+            "re-added person is no longer missing",
+            any(row["personId"] == "gone" and row["missing"] is False and row["name"] == "Gone" for row in healed),
+            str(healed),
+        )
+    finally:
+        client_io._CABINETS = saved_cabs
+        client_io.load_cabinets({"meta": {}})
+
+
 def test_static_preview_pack_ships() -> None:
     pack_path = ROOT / "public" / "assets" / "preview-state.json"
     check("preview-state.json exists", pack_path.is_file())
@@ -885,6 +1047,7 @@ def main() -> int:
         test_live_defaults,
         test_cabinets_and_orders,
         test_fields,
+        test_model_adaptivity,
         test_blueprints,
         test_sync_task_matches_roundtrip,
         test_order_roundtrip_keeps_live_card,
