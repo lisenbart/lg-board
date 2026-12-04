@@ -5,6 +5,7 @@ __pycache__/
 data/db.json
 data/db.json.bak
 data/mirror-desk/
+data/canary-desk/
 data/MIRROR
 data/db.json.bad
 data/db.json.tmp
