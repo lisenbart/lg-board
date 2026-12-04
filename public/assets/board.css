@@ -1044,11 +1044,20 @@ html.in-app .login-gate { display: none !important; }
 .home-door:active { transform: scale(0.98); }
 .home-door.is-studio { background: var(--ios-card); }
 .home-door.is-studio:hover { background: #fff; }
+.home-door {
+  flex-direction: column;
+  gap: 4px;
+}
 .home-door strong {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--ios-blue);
+}
+.home-door span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted, #6b7280);
 }
 .login-acc, .login-seat {
   display: block;
