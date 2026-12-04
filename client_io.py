@@ -17,7 +17,6 @@ EMAILS = {
     SLOTOMANIA: "slotomania@lg-board",
 }
 PATHS = {SUPERPLAY: "/superplay", PLAYTIKA: "/playtika", SLOTOMANIA: "/slotomania"}
-DEFAULT_PINS = {SUPERPLAY: "3500", PLAYTIKA: "3535", SLOTOMANIA: "4182"}
 RATE_USD = {SUPERPLAY: 40.0, PLAYTIKA: 35.0, SLOTOMANIA: 40.0}
 
 # One record per client. Mirror id/directions in public/assets/app.js CLIENTS.
@@ -490,6 +489,48 @@ def cabinet_list() -> list[dict]:
     return rows
 
 
+def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | None = None) -> dict | None:
+    """Keep a Team · Client seat for every client cabinet (login name, not a person)."""
+    want = str(cid or "").strip().lower()
+    if not want:
+        return None
+    people = db.setdefault("people", [])
+    name = str(label or "").strip() or want
+    dirs = [str(d).strip().lower() for d in (directions or []) if str(d).strip().lower() in {"mgx", "playables"}]
+    if not dirs:
+        dirs = ["mgx"]
+    for person in people:
+        if not isinstance(person, dict) or person.get("role") != "client":
+            continue
+        if str(person.get("clientId") or "").strip().lower() != want:
+            continue
+        if name and person.get("name") != name:
+            person["name"] = name
+        if dirs:
+            person["directions"] = dirs
+        return person
+    pid = "client" if want == SUPERPLAY else f"client-{want}"
+    existing = {str(p.get("id") or "") for p in people if isinstance(p, dict)}
+    if pid in existing:
+        n = 2
+        while f"{pid}-{n}" in existing:
+            n += 1
+        pid = f"{pid}-{n}"
+    person = {
+        "id": pid,
+        "name": name,
+        "role": "client",
+        "email": f"{want}@lg-board",
+        "color": "#7c3aed",
+        "jobTitle": "Client",
+        "directions": dirs,
+        "rates": {},
+        "clientId": want,
+    }
+    people.append(person)
+    return person
+
+
 def save_cabinet(db: dict, payload: dict | None) -> dict:
     """Create/update one client cabinet. Finance-only caller."""
     data = dict(payload or {})
@@ -510,6 +551,7 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
             cid = f"{base}{n}"
     meta = db.setdefault("meta", {})
     cabinets = dict(meta.get("clientCabinets") or {})
+    creating = cid not in cabinets
     row = dict(cabinets.get(cid) or {})
     if label:
         row["label"] = label
@@ -564,6 +606,13 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
             meta["clientRateUsd"] = float(rates_now["mgx"])
         if "playables" in rates_now:
             meta["playableClientRateUsd"] = float(rates_now["playables"])
+    if creating or not bool(row.get("archived")):
+        ensure_client_seat(
+            db,
+            cid,
+            label=str(row.get("label") or label or cid),
+            directions=list(row.get("directions") or []),
+        )
     return next(r for r in cabinet_list() if r["id"] == cid)
 
 
@@ -672,11 +721,12 @@ def path_of(client_id: str) -> str:
 
 
 def pin_default(client_id: str) -> str:
+    """Cabinet overlay PIN only. Role/client desk PINs live in secrets, not source."""
     cid = norm(client_id)
     cab = _CABINETS.get(cid) or {}
     if cab.get("pin"):
         return str(cab.get("pin"))
-    return DEFAULT_PINS.get(cid, "")
+    return ""
 
 
 def norm(client_id: str) -> str:

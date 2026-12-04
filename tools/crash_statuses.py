@@ -18,11 +18,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import auth_io  # noqa: E402
 import direction_io as d  # noqa: E402
 import excel_io  # noqa: E402
 
 fails: list[tuple[str, str]] = []
 oks: list[str] = []
+
+
+def _desk_pin(role: str) -> str:
+    pins = auth_io.ensure_pins()
+    key = {
+        "finance": "finance",
+        "manager": "manager",
+        "teamlead": "teamlead",
+        "designer": "designer",
+        "art_director": "art_director",
+        "programmer": "programmer",
+    }.get(role, role)
+    return str(pins.get(key) or "")
 
 
 def check(name: str, cond: bool, detail: str = "") -> None:
@@ -431,7 +445,7 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
     if code != 200:
         return
 
-    code, out = api("/api/login", {"door": "studio", "role": "manager", "pin": "1726"})
+    code, out = api("/api/login", {"door": "studio", "role": "manager", "pin": _desk_pin("manager")})
     check("LP login", code == 200, str(out.get("error")))
     people = (out.get("state") or {}).get("people") or []
     actor = next((p["id"] for p in people if p.get("role") == "manager"), "manager")
@@ -501,7 +515,7 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
     code, out = api("/api/logout", {})
     code, out = api(
         "/api/login",
-        {"door": "studio", "role": "programmer", "pin": "4429", "seatId": "programmer1"},
+        {"door": "studio", "role": "programmer", "pin": _desk_pin("programmer"), "seatId": "programmer1"},
     )
     sess = out.get("session") or {}
     check("DEV login", code == 200 and sess.get("role") == "programmer", str(out.get("error") or sess))
@@ -549,7 +563,7 @@ def live(base: str = "http://127.0.0.1:43141") -> None:
     )
 
     code, out = api("/api/logout", {})
-    code, out = api("/api/login", {"door": "studio", "role": "manager", "pin": "1726"})
+    code, out = api("/api/login", {"door": "studio", "role": "manager", "pin": _desk_pin("manager")})
     check("LP re-login", code == 200, str(out.get("error")))
 
     # Done/Send need an HTML URL distinct from the storyboard pack (board rule).

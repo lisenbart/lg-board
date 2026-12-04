@@ -17,8 +17,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import auth_io  # noqa: E402
+
 fails: list[tuple[str, str]] = []
 oks: list[str] = []
+
+
+def _desk_pin(role: str) -> str:
+    pins = auth_io.ensure_pins()
+    key = {
+        "finance": "finance",
+        "manager": "manager",
+        "teamlead": "teamlead",
+        "designer": "designer",
+        "art_director": "art_director",
+        "programmer": "programmer",
+    }.get(role, role)
+    return str(pins.get(key) or "")
 
 
 def check(name: str, cond: bool, detail: str = "") -> None:
@@ -70,7 +85,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
         return 1
 
     # --- Playables full loop with MD ---
-    code, out = login("manager", "1726")
+    code, out = login("manager", _desk_pin("manager"))
     check("LP login", code == 200, str(out.get("error")))
     name = f"DX-P-WALK-{stamp}"
     code, out = api(
@@ -113,7 +128,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     )
 
     # AD art loop
-    code, out = login("art_director", "4429", seatId="artdir1")
+    code, out = login("art_director", _desk_pin("designer"), seatId="artdir1")
     sess = out.get("session") or {}
     check("AD login", code == 200 and sess.get("role") == "art_director", str(out.get("error")))
     ad = sess.get("personId") or "artdir1"
@@ -146,13 +161,13 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     check("AD Send to LP", code == 200 and out.get("acceptedStatus") == "check", str(out.get("error")))
 
     # LP → to DEV
-    code, out = login("manager", "1726")
+    code, out = login("manager", _desk_pin("manager"))
     check("LP back", code == 200)
     code, out = lp(studioStatus="artready", fromStatus="check", note="to DEV")
     check("to DEV", code == 200 and (out.get("task") or {}).get("playableHtml") is True, str(out.get("error")))
 
     # MD sequence then Send to DEV
-    code, out = login("designer", "4429", seatId="designer3")
+    code, out = login("designer", _desk_pin("designer"), seatId="designer3")
     sess = out.get("session") or {}
     check("MD login", code == 200 and sess.get("role") == "designer", str(out.get("error") or sess))
     md = sess.get("personId") or "designer3"
@@ -170,9 +185,9 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     )
     # artready→wip may be blocked for MD; try revision/wip path via LP first
     if code != 200:
-        login("manager", "1726")
+        login("manager", _desk_pin("manager"))
         lp(studioStatus="wip", fromStatus="artready", htmlWip=True, mdWip=True, note="WIP MD")
-        code, out = login("designer", "4429", seatId="designer3")
+        code, out = login("designer", _desk_pin("designer"), seatId="designer3")
         sess = out.get("session") or {}
         md = sess.get("personId") or "designer3"
         code, out = api(
@@ -211,7 +226,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     )
 
     # DEV HTML (distinct URL) Send to LP
-    code, out = login("programmer", "4429", seatId="programmer1")
+    code, out = login("programmer", _desk_pin("designer"), seatId="programmer1")
     sess = out.get("session") or {}
     check("DEV login", code == 200 and sess.get("role") == "programmer", str(out.get("error")))
     dev = sess.get("personId") or "programmer1"
@@ -232,9 +247,9 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     )
     if code != 200:
         # maybe still artready/wip from MD path
-        login("manager", "1726")
+        login("manager", _desk_pin("manager"))
         lp(studioStatus="wip", fromStatus=(out.get("task") or {}).get("studioStatus") or "check", htmlWip=True)
-        login("programmer", "4429", seatId="programmer1")
+        login("programmer", _desk_pin("designer"), seatId="programmer1")
         code, out = api(
             "/api/tasks/update",
             {
@@ -266,7 +281,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     check("DEV Send to LP", code == 200 and out.get("acceptedStatus") == "check", str(out.get("error")))
 
     # LP Done → client → Closed (shared-Drive paste covered in crash_statuses.py)
-    login("manager", "1726")
+    login("manager", _desk_pin("manager"))
     code, out = lp(studioStatus="done", fromStatus="check", note="Done")
     check("Done", code == 200 and out.get("acceptedStatus") == "done", str(out.get("error")))
     code, out = api("/api/export-monday", {"ids": [tid], "role": "manager", "actorId": "manager"})
@@ -307,7 +322,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
         lp_s(studioStatus="check", fromStatus="wip", resultUrl=board, handed=True)
         lp_s(studioStatus="artready", fromStatus="check", note="to DEV")
         lp_s(studioStatus="wip", fromStatus="artready", htmlWip=True)
-        login("programmer", "4429", seatId="programmer1")
+        login("programmer", _desk_pin("designer"), seatId="programmer1")
         code, out = api(
             "/api/tasks/update",
             {
@@ -340,7 +355,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
             },
         )
         check("shared Drive Send to LP", code == 200 and out.get("acceptedStatus") == "check", str(out.get("error")))
-        login("manager", "1726")
+        login("manager", _desk_pin("manager"))
         api("/api/tasks/delete", {"id": sid, "role": "manager", "actorId": "manager"})
 
     # --- MGX MD → TL Check → Done ---
@@ -352,7 +367,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
     mid = (out.get("task") or {}).get("id")
     check("create MGX", code == 200 and bool(mid), str(out.get("error")))
     api("/api/tasks/update", {"id": mid, "role": "manager", "actorId": "manager", "assigneeId": "designer3", "fromStatus": "new"})
-    login("designer", "4429", seatId="designer3")
+    login("designer", _desk_pin("designer"), seatId="designer3")
     code, out = api(
         "/api/tasks/update",
         {
@@ -380,7 +395,7 @@ def main(base: str = "http://127.0.0.1:43141") -> int:
         },
     )
     check("MGX TL Check", code == 200 and out.get("acceptedStatus") == "tlcheck", str(out.get("error")))
-    login("manager", "1726")
+    login("manager", _desk_pin("manager"))
     # TL does Done; LP can also
     code, out = api(
         "/api/tasks/update",

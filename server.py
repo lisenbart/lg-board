@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import re
 import secrets
@@ -16,7 +17,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import auth_io
+import board_env
 import client_io
+import constructor_io
 import deploy_io
 import direction_io
 import drive_io
@@ -32,10 +35,10 @@ import push_io
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 DATA = ROOT / "data"
-DB_PATH = DATA / "db.json"
+DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
-PORT = 43141
-BUILD = "2026-12-04a"
+PORT = board_env.port()
+BUILD = "2026-12-04b"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -98,6 +101,21 @@ def _link_live_briefs(db: dict) -> bool:
         return False
     _BRIEFS_SYNCED = True
     return bool(n)
+
+
+def _constructor_sync_task(db: dict, task: dict | None) -> None:
+    """Walk one card through constructor fields before save (mirror, or live canary)."""
+    if not board_env.constructor_writes() or not isinstance(task, dict):
+        return
+    try:
+        constructor_io.sync_task(db, task)
+    except Exception as exc:
+        print(f"[constructor] sync_task: {exc}", flush=True)
+
+
+def _constructor_sync_tasks(db: dict, tasks) -> None:
+    for task in tasks or []:
+        _constructor_sync_task(db, task)
 
 
 def _empty_db() -> dict:
@@ -414,7 +432,7 @@ def latest_backup() -> dict:
 
 def combat_status() -> dict:
     pdf = finance_io.pdf_engine()
-    return {
+    pack = {
         "ok": True,
         "build": BUILD,
         "drive": drive_sync.connected(),
@@ -432,6 +450,9 @@ def combat_status() -> dict:
         "excelWatch": dict(_EXCEL_WATCH),
         "push": push_io.ready(),
     }
+    if board_env.mirror_on():
+        pack["mirror"] = True
+    return pack
 
 
 def _push_notice(notice) -> None:
@@ -1965,10 +1986,30 @@ class Handler(SimpleHTTPRequestHandler):
         return auth_io.session_of(self._token())
 
     def _peer_ip(self) -> str:
-        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-        if forwarded:
-            return forwarded
-        return str((self.client_address or ("",))[0] or "")
+        """IP for login lockout. Never trust the first X-Forwarded-For hop.
+
+        nginx sets X-Real-IP to $remote_addr and appends that same address at the
+        end of X-Forwarded-For. Spoofed left-hand XFF values must not reset lockout.
+        """
+
+        def ok(raw: str) -> str:
+            text = str(raw or "").strip()
+            if not text or len(text) > 45 or " " in text or "/" in text:
+                return ""
+            try:
+                return str(ipaddress.ip_address(text.split("%", 1)[0]))
+            except ValueError:
+                return ""
+
+        real = ok(self.headers.get("X-Real-IP") or "")
+        if real:
+            return real
+        parts = [p.strip() for p in str(self.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+        for cand in reversed(parts):
+            hit = ok(cand)
+            if hit:
+                return hit
+        return ok((self.client_address or ("",))[0] or "") or "unknown"
 
     def _bind_actor(self, data: dict, sess: dict) -> dict:
         data = dict(data or {})
@@ -2063,6 +2104,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path in {"/playtica", "/playtica/"}:
             self._redirect("/playtika")
             return
+        if path in {"/constructor", "/constructor/"}:
+            self.path = "/constructor/index.html"
+            return SimpleHTTPRequestHandler.do_GET(self)
         if path in {"/superplay", "/superplay/", "/playtika", "/playtika/", "/slotomania", "/slotomania/"}:
             self.path = "/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
@@ -2320,6 +2364,29 @@ class Handler(SimpleHTTPRequestHandler):
                 client_io.load_cabinets(db)
             self._json(200, {"ok": True, "cabinets": client_io.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
             return
+        if path == "/api/constructor/sample":
+            # Committed seed only. No PIN, no live db.json, no Drive URLs.
+            self._json(200, constructor_io.sample_pack())
+            return
+        if path == "/api/constructor":
+            # Read model only. Does not save the board.
+            if not sess:
+                self._json(401, {"error": "sign in"})
+                return
+            if not studio:
+                self._json(403, {"error": "studio only"})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            cabinet = str((qs.get("cabinet") or [""])[0] or "").strip()
+            month = str((qs.get("month") or [""])[0] or "").strip()
+            if month and not re.fullmatch(r"\d{4}-\d{2}", month):
+                self._json(400, {"error": "month is YYYY-MM"})
+                return
+            with LOCK:
+                db = peek_db()
+            shown = constructor_io.view(db, cabinet, month)
+            self._json(200 if shown.get("ok") else 404, shown)
+            return
         if path == "/api/nbu":
             if not finance:
                 self._json(401, {"error": "sign in"})
@@ -2552,20 +2619,39 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/login":
             pin = str(data.get("pin") or "")
             door = str(data.get("door") or "")
-            if door == "client":
+            peer = self._peer_ip()
+            blocked = auth_io.login_blocked(peer)
+            if blocked:
+                self._json(429, {"error": blocked})
+                return
+            # Mirror desk: track-branch UI check only. Still requires a studio PIN —
+            # never a PIN-less door, even when LG_BOARD_MIRROR=1.
+            if door == "mirror":
+                if not board_env.mirror_on():
+                    self._json(403, {"error": "mirror login only on the mirror desk"})
+                    return
+                if not auth_io.pin_unlocks(pin):
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "wrong login or PIN"})
+                    return
+            elif door == "client":
                 got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
                 if got.get("error"):
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": got["error"]})
                     return
             elif door == "studio":
                 role = str(data.get("role") or "").strip()
                 if role and role not in auth_io.STUDIO_ROLE_IDS:
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
                 if not auth_io.pin_unlocks(pin):
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
             else:
+                auth_io.note_login_fail(peer)
                 self._json(403, {"error": "wrong login or PIN"})
                 return
             with LOCK:
@@ -2573,7 +2659,20 @@ class Handler(SimpleHTTPRequestHandler):
                 people = db.get("people") or []
                 email = auth_io.resolve_email(data.get("email") or "")
                 seat = None
-                if door == "client":
+                if door == "mirror":
+                    person = next((p for p in people if p.get("role") == "manager"), None)
+                    if not person:
+                        person = next((p for p in people if p.get("role") in auth_io.STUDIO_ROLE_IDS), None)
+                    if not person:
+                        self._json(400, {"error": "no seat for this login"})
+                        return
+                    email = auth_io.email_for_person(person)
+                    seat = {
+                        "id": person.get("id"),
+                        "name": person.get("name") or "Mirror",
+                        "role": person.get("role") or "manager",
+                    }
+                elif door == "client":
                     cid = got.get("clientId") or client_io.SUPERPLAY
                     email = client_io.email_of(cid)
                     person = next(
@@ -2598,10 +2697,12 @@ class Handler(SimpleHTTPRequestHandler):
                         people, pin, str(data.get("role") or ""), data.get("seatId")
                     )
                     if got.get("error"):
+                        auth_io.note_login_fail(peer)
                         code = 403 if "PIN" in str(got.get("error") or "") else 400
                         self._json(code, {"error": got["error"]})
                         return
                     if got.get("needSeat"):
+                        auth_io.clear_login_fails(peer)
                         self._json(
                             200,
                             {"ok": True, "needSeat": True, "seats": got.get("seats") or []},
@@ -2618,6 +2719,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "role": person.get("role") or "",
                     }
                 else:
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
                 if seat is None:
@@ -2638,6 +2740,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "session": sess,
                     "state": auth_io.view_state(db, sess),
                 }
+            auth_io.clear_login_fails(peer)
             self._json(200, payload, cookie=cookie)
             return
         if path == "/api/logout":
@@ -2650,7 +2753,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(401, {"error": "sign in"})
             return
         if path == "/api/seat":
-            self._json(403, {"error": "sign out and pick your name again"})
+            # DL desk-hop: switch studio seat without PIN. Everyone else still re-signs.
+            if not auth_io.finance_can_hop(sess):
+                self._json(403, {"error": "sign out and pick your name again"})
+                return
+            seat_id = str(data.get("seatId") or "")
+            with LOCK:
+                db = peek_db()
+                people = db.get("people") or []
+                nxt, err = auth_io.hop_seat(self._token(), people, seat_id)
+                if err or not nxt:
+                    self._json(403, {"error": err or "cannot switch seat"})
+                    return
+                payload = {
+                    "ok": True,
+                    "session": nxt,
+                    "state": auth_io.view_state(db, nxt),
+                }
+            self._json(200, payload)
             return
         if auth_io.is_client_session(sess):
             self._json(403, {"error": "client cannot edit"})
@@ -3448,6 +3568,7 @@ class Handler(SimpleHTTPRequestHandler):
                 db.setdefault("events", []).insert(
                     0, {"at": utc_now(), "text": f"Created task {name}"}
                 )
+                _constructor_sync_task(db, task)
                 save_db(db)
                 self._json(
                     200,
@@ -3544,6 +3665,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not moved:
                     self._json(200, {"ok": True, "moved": 0, "state": db})
                     return
+                _constructor_sync_tasks(db, moved)
                 save_db(db)
                 self._json(
                     200,
@@ -3661,6 +3783,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Shift list: {added} new, {updated} hours updated",
                     },
                 )
+                _constructor_sync_tasks(db, packs)
                 save_db(db)
                 specs = [
                     {
@@ -3694,6 +3817,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 ids = set(data.get("ids") or [])
                 exported = []
+                sent_tasks = []
                 actor_id = data.get("actorId") or ""
                 for task in db["tasks"]:
                     if task["id"] not in ids or not is_sendable(task):
@@ -3731,6 +3855,7 @@ class Handler(SimpleHTTPRequestHandler):
                         }
                     )
                     notice_io.on_task_change(db, task, before, actor_id)
+                    sent_tasks.append(task)
                     exported.append(
                         {
                             "name": task["name"],
@@ -3755,6 +3880,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Sent {len(exported)} tasks to client",
                     },
                 )
+                _constructor_sync_tasks(db, sent_tasks)
                 save_db(db)
                 self._json(200, {"exported": exported, "state": db})
                 return
@@ -4408,6 +4534,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "studioBuffer",
                     )
                 )
+                _constructor_sync_task(db, task)
                 save_db(db)
                 sess = self._session()
                 self._json(
@@ -4470,6 +4597,7 @@ class Handler(SimpleHTTPRequestHandler):
                         notice_io.on_task_change(
                             db, task, before, str(data.get("actorId") or "")
                         )
+                    _constructor_sync_task(db, task)
                     save_db(db)
                     out = {"task": task, "state": db}
                     if drive_err:
@@ -4506,6 +4634,7 @@ class Handler(SimpleHTTPRequestHandler):
                     drive_err = push_comment_to_drive(task, found)
                     if drive_err:
                         print(f"[drive] comment edit {found.get('id')}: {drive_err}", flush=True)
+                    _constructor_sync_task(db, task)
                     fresh_mentions = [pid for pid in mention_ids if pid not in prev_mentions]
                     if fresh_mentions:
                         preview = " ".join(text.split())[:140]
@@ -4618,6 +4747,7 @@ class Handler(SimpleHTTPRequestHandler):
                         },
                         audience_ids=mention_ids,
                     )
+                _constructor_sync_task(db, task)
                 save_db(db)
                 out = {"comment": comment, "task": task, "state": db}
                 if drive_err:
@@ -4854,6 +4984,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "finance": "Finance",
                     "art_director": "Art Director",
                     "programmer": "Programmer",
+                    "client": "Client",
                 }
                 if job not in labels:
                     self._json(400, {"error": "unknown role"})
@@ -4872,6 +5003,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "finance": ["#0073ea", "#0059b3"],
                     "art_director": ["#C9A0DC", "#7ED4C2", "#a25ddc"],
                     "programmer": ["#8AA2FF", "#579bfc", "#00c2e0"],
+                    "client": ["#7c3aed", "#a855f7", "#c084fc"],
                 }[job]
                 count = len([p for p in db["people"] if p.get("role") == job])
                 person = {
@@ -5046,6 +5178,10 @@ def _repair_playtika_sgh_bg() -> None:
 
 
 def main() -> None:
+    global PORT, DB_PATH
+    board_env.assert_mirror_isolated()
+    PORT = board_env.port()
+    DB_PATH = board_env.db_path()
     db = load_db()
     play_stats = _refresh_playables(db)
     ym = str((db.get("meta") or {}).get("month") or "2026-10")
@@ -5054,13 +5190,19 @@ def main() -> None:
         save_db(db)
     auth_io.ensure_pins()
     start_excel_watch()
-    if missing_packs:
-        _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
-    _spawn(_repair_playtika_sgh_bg)
+    if board_env.mirror_on():
+        print("[mirror] Drive writes off; skip pack fill and Playtika repair", flush=True)
+    else:
+        if missing_packs:
+            _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
+        _spawn(_repair_playtika_sgh_bg)
     ThreadingHTTPServer.allow_reuse_address = True
-    httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    host = board_env.bind_host()
+    httpd = ThreadingHTTPServer((host, PORT), Handler)
     httpd.daemon_threads = True
     httpd.timeout = 45
+    if board_env.mirror_on():
+        print(f"constructor mirror {host}:{PORT} db={DB_PATH}", flush=True)
     print(f"LG Board http://127.0.0.1:{PORT}", flush=True)
     print("SuperPlay http://127.0.0.1:%s/superplay" % PORT, flush=True)
     print("Playtika http://127.0.0.1:%s/playtika" % PORT, flush=True)
