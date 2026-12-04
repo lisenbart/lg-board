@@ -650,13 +650,17 @@ def test_mirror_login_door_is_gated() -> None:
     check("live desk still checks studio PIN", "pin_unlocks" in chunk)
     check("login throttles failed attempts", "login_blocked" in chunk and "note_login_fail" in chunk)
     peer = src.split("def _peer_ip", 1)[1].split("\n    def ", 1)[0]
-    check("lockout prefers X-Real-IP", "X-Real-IP" in peer)
-    check("lockout trusts last X-Forwarded-For hop", "reversed(parts)" in peer)
+    check("lockout starts from TCP peer", "client_address" in peer)
+    check("lockout only trusts proxy headers from loopback", "is_loopback" in peer)
+    check("lockout trusts last X-Forwarded-For hop behind nginx", "reversed(parts)" in peer)
     check("lockout ignores spoofed first XFF hop", "Never trust the first X-Forwarded-For" in peer)
+    check("bind_actor overwrites body role from session", 'data["role"] = str(sess.get("role") or "")' in src)
+    check("POST auth gates use session role", 'if sess.get("role") != "finance":' in src)
+    check("POST auth does not prefer body role", "data.get(\"role\") or sess.get(\"role\")" not in src)
     app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("mirror door opens a PIN form", 'showDoorForm("mirror")' in app)
     check("mirror door no longer says no PIN", "no PIN" not in app.split("doorMirror")[1].split("</button>")[0])
-    # Runtime: spoofed left-hand XFF must not win over X-Real-IP / last hop.
+    # Runtime: direct clients cannot spoof lockout via X-Real-IP / XFF.
     import server as board_server
 
     peer_cls = next(
@@ -675,9 +679,18 @@ def test_mirror_login_door_is_gated() -> None:
             self.client_address = client
             self._peer_ip = peer_cls._peer_ip.__get__(self, peer_cls)
 
-    spoof = _Req({"X-Forwarded-For": "1.2.3.4, 203.0.113.10", "X-Real-IP": "203.0.113.10"})
-    check("X-Real-IP wins over spoofed XFF", spoof._peer_ip() == "203.0.113.10", spoof._peer_ip())
-    only_xff = _Req({"X-Forwarded-For": "1.2.3.4, 198.51.100.7"})
+    spoof_direct = _Req({"X-Forwarded-For": "1.2.3.4, 203.0.113.10", "X-Real-IP": "203.0.113.10"})
+    check(
+        "direct peer ignores spoofed X-Real-IP",
+        spoof_direct._peer_ip() == "10.0.0.9",
+        spoof_direct._peer_ip(),
+    )
+    via_nginx = _Req(
+        {"X-Forwarded-For": "1.2.3.4, 203.0.113.10", "X-Real-IP": "203.0.113.10"},
+        client=("127.0.0.1", 1234),
+    )
+    check("loopback proxy honors X-Real-IP", via_nginx._peer_ip() == "203.0.113.10", via_nginx._peer_ip())
+    only_xff = _Req({"X-Forwarded-For": "1.2.3.4, 198.51.100.7"}, client=("127.0.0.1", 1234))
     check("last XFF hop wins without X-Real-IP", only_xff._peer_ip() == "198.51.100.7", only_xff._peer_ip())
     bare = _Req({})
     check("falls back to socket peer", bare._peer_ip() == "10.0.0.9", bare._peer_ip())

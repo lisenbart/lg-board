@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-04b"
+BUILD = "2026-12-04c"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1986,10 +1986,12 @@ class Handler(SimpleHTTPRequestHandler):
         return auth_io.session_of(self._token())
 
     def _peer_ip(self) -> str:
-        """IP for login lockout. Never trust the first X-Forwarded-For hop.
+        """IP for login lockout.
 
-        nginx sets X-Real-IP to $remote_addr and appends that same address at the
-        end of X-Forwarded-For. Spoofed left-hand XFF values must not reset lockout.
+        Always start from the TCP peer. Proxy headers are only read when that
+        peer is loopback (nginx on the same host), where X-Real-IP is set to
+        $remote_addr and the real client is also the last X-Forwarded-For hop.
+        Direct callers cannot reset lockout by spoofing X-Real-IP / XFF.
         """
 
         def ok(raw: str) -> str:
@@ -2001,20 +2003,29 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError:
                 return ""
 
+        sock = ok((self.client_address or ("",))[0] or "") or "unknown"
+        try:
+            peer = ipaddress.ip_address(sock) if sock != "unknown" else None
+        except ValueError:
+            peer = None
+        if not (peer and peer.is_loopback):
+            return sock
         real = ok(self.headers.get("X-Real-IP") or "")
         if real:
             return real
+        # Never trust the first X-Forwarded-For hop — only the last (nginx append).
         parts = [p.strip() for p in str(self.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
         for cand in reversed(parts):
             hit = ok(cand)
             if hit:
                 return hit
-        return ok((self.client_address or ("",))[0] or "") or "unknown"
+        return sock
 
     def _bind_actor(self, data: dict, sess: dict) -> dict:
+        """Overwrite body identity with the signed-in session. Body role is ignored."""
         data = dict(data or {})
-        data["role"] = sess.get("role") or ""
-        data["actorId"] = sess.get("personId") or data.get("actorId") or ""
+        data["role"] = str(sess.get("role") or "")
+        data["actorId"] = str(sess.get("personId") or sess.get("seatId") or "")
         return data
 
     def _read_json(self) -> dict:
@@ -2895,7 +2906,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/drive/ensure":
-            if data.get("role") not in OPS_ROLES:
+            if sess.get("role") not in OPS_ROLES:
                 self._json(403, {"error": "only DL or LP can create Drive folders"})
                 return
             with LOCK:
@@ -2925,7 +2936,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {**out, "state": db, "task": task})
             return
         if path == "/api/drive/repair-playtika-sgh":
-            if data.get("role") not in OPS_ROLES:
+            if sess.get("role") not in OPS_ROLES:
                 self._json(403, {"error": "only DL or LP can repair Drive folders"})
                 return
             with LOCK:
@@ -2936,7 +2947,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
             return
         if path == "/api/drive/repair-client-homes":
-            if data.get("role") not in OPS_ROLES:
+            if sess.get("role") not in OPS_ROLES:
                 self._json(403, {"error": "only DL or LP can repair Drive folders"})
                 return
             with LOCK:
@@ -2947,7 +2958,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
             return
         if path == "/api/tasks/video/start":
-            if data.get("role") not in COMMENT_ROLES:
+            if sess.get("role") not in COMMENT_ROLES:
                 self._json(403, {"error": "only LP, DL or TL can add a file"})
                 return
             kind, mime = guess_card_file(str(data.get("name") or ""), str(data.get("mime") or ""))
@@ -3065,7 +3076,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/tasks/video/finish":
-            if data.get("role") not in COMMENT_ROLES:
+            if sess.get("role") not in COMMENT_ROLES:
                 self._json(403, {"error": "only LP, DL or TL can add a file"})
                 return
             pending = take_video_pending(str(data.get("uploadId") or ""))
@@ -3130,7 +3141,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "video": row, "task": task, "state": db})
             return
         if path == "/api/tasks/video/delete":
-            if data.get("role") not in COMMENT_ROLES:
+            if sess.get("role") not in COMMENT_ROLES:
                 self._json(403, {"error": "only LP, DL or TL can remove a file"})
                 return
             drive_id = ""
@@ -3200,7 +3211,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/finance/crew-paid":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can stamp crew pay"})
                 return
             ids = list(data.get("ids") or [])
@@ -3230,7 +3241,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "updated": n, "paid": paid, "state": db, "snapshot": snap})
             return
         if path == "/api/finance/employee-paid":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can stamp employee pay"})
                 return
             person_id = str(data.get("personId") or data.get("person") or data.get("id") or "").strip()
@@ -3255,7 +3266,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "updated": n, "paid": paid, "state": db, "snapshot": snap})
             return
         if path == "/api/finance/save":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can write the calculator"})
                 return
             with LOCK:
@@ -3281,7 +3292,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/clients/cabinets/save":
-            if (data.get("role") or sess.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only DL Finance can edit Client cabinets"})
                 return
             with LOCK:
@@ -3295,7 +3306,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
         if path == "/api/clients/cabinets/archive":
-            if (data.get("role") or sess.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only DL Finance can archive Client cabinets"})
                 return
             cid = str(data.get("id") or "").strip().lower()
@@ -3310,7 +3321,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
         if path == "/api/finance/invoice/reveal":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can open the invoice folder"})
                 return
             month = data.get("month") or peek_db().get("meta", {}).get("month") or "2026-10"
@@ -3335,7 +3346,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/finance/invoice":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can make invoices"})
                 return
             line = str(data.get("line") or "BOTH").upper().replace(" ", "")
@@ -3475,7 +3486,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": True, "drive": drive_sync.status()})
                 return
             if path == "/api/tasks/create":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only DL or LP can create a task"})
                     return
                 name = " ".join(str(data.get("name") or "").split())
@@ -3585,7 +3596,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _spawn(_sync_files_bg, ym, True)
                 return
             if path in {"/api/tasks/delete", "/api/tasks/delete-many"}:
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only DL or LP can delete a task"})
                     return
                 if path == "/api/tasks/delete-many":
@@ -3619,7 +3630,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_trash_then_excel, snapshot, ym)
                 return
             if path == "/api/tasks/move-month":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only DL or LP can move a task to another month"})
                     return
                 new_ym = str(data.get("month") or "").strip()
@@ -3680,7 +3691,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_move_month_then_excel, snapshots, new_ym)
                 return
             if path == "/api/parse-email":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only Line Producer can parse shift email"})
                     return
                 rows = parse_email(data.get("text") or "")
@@ -3812,7 +3823,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_email_files)
                 return
             if path == "/api/export-monday":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only Line Producer can send to the client"})
                     return
                 ids = set(data.get("ids") or [])
@@ -3903,7 +3914,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "sequenceReady": task.get("sequenceReady"),
                 }
                 nxt = data.get("studioStatus")
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 actor = str(data.get("actorId") or "")
                 playable = direction_io.is_playables(task)
                 # Reject stale status writes before mutating — a slow Close / old tab
@@ -4559,7 +4570,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _spawn(_sync_files_bg, task.get("month"), money)
                 return
             if path == "/api/tasks/comment":
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 if role not in COMMENT_ROLES:
                     self._json(403, {"error": "only LP or TL can add client notes"})
                     return
@@ -4755,7 +4766,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, out)
                 return
             if path == "/api/tasks/ping":
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 if role not in PING_ROLES:
                     self._json(403, {"error": "studio seats only"})
                     return
@@ -4800,7 +4811,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": True, "comment": comment, "task": task, "state": db})
                 return
             if path == "/api/meta/update":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can edit rates"})
                     return
                 meta = db.setdefault("meta", {})
@@ -4842,7 +4853,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                 return
             if path == "/api/playtika/bank":
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 if role not in {"finance", "manager"}:
                     self._json(403, {"error": "only LP or finance can edit the Playtika hour bank"})
                     return
@@ -4881,7 +4892,7 @@ class Handler(SimpleHTTPRequestHandler):
                 )
                 return
             if path == "/api/people/update":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can edit the team"})
                     return
                 items = data.get("people")
@@ -4973,7 +4984,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_sync_files_bg, db.get("meta", {}).get("month"), True)
                 return
             if path == "/api/people/add":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can add people"})
                     return
                 job = data.get("job") or "designer"
@@ -5038,7 +5049,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _spawn(_sync_files_bg, db.get("meta", {}).get("month"), True)
                 return
             if path == "/api/people/delete":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can delete people"})
                     return
                 pid = data.get("id")
