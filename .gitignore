@@ -4,6 +4,8 @@ __pycache__/
 .venv/
 data/db.json
 data/db.json.bak
+data/mirror-desk/
+data/MIRROR
 data/db.json.bad
 data/db.json.tmp
 data/board.db

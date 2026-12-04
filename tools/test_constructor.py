@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Constructor slice: cabinet model + order projection, and the mirror write guard.
+
+Run: python3 tools/test_constructor.py
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import board_env
+import client_io
+import constructor_io
+import drive_io
+import drive_sync
+import server
+
+PASS = 0
+FAIL = 0
+ERRORS: list[str] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print(f"  ok  {name}")
+    else:
+        FAIL += 1
+        msg = f"  FAIL  {name}" + (f" — {detail}" if detail else "")
+        print(msg)
+        ERRORS.append(msg)
+
+
+def _has_key(obj, key: str) -> bool:
+    if isinstance(obj, dict):
+        if key in obj:
+            return True
+        return any(_has_key(v, key) for v in obj.values())
+    if isinstance(obj, list):
+        return any(_has_key(v, key) for v in obj)
+    return False
+
+
+def _restore_env(saved: dict) -> None:
+    for key in ("LG_BOARD_MIRROR", "LG_BOARD_PORT", "LG_BOARD_DB", "LG_BOARD_BIND"):
+        if key in saved:
+            os.environ[key] = saved[key]
+        else:
+            os.environ.pop(key, None)
+
+
+def test_live_defaults() -> None:
+    check("import port is the live desk", server.PORT == board_env.LIVE_PORT, str(server.PORT))
+    check("import db is data/db.json", server.DB_PATH == ROOT / "data" / "db.json", str(server.DB_PATH))
+    check("live bind is all interfaces", board_env.bind_host() == "0.0.0.0", board_env.bind_host())
+    check("version payload has no mirror flag", "mirror" not in server.combat_status())
+
+
+def test_cabinets_and_orders() -> None:
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {},
+        "tasks": [
+            {
+                "id": "t-sl",
+                "name": "Snakes and Ladders",
+                "clientId": "slotomania",
+                "line": "SL",
+                "department": "Playables",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 32,
+            },
+            {
+                "id": "t-sp",
+                "name": "DD-KEEP-1",
+                "clientId": "superplay",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "new",
+                "hours": 9,
+            },
+            {
+                "id": "t-pt",
+                "name": "SGH pack",
+                "clientId": "playtika",
+                "department": "MGX",
+                "month": "2026-11",
+                "studioStatus": "preview",
+                "hours": 4,
+            },
+            {
+                "id": "t-blank",
+                "name": "DD-ORPHAN-2",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 1,
+            },
+        ],
+    }
+    before = json.dumps(db["tasks"])
+    try:
+        listed = constructor_io.view(db)
+        ids = listed["cabinetIds"]
+        check(
+            "three builtin cabinets",
+            ids[:3] == ["superplay", "playtika", "slotomania"],
+            str(ids),
+        )
+        check("list has no orders yet", listed["orders"] == [] and listed["cabinet"] is None)
+        check("reserved layers are named", listed["reserved"] == ["place", "conveyor", "field", "update"])
+        check("pin is not in the cabinet model", not _has_key(listed, "pin"))
+        sl = constructor_io.view(db, "slotomania", "2026-10")
+        check("slotomania order is the same card", [o["id"] for o in sl["orders"]] == ["t-sl"])
+        order = sl["orders"][0]
+        check("order id is the task id", order["taskId"] == "t-sl" and order["kind"] == "order")
+        check("order direction is playables", order["direction"] == "playables" and order["line"] == "SL")
+        check("order status is the card status", order["status"] == "wip" and order["statusLabel"])
+        check("superplay card is not in slotomania", "t-sp" not in [o["id"] for o in sl["orders"]])
+        check(
+            "blank client stays on superplay",
+            {o["id"] for o in constructor_io.project_orders(db, "superplay")} == {"t-sp", "t-blank"},
+        )
+        check(
+            "unknown cabinet is not superplay",
+            constructor_io.view(db, "no-such")["ok"] is False
+            and constructor_io.project_orders(db, "no-such") == [],
+        )
+        nov = constructor_io.view(db, "playtika", "2026-10")
+        check("month filter drops other months", nov["orders"] == [] and nov["counts"]["orders"] == 0)
+        pt = constructor_io.view(db, "playtika", "2026-11")
+        check(
+            "playtika order keeps SGH as a place key",
+            pt["orders"][0]["line"] == "SGH" and pt["orders"][0]["status"] == "preview",
+            str(pt["orders"][0]),
+        )
+        check("projection does not write tasks", json.dumps(db["tasks"]) == before)
+        again = constructor_io.project_orders(db, "slotomania", "2026-10")
+        check("projection is stable", again == sl["orders"])
+        cab = sl["cabinet"]
+        check("cabinet layers mark order projected", cab["layers"]["order"] == "projected")
+        check("place is reserved on the cabinet", cab["layers"]["place"] == "reserved")
+        check("slotomania money stays quote_po", cab["money"] == "quote_po")
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
+def test_custom_cabinet() -> None:
+    saved_cabs = client_io._CABINETS
+    db = {"meta": {}, "tasks": []}
+    try:
+        client_io.save_cabinet(
+            db,
+            {"id": "acme", "label": "Acme", "directions": ["mgx"], "pin": "9999", "money": "month_end"},
+        )
+        db["tasks"].append(
+            {
+                "id": "t-acme",
+                "name": "DD-ACME-1",
+                "clientId": "acme",
+                "department": "MGX",
+                "month": "2026-12",
+                "studioStatus": "new",
+                "hours": 2,
+            }
+        )
+        shown = constructor_io.view(db, "acme", "2026-12")
+        check("custom cabinet projects", shown["ok"] and shown["cabinet"]["id"] == "acme", str(shown.get("error")))
+        check("custom cabinet has no pin", "pin" not in shown["cabinet"])
+        check("custom order uses the new cabinet", shown["orders"][0]["cabinetId"] == "acme")
+        check("builtin list still has the custom id", "acme" in constructor_io.view(db)["cabinetIds"])
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
+def test_seed_orders_match_cards() -> None:
+    path = ROOT / "data" / "seed.json"
+    if not path.exists():
+        check("seed.json present", False, "missing")
+        return
+    saved_cabs = client_io._CABINETS
+    try:
+        db = json.loads(path.read_text(encoding="utf-8"))
+        before = json.dumps(db.get("tasks"))
+        client_io.load_cabinets(db)
+        want = []
+        for task in db.get("tasks") or []:
+            if isinstance(task, dict):
+                want.append(str(task.get("id") or ""))
+        got = []
+        for cid in client_io.known_ids():
+            for row in constructor_io.project_orders(db, cid):
+                got.append(row["id"])
+                check_row = row["cabinetId"] == cid and row["taskId"] == row["id"]
+                if not check_row:
+                    check("seed order points at its card", False, str(row))
+                    return
+        check("every seed card is one order", sorted(got) == sorted(want), f"{len(got)} vs {len(want)}")
+        check("seed projection writes nothing", json.dumps(db.get("tasks")) == before)
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
+def test_route_is_read_only() -> None:
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    chunk = src.split('if path == "/api/constructor":', 1)[1].split("if path ==", 1)[0]
+    check("constructor route exists", "constructor_io.view" in chunk)
+    check("constructor route does not save", "save_db" not in chunk, chunk[-180:])
+
+
+def test_mirror_guard() -> None:
+    saved_env = {k: os.environ[k] for k in ("LG_BOARD_MIRROR", "LG_BOARD_PORT", "LG_BOARD_DB") if k in os.environ}
+    saved_root = board_env.ROOT
+    try:
+        os.environ["LG_BOARD_MIRROR"] = "1"
+        os.environ.pop("LG_BOARD_PORT", None)
+        os.environ.pop("LG_BOARD_DB", None)
+        check("mirror port is 43151", board_env.port() == board_env.MIRROR_PORT, str(board_env.port()))
+        check("mirror bind is loopback", board_env.bind_host() == "127.0.0.1")
+        check("version can say mirror", server.combat_status().get("mirror") is True)
+        os.environ["LG_BOARD_PORT"] = "43141"
+        try:
+            board_env.port()
+            check("mirror cannot take 43141", False, "port() returned")
+        except SystemExit as e:
+            check("mirror cannot take 43141", "43141" in str(e), str(e))
+        os.environ.pop("LG_BOARD_PORT", None)
+
+        board_env.ROOT = Path("/home/ubuntu/lg-board")
+        try:
+            board_env.assert_mirror_isolated()
+            check("mirror refuses the live tree", False, "no exit")
+        except SystemExit as e:
+            check("mirror refuses the live tree", "lg-board" in str(e), str(e))
+
+        board_env.ROOT = Path("/home/ubuntu/lg-board-mirror")
+        os.environ["LG_BOARD_DB"] = "/home/ubuntu/lg-board/data/db.json"
+        try:
+            board_env.assert_mirror_isolated()
+            check("mirror refuses the live db path", False, "no exit")
+        except SystemExit as e:
+            check("mirror refuses the live db path", "live desk" in str(e), str(e))
+
+        os.environ["LG_BOARD_DB"] = "/home/ubuntu/lg-board-mirror/data/db.json"
+        try:
+            board_env.assert_mirror_isolated()
+            check("mirror accepts its own tree", True)
+        except SystemExit as e:
+            check("mirror accepts its own tree", False, str(e))
+
+        called = {"n": 0}
+        orig = drive_io._host_conn
+
+        def boom(*_a, **_k):
+            called["n"] += 1
+            raise AssertionError("network")
+
+        drive_io._host_conn = boom
+        try:
+            try:
+                drive_io._http("www.googleapis.com", "POST", "/drive/v3/files", {}, b"{}")
+                check("Drive POST is refused", False, "no error")
+            except drive_io.DriveError as e:
+                check("Drive POST is refused", "read-only" in str(e), str(e))
+            check("Drive POST opens no socket", called["n"] == 0, str(called))
+            try:
+                drive_io._http("www.googleapis.com", "GET", "/drive/v3/files", {}, None)
+                check("Drive GET is not a write", False, "returned")
+            except AssertionError:
+                check("Drive GET is not a write", True)
+            except drive_io.DriveError as e:
+                check("Drive GET is not a write", "read-only" not in str(e), str(e))
+        finally:
+            drive_io._host_conn = orig
+
+        try:
+            drive_sync.upload_media("file", b"abc", "text/plain")
+            check("Drive upload is refused", False, "no error")
+        except drive_sync.DriveSyncError as e:
+            check("Drive upload is refused", "read-only" in str(e), str(e))
+        try:
+            drive_sync._trash_drive_file("token", "file")
+            check("Drive trash is refused", False, "no error")
+        except drive_sync.DriveSyncError as e:
+            check("Drive trash is refused", "read-only" in str(e), str(e))
+
+        os.environ["LG_BOARD_MIRROR"] = "1"
+        shown = constructor_io.view({"meta": {}, "tasks": []}, "superplay")
+        check("mirror cabinet drive mode is read", shown["cabinet"]["drive"]["mode"] == "read")
+        books = drive_sync.push_workbooks()
+        backup = drive_sync.push_board_backup()
+        check(
+            "workbook push is skipped",
+            books.get("skipped") is True and "read-only" in str(books.get("reason")),
+            str(books),
+        )
+        check(
+            "board backup push is skipped",
+            backup.get("skipped") is True and "read-only" in str(backup.get("reason")),
+            str(backup),
+        )
+    finally:
+        board_env.ROOT = saved_root
+        _restore_env(saved_env)
+        client_io.load_cabinets({"meta": {}})
+        check("env restored, not a mirror", board_env.mirror_on() is False)
+
+
+def main() -> int:
+    print("Constructor")
+    for fn in (
+        test_live_defaults,
+        test_cabinets_and_orders,
+        test_custom_cabinet,
+        test_seed_orders_match_cards,
+        test_route_is_read_only,
+        test_mirror_guard,
+    ):
+        try:
+            fn()
+        except Exception:
+            import traceback
+
+            check(fn.__name__, False, traceback.format_exc()[-500:])
+    print(f"\n{PASS} passed, {FAIL} failed")
+    if ERRORS:
+        print("\n".join(ERRORS))
+    return 1 if FAIL else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

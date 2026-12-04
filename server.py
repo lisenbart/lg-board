@@ -16,7 +16,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import auth_io
+import board_env
 import client_io
+import constructor_io
 import deploy_io
 import direction_io
 import drive_io
@@ -32,9 +34,9 @@ import push_io
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 DATA = ROOT / "data"
-DB_PATH = DATA / "db.json"
+DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
-PORT = 43141
+PORT = board_env.port()
 BUILD = "2026-12-03o"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
@@ -397,7 +399,7 @@ def latest_backup() -> dict:
 
 def combat_status() -> dict:
     pdf = finance_io.pdf_engine()
-    return {
+    pack = {
         "ok": True,
         "build": BUILD,
         "drive": drive_sync.connected(),
@@ -415,6 +417,9 @@ def combat_status() -> dict:
         "excelWatch": dict(_EXCEL_WATCH),
         "push": push_io.ready(),
     }
+    if board_env.mirror_on():
+        pack["mirror"] = True
+    return pack
 
 
 def _push_notice(notice) -> None:
@@ -2285,6 +2290,25 @@ class Handler(SimpleHTTPRequestHandler):
                 db = peek_db()
                 client_io.load_cabinets(db)
             self._json(200, {"ok": True, "cabinets": client_io.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
+            return
+        if path == "/api/constructor":
+            # Read model only. Cabinet + order projection. Does not save the board.
+            if not sess:
+                self._json(401, {"error": "sign in"})
+                return
+            if not studio:
+                self._json(403, {"error": "studio only"})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            cabinet = str((qs.get("cabinet") or [""])[0] or "").strip()
+            month = str((qs.get("month") or [""])[0] or "").strip()
+            if month and not re.fullmatch(r"\d{4}-\d{2}", month):
+                self._json(400, {"error": "month is YYYY-MM"})
+                return
+            with LOCK:
+                db = peek_db()
+            shown = constructor_io.view(db, cabinet, month)
+            self._json(200 if shown.get("ok") else 404, shown)
             return
         if path == "/api/nbu":
             if not finance:
@@ -4969,6 +4993,10 @@ def _repair_playtika_sgh_bg() -> None:
 
 
 def main() -> None:
+    global PORT, DB_PATH
+    board_env.assert_mirror_isolated()
+    PORT = board_env.port()
+    DB_PATH = board_env.db_path()
     db = load_db()
     play_stats = _refresh_playables(db)
     ym = str((db.get("meta") or {}).get("month") or "2026-10")
@@ -4977,13 +5005,19 @@ def main() -> None:
         save_db(db)
     auth_io.ensure_pins()
     start_excel_watch()
-    if missing_packs:
-        _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
-    _spawn(_repair_playtika_sgh_bg)
+    if board_env.mirror_on():
+        print("[mirror] Drive writes off; skip pack fill and Playtika repair", flush=True)
+    else:
+        if missing_packs:
+            _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
+        _spawn(_repair_playtika_sgh_bg)
     ThreadingHTTPServer.allow_reuse_address = True
-    httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    host = board_env.bind_host()
+    httpd = ThreadingHTTPServer((host, PORT), Handler)
     httpd.daemon_threads = True
     httpd.timeout = 45
+    if board_env.mirror_on():
+        print(f"constructor mirror {host}:{PORT} db={DB_PATH}", flush=True)
     print(f"LG Board http://127.0.0.1:{PORT}", flush=True)
     print("SuperPlay http://127.0.0.1:%s/superplay" % PORT, flush=True)
     print("Playtika http://127.0.0.1:%s/playtika" % PORT, flush=True)
