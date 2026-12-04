@@ -490,7 +490,11 @@ def cabinet_list() -> list[dict]:
 
 
 def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | None = None) -> dict | None:
-    """Keep a Team · Client seat for every client cabinet (login name, not a person)."""
+    """Keep a portal login row for every client cabinet (PIN / hours door).
+
+    Not a Team person — Studio · Team is crew only; client logins are edited
+    under Studio · Clients.
+    """
     want = str(cid or "").strip().lower()
     if not want:
         return None
@@ -531,6 +535,23 @@ def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | N
     return person
 
 
+def _cabinet_label_owner(display_name: str, *, skip_id: str = "") -> str:
+    """Return an existing cabinet id that already uses this display name."""
+    want = str(display_name or "").strip().lower()
+    if not want:
+        return ""
+    skip = str(skip_id or "").strip().lower()
+    for cid in known_ids():
+        if cid == skip:
+            continue
+        if (_CABINETS.get(cid) or {}).get("archived"):
+            continue
+        name = str(label(cid) or LABELS.get(cid) or cid).strip().lower()
+        if name == want:
+            return cid
+    return ""
+
+
 def save_cabinet(db: dict, payload: dict | None) -> dict:
     """Create/update one client cabinet. Finance-only caller."""
     data = dict(payload or {})
@@ -544,6 +565,12 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
     else:
         cid = _slug_client_id(label or raw_id)
         if not cid or cid in known_ids():
+            # Creating "Slotomania" again must not mint slotomania2 with the same name.
+            owner = _cabinet_label_owner(label)
+            if owner:
+                raise ValueError(
+                    f'"{label or owner}" already exists — open that cabinet instead of adding another'
+                )
             n = 2
             base = cid or "client"
             while f"{base}{n}" in known_ids():
@@ -552,8 +579,18 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
     meta = db.setdefault("meta", {})
     cabinets = dict(meta.get("clientCabinets") or {})
     creating = cid not in cabinets
+    if creating and label:
+        owner = _cabinet_label_owner(label, skip_id=cid)
+        if owner:
+            raise ValueError(
+                f'"{label}" already exists — open that cabinet instead of adding another'
+            )
     row = dict(cabinets.get(cid) or {})
     if label:
+        # Renaming onto another cabinet's name is the same circus as duplicates.
+        owner = _cabinet_label_owner(label, skip_id=cid)
+        if owner:
+            raise ValueError(f'"{label}" is already used by another client')
         row["label"] = label
     money = str(data.get("money") or row.get("money") or "month_end").strip()
     if money in MONEY_KINDS:

@@ -39,6 +39,7 @@ const JOB_BADGE = {
   programmer: { code: "DEV", title: "Programmer" },
   client: { code: "SP", title: "Client" },
 };
+// Studio crew only — client logins live in Studio · Clients (cabinets), not Team.
 const TEAM_JOBS = [
   { id: "designer", label: "Motion design" },
   { id: "art_director", label: "Art Director" },
@@ -46,7 +47,6 @@ const TEAM_JOBS = [
   { id: "teamlead", label: "Team Lead" },
   { id: "manager", label: "Line Producer" },
   { id: "finance", label: "Finance" },
-  { id: "client", label: "Client" },
 ];
 // Team page sections — filter chips + grouped lists beat free drag reorder.
 const TEAM_GROUPS = [
@@ -56,7 +56,6 @@ const TEAM_GROUPS = [
   { id: "designer", label: "Motion design" },
   { id: "art_director", label: "Art Director" },
   { id: "programmer", label: "Programmer" },
-  { id: "client", label: "Client" },
 ];
 
 const NAME_WIDTH_KEY = "lg-name-width";
@@ -9854,6 +9853,16 @@ function previewCabinetWrite(payload, { archived } = {}) {
   let cid = String(payload?.id || "").trim().toLowerCase();
   const label = String(payload?.label || "").trim();
   if (!cid) {
+    const labelKey = label.toLowerCase();
+    const clash = [...CLIENTS, ...Object.values(cabinets)].find((c) => {
+      if (!c || c.archived) return false;
+      const id = String(c.id || "").toLowerCase();
+      const name = String(c.label || "").trim().toLowerCase();
+      return name === labelKey || id === labelKey.replace(/[^a-z0-9]+/g, "");
+    });
+    if (clash) {
+      return { error: `"${label || clash.label}" already exists — open that cabinet instead of adding another` };
+    }
     cid = label
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "")
@@ -10110,7 +10119,7 @@ function cabinetAddCardHtml() {
         <div class="ios-hero-icon" aria-hidden="true">+</div>
         <div class="ios-hero-text">
           <h3>New client</h3>
-          <p>Creates a client cabinet in the side menu and a Team · Client seat</p>
+          <p>Creates a client cabinet in the side menu (login + PIN live here, not in Team)</p>
         </div>
       </div>
       <p class="ios-section-label">Basics</p>
@@ -10459,15 +10468,8 @@ function teamGroupSectionsHtml(people) {
 }
 
 function studioPeople() {
-  const cabinets = state.db?.meta?.clientCabinets || {};
-  return (state.db.people || []).filter((p) => {
-    if (!p || p.role !== "client") return true;
-    const cid = String(p.clientId || "").trim().toLowerCase();
-    if (!cid) return true;
-    const cab = cabinets[cid];
-    if (cab && cab.archived) return false;
-    return true;
-  });
+  // Team = studio crew. Client portal logins are edited under Studio · Clients.
+  return (state.db.people || []).filter((p) => p && p.role !== "client");
 }
 
 function renderTeam() {
@@ -10597,8 +10599,8 @@ function openDeletePerson(id) {
     toast("You cannot delete the person you are logged in as");
     return;
   }
-  if (p.role === "client" && (state.db.people || []).filter((x) => x.role === "client").length <= 1) {
-    toast("Keep the SuperPlay hours login");
+  if (p.role === "client") {
+    toast("Client logins are in Studio · Clients — not Team");
     return;
   }
   const held = assignedTo(id);
