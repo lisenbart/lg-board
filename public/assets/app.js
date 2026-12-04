@@ -548,6 +548,48 @@ function enterStudio() {
   }
   paintPreviewBanner();
 }
+function previewSeatChoices() {
+  const people = state.db?.people || [];
+  const order = ["finance", "manager", "teamlead", "designer", "art_director", "programmer"];
+  const out = [];
+  const seen = new Set();
+  for (const role of order) {
+    const person = people.find((p) => p.role === role);
+    if (!person || seen.has(role)) continue;
+    seen.add(role);
+    const door = STUDIO_ROLES.find((r) => r.role === role);
+    out.push({
+      id: person.id,
+      role,
+      label: door?.label || JOB_BADGE[role]?.code || role,
+      title: door?.blurb || ROLE_LABEL[role] || role,
+      name: person.name || "",
+    });
+  }
+  return out;
+}
+function switchPreviewSeat(personId) {
+  if (!state.previewMode) return;
+  const person = (state.db?.people || []).find((p) => p.id === personId);
+  if (!person?.id) return;
+  if (
+    !applySession({
+      email: person.email || "preview@lg-board",
+      seatId: person.id,
+      personId: person.id,
+      role: person.role || "",
+      clientId: "",
+      preview: true,
+    })
+  ) {
+    return;
+  }
+  if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
+    if (!isFinance()) state.view = "board";
+  }
+  paintPreviewBanner();
+  render();
+}
 function paintPreviewBanner() {
   let bar = $("previewBanner");
   if (!state.previewMode) {
@@ -560,7 +602,21 @@ function paintPreviewBanner() {
     bar.className = "preview-banner";
     document.body.prepend(bar);
   }
-  bar.textContent = "Preview — same board look, not the live desk. Just look around.";
+  const seats = previewSeatChoices();
+  const cur = state.session?.seatId || state.roleId || "";
+  bar.innerHTML =
+    `<span class="preview-banner-copy">Preview — look only. Switch seat:</span>` +
+    `<span class="preview-seats">` +
+    seats
+      .map((s) => {
+        const on = s.id === cur ? " is-on" : "";
+        return `<button type="button" class="preview-seat${on}" data-seat="${escapeHtml(s.id)}" title="${escapeHtml(s.title)}">${escapeHtml(s.label)}</button>`;
+      })
+      .join("") +
+    `</span>`;
+  bar.querySelectorAll(".preview-seat").forEach((btn) => {
+    btn.addEventListener("click", () => switchPreviewSeat(btn.dataset.seat));
+  });
 }
 function openLoginGate() {
   document.documentElement.classList.remove("in-app");
@@ -665,9 +721,10 @@ async function openStaticPreview() {
     document.documentElement.classList.add("preview-host");
     applyState(pack, { render: false });
     const people = pack.people || [];
+    // Open as DL first — that's the seat Dmytro needs to check Finance / Hours.
     const person =
-      people.find((p) => p.role === "manager") ||
       people.find((p) => p.role === "finance") ||
+      people.find((p) => p.role === "manager") ||
       people[0];
     if (!person?.id) throw new Error("no preview seat");
     preferBusyPreviewBoard(pack);

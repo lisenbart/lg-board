@@ -1025,12 +1025,38 @@ html.in-app .login-gate { display: none !important; }
   position: sticky;
   top: 0;
   z-index: 80;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
   padding: 8px 14px;
   text-align: center;
   font: 600 13px/1.3 system-ui, sans-serif;
   color: #1f2937;
   background: #fef3c7;
   border-bottom: 1px solid #f59e0b;
+}
+.preview-banner-copy { opacity: 0.9; }
+.preview-seats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preview-seat {
+  border: 1px solid #d97706;
+  background: #fff7ed;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: 700 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.preview-seat:hover { background: #fff; }
+.preview-seat.is-on {
+  background: #f59e0b;
+  border-color: #b45309;
+  color: #111827;
 }
 .home-doors {
   display: grid;

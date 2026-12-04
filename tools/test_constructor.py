@@ -653,6 +653,7 @@ def test_static_preview_pack_ships() -> None:
     check("preview pack has tasks", len(pack.get("tasks") or []) >= 1)
     app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("boot opens static preview without API", "openStaticPreview" in app and "apiAlive()" in app)
+    check("preview can switch seats", "switchPreviewSeat" in app and "previewSeatChoices" in app)
 
 
 def test_pins_are_not_shipped_in_source() -> None:
