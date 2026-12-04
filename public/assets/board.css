@@ -179,13 +179,13 @@ a { color: var(--blue); }
 .nav-item .soon { color: #8b91b3; font-size: 10px; }
 .nav-item[hidden] { display: none; }
 #studioNav[hidden] { display: none; }
-.boards-nav { display: flex; flex-direction: column; gap: 10px; }
+.boards-nav { display: flex; flex-direction: column; gap: 6px; }
 .nav-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin: 0;
-  padding: 8px 6px 6px;
+  padding: 4px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
   box-shadow: inset 3px 0 0 #9aa3c7;
@@ -3405,9 +3405,28 @@ a.pack-work:hover { background: #e2e4ec; }
   color: var(--muted);
 }
 .drive-paste label { margin-top: 8px; }
+.studio-page {
+  padding: 12px 14px 24px;
+}
+.studio-page .studio-head {
+  margin: 0 0 10px;
+}
+.studio-page .studio-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.studio-page .studio-head-row h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: #000;
+}
 .studio-page .studio-tabs {
-  margin-top: 14px;
-  max-width: 280px;
+  margin: 0;
+  max-width: 220px;
 }
 .studio-page .studio-tabs .ios-seg {
   flex: 1;
@@ -3418,18 +3437,90 @@ a.pack-work:hover { background: #e2e4ec; }
   font: inherit;
   cursor: pointer;
   padding: 0;
+  min-width: 72px;
+  min-height: 28px;
+}
+.studio-page .ios-page-actions {
+  margin-left: auto;
+}
+.studio-page .ios-stack {
+  gap: 10px;
+  max-width: 680px;
+}
+.studio-page .ios-hero {
+  gap: 10px;
+  margin: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.studio-page .ios-hero-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 17px;
+  box-shadow: none;
+}
+.studio-page .ios-hero-text h3 {
+  font-size: 17px;
+}
+.studio-page .ios-hero-text p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.studio-page .ios-section-label {
+  margin: 10px 0 4px 12px;
+  font-size: 11px;
+}
+.studio-page .ios-group { margin-bottom: 4px; }
+.studio-page .ios-row {
+  min-height: 38px;
+  padding: 4px 12px;
+}
+.studio-page .ios-row-label {
+  flex: 0 0 88px;
+  font-size: 14px;
+}
+.studio-page .ios-actions {
+  margin: 8px 0 0;
+  gap: 6px;
+}
+.studio-page .cab-body { margin-top: 10px; }
+.studio-page .ios-cabinet.is-collapsed .cab-body { display: none; }
+.studio-page .cab-chev {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #8e8e93;
+  border-bottom: 2px solid #8e8e93;
+  transform: rotate(45deg);
+  margin: 0 4px 4px 0;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.studio-page .ios-cabinet:not(.is-collapsed) .cab-chev {
+  transform: rotate(-135deg);
+  margin-bottom: 0;
+  margin-top: 4px;
 }
 .cab-add-card .ios-hero-icon {
   background: linear-gradient(180deg, #34c759, #248a3d);
-  box-shadow: 0 8px 20px rgba(52, 199, 89, 0.25);
+  box-shadow: none;
 }
 .ios-cabinet {
-  scroll-margin-top: 28px;
+  scroll-margin-top: 16px;
+  background: var(--ios-card);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
 }
 .ios-cabinet.is-flash {
   outline: 2px solid rgba(0, 122, 255, 0.55);
-  outline-offset: 4px;
-  border-radius: 18px;
+  outline-offset: 2px;
   transition: outline-color 1.2s ease;
 }
 .team-filters {

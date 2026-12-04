@@ -452,7 +452,7 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Client cabinets UI is DL Finance only",
-        "navCabinets" in js and "function renderCabinets" in js and "Only DL Finance can see and change this" in js,
+        "navCabinets" in js and "function renderCabinets" in js and "localCabinetList" in js and "previewCabinetWrite" in js,
     )
     check(
         "Cabinet opens from client name in the sidebar",

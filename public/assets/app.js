@@ -205,6 +205,7 @@ const state = {
   cabinetsLoading: false,
   cabinetsAddOpen: false,
   cabinetsFocusId: "",
+  cabinetsExpanded: {},
   cabinetsAddDraft: { label: "", money: "month_end", mgx: true, play: false },
   cardDirty: null,
   commitCard: null,
@@ -9481,6 +9482,166 @@ function moneyKindLabel(kind) {
   return "Month-end invoice";
 }
 
+function moneyKindShort(kind) {
+  if (kind === "prepaid_hours") return "Prepaid";
+  if (kind === "quote_po") return "Quote/PO";
+  return "Month-end";
+}
+
+function cabinetSeedDefaults(id) {
+  if (id === "playtika") {
+    return { money: "prepaid_hours", rates: { mgx: 35 }, lines: { mgx: ["SGH", "JPT"] } };
+  }
+  if (id === "slotomania") {
+    return { money: "quote_po", rates: { playables: 40 }, lines: { playables: ["SL"] } };
+  }
+  return {
+    money: "month_end",
+    rates: { mgx: 35, playables: 40 },
+    lines: { mgx: ["DX", "DD"], playables: ["DX", "DD", "DS", "DM"] },
+  };
+}
+
+function localCabinetList() {
+  const cabinets = state.db?.meta?.clientCabinets || {};
+  const rows = [];
+  const seen = new Set();
+  for (const seed of CLIENTS) {
+    const cab = cabinets[seed.id] || {};
+    const defs = cabinetSeedDefaults(seed.id);
+    const dirs = Array.isArray(cab.directions) && cab.directions.length
+      ? cab.directions.map((d) => (typeof d === "string" ? d : d?.id)).filter(Boolean)
+      : (seed.directions || []).map((d) => d.id || d);
+    seen.add(seed.id);
+    rows.push({
+      id: seed.id,
+      label: cab.label || seed.label,
+      archived: Boolean(cab.archived),
+      builtin: true,
+      money: cab.money || seed.money || defs.money,
+      directions: dirs,
+      rates: { ...defs.rates, ...(cab.rates || {}) },
+      lines: { ...defs.lines, ...(cab.lines || {}) },
+      driveRoot: cab.driveRoot || seed.driveRoot || "",
+      driveDocs: cab.driveDocs || seed.driveDocs || "",
+      driveCalc: cab.driveCalc || seed.driveCalc || "",
+      login: cab.login || seed.label || seed.id,
+      pin: cab.pin || "",
+      excelKind: cab.excelKind || "hours",
+      aliases: cab.aliases || [],
+    });
+  }
+  for (const [id, cab] of Object.entries(cabinets)) {
+    if (seen.has(id) || !cab) continue;
+    const dirs = (cab.directions || ["mgx"]).map((d) => String(d || "").toLowerCase()).filter(Boolean);
+    rows.push({
+      id,
+      label: cab.label || id,
+      archived: Boolean(cab.archived),
+      builtin: false,
+      money: cab.money || "month_end",
+      directions: dirs,
+      rates: cab.rates || {},
+      lines: cab.lines || {},
+      driveRoot: cab.driveRoot || "",
+      driveDocs: cab.driveDocs || "",
+      driveCalc: cab.driveCalc || "",
+      login: cab.login || cab.label || id,
+      pin: cab.pin || "",
+      excelKind: cab.excelKind || "hours",
+      aliases: cab.aliases || [],
+    });
+  }
+  return rows;
+}
+
+function loadCabinetList() {
+  if (Array.isArray(state.cabinetList) && state.cabinetList.length) {
+    return Promise.resolve(state.cabinetList);
+  }
+  if (state.previewMode || !apiAlive()) {
+    state.cabinetList = localCabinetList();
+    state.cabinetsLoading = false;
+    return Promise.resolve(state.cabinetList);
+  }
+  if (state.cabinetsLoading) return Promise.resolve(state.cabinetList || []);
+  state.cabinetsLoading = true;
+  return fetch("/api/clients/cabinets", { credentials: "same-origin" })
+    .then((r) => r.json())
+    .then((out) => {
+      state.cabinetsLoading = false;
+      if (out.error) {
+        state.cabinetList = localCabinetList();
+        toast(out.error);
+        return state.cabinetList;
+      }
+      state.cabinetList = out.cabinets || localCabinetList();
+      return state.cabinetList;
+    })
+    .catch(() => {
+      state.cabinetsLoading = false;
+      state.cabinetList = localCabinetList();
+      return state.cabinetList;
+    });
+}
+
+function previewCabinetWrite(payload, { archived } = {}) {
+  const meta = (state.db.meta = state.db.meta || {});
+  const cabinets = (meta.clientCabinets = { ...(meta.clientCabinets || {}) });
+  let cid = String(payload?.id || "").trim().toLowerCase();
+  const label = String(payload?.label || "").trim();
+  if (!cid) {
+    cid = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "")
+      .slice(0, 24) || "client";
+    if (cabinets[cid] || CLIENTS.some((c) => c.id === cid)) {
+      let n = 2;
+      while (cabinets[`${cid}${n}`] || CLIENTS.some((c) => c.id === `${cid}${n}`)) n += 1;
+      cid = `${cid}${n}`;
+    }
+  }
+  const prev = { ...(cabinets[cid] || {}) };
+  const next = {
+    ...prev,
+    id: cid,
+    label: label || prev.label || cid,
+    login: payload?.login != null ? String(payload.login) : prev.login || label || cid,
+    pin: payload?.pin != null ? String(payload.pin) : prev.pin || "",
+    money: payload?.money || prev.money || "month_end",
+    directions: Array.isArray(payload?.directions) ? payload.directions : prev.directions || ["mgx"],
+    rates: payload?.rates || prev.rates || {},
+    lines: payload?.lines || prev.lines || {},
+    driveRoot: payload?.driveRoot != null ? String(payload.driveRoot) : prev.driveRoot || "",
+    driveDocs: payload?.driveDocs != null ? String(payload.driveDocs) : prev.driveDocs || "",
+    driveCalc: payload?.driveCalc != null ? String(payload.driveCalc) : prev.driveCalc || "",
+  };
+  if (archived != null) next.archived = Boolean(archived);
+  cabinets[cid] = next;
+  if (!next.archived) {
+    const people = (state.db.people = state.db.people || []);
+    let seat = people.find((p) => p?.role === "client" && String(p.clientId || "") === cid);
+    if (!seat) {
+      seat = {
+        id: cid === "superplay" ? "client" : `client-${cid}`,
+        name: next.label,
+        role: "client",
+        clientId: cid,
+        color: "#7c3aed",
+        jobTitle: "Client",
+        directions: next.directions,
+        rates: {},
+      };
+      people.push(seat);
+    } else {
+      seat.name = next.label;
+      seat.directions = next.directions;
+    }
+  }
+  state.cabinetList = localCabinetList();
+  return { ok: true, cabinet: state.cabinetList.find((r) => r.id === cid), cabinets: state.cabinetList, state: state.db };
+}
+
 function studioTab() {
   return state.view === "team" ? "team" : "clients";
 }
@@ -9512,16 +9673,14 @@ function bindStudioTabs() {
   });
 }
 
-function studioPageHtml({ title, lead, actions = "", body = "" }) {
+function studioPageHtml({ title, actions = "", body = "" }) {
   return `<section class="ios-page studio-page">
-      <header class="ios-page-header">
-        <div>
-          <p class="ios-eyebrow">DL Finance · Studio</p>
+      <header class="ios-page-header studio-head">
+        <div class="studio-head-row">
           <h2>${escapeHtml(title)}</h2>
-          <p class="ios-lead">${escapeHtml(lead)}</p>
           ${studioTabsHtml()}
+          <div class="ios-page-actions">${actions}</div>
         </div>
-        <div class="ios-page-actions">${actions}</div>
       </header>
       <div class="ios-stack">${body}</div>
     </section>`;
@@ -9534,7 +9693,7 @@ function cabinetFieldRow(label, controlHtml, { last = false } = {}) {
     </div>`;
 }
 
-function cabinetCardHtml(row, { compact = false } = {}) {
+function cabinetCardHtml(row, { collapsed = false } = {}) {
   const dirs = row.directions || [];
   const rates = row.rates || {};
   const lines = row.lines || {};
@@ -9543,23 +9702,15 @@ function cabinetCardHtml(row, { compact = false } = {}) {
   const status = row.archived ? "Archived" : row.builtin ? "Active" : "Custom";
   const statusClass = row.archived ? "is-archived" : row.builtin ? "is-active" : "is-custom";
   const letter = escapeHtml((row.label || row.id || "?").slice(0, 1).toUpperCase());
-  return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}" data-id="${escapeHtml(row.id)}">
-      <div class="ios-hero">
-        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
-        <div class="ios-hero-text">
-          <h3>${escapeHtml(row.label || row.id)}</h3>
-          <p>${escapeHtml(row.id)}${compact ? "" : " · client cabinet"}</p>
-        </div>
-        <span class="ios-status ${statusClass}">${escapeHtml(status)}</span>
-      </div>
-
+  const boardBits = dirs.map((d) => (d === "playables" ? "Playables" : "MGX")).join(", ") || "—";
+  const summary = `${moneyKindShort(row.money)} · ${boardBits}`;
+  const inner = `
       <p class="ios-section-label">Identity</p>
       <div class="ios-group">
         ${cabinetFieldRow("Name", `<input class="cab-label ios-input" value="${escapeHtml(row.label || "")}" autocomplete="off" />`)}
         ${cabinetFieldRow("Login", `<input class="cab-login ios-input" value="${escapeHtml(row.login || row.label || "")}" autocomplete="off" />`)}
         ${cabinetFieldRow("PIN", `<input class="cab-pin ios-input" value="${escapeHtml(row.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" />`, { last: true })}
       </div>
-
       <p class="ios-section-label">Billing</p>
       <div class="ios-group">
         ${cabinetFieldRow(
@@ -9572,8 +9723,6 @@ function cabinetCardHtml(row, { compact = false } = {}) {
           { last: true }
         )}
       </div>
-      <p class="ios-footnote">${escapeHtml(moneyKindLabel(row.money))}.</p>
-
       <p class="ios-section-label">Boards</p>
       <div class="ios-group">
         ${cabinetFieldRow(
@@ -9592,20 +9741,27 @@ function cabinetCardHtml(row, { compact = false } = {}) {
           ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
         </div>
       </div>
-      <p class="ios-footnote">MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.</p>
-
-      <p class="ios-section-label">Google Drive</p>
+      <p class="ios-section-label">Drive</p>
       <div class="ios-group">
         ${cabinetFieldRow("Root", `<input class="cab-drive-root ios-input" value="${escapeHtml(row.driveRoot || "")}" placeholder="https://drive.google.com/…" />`)}
         ${cabinetFieldRow("Docs", `<input class="cab-drive-docs ios-input" value="${escapeHtml(row.driveDocs || "")}" />`)}
         ${cabinetFieldRow("CALC", `<input class="cab-drive-calc ios-input" value="${escapeHtml(row.driveCalc || "")}" />`, { last: true })}
       </div>
-
-      <p class="ios-footnote">Only DL Finance can see and change this. Changes stay inside this client cabinet.</p>
       <div class="ios-actions">
         <button type="button" class="ios-btn ios-btn-primary cab-save">Save</button>
         <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
-      </div>
+      </div>`;
+  return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}${collapsed ? " is-collapsed" : ""}" data-id="${escapeHtml(row.id)}">
+      <button type="button" class="ios-hero cab-toggle" aria-expanded="${collapsed ? "false" : "true"}">
+        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
+        <div class="ios-hero-text">
+          <h3>${escapeHtml(row.label || row.id)}</h3>
+          <p>${escapeHtml(summary)}</p>
+        </div>
+        <span class="ios-status ${statusClass}">${escapeHtml(status)}</span>
+        <span class="cab-chev" aria-hidden="true"></span>
+      </button>
+      <div class="cab-body"${collapsed ? " hidden" : ""}>${inner}</div>
     </article>`;
 }
 
@@ -9707,6 +9863,16 @@ function bindCabinetCards() {
     card.querySelectorAll(".cab-dir-mgx, .cab-dir-play").forEach((input) => {
       input.addEventListener("change", syncDirs);
     });
+    card.querySelector(".cab-toggle")?.addEventListener("click", () => {
+      const id = card.dataset.id;
+      const open = card.classList.contains("is-collapsed");
+      if (open) state.cabinetsExpanded[id] = true;
+      else delete state.cabinetsExpanded[id];
+      card.classList.toggle("is-collapsed", !open);
+      const body = card.querySelector(".cab-body");
+      if (body) body.hidden = !open;
+      card.querySelector(".cab-toggle")?.setAttribute("aria-expanded", open ? "true" : "false");
+    });
   });
   $("board").querySelectorAll(".cab-save").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -9723,14 +9889,16 @@ function bindCabinetCards() {
       }
       setBusy(btn, true, "Saving…");
       try {
-        const out = await api("/api/clients/cabinets/save", payload);
+        const out = state.previewMode
+          ? previewCabinetWrite(payload)
+          : await api("/api/clients/cabinets/save", payload);
         if (out.error) {
           toast(out.error);
           return;
         }
-        if (out.state) applyState(out.state);
+        if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
-        toast("Saved");
+        toast(state.previewMode ? "Saved in preview" : "Saved");
         renderCabinets();
       } finally {
         setBusy(btn, false);
@@ -9744,16 +9912,18 @@ function bindCabinetCards() {
       const archived = !card.classList.contains("is-archived");
       setBusy(btn, true, archived ? "Archiving…" : "Restoring…");
       try {
-        const out = await api("/api/clients/cabinets/archive", {
-          id: card.dataset.id,
-          archived,
-          role: "finance",
-        });
+        const out = state.previewMode
+          ? previewCabinetWrite({ id: card.dataset.id, label: card.querySelector(".cab-label")?.value || card.dataset.id }, { archived })
+          : await api("/api/clients/cabinets/archive", {
+              id: card.dataset.id,
+              archived,
+              role: "finance",
+            });
         if (out.error) {
           toast(out.error);
           return;
         }
-        if (out.state) applyState(out.state);
+        if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
         toast(archived ? "Archived" : "Restored");
         renderCabinets();
@@ -9829,23 +9999,19 @@ function bindCabinetAddForm() {
     const go = $("cabAddSave");
     setBusy(go, true, "Creating…");
     try {
-      const out = await api("/api/clients/cabinets/save", {
-        label,
-        directions,
-        money,
-        rates,
-        role: "finance",
-      });
+      const payload = { label, directions, money, rates, role: "finance" };
+      const out = state.previewMode ? previewCabinetWrite(payload) : await api("/api/clients/cabinets/save", payload);
       if (out.error) {
         toast(out.error);
         return;
       }
-      if (out.state) applyState(out.state);
+      if (out.state && !state.previewMode) applyState(out.state);
       state.cabinetList = out.cabinets || state.cabinetList;
       state.cabinetsAddOpen = false;
       state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
       state.cabinetsFocusId = out.cabinet?.id || "";
-      toast("Cabinet added");
+      if (state.cabinetsFocusId) state.cabinetsExpanded[state.cabinetsFocusId] = true;
+      toast(state.previewMode ? "Cabinet added in preview" : "Cabinet added");
       renderCabinets();
     } finally {
       setBusy(go, false);
@@ -9853,56 +10019,35 @@ function bindCabinetAddForm() {
   });
 }
 
-function renderCabinets() {
-  if (!isFinance()) {
-    state.view = "board";
-    render();
-    return;
-  }
+function paintCabinetsView() {
+  if (!isFinance() || state.view !== "cabinets") return;
   const scopeAll = state.cabinetsScope === "all";
   const cid = activeClientId();
   const rows = state.cabinetList || [];
-  if (!state.cabinetsLoading && !rows.length) {
-    state.cabinetsLoading = true;
-    fetch("/api/clients/cabinets", { credentials: "same-origin" })
-      .then((r) => r.json())
-      .then((out) => {
-        state.cabinetsLoading = false;
-        if (out.error) {
-          toast(out.error);
-          state.view = "board";
-          render();
-          return;
-        }
-        state.cabinetList = out.cabinets || [];
-        if (state.view === "cabinets") renderCabinets();
-      })
-      .catch(() => {
-        state.cabinetsLoading = false;
-        toast("Could not load Client cabinets");
-      });
-  }
   const visible = scopeAll ? rows : rows.filter((row) => row.id === cid);
-  const title = scopeAll ? "Clients" : `${clientMeta(cid).label} Cabinet`;
-  const lead = scopeAll
-    ? "Every client cabinet in one place. Add, archive, or edit billing, boards, and Drive. Day-to-day: click the client name in the sidebar."
-    : "Rates, lines, billing, and Drive for this client. Switch to Clients for the full studio list, or Team for people.";
+  const title = scopeAll ? "Clients" : `${clientMeta(cid).label}`;
   const list = visible.length
-    ? visible.map((row) => cabinetCardHtml(row, { compact: !scopeAll })).join("")
-    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet. Add a client to start." : "This client has no cabinet yet."}</div>`;
+    ? visible
+        .map((row) =>
+          cabinetCardHtml(row, {
+            collapsed: scopeAll ? !state.cabinetsExpanded[row.id] : false,
+          })
+        )
+        .join("")
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
   const body = `${scopeAll ? cabinetAddCardHtml() : ""}${list}`;
   const actions = `
-          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add client</button>` : ""}
+          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
           <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
-          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All clients</button>`}`;
-  $("board").innerHTML = studioPageHtml({ title, lead, actions, body });
+          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
+  $("board").innerHTML = studioPageHtml({ title, actions, body });
   bindStudioTabs();
   bindCabinetCards();
   bindCabinetAddForm();
   if (state.cabinetsFocusId) {
     const focus = $("board")?.querySelector(`.ios-cabinet[data-id="${CSS.escape(state.cabinetsFocusId)}"]`);
     state.cabinetsFocusId = "";
-    focus?.scrollIntoView({ behavior: "smooth", block: "center" });
+    focus?.scrollIntoView({ behavior: "smooth", block: "start" });
     focus?.classList.add("is-flash");
     setTimeout(() => focus?.classList.remove("is-flash"), 1600);
   }
@@ -9914,6 +10059,20 @@ function renderCabinets() {
     state.cabinetsScope = "all";
     state.cabinetList = null;
     renderCabinets();
+  });
+}
+
+function renderCabinets() {
+  if (!isFinance()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  const had = Array.isArray(state.cabinetList) && state.cabinetList.length;
+  paintCabinetsView();
+  if (had) return;
+  loadCabinetList().then(() => {
+    if (state.view === "cabinets") paintCabinetsView();
   });
 }
 
@@ -10012,10 +10171,9 @@ function renderTeam() {
           </div>
         </div>
       </div>
-      <p class="ios-footnote">Name and PIN save together. PIN is 4–8 digits. Keep at least one Team Lead. Clients sit with the crew so seats stay complete.</p>`;
+      `;
   $("board").innerHTML = studioPageHtml({
     title: "Team",
-    lead: "Studio seats by role. Switch to Clients for cabinets. Filter a role to focus, or keep All to scan everyone.",
     body,
   });
   bindStudioTabs();
