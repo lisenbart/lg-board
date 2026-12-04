@@ -1,10 +1,11 @@
-"""Constructor read model. Cabinet and Order project the live desk.
+"""Constructor read model. Cabinet, Order, and Place project the live desk.
 
 Layers, in order: cabinet → order → place → conveyor → field → update.
-This slice builds cabinet + order. Place, conveyor, field, and update stay
+This slice builds cabinet, order, and place. Conveyor, field, and update stay
 reserved so task cards and client cabinets are not rewritten.
 
-An order is the same card: order id == task id. Nothing here writes db.json.
+An order is the same card: order id == task id. A place is a line the card
+already sits on (DD, SGH, SL), one shelf per direction. Nothing here writes db.json.
 """
 from __future__ import annotations
 
@@ -14,12 +15,12 @@ import direction_io
 
 # Ukrainian names on the track: Кабінет, Замовлення, Місця, Конвеєр, Поля, Оновлення.
 LAYERS = ("cabinet", "order", "place", "conveyor", "field", "update")
-BUILT = ("cabinet", "order")
+BUILT = ("cabinet", "order", "place")
 RESERVED = tuple(layer for layer in LAYERS if layer not in BUILT)
 LAYER_STATE = {
     "cabinet": "live",
     "order": "projected",
-    "place": "reserved",
+    "place": "projected",
     "conveyor": "reserved",
     "field": "reserved",
     "update": "reserved",
@@ -68,18 +69,26 @@ def cabinets(db: dict) -> list[dict]:
     return [project_cabinet(row) for row in client_io.cabinet_list()]
 
 
+def place_id(cabinet_id: str, direction: str, line: str) -> str:
+    """Stable shelf id. The same line code in two directions is two places."""
+    return f"{cabinet_id}:{direction}:{line}"
+
+
 def project_order(task: dict, cabinet_id: str) -> dict:
-    """One card, read as an order. line/status are keys for later layers, not records."""
+    """One card, read as an order. status is a conveyor key, not a conveyor record."""
     status = str(task.get("studioStatus") or "new")
+    direction = direction_io.of_task(task)
+    line = client_io.line_of(task)
     return {
         "kind": "order",
         "id": str(task.get("id") or ""),
         "taskId": str(task.get("id") or ""),
         "cabinetId": cabinet_id,
+        "placeId": place_id(cabinet_id, direction, line),
         "name": str(task.get("name") or "").strip(),
         "month": str(task.get("month") or ""),
-        "direction": direction_io.of_task(task),
-        "line": client_io.line_of(task),
+        "direction": direction,
+        "line": line,
         "status": status,
         "statusLabel": direction_io.studio_status_label(task),
         "hours": _hours(task),
@@ -104,6 +113,52 @@ def project_orders(db: dict, cabinet_id: str, month: str = "") -> list[dict]:
             continue
         out.append(project_order(task, want))
     out.sort(key=lambda row: (row["month"], row["name"].lower(), row["id"]))
+    return out
+
+
+def project_places(cabinet: dict, orders: list[dict]) -> list[dict]:
+    """Shelves for one cabinet. Declared lines stay even when they hold no orders."""
+    cid = str(cabinet.get("id") or "")
+    lines = cabinet.get("lines") or {}
+    drive_lines = (cabinet.get("drive") or {}).get("lines") or {}
+    seen: set[tuple[str, str]] = set()
+    slots: list[tuple[str, str, bool]] = []
+    for direction in cabinet.get("directions") or []:
+        for line in lines.get(direction) or []:
+            key = (str(direction), str(line))
+            if key in seen or not key[1]:
+                continue
+            seen.add(key)
+            slots.append((key[0], key[1], True))
+    extras: list[tuple[str, str, bool]] = []
+    for order in orders:
+        key = (str(order.get("direction") or ""), str(order.get("line") or ""))
+        if not key[0] or not key[1] or key in seen:
+            continue
+        seen.add(key)
+        extras.append((key[0], key[1], False))
+    extras.sort(key=lambda row: (row[0], row[1]))
+    held: dict[str, int] = {}
+    for order in orders:
+        pid = str(order.get("placeId") or "")
+        if pid:
+            held[pid] = held.get(pid, 0) + 1
+    out: list[dict] = []
+    for direction, line, declared in slots + extras:
+        pid = place_id(cid, direction, line)
+        out.append(
+            {
+                "kind": "place",
+                "id": pid,
+                "cabinetId": cid,
+                "direction": direction,
+                "line": line,
+                "label": line,
+                "declared": declared,
+                "drive": str(drive_lines.get(line) or ""),
+                "orders": held.get(pid, 0),
+            }
+        )
     return out
 
 
@@ -139,6 +194,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "cabinets": rows,
             "cabinet": None,
             "orders": [],
+            "places": [],
             "counts": _counts([]),
         }
     picked = next((row for row in rows if row["id"] == want), None)
@@ -150,6 +206,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "cabinetIds": ids,
         }
     orders = project_orders(db, want, month)
+    places = project_places(picked, orders)
     return {
         "ok": True,
         "track": "constructor",
@@ -160,5 +217,6 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
         "cabinets": [picked],
         "cabinet": picked,
         "orders": orders,
+        "places": places,
         "counts": _counts(orders),
     }

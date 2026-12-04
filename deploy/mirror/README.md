@@ -6,11 +6,13 @@
 Живий борд лишається як є: `~/lg-board`, гілка `studio`, порт **43141**, `https://board.lisenbart.games`.
 Пуш у цю гілку **не** деплоїться. `deploy/update.sh` і далі робить `git reset --hard origin/studio` лише в `~/lg-board`.
 
-Зараз зібрано: модель Кабінету і проєкція Замовлення (`constructor_io.py`, `GET /api/constructor`).
+Зараз зібрано: Кабінет, Замовлення і Місця (`constructor_io.py`, `GET /api/constructor`).
 Картки в `db.json` не переписуються. `id` замовлення = `id` картки.
-Місця, конвеєр, поля й оновлення в відповіді стоять як `reserved`.
+Місце — це лінія, яка в картки вже є: `superplay:mgx:DD` і `superplay:playables:DD` — дві полиці.
+Порожня лінія з опису кабінету теж видна, з `orders: 0`.
+Конвеєр, поля й оновлення в відповіді стоять як `reserved`.
 
-Наступний крок у коді: проєкція **Місць** з наявних ліній (`line` / `lines`), теж лише читання.
+Наступний крок у коді: проєкція **Конвеєра** зі статусів картки (`studioStatus`), теж лише читання.
 
 ## Де дзеркало живе
 
@@ -79,10 +81,11 @@ python3 tools/test_constructor.py
 5. **Місяць.** Той самий кабінет з місяцем, де карток немає, дає `orders: []`. Картка іншого місяця не потрапляє у фільтр.
 6. **Невідомий кабінет.** `?cabinet=no-such` → 404 `unknown cabinet`. Список не підміняється на SuperPlay.
 7. **Порожній clientId.** Картка без клієнта лишається замовленням SuperPlay — як зараз на дошці. Ця скибка це не лікує.
-8. **Лише читання моделі.** Повторний GET не змінює `studioStatus`, кількість карток і `rev` копії. `reserved` = `place`, `conveyor`, `field`, `update`.
+8. **Лише читання моделі.** Повторний GET не змінює `studioStatus`, кількість карток і `rev` копії. `reserved` = `conveyor`, `field`, `update`. `built` містить `cabinet`, `order`, `place`.
 9. **Drive-запис.** Save / Create task / upload на дзеркалі відповідає відмовою read-only. Файл у живій теці Drive не змінюється. Локальна копія `db.json` може змінитись — це буфер дзеркала.
 10. **Свій кабінет.** Новий кабінет, збережений на дзеркалі, з’являється в `GET /api/constructor` там і не з’являється в живому `~/lg-board/data/db.json`.
 11. **Рестарт.** `sudo systemctl restart lg-board-mirror` піднімає ту саму копію. `lg-board` не перезапускається цим кроком.
 12. **Ізоляція порту.** Дзеркало не слухає 43141. `ss -ltnp | grep 43151` показує `127.0.0.1`.
+13. **Місця.** `?cabinet=playtika&month=2026-10` показує полиці `playtika:mgx:SGH` і `playtika:mgx:JPT`, навіть якщо замовлень у тому місяці нуль. У кожного замовлення `placeId` є в `places`. Сума `places[].orders` дорівнює кількості замовлень. `?cabinet=superplay` має окремі полиці `superplay:mgx:DD` і `superplay:playables:DD`.
 
-Поки VPS-копії немає, сценарії 3–8 і відмова Drive покриває `python3 tools/test_constructor.py`. Сценарії 1, 2, 9–12 — вже на машині, після `bash deploy/mirror/install.sh`.
+Поки VPS-копії немає, сценарії 3–8, 13 і відмова Drive покриває `python3 tools/test_constructor.py`. Сценарії 1, 2, 9–12 — вже на машині, після `bash deploy/mirror/install.sh`.

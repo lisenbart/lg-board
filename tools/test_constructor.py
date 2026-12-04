@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Constructor slice: cabinet model + order projection, and the mirror write guard.
+"""Constructor slice: cabinet, order, and place projection, plus the mirror write guard.
 
 Run: python3 tools/test_constructor.py
 """
@@ -103,6 +103,16 @@ def test_cabinets_and_orders() -> None:
                 "studioStatus": "wip",
                 "hours": 1,
             },
+            {
+                "id": "t-zz",
+                "name": "ZZ-ODD-1",
+                "clientId": "superplay",
+                "department": "MGX",
+                "line": "ZZ",
+                "month": "2026-10",
+                "studioStatus": "new",
+                "hours": 1,
+            },
         ],
     }
     before = json.dumps(db["tasks"])
@@ -114,19 +124,24 @@ def test_cabinets_and_orders() -> None:
             ids[:3] == ["superplay", "playtika", "slotomania"],
             str(ids),
         )
-        check("list has no orders yet", listed["orders"] == [] and listed["cabinet"] is None)
-        check("reserved layers are named", listed["reserved"] == ["place", "conveyor", "field", "update"])
+        check("list has no orders yet", listed["orders"] == [] and listed["places"] == [] and listed["cabinet"] is None)
+        check("reserved layers are named", listed["reserved"] == ["conveyor", "field", "update"])
         check("pin is not in the cabinet model", not _has_key(listed, "pin"))
         sl = constructor_io.view(db, "slotomania", "2026-10")
         check("slotomania order is the same card", [o["id"] for o in sl["orders"]] == ["t-sl"])
         order = sl["orders"][0]
         check("order id is the task id", order["taskId"] == "t-sl" and order["kind"] == "order")
+        check(
+            "slotomania order sits on SL",
+            order["placeId"] == "slotomania:playables:SL" and order["line"] == "SL",
+            str(order),
+        )
         check("order direction is playables", order["direction"] == "playables" and order["line"] == "SL")
         check("order status is the card status", order["status"] == "wip" and order["statusLabel"])
         check("superplay card is not in slotomania", "t-sp" not in [o["id"] for o in sl["orders"]])
         check(
             "blank client stays on superplay",
-            {o["id"] for o in constructor_io.project_orders(db, "superplay")} == {"t-sp", "t-blank"},
+            {o["id"] for o in constructor_io.project_orders(db, "superplay")} == {"t-sp", "t-blank", "t-zz"},
         )
         check(
             "unknown cabinet is not superplay",
@@ -146,8 +161,32 @@ def test_cabinets_and_orders() -> None:
         check("projection is stable", again == sl["orders"])
         cab = sl["cabinet"]
         check("cabinet layers mark order projected", cab["layers"]["order"] == "projected")
-        check("place is reserved on the cabinet", cab["layers"]["place"] == "reserved")
+        check("place is projected on the cabinet", cab["layers"]["place"] == "projected")
         check("slotomania money stays quote_po", cab["money"] == "quote_po")
+        sl_place = next(p for p in sl["places"] if p["id"] == "slotomania:playables:SL")
+        check("SL shelf is declared and holds the order", sl_place["declared"] is True and sl_place["orders"] == 1)
+        empty_pt = constructor_io.view(db, "playtika", "2026-10")
+        check(
+            "empty month still shows Playtika shelves",
+            [p["id"] for p in empty_pt["places"]] == ["playtika:mgx:SGH", "playtika:mgx:JPT"]
+            and all(p["orders"] == 0 for p in empty_pt["places"]),
+            str([p["id"] for p in empty_pt["places"]]),
+        )
+        sgh = next(p for p in pt["places"] if p["line"] == "SGH")
+        check("SGH shelf keeps its Drive folder", bool(sgh["drive"]) and sgh["orders"] == 1, str(sgh))
+        sp = constructor_io.view(db, "superplay", "2026-10")
+        sp_ids = [p["id"] for p in sp["places"]]
+        check(
+            "SuperPlay DD is two shelves",
+            "superplay:mgx:DD" in sp_ids and "superplay:playables:DD" in sp_ids,
+            str(sp_ids),
+        )
+        check(
+            "MGX DD holds both SuperPlay cards",
+            next(p for p in sp["places"] if p["id"] == "superplay:mgx:DD")["orders"] == 2,
+        )
+        odd = next(p for p in sp["places"] if p["id"] == "superplay:mgx:ZZ")
+        check("a line outside the cabinet still gets a shelf", odd["declared"] is False and odd["orders"] == 1)
     finally:
         client_io._CABINETS = saved_cabs
 
@@ -175,6 +214,13 @@ def test_custom_cabinet() -> None:
         check("custom cabinet projects", shown["ok"] and shown["cabinet"]["id"] == "acme", str(shown.get("error")))
         check("custom cabinet has no pin", "pin" not in shown["cabinet"])
         check("custom order uses the new cabinet", shown["orders"][0]["cabinetId"] == "acme")
+        check(
+            "custom order lands on the DD shelf",
+            shown["orders"][0]["placeId"] == "acme:mgx:DD"
+            and shown["places"][0]["declared"] is True
+            and shown["places"][0]["orders"] == 1,
+            str(shown["places"]),
+        )
         check("builtin list still has the custom id", "acme" in constructor_io.view(db)["cabinetIds"])
     finally:
         client_io._CABINETS = saved_cabs
@@ -203,6 +249,14 @@ def test_seed_orders_match_cards() -> None:
                     check("seed order points at its card", False, str(row))
                     return
         check("every seed card is one order", sorted(got) == sorted(want), f"{len(got)} vs {len(want)}")
+        for cid in client_io.visible_ids():
+            shown = constructor_io.view(db, cid)
+            shelf = {p["id"] for p in shown["places"]}
+            held = sum(p["orders"] for p in shown["places"])
+            if held != len(shown["orders"]) or any(o["placeId"] not in shelf for o in shown["orders"]):
+                check("seed orders sit on a shelf", False, cid)
+                return
+        check("seed orders sit on a shelf", True)
         check("seed projection writes nothing", json.dumps(db.get("tasks")) == before)
     finally:
         client_io._CABINETS = saved_cabs
