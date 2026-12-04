@@ -201,6 +201,7 @@ const state = {
   teamPins: {},
   teamGroupFilter: "all",
   cabinetsScope: "client",
+  cabinetsStatusFilter: "active",
   cabinetList: null,
   cabinetsLoading: false,
   cabinetsAddOpen: false,
@@ -941,7 +942,10 @@ function showHome() {
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
-      if (pack && pack.mirror && $("doorMirror")) $("doorMirror").hidden = false;
+      if (pack && pack.mirror && $("doorMirror")) {
+        $("doorMirror").hidden = false;
+        $("loginAccounts")?.querySelector(".home-doors")?.classList.add("has-3");
+      }
     })
     .catch(() => {});
 }
@@ -10269,8 +10273,15 @@ function paintCabinetsView() {
   const scopeAll = state.cabinetsScope === "all";
   const cid = activeClientId();
   const rows = state.cabinetList || [];
-  const visible = scopeAll ? rows : rows.filter((row) => row.id === cid);
-  const title = scopeAll ? "Clients" : `${clientMeta(cid).label}`;
+  const scoped = scopeAll ? rows : rows.filter((row) => row.id === cid);
+  const status = state.cabinetsStatusFilter || "active";
+  const visible = scoped.filter((row) => {
+    if (status === "active") return !row.archived;
+    if (status === "archived") return Boolean(row.archived);
+    return true;
+  });
+  const nActive = scoped.filter((row) => !row.archived).length;
+  const nArchived = scoped.filter((row) => row.archived).length;
   const list = visible.length
     ? visible
         .map((row) =>
@@ -10279,14 +10290,27 @@ function paintCabinetsView() {
           })
         )
         .join("")
-    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
-  const body = `${scopeAll ? cabinetAddCardHtml() : ""}${list}`;
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
+  const filters = scopeAll
+    ? `<div class="team-filters cab-filters" role="toolbar" aria-label="Filter cabinets">
+        <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>
+        <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>
+        <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
+      </div>`
+    : "";
+  const body = `${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
   const actions = `
           ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
           <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
           ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
   $("board").innerHTML = studioPageHtml({ actions, body });
   bindStudioTabs();
+  $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
+      paintCabinetsView();
+    });
+  });
   bindCabinetCards();
   bindCabinetAddForm();
   if (state.cabinetsFocusId) {
