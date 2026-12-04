@@ -693,6 +693,8 @@ def test_static_preview_pack_ships() -> None:
     app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("boot opens static preview without API", "openStaticPreview" in app and "apiAlive()" in app)
     check("preview can switch seats", "switchPreviewSeat" in app and "previewSeatChoices" in app)
+    check("desk hop lives in who box", "deskHop" in (ROOT / "public" / "index.html").read_text(encoding="utf-8") and "paintDeskHop" in app)
+    check("yellow preview banner removed from UI path", "preview-banner" not in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"))
 
 
 def test_mirror_update_runs_constructor_sync() -> None:

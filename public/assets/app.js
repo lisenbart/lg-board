@@ -549,7 +549,7 @@ function enterStudio() {
     unlockNoticeSound();
     startPush();
   }
-  paintPreviewBanner();
+  paintDeskHop();
 }
 function canDeskHop() {
   if (state.previewMode) return true;
@@ -607,37 +607,34 @@ async function switchPreviewSeat(personId) {
   if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
     if (!isFinance()) state.view = "board";
   }
-  paintPreviewBanner();
+  paintDeskHop();
   render();
 }
-function paintPreviewBanner() {
-  let bar = $("previewBanner");
+function paintDeskHop() {
+  const hop = $("deskHop");
+  const preview = $("whoPreview");
+  if (preview) {
+    preview.hidden = !state.previewMode;
+  }
+  if (!hop) return;
   if (!canDeskHop()) {
-    bar?.remove();
+    hop.hidden = true;
+    hop.innerHTML = "";
+    $("previewBanner")?.remove();
     return;
   }
-  if (!bar) {
-    bar = document.createElement("div");
-    bar.id = "previewBanner";
-    bar.className = "preview-banner";
-    document.body.prepend(bar);
-  }
+  // Drop the old bolted-on yellow strip if a prior build left it.
+  $("previewBanner")?.remove();
   const seats = previewSeatChoices();
   const cur = state.session?.seatId || state.roleId || "";
-  const copy = state.previewMode
-    ? "Preview — look only. Switch seat:"
-    : "DL desk — Switch seat:";
-  bar.innerHTML =
-    `<span class="preview-banner-copy">${escapeHtml(copy)}</span>` +
-    `<span class="preview-seats">` +
-    seats
-      .map((s) => {
-        const on = s.id === cur ? " is-on" : "";
-        return `<button type="button" class="preview-seat${on}" data-seat="${escapeHtml(s.id)}" title="${escapeHtml(s.title)}">${escapeHtml(s.label)}</button>`;
-      })
-      .join("") +
-    `</span>`;
-  bar.querySelectorAll(".preview-seat").forEach((btn) => {
+  hop.hidden = false;
+  hop.innerHTML = seats
+    .map((s) => {
+      const on = s.id === cur ? " is-on" : "";
+      return `<button type="button" class="desk-hop-seat${on}" data-seat="${escapeHtml(s.id)}" title="${escapeHtml(s.title)}" aria-pressed="${s.id === cur ? "true" : "false"}">${escapeHtml(s.label)}</button>`;
+    })
+    .join("");
+  hop.querySelectorAll(".desk-hop-seat").forEach((btn) => {
     btn.addEventListener("click", () => switchPreviewSeat(btn.dataset.seat));
   });
 }
@@ -651,6 +648,14 @@ function openLoginGate() {
     out.hidden = true;
     delete out.dataset.signingOut;
   }
+  const hop = $("deskHop");
+  if (hop) {
+    hop.hidden = true;
+    hop.innerHTML = "";
+  }
+  const preview = $("whoPreview");
+  if (preview) preview.hidden = true;
+  $("previewBanner")?.remove();
 }
 function showHome() {
   state.loginDoor = null;
@@ -2740,8 +2745,7 @@ function renderWho() {
     hint.textContent = client ? "" : badge.title || "";
     hint.className = `who-role who-role-${(badge.code || "").toLowerCase()}`;
   }
-  if (canDeskHop()) paintPreviewBanner();
-  else $("previewBanner")?.remove();
+  paintDeskHop();
 }
 
 function renderMonth() {
