@@ -507,7 +507,12 @@ def test_studio_clients_registry() -> None:
     check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
     check(
         "Studio hub switches Clients and Team",
-        "studioTabsHtml" in js and 'data-studio-tab="clients"' in js and 'data-studio-tab="team"' in js and "cabinetAddCardHtml" in js,
+        "studioTabsHtml" in js
+        and 'data-studio-tab="clients"' in js
+        and 'data-studio-tab="team"' in js
+        and "cabinetAddCardHtml" in js
+        and "openStudioClientsHub" in js
+        and "cabinetsScope === \"all\") return \"clients\"" in js,
     )
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)
@@ -522,7 +527,26 @@ def test_studio_clients_registry() -> None:
     )
     check("DL can add a custom client cabinet", custom.get("id") and custom.get("money") == "prepaid_hours", str(custom))
     seat = next((p for p in (cab_db.get("people") or []) if p.get("role") == "client" and p.get("clientId") == custom.get("id")), None)
-    check("New cabinet also gets a Team Client seat", bool(seat) and seat.get("name") == "Nova Soft", str(seat))
+    check(
+        "New cabinet gets a portal login seat (not a Team person)",
+        bool(seat) and seat.get("name") == "Nova Soft" and seat.get("role") == "client",
+        str(seat),
+    )
+    check(
+        "Team UI has no Client group",
+        '{ id: "client", label: "Client" }' not in js.split("const TEAM_GROUPS")[1].split("];")[0]
+        and '{ id: "client", label: "Client" }' not in js.split("const TEAM_JOBS")[1].split("];")[0],
+    )
+    check(
+        "Team lists hide client portal seats",
+        'p.role !== "client"' in js.split("function studioPeople")[1].split("function renderTeam")[0],
+    )
+    dup = None
+    try:
+        client_io.save_cabinet(cab_db, {"label": "Nova Soft", "directions": ["mgx"]})
+    except ValueError as err:
+        dup = str(err)
+    check("Duplicate client label is refused", bool(dup) and "already exists" in dup, str(dup))
     excel_js = js.split("function renderExcelSheet")[1].split("function excelIngestNote")[0]
     check(
         "Excel tab has no quote money",

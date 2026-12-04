@@ -39,6 +39,7 @@ const JOB_BADGE = {
   programmer: { code: "DEV", title: "Programmer" },
   client: { code: "SP", title: "Client" },
 };
+// Studio crew only — client logins live in Studio · Clients (cabinets), not Team.
 const TEAM_JOBS = [
   { id: "designer", label: "Motion design" },
   { id: "art_director", label: "Art Director" },
@@ -46,7 +47,6 @@ const TEAM_JOBS = [
   { id: "teamlead", label: "Team Lead" },
   { id: "manager", label: "Line Producer" },
   { id: "finance", label: "Finance" },
-  { id: "client", label: "Client" },
 ];
 // Team page sections — filter chips + grouped lists beat free drag reorder.
 const TEAM_GROUPS = [
@@ -56,7 +56,6 @@ const TEAM_GROUPS = [
   { id: "designer", label: "Motion design" },
   { id: "art_director", label: "Art Director" },
   { id: "programmer", label: "Programmer" },
-  { id: "client", label: "Client" },
 ];
 
 const NAME_WIDTH_KEY = "lg-name-width";
@@ -201,6 +200,7 @@ const state = {
   teamPins: {},
   teamGroupFilter: "all",
   cabinetsScope: "client",
+  cabinetsStatusFilter: "active",
   cabinetList: null,
   cabinetsLoading: false,
   cabinetsAddOpen: false,
@@ -384,10 +384,13 @@ function boardHeading() {
     return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
   }
   if (state.view === "close") return `${c.label} Finance`;
-  if (state.view === "report") return c.label;
+  if (state.view === "report") return `${c.label} Hours`;
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
-  return `${c.label.toUpperCase()} ${dir}`;
+  // Phone hides the MGX/Playables pill — keep direction in the title there.
+  // Desktop already has the pill, so the title is just the client name (avoids "Playabl…").
+  if (isPhone()) return `${c.label} · ${dir}`;
+  return c.label;
 }
 function pathClientId() {
   if (/\/slotomania\/?$/.test(location.pathname)) return "slotomania";
@@ -941,7 +944,10 @@ function showHome() {
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
-      if (pack && pack.mirror && $("doorMirror")) $("doorMirror").hidden = false;
+      if (pack && pack.mirror && $("doorMirror")) {
+        $("doorMirror").hidden = false;
+        $("loginAccounts")?.querySelector(".home-doors")?.classList.add("has-3");
+      }
     })
     .catch(() => {});
 }
@@ -2757,6 +2763,10 @@ function pinLooksReady(pin, door) {
   return /^\d{4,8}$/.test(got);
 }
 
+function clearLoginErr() {
+  $("loginAccounts")?.querySelector(".login-err")?.remove();
+}
+
 function bindLoginGo() {
   const pin = $("loginPin");
   const email = $("loginEmail");
@@ -2767,10 +2777,14 @@ function bindLoginGo() {
       state.loginDoor !== "client" || Boolean(pathClientId()) || String(email?.value || "").trim();
     setIdleEnabled(go, pinOk && emailOk);
   };
-  pin?.addEventListener("input", sync);
-  pin?.addEventListener("change", sync);
-  email?.addEventListener("input", sync);
-  email?.addEventListener("change", sync);
+  const onEdit = () => {
+    clearLoginErr();
+    sync();
+  };
+  pin?.addEventListener("input", onEdit);
+  pin?.addEventListener("change", onEdit);
+  email?.addEventListener("input", onEdit);
+  email?.addEventListener("change", onEdit);
   sync();
   setTimeout(sync, 80);
 }
@@ -7782,11 +7796,15 @@ function placeWhoPop(anchor) {
   const r = anchor.getBoundingClientRect();
   const w = pop.offsetWidth;
   const h = pop.offsetHeight;
-  let left = r.left;
-  let top = r.bottom + 6;
+  const gap = 6;
+  // Sit to the LEFT of Who (vertically centered). The pop is pointer-events:none
+  // so even if it overlaps cells it never steals clicks from other rows.
+  let left = r.left - w - gap;
+  let top = r.top + (r.height - h) / 2;
+  if (left < 8) left = Math.min(r.right + gap, window.innerWidth - w - 8);
   if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
-  if (left < 8) left = 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  if (top < 8) top = 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;
 }
@@ -7810,13 +7828,13 @@ function bindWhoPop(root) {
       whoPopTimer = setTimeout(() => {
         const t = taskOf();
         if (t) openWhoPop(t, el, false);
-      }, 80);
+      }, 220);
     });
     el.addEventListener("mouseleave", (e) => {
       if (whoPopPinned) return;
       if (e.relatedTarget && $("whoPop")?.contains(e.relatedTarget)) return;
       clearTimeout(whoPopTimer);
-      whoPopTimer = setTimeout(closeWhoPop, 140);
+      whoPopTimer = setTimeout(closeWhoPop, 80);
     });
     el.addEventListener("click", (e) => {
       e.preventDefault();
@@ -9835,6 +9853,16 @@ function previewCabinetWrite(payload, { archived } = {}) {
   let cid = String(payload?.id || "").trim().toLowerCase();
   const label = String(payload?.label || "").trim();
   if (!cid) {
+    const labelKey = label.toLowerCase();
+    const clash = [...CLIENTS, ...Object.values(cabinets)].find((c) => {
+      if (!c || c.archived) return false;
+      const id = String(c.id || "").toLowerCase();
+      const name = String(c.label || "").trim().toLowerCase();
+      return name === labelKey || id === labelKey.replace(/[^a-z0-9]+/g, "");
+    });
+    if (clash) {
+      return { error: `"${label || clash.label}" already exists — open that cabinet instead of adding another` };
+    }
     cid = label
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "")
@@ -9887,7 +9915,11 @@ function previewCabinetWrite(payload, { archived } = {}) {
 }
 
 function studioTab() {
-  return state.view === "team" ? "team" : "clients";
+  if (state.view === "team") return "team";
+  // Only the Clients hub (all cabinets) owns the Clients tab. A single-client
+  // cabinet drill-down keeps the switcher but leaves both tabs off.
+  if (state.view === "cabinets" && state.cabinetsScope === "all") return "clients";
+  return "";
 }
 
 function studioTabsHtml() {
@@ -9898,21 +9930,29 @@ function studioTabsHtml() {
     </div>`;
 }
 
+function openStudioClientsHub() {
+  if (state.view === "cabinets" && state.cabinetsScope === "all") return false;
+  state.view = "cabinets";
+  state.cabinetsScope = "all";
+  // Keep a warm list when we already have one — avoids an empty flash.
+  if (!Array.isArray(state.cabinetList) || !state.cabinetList.length) {
+    state.cabinetList = null;
+  }
+  return true;
+}
+
+function openStudioTeam() {
+  if (state.view === "team") return false;
+  state.view = "team";
+  return true;
+}
+
 function bindStudioTabs() {
   $("board")?.querySelectorAll("[data-studio-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.studioTab;
-      if (next === "team") {
-        if (state.view === "team") return;
-        state.view = "team";
-        render();
-        return;
-      }
-      if (state.view === "cabinets" && state.cabinetsScope === "all") return;
-      state.view = "cabinets";
-      state.cabinetsScope = "all";
-      state.cabinetList = null;
-      render();
+      const changed = next === "team" ? openStudioTeam() : openStudioClientsHub();
+      if (changed) render();
     });
   });
 }
@@ -9993,7 +10033,7 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
         ${cabinetFieldRow("CALC", `<input class="cab-drive-calc ios-input" value="${escapeHtml(row.driveCalc || "")}" />`, { last: true })}
       </div>
       <div class="ios-actions">
-        <button type="button" class="ios-btn ios-btn-primary cab-save">Save</button>
+        <button type="button" class="ios-btn ios-btn-primary cab-save" disabled>Save</button>
         <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
       </div>`;
   return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}${collapsed ? " is-collapsed" : ""}" data-id="${escapeHtml(row.id)}">
@@ -10046,6 +10086,30 @@ function cabinetPayloadFromCard(card) {
   };
 }
 
+function cabinetCardFingerprint(card) {
+  const p = cabinetPayloadFromCard(card);
+  return JSON.stringify({
+    label: p.label,
+    login: p.login,
+    pin: p.pin,
+    money: p.money,
+    directions: p.directions,
+    rates: p.rates,
+    lines: p.lines,
+    driveRoot: p.driveRoot,
+    driveDocs: p.driveDocs,
+    driveCalc: p.driveCalc,
+  });
+}
+
+function refreshCabinetSave(card) {
+  if (!card) return;
+  const btn = card.querySelector(".cab-save");
+  if (!btn) return;
+  const base = card.dataset.cabBase || "";
+  setIdleEnabled(btn, cabinetCardFingerprint(card) !== base);
+}
+
 function cabinetAddCardHtml() {
   const draft = state.cabinetsAddDraft || { label: "", money: "month_end", mgx: true, play: false };
   const money = draft.money || "month_end";
@@ -10055,7 +10119,7 @@ function cabinetAddCardHtml() {
         <div class="ios-hero-icon" aria-hidden="true">+</div>
         <div class="ios-hero-text">
           <h3>New client</h3>
-          <p>Creates a client cabinet in the side menu and a Team · Client seat</p>
+          <p>Creates a client cabinet in the side menu (login + PIN live here, not in Team)</p>
         </div>
       </div>
       <p class="ios-section-label">Basics</p>
@@ -10105,8 +10169,18 @@ function bindCabinetCards() {
       if (lastRow) lastRow.classList.add("is-last");
     };
     syncDirs();
+    card.dataset.cabBase = cabinetCardFingerprint(card);
+    refreshCabinetSave(card);
+    const markDirty = () => {
+      syncDirs();
+      refreshCabinetSave(card);
+    };
     card.querySelectorAll(".cab-dir-mgx, .cab-dir-play").forEach((input) => {
-      input.addEventListener("change", syncDirs);
+      input.addEventListener("change", markDirty);
+    });
+    card.querySelectorAll(".cab-body input, .cab-body select").forEach((el) => {
+      el.addEventListener("input", () => refreshCabinetSave(card));
+      el.addEventListener("change", markDirty);
     });
     card.querySelector(".cab-toggle")?.addEventListener("click", () => {
       const id = card.dataset.id;
@@ -10122,7 +10196,7 @@ function bindCabinetCards() {
   $("board").querySelectorAll(".cab-save").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const card = btn.closest(".ios-cabinet");
-      if (!card) return;
+      if (!card || btn.disabled) return;
       const payload = cabinetPayloadFromCard(card);
       if (!payload.label) {
         toast("Name cannot be empty");
@@ -10269,8 +10343,15 @@ function paintCabinetsView() {
   const scopeAll = state.cabinetsScope === "all";
   const cid = activeClientId();
   const rows = state.cabinetList || [];
-  const visible = scopeAll ? rows : rows.filter((row) => row.id === cid);
-  const title = scopeAll ? "Clients" : `${clientMeta(cid).label}`;
+  const scoped = scopeAll ? rows : rows.filter((row) => row.id === cid);
+  const status = state.cabinetsStatusFilter || "active";
+  const visible = scoped.filter((row) => {
+    if (status === "active") return !row.archived;
+    if (status === "archived") return Boolean(row.archived);
+    return true;
+  });
+  const nActive = scoped.filter((row) => !row.archived).length;
+  const nArchived = scoped.filter((row) => row.archived).length;
   const list = visible.length
     ? visible
         .map((row) =>
@@ -10279,14 +10360,27 @@ function paintCabinetsView() {
           })
         )
         .join("")
-    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
-  const body = `${scopeAll ? cabinetAddCardHtml() : ""}${list}`;
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
+  const filters = scopeAll
+    ? `<div class="team-filters cab-filters" role="toolbar" aria-label="Filter cabinets">
+        <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>
+        <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>
+        <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
+      </div>`
+    : "";
+  const body = `${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
   const actions = `
           ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
           <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
           ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
   $("board").innerHTML = studioPageHtml({ actions, body });
   bindStudioTabs();
+  $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
+      paintCabinetsView();
+    });
+  });
   bindCabinetCards();
   bindCabinetAddForm();
   if (state.cabinetsFocusId) {
@@ -10374,15 +10468,8 @@ function teamGroupSectionsHtml(people) {
 }
 
 function studioPeople() {
-  const cabinets = state.db?.meta?.clientCabinets || {};
-  return (state.db.people || []).filter((p) => {
-    if (!p || p.role !== "client") return true;
-    const cid = String(p.clientId || "").trim().toLowerCase();
-    if (!cid) return true;
-    const cab = cabinets[cid];
-    if (cab && cab.archived) return false;
-    return true;
-  });
+  // Team = studio crew. Client portal logins are edited under Studio · Clients.
+  return (state.db.people || []).filter((p) => p && p.role !== "client");
 }
 
 function renderTeam() {
@@ -10512,8 +10599,8 @@ function openDeletePerson(id) {
     toast("You cannot delete the person you are logged in as");
     return;
   }
-  if (p.role === "client" && (state.db.people || []).filter((x) => x.role === "client").length <= 1) {
-    toast("Keep the SuperPlay hours login");
+  if (p.role === "client") {
+    toast("Client logins are in Studio · Clients — not Team");
     return;
   }
   const held = assignedTo(id);
@@ -14134,7 +14221,7 @@ $("whoPop")?.addEventListener("mouseenter", () => {
 $("whoPop")?.addEventListener("mouseleave", () => {
   if (whoPopPinned) return;
   clearTimeout(whoPopTimer);
-  whoPopTimer = setTimeout(closeWhoPop, 140);
+  whoPopTimer = setTimeout(closeWhoPop, 80);
 });
 window.addEventListener("scroll", closeWhoPop, true);
 window.addEventListener("resize", closeWhoPop);
@@ -14178,16 +14265,12 @@ $("boardsNav")?.addEventListener("click", (e) => {
 $("navTeam")?.addEventListener("click", () => {
   if (!isFinance()) return;
   setNavOpen(false);
-  state.view = "team";
-  render();
+  if (openStudioTeam()) render();
 });
 $("navCabinets")?.addEventListener("click", () => {
   if (!isFinance()) return;
   setNavOpen(false);
-  state.view = "cabinets";
-  state.cabinetsScope = "all";
-  state.cabinetList = null;
-  render();
+  if (openStudioClientsHub()) render();
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
@@ -14334,8 +14417,23 @@ $("drawerBg").addEventListener("click", (e) => {
   if (e.target === $("drawerBg")) closeDrawer();
 });
 $("statusPopClose")?.addEventListener("click", closeStatusPop);
-$("statusPopBg")?.addEventListener("click", (e) => {
-  if (e.target === $("statusPopBg")) closeStatusPop();
+// Outside click closes the status sheet AND activates whatever was under the dimmer
+// (sidebar, another status chip, etc.) so the first click is not "eaten".
+$("statusPopBg")?.addEventListener("pointerdown", (e) => {
+  if (e.target !== $("statusPopBg")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const x = e.clientX;
+  const y = e.clientY;
+  closeStatusPop();
+  requestAnimationFrame(() => {
+    const under = document.elementFromPoint(x, y);
+    if (!under || $("statusPopBg")?.contains(under)) return;
+    const hit = under.closest(
+      "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .ios-seg, .team-chip, .month-btn, .desk-hop-seat"
+    );
+    if (hit && !hit.disabled) hit.click();
+  });
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
