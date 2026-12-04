@@ -603,6 +603,43 @@ function rememberDeskHopSeat(person) {
     /* ignore */
   }
 }
+function forgetDeskHopSeat(role, personId) {
+  if (role && deskHopMemory[role] === personId) delete deskHopMemory[role];
+  if (!role) {
+    for (const key of Object.keys(deskHopMemory)) {
+      if (deskHopMemory[key] === personId) delete deskHopMemory[key];
+    }
+  }
+  try {
+    if (role) {
+      if (sessionStorage.getItem(`lg-desk-hop:${role}`) === personId) {
+        sessionStorage.removeItem(`lg-desk-hop:${role}`);
+      }
+    } else {
+      for (const key of DESK_HOP_ROLES) {
+        if (sessionStorage.getItem(`lg-desk-hop:${key}`) === personId) {
+          sessionStorage.removeItem(`lg-desk-hop:${key}`);
+        }
+      }
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
+function pruneDeskHopMemory(people) {
+  const live = new Set((people || []).map((p) => p.id));
+  for (const role of Object.keys(deskHopMemory)) {
+    if (!live.has(deskHopMemory[role])) delete deskHopMemory[role];
+  }
+  try {
+    for (const role of DESK_HOP_ROLES) {
+      const want = sessionStorage.getItem(`lg-desk-hop:${role}`) || "";
+      if (want && !live.has(want)) sessionStorage.removeItem(`lg-desk-hop:${role}`);
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
 function recalledDeskHopSeat(role, people) {
   let want = deskHopMemory[role] || "";
   if (!want) {
@@ -612,7 +649,46 @@ function recalledDeskHopSeat(role, people) {
       want = "";
     }
   }
-  return people.find((p) => p.id === want) || people[0] || null;
+  const hit = people.find((p) => p.id === want);
+  if (hit) return hit;
+  if (want) forgetDeskHopSeat(role, want);
+  return people[0] || null;
+}
+function deskHopHomeSeat(people) {
+  const list = people || state.db?.people || [];
+  const homeId = state.session?.homeSeatId || "";
+  const home =
+    list.find((p) => p.id === homeId) ||
+    list.find((p) => p.role === "finance") ||
+    list.find((p) => DESK_HOP_ROLES.includes(p.role));
+  return home || null;
+}
+let deskHopRepairing = false;
+/** If the hopped seat/role vanished from people, fall back home (DL). */
+async function repairDeskHopSeat() {
+  if (deskHopRepairing || !canDeskHop()) return false;
+  const people = state.db?.people || [];
+  pruneDeskHopMemory(people);
+  const curId = state.session?.seatId || state.roleId || "";
+  if (!curId) return false;
+  const cur = people.find((p) => p.id === curId);
+  if (cur && DESK_HOP_ROLES.includes(cur.role)) return false;
+  forgetDeskHopSeat(cur?.role || "", curId);
+  if (deskHopMenuRole && !people.some((p) => p.role === deskHopMenuRole)) {
+    closeDeskHopMenu();
+  }
+  const home = deskHopHomeSeat(people);
+  if (!home?.id || home.id === curId) {
+    closeDeskHopMenu();
+    return false;
+  }
+  deskHopRepairing = true;
+  try {
+    await switchPreviewSeat(home.id);
+  } finally {
+    deskHopRepairing = false;
+  }
+  return true;
 }
 function closeDeskHopMenu() {
   deskHopMenuRole = "";
@@ -774,11 +850,17 @@ function paintDeskHop() {
   }
   // Drop the old bolted-on yellow strip if a prior build left it.
   $("previewBanner")?.remove();
+  pruneDeskHopMemory(state.db?.people || []);
   const keepMenu = deskHopMenuRole;
   const roles = previewSeatRoles();
+  // Role removed, or multi→single: drop the open menu.
+  if (keepMenu) {
+    const openRow = roles.find((row) => row.role === keepMenu);
+    if (!openRow || openRow.people.length < 2) closeDeskHopMenu();
+  }
   const cur = state.session?.seatId || state.roleId || "";
   const curPerson = (state.db?.people || []).find((p) => p.id === cur);
-  const curRole = curPerson?.role || state.session?.role || "";
+  const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
   hop.hidden = false;
   hop.innerHTML = roles
     .map((row) => {
@@ -798,11 +880,9 @@ function paintDeskHop() {
       switchPreviewRole(btn.dataset.role, btn);
     });
   });
-  if (keepMenu && roles.some((row) => row.role === keepMenu && row.people.length > 1)) {
-    const btn = hop.querySelector(`.desk-hop-seat[data-role="${keepMenu}"]`);
-    if (btn) openDeskHopMenu(keepMenu, btn);
-  } else {
-    deskHopMenuRole = "";
+  if (deskHopMenuRole && roles.some((row) => row.role === deskHopMenuRole && row.people.length > 1)) {
+    const btn = hop.querySelector(`.desk-hop-seat[data-role="${deskHopMenuRole}"]`);
+    if (btn) openDeskHopMenu(deskHopMenuRole, btn);
   }
 }
 function openLoginGate() {
@@ -2914,6 +2994,8 @@ function renderWho() {
     hint.className = `who-role who-role-${(badge.code || "").toLowerCase()}`;
   }
   paintDeskHop();
+  // People/roles can change under a hopped seat (team edit, refresh).
+  if (canDeskHop()) repairDeskHopSeat();
 }
 
 function renderMonth() {

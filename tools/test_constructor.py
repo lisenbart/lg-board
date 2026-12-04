@@ -700,6 +700,7 @@ def test_static_preview_pack_ships() -> None:
     check("boot opens static preview without API", "openStaticPreview" in app and "apiAlive()" in app)
     check("preview can switch seats", "switchPreviewSeat" in app and "previewSeatRoles" in app)
     check("desk hop opens role menu for shared seats", "openDeskHopMenu" in app and "deskHopMenu" in app)
+    check("desk hop repairs removed seats", "repairDeskHopSeat" in app and "pruneDeskHopMemory" in app)
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     check("desk hop lives in who rail", "deskHop" in html and "who-rail" in html and "paintDeskHop" in app)
     check("person strip removed from who box", "deskHopPeople" not in html)
