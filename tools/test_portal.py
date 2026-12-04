@@ -507,7 +507,12 @@ def test_studio_clients_registry() -> None:
     check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
     check(
         "Studio hub switches Clients and Team",
-        "studioTabsHtml" in js and 'data-studio-tab="clients"' in js and 'data-studio-tab="team"' in js and "cabinetAddCardHtml" in js,
+        "studioTabsHtml" in js
+        and 'data-studio-tab="clients"' in js
+        and 'data-studio-tab="team"' in js
+        and "cabinetAddCardHtml" in js
+        and "openStudioClientsHub" in js
+        and "cabinetsScope === \"all\") return \"clients\"" in js,
     )
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)

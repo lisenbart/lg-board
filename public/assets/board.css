@@ -3438,12 +3438,20 @@ a.pack-work:hover { background: #e2e4ec; }
   justify-content: center;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: #8e8e93;
   font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  padding: 0;
+  padding: 0 10px;
   min-width: 72px;
   min-height: 28px;
+  box-shadow: none;
+}
+.studio-page .studio-tabs .ios-seg.is-on {
+  background: #fff;
+  color: #007aff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .studio-page .ios-page-actions {
   margin-left: auto;

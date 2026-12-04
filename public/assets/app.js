@@ -9891,7 +9891,11 @@ function previewCabinetWrite(payload, { archived } = {}) {
 }
 
 function studioTab() {
-  return state.view === "team" ? "team" : "clients";
+  if (state.view === "team") return "team";
+  // Only the Clients hub (all cabinets) owns the Clients tab. A single-client
+  // cabinet drill-down keeps the switcher but leaves both tabs off.
+  if (state.view === "cabinets" && state.cabinetsScope === "all") return "clients";
+  return "";
 }
 
 function studioTabsHtml() {
@@ -9902,21 +9906,29 @@ function studioTabsHtml() {
     </div>`;
 }
 
+function openStudioClientsHub() {
+  if (state.view === "cabinets" && state.cabinetsScope === "all") return false;
+  state.view = "cabinets";
+  state.cabinetsScope = "all";
+  // Keep a warm list when we already have one — avoids an empty flash.
+  if (!Array.isArray(state.cabinetList) || !state.cabinetList.length) {
+    state.cabinetList = null;
+  }
+  return true;
+}
+
+function openStudioTeam() {
+  if (state.view === "team") return false;
+  state.view = "team";
+  return true;
+}
+
 function bindStudioTabs() {
   $("board")?.querySelectorAll("[data-studio-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.studioTab;
-      if (next === "team") {
-        if (state.view === "team") return;
-        state.view = "team";
-        render();
-        return;
-      }
-      if (state.view === "cabinets" && state.cabinetsScope === "all") return;
-      state.view = "cabinets";
-      state.cabinetsScope = "all";
-      state.cabinetList = null;
-      render();
+      const changed = next === "team" ? openStudioTeam() : openStudioClientsHub();
+      if (changed) render();
     });
   });
 }
@@ -14202,16 +14214,12 @@ $("boardsNav")?.addEventListener("click", (e) => {
 $("navTeam")?.addEventListener("click", () => {
   if (!isFinance()) return;
   setNavOpen(false);
-  state.view = "team";
-  render();
+  if (openStudioTeam()) render();
 });
 $("navCabinets")?.addEventListener("click", () => {
   if (!isFinance()) return;
   setNavOpen(false);
-  state.view = "cabinets";
-  state.cabinetsScope = "all";
-  state.cabinetList = null;
-  render();
+  if (openStudioClientsHub()) render();
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
