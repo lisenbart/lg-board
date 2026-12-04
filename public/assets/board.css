@@ -1106,6 +1106,8 @@ html.in-app .login-gate { display: none !important; }
   letter-spacing: 0.02em;
   cursor: pointer;
   min-width: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .desk-hop-trigger:hover { background: #eef2fb; }
 .desk-hop-trigger.is-open {
@@ -1155,6 +1157,7 @@ html.in-app .login-gate { display: none !important; }
   text-align: left;
   cursor: pointer;
   font: 500 13px/1.2 inherit;
+  touch-action: manipulation;
 }
 .desk-hop-menu-item:hover,
 .desk-hop-menu-item:focus-visible {
