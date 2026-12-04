@@ -3554,47 +3554,85 @@ a.pack-work:hover { background: #e2e4ec; }
   background: #000;
   color: #fff;
 }
+.team-ios-group {
+  overflow: visible;
+}
 .team-ios-group .team-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 36px minmax(140px, 1.5fr) minmax(132px, 0.9fr) 88px auto auto;
+  gap: 8px;
   align-items: center;
-  gap: 10px 12px;
-  min-height: 52px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 0.5px solid var(--ios-sep);
+  box-sizing: border-box;
 }
-.team-person {
-  display: flex;
+.team-ios-group .team-row.is-last,
+.team-ios-group .team-row:last-child {
+  border-bottom: 0;
+}
+.team-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.team-avatar .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+.team-ios-group .team-name,
+.team-ios-group .team-pin,
+.team-ios-group .team-job {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.team-ios-group .team-pin {
+  max-width: 88px;
+  text-align: center;
+  letter-spacing: 0.08em;
+}
+.team-role-static {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-width: 140px;
-  flex: 0 1 180px;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
 }
-.team-person-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: #000;
+.team-role-static .job-badge { margin-left: 0; }
+.team-role-static .job-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.team-fields {
-  display: flex;
-  flex: 1 1 420px;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+.team-ios-group .team-job.ios-select {
+  font-size: 14px;
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
-.team-fields .team-name { flex: 1 1 140px; min-width: 110px; }
-.team-fields .team-pin { flex: 0 0 72px; width: 72px; }
-.team-fields .job-mark { flex: 0 1 140px; min-width: 110px; max-width: 160px; }
-.team-fields .ios-btn { flex: 0 0 auto; min-height: 30px; padding: 0 10px; }
-.team-fields .team-job {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 15px;
-  color: #000;
+.team-ios-group .team-save,
+.team-ios-group .team-del {
+  min-height: 32px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .team-ios-group .team-row {
+    grid-template-columns: 36px 1fr 1fr;
+    grid-template-areas:
+      "avatar name name"
+      "avatar role pin"
+      "avatar save del";
+  }
+  .team-ios-group .team-avatar { grid-area: avatar; }
+  .team-ios-group .team-name { grid-area: name; }
+  .team-ios-group .team-job,
+  .team-ios-group .team-role-static { grid-area: role; }
+  .team-ios-group .team-pin { grid-area: pin; max-width: none; }
+  .team-ios-group .team-save { grid-area: save; }
+  .team-ios-group .team-del { grid-area: del; }
 }
 .team-empty-hint {
   font-size: 14px;
@@ -5181,7 +5219,20 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   .top-end { width: 100%; justify-content: flex-end; }
   html:not(.hours-host) .top-end { margin-left: auto; width: auto; }
   html.hours-host .top-end { width: auto; }
-  .team-row { grid-template-columns: 1fr; }
+  .team-ios-group .team-row {
+    grid-template-columns: 36px 1fr 1fr;
+    grid-template-areas:
+      "avatar name name"
+      "avatar role pin"
+      "avatar save del";
+  }
+  .team-ios-group .team-avatar { grid-area: avatar; }
+  .team-ios-group .team-name { grid-area: name; }
+  .team-ios-group .team-job,
+  .team-ios-group .team-role-static { grid-area: role; }
+  .team-ios-group .team-pin { grid-area: pin; max-width: none; }
+  .team-ios-group .team-save { grid-area: save; }
+  .team-ios-group .team-del { grid-area: del; }
   .group.sheet { --meta-width: 524px; }
   .group.sheet.sl-money-cols { --meta-width: 636px; }
   .group.sheet.no-time { --meta-width: 420px; }

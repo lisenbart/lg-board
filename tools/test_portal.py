@@ -497,6 +497,12 @@ def test_studio_clients_registry() -> None:
         "Team page groups people by role with filters",
         "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
+    check(
+        "Team rows use a fixed grid without badge/name overlap",
+        "team-role-static" in js
+        and 'class="team-job ios-select"' in js
+        and "grid-template-columns: 36px minmax(140px, 1.5fr)" in css,
+    )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
     check(
@@ -1436,9 +1442,9 @@ def test_person_pins() -> None:
             auth_io.PINS_PATH = orig
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
-    check("Team row has a PIN box", 'class="team-pin"' in js and 'placeholder="PIN"' in js)
+    check("Team row has a PIN box", 'class="team-pin ios-input"' in js and 'placeholder="PIN"' in js)
     check("PIN saves with the name", "payload.pin" in js and "PIN must be 4–8 digits" in js)
-    check("PIN box sits next to Name", "7.5rem" in css and ".team-pin" in css)
+    check("PIN box sits next to Name", "max-width: 88px" in css and ".team-ios-group .team-pin" in css)
     check("Team Save waits for edits", "refreshTeamSaves" in js and "teamRowDirty" in js)
     check("card Save waits for edits", "refreshCardSave" in js and "cardFingerprint" in js)
     check("card Save turns ready when dirty", 'classList.toggle("is-ready"' in js)

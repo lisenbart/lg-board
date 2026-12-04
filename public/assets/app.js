@@ -9405,14 +9405,12 @@ function displayName(p) {
 
 function crewJobSelect(p) {
   if (p.role !== "designer" && p.role !== "teamlead") {
-    return `<span class="job-mark">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(jobMeta(p).title)}</span></span>`;
+    return `<span class="team-role-static">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(jobMeta(p).title)}</span></span>`;
   }
-  return `<span class="job-mark">${jobBadgeHtml(p)}
-    <select class="team-job" aria-label="Role">
+  return `<select class="team-job ios-select" aria-label="Role">
       <option value="designer" ${p.role === "designer" ? "selected" : ""}>Motion design</option>
       <option value="teamlead" ${p.role === "teamlead" ? "selected" : ""}>Team Lead</option>
-    </select>
-  </span>`;
+    </select>`;
 }
 
 function teamPinValue(p) {
@@ -10081,15 +10079,13 @@ function renderCabinets() {
 }
 
 function teamPersonRowHtml(p, { last = false } = {}) {
-  return `<div class="ios-row team-row${last ? " is-last" : ""}" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}">
-      <div class="team-person">${avatarHtml(p)}<span class="team-person-name">${escapeHtml(displayName(p))}</span></div>
-      <div class="team-fields">
-        ${crewJobSelect(p)}
-        <input class="team-name ios-input" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
-        <input class="team-pin ios-input" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
-        <button class="ios-btn ios-btn-primary team-save" type="button" disabled>Save</button>
-        <button class="ios-btn ios-btn-secondary team-del" type="button">Delete</button>
-      </div>
+  return `<div class="team-row${last ? " is-last" : ""}" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}">
+      <div class="team-avatar" aria-hidden="true">${avatarHtml(p)}</div>
+      <input class="team-name ios-input" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
+      ${crewJobSelect(p)}
+      <input class="team-pin ios-input" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
+      <button class="ios-btn ios-btn-primary team-save" type="button" disabled>Save</button>
+      <button class="ios-btn ios-btn-secondary team-del" type="button">Delete</button>
     </div>`;
 }
 
