@@ -570,6 +570,7 @@ const deskHopMemory = Object.create(null);
 /** "" | "roles" | role id when picking a person under that role */
 let deskHopMenuRole = "";
 let deskHopOutsideBound = false;
+let deskHopOutsideTimer = 0;
 const DESK_HOP_ROLES_MENU = "roles";
 function shortPersonName(name) {
   const raw = String(name || "").trim();
@@ -710,9 +711,32 @@ function deskHopMenuEl() {
     menu.id = "deskHopMenu";
     menu.className = "desk-hop-menu";
     menu.setAttribute("role", "menu");
+    // pointerup + delegation survives live-sync re-fills of the menu items.
+    menu.addEventListener("pointerup", onDeskHopMenuPointerUp);
     hop.appendChild(menu);
   }
   return menu;
+}
+function onDeskHopMenuPointerUp(ev) {
+  if (ev.button != null && ev.button !== 0) return;
+  const item = ev.target.closest?.(".desk-hop-menu-item");
+  const menu = $("deskHopMenu");
+  if (!item || !menu || !menu.contains(item) || menu.hidden) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (item.dataset.deskHopBack) {
+    openDeskHopRolesMenu();
+    return;
+  }
+  if (item.dataset.role) {
+    switchPreviewRole(item.dataset.role);
+    return;
+  }
+  if (item.dataset.seat) {
+    const seatId = item.dataset.seat;
+    closeDeskHopMenu();
+    if (seatId) switchPreviewSeat(seatId);
+  }
 }
 function syncDeskHopTrigger() {
   const trigger = $("deskHopTrigger");
@@ -721,19 +745,26 @@ function syncDeskHopTrigger() {
   trigger.classList.toggle("is-open", open);
   trigger.setAttribute("aria-expanded", open ? "true" : "false");
 }
+function unbindDeskHopOutside() {
+  if (deskHopOutsideTimer) {
+    clearTimeout(deskHopOutsideTimer);
+    deskHopOutsideTimer = 0;
+  }
+  if (!deskHopOutsideBound) return;
+  document.removeEventListener("pointerdown", onDeskHopOutside, true);
+  document.removeEventListener("keydown", onDeskHopKey, true);
+  deskHopOutsideBound = false;
+}
 function closeDeskHopMenu() {
   deskHopMenuRole = "";
   const menu = $("deskHopMenu");
   if (menu) {
     menu.hidden = true;
     menu.innerHTML = "";
+    delete menu.dataset.deskHopFinger;
   }
   syncDeskHopTrigger();
-  if (deskHopOutsideBound) {
-    document.removeEventListener("pointerdown", onDeskHopOutside, true);
-    document.removeEventListener("keydown", onDeskHopKey, true);
-    deskHopOutsideBound = false;
-  }
+  unbindDeskHopOutside();
 }
 function onDeskHopOutside(e) {
   const hop = $("deskHop");
@@ -750,10 +781,31 @@ function onDeskHopKey(e) {
   closeDeskHopMenu();
 }
 function bindDeskHopOutside() {
-  if (deskHopOutsideBound) return;
-  document.addEventListener("pointerdown", onDeskHopOutside, true);
-  document.addEventListener("keydown", onDeskHopKey, true);
-  deskHopOutsideBound = true;
+  // Defer so the opening pointerdown/click cannot immediately count as "outside".
+  if (deskHopOutsideBound || deskHopOutsideTimer) return;
+  deskHopOutsideTimer = window.setTimeout(() => {
+    deskHopOutsideTimer = 0;
+    if (!deskHopMenuRole || deskHopOutsideBound) return;
+    document.addEventListener("pointerdown", onDeskHopOutside, true);
+    document.addEventListener("keydown", onDeskHopKey, true);
+    deskHopOutsideBound = true;
+  }, 0);
+}
+function onDeskHopRootClick(ev) {
+  const trigger = ev.target.closest?.("#deskHopTrigger");
+  if (!trigger || !$("deskHop")?.contains(trigger)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (deskHopMenuRole === DESK_HOP_ROLES_MENU) {
+    closeDeskHopMenu();
+    return;
+  }
+  openDeskHopRolesMenu();
+}
+function ensureDeskHopRootBound(hop) {
+  if (!hop || hop.dataset.deskHopBound === "1") return;
+  hop.dataset.deskHopBound = "1";
+  hop.addEventListener("click", onDeskHopRootClick);
 }
 function placeDeskHopMenu() {
   const hop = $("deskHop");
@@ -782,26 +834,27 @@ function openDeskHopRolesMenu() {
   const curPerson = (state.db?.people || []).find((p) => p.id === cur);
   const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
   deskHopMenuRole = DESK_HOP_ROLES_MENU;
-  const menu = fillDeskHopMenu(
-    roles
-      .map((row) => {
-        const on = row.role === curRole;
-        const multi = row.people.length > 1;
-        const who = multi
-          ? `${row.people.length} seats`
-          : shortPersonName(row.people[0]?.name || "");
-        const sub = row.blurb ? `${row.blurb}${who ? ` · ${who}` : ""}` : who;
-        return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(row.label)}</strong><small>${escapeHtml(sub)}</small></span></button>`;
-      })
-      .join("")
-  );
-  menu?.querySelectorAll(".desk-hop-menu-item[data-role]").forEach((item) => {
-    item.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      await switchPreviewRole(item.dataset.role);
-    });
-  });
+  const html = roles
+    .map((row) => {
+      const on = row.role === curRole;
+      const multi = row.people.length > 1;
+      const who = multi
+        ? `${row.people.length} seats`
+        : shortPersonName(row.people[0]?.name || "");
+      const sub = row.blurb ? `${row.blurb}${who ? ` · ${who}` : ""}` : who;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(row.label)}</strong><small>${escapeHtml(sub)}</small></span></button>`;
+    })
+    .join("");
+  const menu = deskHopMenuEl();
+  if (menu && menu.dataset.deskHopFinger === `roles:${html}`) {
+    menu.hidden = false;
+    placeDeskHopMenu();
+    syncDeskHopTrigger();
+    bindDeskHopOutside();
+    return;
+  }
+  fillDeskHopMenu(html);
+  if (menu) menu.dataset.deskHopFinger = `roles:${html}`;
 }
 function openDeskHopMenu(role) {
   const hop = $("deskHop");
@@ -820,21 +873,17 @@ function openDeskHopMenu(role) {
       return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong><small>${escapeHtml(row.blurb || row.label)}</small></span></button>`;
     })
     .join("");
-  const menu = fillDeskHopMenu(back + seats);
-  menu?.querySelector("[data-desk-hop-back]")?.addEventListener("click", (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    openDeskHopRolesMenu();
-  });
-  menu?.querySelectorAll(".desk-hop-menu-item[data-seat]").forEach((item) => {
-    item.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const seatId = item.dataset.seat;
-      closeDeskHopMenu();
-      if (seatId) await switchPreviewSeat(seatId);
-    });
-  });
+  const html = back + seats;
+  const menu = deskHopMenuEl();
+  if (menu && menu.dataset.deskHopFinger === `seats:${role}:${html}`) {
+    menu.hidden = false;
+    placeDeskHopMenu();
+    syncDeskHopTrigger();
+    bindDeskHopOutside();
+    return;
+  }
+  fillDeskHopMenu(html);
+  if (menu) menu.dataset.deskHopFinger = `seats:${role}:${html}`;
 }
 async function switchPreviewSeat(personId) {
   if (!canDeskHop()) return;
@@ -898,17 +947,17 @@ function paintDeskHop() {
   if (!canDeskHop()) {
     closeDeskHopMenu();
     hop.hidden = true;
-    hop.innerHTML = "";
+    hop.replaceChildren();
+    delete hop.dataset.deskHopBound;
     $("previewBanner")?.remove();
     return;
   }
   // Drop the old bolted-on yellow strip if a prior build left it.
   $("previewBanner")?.remove();
   pruneDeskHopMemory(state.db?.people || []);
-  const keepMenu = deskHopMenuRole;
   const roles = previewSeatRoles();
-  if (keepMenu && keepMenu !== DESK_HOP_ROLES_MENU) {
-    const openRow = roles.find((row) => row.role === keepMenu);
+  if (deskHopMenuRole && deskHopMenuRole !== DESK_HOP_ROLES_MENU) {
+    const openRow = roles.find((row) => row.role === deskHopMenuRole);
     if (!openRow || openRow.people.length < 2) closeDeskHopMenu();
   }
   const cur = state.session?.seatId || state.roleId || "";
@@ -921,25 +970,29 @@ function paintDeskHop() {
       ? `${curRow.blurb || curRow.label} · ${shortPersonName(curPerson?.name || "")}`
       : `${curRow.blurb || curRow.label}${curPerson?.name ? ` · ${curPerson.name}` : ""}`
     : "Switch seat";
-  const menuWas = keepMenu;
   hop.hidden = false;
-  hop.innerHTML = `<button type="button" class="desk-hop-trigger is-multi" id="deskHopTrigger" title="${escapeHtml(title)}" aria-haspopup="menu" aria-expanded="false" aria-label="Switch seat"><span class="desk-hop-trigger-label">${escapeHtml(label)}</span></button>`;
-  $("deskHopTrigger")?.addEventListener("click", (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    if (deskHopMenuRole === DESK_HOP_ROLES_MENU) {
-      closeDeskHopMenu();
-      return;
-    }
-    if (deskHopMenuRole) {
-      openDeskHopRolesMenu();
-      return;
-    }
-    openDeskHopRolesMenu();
-  });
-  if (menuWas === DESK_HOP_ROLES_MENU) openDeskHopRolesMenu();
-  else if (menuWas && roles.some((row) => row.role === menuWas && row.people.length > 1)) {
-    openDeskHopMenu(menuWas);
+  ensureDeskHopRootBound(hop);
+  // Never hop.innerHTML=… here — live sync re-renders often and was destroying the
+  // button/menu between mousedown and mouseup (felt like 5–10 dead clicks).
+  let trigger = hop.querySelector("#deskHopTrigger");
+  if (!trigger) {
+    trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.id = "deskHopTrigger";
+    trigger.className = "desk-hop-trigger is-multi";
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-label", "Switch seat");
+    trigger.innerHTML = `<span class="desk-hop-trigger-label"></span>`;
+    hop.insertBefore(trigger, hop.firstChild);
+  }
+  const lab = trigger.querySelector(".desk-hop-trigger-label");
+  if (lab && lab.textContent !== label) lab.textContent = label;
+  if (trigger.getAttribute("title") !== title) trigger.title = title;
+  syncDeskHopTrigger();
+  // Keep an open menu in sync, but fingerprints skip no-op innerHTML churn.
+  if (deskHopMenuRole === DESK_HOP_ROLES_MENU) openDeskHopRolesMenu();
+  else if (deskHopMenuRole && roles.some((row) => row.role === deskHopMenuRole && row.people.length > 1)) {
+    openDeskHopMenu(deskHopMenuRole);
   }
 }
 function openLoginGate() {
