@@ -953,6 +953,11 @@ def test_pins_are_not_shipped_in_source() -> None:
     check("auth has no DEFAULT_PINS table", "DEFAULT_PINS" not in auth)
     check("client has no DEFAULT_PINS table", "DEFAULT_PINS" not in client)
     check("ensure_pins reads deploy overlay env", "BOARD_PINS_JSON" in auth)
+    check(
+        "BOARD_PINS_JSON overlay wins when set",
+        "if pin:" in auth.split("def ensure_pins")[1].split("def write_pins")[0]
+        and 'pins[key] = pin' in auth.split("def ensure_pins")[1].split("def write_pins")[0],
+    )
     # Working desk PINs must not be baked into modules that ship with the app.
     for pin in ("3245", "1726", "4429", "3500", "3535", "4182"):
         check(f"auth_io does not embed {pin}", pin not in auth)

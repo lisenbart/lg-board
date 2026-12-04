@@ -332,8 +332,9 @@ def _pins_from_env() -> dict:
 def ensure_pins() -> dict:
     """Load PINs from data/secrets/pins.json and optional BOARD_PINS_JSON.
 
-    Never invents or ships default credentials. A fresh tree with no secret
-    file and no env overlay simply has no working PINs until an operator sets them.
+    BOARD_PINS_JSON wins when set (deploy / published-app overlay). Never invents
+    or ships default credentials. A fresh tree with no secret file and no env
+    overlay simply has no working PINs until an operator sets them.
     """
     pins = _normalize_pins_dict(_load_json(PINS_PATH, {}))
     env = _pins_from_env()
@@ -341,10 +342,10 @@ def ensure_pins() -> dict:
     for key, pin in env.items():
         if key == "people":
             continue
-        if not str(pins.get(key) or "").strip() and pin:
+        if pin:
             pins[key] = pin
     for pid, pin in (env.get("people") or {}).items():
-        if pid and pin and pid not in people:
+        if pid and pin:
             people[pid] = pin
     pins["people"] = people
     return pins
