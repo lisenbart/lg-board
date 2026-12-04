@@ -388,6 +388,32 @@ def test_blueprints() -> None:
     check("blueprint does not need a db", "db" not in filled)
     recipes = constructor_io.templates()
     check("three pipeline templates ship with the sample", [t["id"] for t in recipes] == ["mgx", "playables", "playtika"])
+    pack = constructor_io.export_draft(filled)
+    check(
+        "export marks the draft pack",
+        pack["kind"] == "lg-constructor-draft" and pack["board"]["cabinet"]["id"] == "acme-ads",
+        str(pack.get("kind")),
+    )
+    try:
+        constructor_io.export_draft(constructor_io.view({"meta": {}, "tasks": []}, "superplay"))
+        check("live cabinets do not export", False, "exported")
+    except ValueError as e:
+        check("live cabinets do not export", "draft" in str(e), str(e))
+    restored = constructor_io.import_draft(pack, used_ids={"acme-ads"})
+    check(
+        "import renames when the id is taken",
+        restored["cabinet"]["id"] != "acme-ads"
+        and restored["cabinet"]["draft"] is True
+        and restored["orders"][0]["cabinetId"] == restored["cabinet"]["id"],
+        restored["cabinet"]["id"],
+    )
+    same = constructor_io.import_draft(pack, used_ids=set())
+    check("import keeps the id when free", same["cabinet"]["id"] == "acme-ads")
+    try:
+        constructor_io.import_draft({"kind": "nope"})
+        check("bad import is refused", False, "accepted")
+    except ValueError as e:
+        check("bad import is refused", "draft file" in str(e), str(e))
 
 
 def test_custom_cabinet() -> None:
@@ -421,6 +447,57 @@ def test_custom_cabinet() -> None:
             str(shown["places"]),
         )
         check("builtin list still has the custom id", "acme" in constructor_io.view(db)["cabinetIds"])
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
+def test_order_roundtrip_keeps_live_card() -> None:
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {},
+        "people": [
+            {"id": "ada", "name": "Ada", "role": "designer"},
+            {"id": "pal", "name": "Pal", "role": "designer"},
+        ],
+        "tasks": [
+            {
+                "id": "t-rt",
+                "name": "DD-KEEP-1",
+                "clientId": "superplay",
+                "department": "MGX",
+                "line": "DD",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "mondayStatus": "WIP · MD",
+                "hours": 9,
+                "deadline": "2026-10-15",
+                "assigneeId": "ada",
+                "help": [{"id": "pal", "hours": 3}],
+                "folderUrl": "https://example.test/folder",
+                "brief": "keep me",
+                "activity": [{"at": "2026-10-01T10:00:00Z", "text": "Pulled from sheet"}],
+            }
+        ],
+    }
+    before = json.dumps(db["tasks"][0])
+    try:
+        order = constructor_io.project_order(db["tasks"][0], "superplay", constructor_io._people(db))
+        again = json.loads(before)
+        constructor_io.apply_order_to_task(again, order)
+        check("roundtrip keeps the task id", again["id"] == "t-rt")
+        check("roundtrip keeps name and line", again["name"] == "DD-KEEP-1" and again["line"] == "DD")
+        check("roundtrip keeps status and hours", again["studioStatus"] == "wip" and again["hours"] == 9)
+        check("roundtrip keeps deadline and assignee", again["deadline"] == "2026-10-15" and again["assigneeId"] == "ada")
+        check("roundtrip keeps help", again["help"] == [{"id": "pal", "hours": 3}])
+        check("roundtrip keeps folder and brief", again["folderUrl"] == "https://example.test/folder" and again["brief"] == "keep me")
+        check("roundtrip keeps activity text", again["activity"][0]["text"] == "Pulled from sheet")
+        check("projection still does not write the source task", json.dumps(db["tasks"][0]) == before)
+        order["values"]["hours"] = 11
+        order["status"] = "done"
+        order["statusLabel"] = "Ready to send"
+        constructor_io.apply_order_to_task(again, order)
+        check("apply can change hours and status", again["hours"] == 11 and again["studioStatus"] == "done" and again["mondayStatus"] == "Ready to send")
+        check("apply still leaves unrelated keys", again["brief"] == "keep me" and again["folderUrl"] == "https://example.test/folder")
     finally:
         client_io._CABINETS = saved_cabs
 
@@ -638,6 +715,7 @@ def main() -> int:
         test_cabinets_and_orders,
         test_fields,
         test_blueprints,
+        test_order_roundtrip_keeps_live_card,
         test_custom_cabinet,
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,

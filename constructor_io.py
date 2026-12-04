@@ -1,15 +1,13 @@
-"""Constructor read model. Cabinet through Update project the live desk.
+"""Constructor model under the live desk.
 
-Layers, in order: cabinet → order → place → conveyor → field → update.
-This slice builds every layer. Task cards and client cabinets are not rewritten.
+Layers: cabinet → order → place → conveyor → field → update.
+The live board UI stays the same; this module names the construction under it.
+An order is the same card: order id == task id. Places, conveyors, fields, and
+updates are read off that card. apply_order_to_task writes those fields back
+onto the task dict without touching unrelated keys.
 
-An order is the same card: order id == task id. A place is a line the card
-already sits on (DD, SGH, SL). A conveyor column is one status in that
-direction's pipeline. A field is hours, deadline, or who sits. An update is
-one line already stored on the card's activity list.
-
-A blueprint is a draft cabinet shape (template + lines). Draft boards never
-touch data/db.json; the click page keeps them in the browser.
+The /constructor/ page is a lab, not the team desk. Draft boards stay in the
+browser and never write data/db.json.
 """
 from __future__ import annotations
 
@@ -512,6 +510,73 @@ def draft_order(cabinet: dict, raw: dict | None = None) -> dict:
     }
 
 
+def apply_order_to_task(task: dict, order: dict) -> dict:
+    """Write constructor fields back onto a live task. Other keys stay put.
+
+    Used so the new construction can feed the same card the desk already shows:
+    name, line, status, hours, deadline, assignee, activity. Does not save the db.
+    """
+    if not isinstance(task, dict) or not isinstance(order, dict):
+        raise ValueError("task and order required")
+    if str(task.get("id") or "") and str(order.get("id") or "") and str(task.get("id")) != str(order.get("id")):
+        raise ValueError("order id must match task id")
+    values = order.get("values") or {}
+    task["name"] = str(order.get("name") or task.get("name") or "")
+    task["line"] = str(order.get("line") or task.get("line") or "")
+    task["studioStatus"] = str(order.get("status") or task.get("studioStatus") or "new")
+    if order.get("statusLabel"):
+        task["mondayStatus"] = str(order.get("statusLabel"))
+    task["hours"] = _num(values.get("hours", order.get("hours")))
+    task["deadline"] = str(values.get("deadline") or "")
+    if "month" in order and order.get("month") is not None:
+        task["month"] = str(order.get("month") or "")
+    who = values.get("who") or []
+    lead = next((row for row in who if row.get("seat") == "assignee"), None)
+    if lead is None and who:
+        lead = who[0]
+    if lead is not None:
+        task["assigneeId"] = str(lead.get("personId") or "")
+        task["assigneeHours"] = _num(lead.get("hours"))
+    else:
+        task["assigneeId"] = ""
+        task["assigneeHours"] = 0
+    help_rows = []
+    for row in who:
+        if not isinstance(row, dict):
+            continue
+        if lead is not None and row is lead:
+            continue
+        if str(row.get("seat") or "") in {"dev", "md"}:
+            continue
+        pid = str(row.get("personId") or "").strip()
+        if not pid:
+            continue
+        help_rows.append({"id": pid, "hours": _num(row.get("hours"))})
+    task["help"] = help_rows
+    for row in who:
+        if not isinstance(row, dict):
+            continue
+        if row.get("seat") == "dev":
+            task["programmerId"] = str(row.get("personId") or "")
+            task["programmerHours"] = _num(row.get("hours"))
+        elif row.get("seat") == "md":
+            task["motionId"] = str(row.get("personId") or "")
+            task["motionHours"] = _num(row.get("hours"))
+    activity = []
+    for row in order.get("updates") or []:
+        if not isinstance(row, dict):
+            continue
+        text = str(row.get("text") or "").strip()
+        at = str(row.get("at") or "").strip()
+        if not text and not at:
+            continue
+        activity.append({"at": at, "text": text})
+    # Keep chronological order as stored on the card (oldest first).
+    activity.sort(key=lambda item: item.get("at") or "")
+    task["activity"] = activity
+    return task
+
+
 def patch_draft_order(cabinet: dict, order: dict, raw: dict | None = None) -> dict:
     """Change a draft card. Appends one update line. Does not write db.json."""
     raw = raw or {}
@@ -624,6 +689,55 @@ def view_blueprint(blueprint: dict, orders: list[dict] | None = None) -> dict:
         "updates": updates,
         "counts": _counts(rows),
     }
+
+
+DRAFT_PACK_KIND = "lg-constructor-draft"
+DRAFT_PACK_VERSION = 1
+
+
+def export_draft(board: dict) -> dict:
+    """Pack one draft board for a file. Sample/live boards are refused."""
+    cabinet = (board or {}).get("cabinet") or {}
+    if not board or not cabinet.get("draft"):
+        raise ValueError("only draft cabinets export")
+    packed = scrub_sample(board)
+    return {
+        "kind": DRAFT_PACK_KIND,
+        "version": DRAFT_PACK_VERSION,
+        "exportedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "board": packed,
+    }
+
+
+def import_draft(raw: dict, *, used_ids: set[str] | None = None) -> dict:
+    """Restore a draft pack into a board. Clashes get a new draft id."""
+    if not isinstance(raw, dict) or raw.get("kind") != DRAFT_PACK_KIND:
+        raise ValueError("not a constructor draft file")
+    board = raw.get("board")
+    if not isinstance(board, dict) or not isinstance(board.get("cabinet"), dict):
+        raise ValueError("draft file has no board")
+    board = scrub_sample(board)
+    cabinet = board["cabinet"]
+    cabinet["draft"] = True
+    cabinet["builtin"] = False
+    old_id = str(cabinet.get("id") or "cabinet")
+    used = set(used_ids or ())
+    used.update(client_io.CLIENTS)
+    new_id = old_id
+    if new_id in used or new_id in client_io.CLIENTS:
+        new_id = f"draft-{slug_id(cabinet.get('label') or old_id)}-{int(datetime.now(timezone.utc).timestamp())}"
+    if new_id != old_id:
+        text = json.dumps(board).replace(old_id, new_id)
+        board = json.loads(text)
+        board["cabinet"]["id"] = new_id
+        board["cabinet"]["draft"] = True
+        board["cabinet"]["builtin"] = False
+    board["draft"] = True
+    board["cabinetIds"] = [board["cabinet"]["id"]]
+    board["cabinets"] = [board["cabinet"]]
+    board["ok"] = True
+    board["track"] = "constructor"
+    return board
 
 
 def templates() -> list[dict]:

@@ -942,7 +942,7 @@ async function boot() {
   try {
     pack = await loadSample();
     modePill.textContent = "Зразок";
-    noteEl.textContent = "Зразок і чернетки. Живий борд не змінюється.";
+    noteEl.textContent = "Лабораторія конструкції. Команда працює на живому борді.";
   } catch (err) {
     setState("Дошка не відкрилась. " + (err && err.message ? err.message : ""));
     noteEl.textContent = "Немає даних для дошки.";
