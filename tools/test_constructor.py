@@ -124,8 +124,11 @@ def test_cabinets_and_orders() -> None:
             ids[:3] == ["superplay", "playtika", "slotomania"],
             str(ids),
         )
-        check("list has no orders yet", listed["orders"] == [] and listed["places"] == [] and listed["cabinet"] is None)
-        check("reserved layers are named", listed["reserved"] == ["conveyor", "field", "update"])
+        check(
+            "list has no orders yet",
+            listed["orders"] == [] and listed["places"] == [] and listed["conveyors"] == [] and listed["cabinet"] is None,
+        )
+        check("reserved layers are named", listed["reserved"] == ["field", "update"])
         check("pin is not in the cabinet model", not _has_key(listed, "pin"))
         sl = constructor_io.view(db, "slotomania", "2026-10")
         check("slotomania order is the same card", [o["id"] for o in sl["orders"]] == ["t-sl"])
@@ -162,6 +165,24 @@ def test_cabinets_and_orders() -> None:
         cab = sl["cabinet"]
         check("cabinet layers mark order projected", cab["layers"]["order"] == "projected")
         check("place is projected on the cabinet", cab["layers"]["place"] == "projected")
+        check("conveyor is projected on the cabinet", cab["layers"]["conveyor"] == "projected")
+        sl_col = next(c for c in sl["conveyors"] if c["id"] == "slotomania:playables:wip")
+        check("WIP column holds the Slotomania card", sl_col["declared"] is True and sl_col["orders"] == 1 and order["conveyorId"] == sl_col["id"])
+        check(
+            "Playables columns include to DEV and skip TL Check",
+            any(c["status"] == "artready" for c in sl["conveyors"])
+            and all(c["status"] != "tlcheck" for c in sl["conveyors"]),
+        )
+        pt_ids = [c["id"] for c in pt["conveyors"]]
+        check(
+            "Playtika conveyor has Preview and Finalize",
+            "playtika:mgx:preview" in pt_ids and "playtika:mgx:finalize" in pt_ids and "playtika:mgx:tlcheck" not in pt_ids,
+            str(pt_ids),
+        )
+        check(
+            "empty Playtika month still shows the pipeline",
+            any(c["status"] == "new" and c["orders"] == 0 for c in nov["conveyors"]),
+        )
         check("slotomania money stays quote_po", cab["money"] == "quote_po")
         sl_place = next(p for p in sl["places"] if p["id"] == "slotomania:playables:SL")
         check("SL shelf is declared and holds the order", sl_place["declared"] is True and sl_place["orders"] == 1)
@@ -252,8 +273,14 @@ def test_seed_orders_match_cards() -> None:
         for cid in client_io.visible_ids():
             shown = constructor_io.view(db, cid)
             shelf = {p["id"] for p in shown["places"]}
+            cols = {c["id"] for c in shown["conveyors"]}
             held = sum(p["orders"] for p in shown["places"])
-            if held != len(shown["orders"]) or any(o["placeId"] not in shelf for o in shown["orders"]):
+            col_held = sum(c["orders"] for c in shown["conveyors"])
+            if (
+                held != len(shown["orders"])
+                or col_held != len(shown["orders"])
+                or any(o["placeId"] not in shelf or o["conveyorId"] not in cols for o in shown["orders"])
+            ):
                 check("seed orders sit on a shelf", False, cid)
                 return
         check("seed orders sit on a shelf", True)
@@ -262,11 +289,29 @@ def test_seed_orders_match_cards() -> None:
         client_io._CABINETS = saved_cabs
 
 
+def test_sample_pack_hides_secrets() -> None:
+    saved = client_io._CABINETS
+    try:
+        pack = constructor_io.sample_pack()
+        blob = json.dumps(pack)
+        check("sample opens without a cabinet filter", pack.get("sample") is True and "superplay" in pack["cabinetIds"])
+        board = pack["boards"]["slotomania"]
+        check("sample board has columns and cards", board["orders"] and board["conveyors"] and board["places"])
+        for banned in ("pin", "rates", "drive", "iban", "bankCard", "taxId"):
+            check(f"sample has no {banned}", not _has_key(pack, banned))
+        check("sample json matches the pack", json.loads((ROOT / "public" / "constructor" / "sample.json").read_text(encoding="utf-8")) == pack)
+        check("sample blob has no raw secret words", "iban" not in blob and "bankCard" not in blob)
+    finally:
+        client_io._CABINETS = saved
+
+
 def test_route_is_read_only() -> None:
     src = (ROOT / "server.py").read_text(encoding="utf-8")
     chunk = src.split('if path == "/api/constructor":', 1)[1].split("if path ==", 1)[0]
     check("constructor route exists", "constructor_io.view" in chunk)
     check("constructor route does not save", "save_db" not in chunk, chunk[-180:])
+    sample = src.split('if path == "/api/constructor/sample":', 1)[1].split("if path ==", 1)[0]
+    check("sample route is the seed pack", "constructor_io.sample_pack" in sample and "peek_db" not in sample and "save_db" not in sample)
 
 
 def test_mirror_guard() -> None:
@@ -374,6 +419,7 @@ def main() -> int:
         test_cabinets_and_orders,
         test_custom_cabinet,
         test_seed_orders_match_cards,
+        test_sample_pack_hides_secrets,
         test_route_is_read_only,
         test_mirror_guard,
     ):

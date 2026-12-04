@@ -1,0 +1,1975 @@
+{
+  "ok": true,
+  "sample": true,
+  "source": "seed",
+  "layers": [
+    "cabinet",
+    "order",
+    "place",
+    "conveyor",
+    "field",
+    "update"
+  ],
+  "built": [
+    "cabinet",
+    "order",
+    "place",
+    "conveyor"
+  ],
+  "reserved": [
+    "field",
+    "update"
+  ],
+  "cabinetIds": [
+    "superplay",
+    "playtika",
+    "slotomania"
+  ],
+  "cabinets": [
+    {
+      "kind": "cabinet",
+      "id": "superplay",
+      "label": "SuperPlay",
+      "archived": false,
+      "builtin": true,
+      "money": "month_end",
+      "directions": [
+        "mgx",
+        "playables"
+      ],
+      "lines": {
+        "mgx": [
+          "DX",
+          "DD"
+        ],
+        "playables": [
+          "DX",
+          "DD",
+          "DS",
+          "DM"
+        ]
+      },
+      "lineDefault": {
+        "mgx": "DD",
+        "playables": "DS"
+      },
+      "excelKind": "tracker",
+      "layers": {
+        "cabinet": "live",
+        "order": "projected",
+        "place": "projected",
+        "conveyor": "projected",
+        "field": "reserved",
+        "update": "reserved"
+      }
+    },
+    {
+      "kind": "cabinet",
+      "id": "playtika",
+      "label": "Playtika",
+      "archived": false,
+      "builtin": true,
+      "money": "prepaid_hours",
+      "directions": [
+        "mgx"
+      ],
+      "lines": {
+        "mgx": [
+          "SGH",
+          "JPT"
+        ]
+      },
+      "lineDefault": {
+        "mgx": "SGH"
+      },
+      "excelKind": "hours",
+      "layers": {
+        "cabinet": "live",
+        "order": "projected",
+        "place": "projected",
+        "conveyor": "projected",
+        "field": "reserved",
+        "update": "reserved"
+      }
+    },
+    {
+      "kind": "cabinet",
+      "id": "slotomania",
+      "label": "Slotomania",
+      "archived": false,
+      "builtin": true,
+      "money": "quote_po",
+      "directions": [
+        "playables"
+      ],
+      "lines": {
+        "playables": [
+          "SL"
+        ]
+      },
+      "lineDefault": {
+        "playables": "SL"
+      },
+      "excelKind": "hours",
+      "layers": {
+        "cabinet": "live",
+        "order": "projected",
+        "place": "projected",
+        "conveyor": "projected",
+        "field": "reserved",
+        "update": "reserved"
+      }
+    }
+  ],
+  "boards": {
+    "superplay": {
+      "ok": true,
+      "track": "constructor",
+      "layers": [
+        "cabinet",
+        "order",
+        "place",
+        "conveyor",
+        "field",
+        "update"
+      ],
+      "built": [
+        "cabinet",
+        "order",
+        "place",
+        "conveyor"
+      ],
+      "reserved": [
+        "field",
+        "update"
+      ],
+      "cabinetIds": [
+        "superplay",
+        "playtika",
+        "slotomania"
+      ],
+      "cabinets": [
+        {
+          "kind": "cabinet",
+          "id": "superplay",
+          "label": "SuperPlay",
+          "archived": false,
+          "builtin": true,
+          "money": "month_end",
+          "directions": [
+            "mgx",
+            "playables"
+          ],
+          "lines": {
+            "mgx": [
+              "DX",
+              "DD"
+            ],
+            "playables": [
+              "DX",
+              "DD",
+              "DS",
+              "DM"
+            ]
+          },
+          "lineDefault": {
+            "mgx": "DD",
+            "playables": "DS"
+          },
+          "excelKind": "tracker",
+          "layers": {
+            "cabinet": "live",
+            "order": "projected",
+            "place": "projected",
+            "conveyor": "projected",
+            "field": "reserved",
+            "update": "reserved"
+          }
+        }
+      ],
+      "cabinet": {
+        "kind": "cabinet",
+        "id": "superplay",
+        "label": "SuperPlay",
+        "archived": false,
+        "builtin": true,
+        "money": "month_end",
+        "directions": [
+          "mgx",
+          "playables"
+        ],
+        "lines": {
+          "mgx": [
+            "DX",
+            "DD"
+          ],
+          "playables": [
+            "DX",
+            "DD",
+            "DS",
+            "DM"
+          ]
+        },
+        "lineDefault": {
+          "mgx": "DD",
+          "playables": "DS"
+        },
+        "excelKind": "tracker",
+        "layers": {
+          "cabinet": "live",
+          "order": "projected",
+          "place": "projected",
+          "conveyor": "projected",
+          "field": "reserved",
+          "update": "reserved"
+        }
+      },
+      "orders": [
+        {
+          "kind": "order",
+          "id": "t-xl-57",
+          "taskId": "t-xl-57",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-B-017-001_Hey_PlayNow",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-59",
+          "taskId": "t-xl-59",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-SS-045-001_NewFresh_2026-LOC",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-58",
+          "taskId": "t-xl-58",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-SS-046-002_Summer_NewFresh | Design",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-45",
+          "taskId": "t-xl-45",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-039-008_GoogleFairy_DD-H-313-001",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 4.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-47",
+          "taskId": "t-xl-47",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-144-044_SimpleStealBlastPirate_DD-H-313-001",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-56",
+          "taskId": "t-xl-56",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-184-001_Album_WinterWonders_EN_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 13.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-55",
+          "taskId": "t-xl-55",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-189-001_Album_Retro_EN_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 13.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-51",
+          "taskId": "t-xl-51",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-191-001_PetBlast_Elephant",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 13.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-50",
+          "taskId": "t-xl-50",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-199-001_SocialStoreVideo",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 7.2,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-54",
+          "taskId": "t-xl-54",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-213-001_Album_Summer_EN_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 13.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-41",
+          "taskId": "t-xl-41",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-223-058_FirstPlace_NoStoreButton_JA",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 4.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-49",
+          "taskId": "t-xl-49",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-236-003_MergeDreams_DD-H-313-001_UA_EN_30s_1920x1080 | Comp/MGX",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-42",
+          "taskId": "t-xl-42",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-276-005_JapanStyle_NoStoreButton_JA",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 4.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-46",
+          "taskId": "t-xl-46",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-281-017_MegaTrail_DD-H-313-001_UA_EN",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-43",
+          "taskId": "t-xl-43",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-294-002_LavaQuest_NoStoreButton",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 4.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-48",
+          "taskId": "t-xl-48",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-295-002_FindPeon_DD-H-313-001_UA_EN_30s | Comp/MGX",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-40",
+          "taskId": "t-xl-40",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-311-005_NipponJA_NoStoreButton",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 4.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-53",
+          "taskId": "t-xl-53",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-327-001_FriendsSet_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 13.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-44",
+          "taskId": "t-xl-44",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-333-001_StoreVid2026",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 9.0,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-52",
+          "taskId": "t-xl-52",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-V-334-001_AroundTheWorld_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 13.5,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-27",
+          "taskId": "t-xl-27",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0139-003_SettAI_MakeYourMove_DX-H-101-002_EN_60s| Comp/MGX",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-22",
+          "taskId": "t-xl-22",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0222-002_SettAI_HalloweenRelax_DX-H-124-001_EN_30s- HC",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-33",
+          "taskId": "t-xl-33",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-013_FamilyHoliday_V3_DX-VEO-064-001_EN_45s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-34",
+          "taskId": "t-xl-34",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-014_FamilyHoliday_V3_DX-VEO-063-001_EN_45s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-35",
+          "taskId": "t-xl-35",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-015_FamilyHoliday_V3_DX-VEO-062-001_EN_45",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-36",
+          "taskId": "t-xl-36",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-016_FamilyHoliday_V3_DX-VEO-061-001_EN_45s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-37",
+          "taskId": "t-xl-37",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-017_FamilyHoliday_V3_DX-VEO-060-001_EN_45s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-38",
+          "taskId": "t-xl-38",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-018_FamilyHoliday_V3_DX-VEO-059-001_EN_45s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-39",
+          "taskId": "t-xl-39",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-UGC-118-019_FamilyHoliday_V3_DX-VEO-058-001_EN_45s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-24",
+          "taskId": "t-xl-24",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-026-014_Trail_Treasure_DX-H-124-001",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-26",
+          "taskId": "t-xl-26",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-107-018_RollBack_DX-H-054-001",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-28",
+          "taskId": "t-xl-28",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-135-032_ASODreams_UA_DX-VEO-063-001_EN_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-29",
+          "taskId": "t-xl-29",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-135-033_ASODreams_UA_DX-VEO-062-001_EN_30",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-30",
+          "taskId": "t-xl-30",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-135-034_ASODreams_UA_DX-VEO-061-001_EN_30",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-31",
+          "taskId": "t-xl-31",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-135-035_ASODreams_UA_DX-VEO-060-001_EN_30",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-32",
+          "taskId": "t-xl-32",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-135-036_ASODreams_UA_DX-VEO-059-001_EN_30s",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-25",
+          "taskId": "t-xl-25",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-144-006_Split_Rally_DX-VEO-053-001",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-23",
+          "taskId": "t-xl-23",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-V-153-005_WinningCircle_DX-H-124-001_EN_30s HC",
+          "month": "2026-09",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-11",
+          "taskId": "t-xl-11",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-202-004_SettAI_HalloweenFireTrial_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-12",
+          "taskId": "t-xl-12",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-224-002_SettAI_HalloweenMario_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-13",
+          "taskId": "t-xl-13",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-225-002_SettAI_HalloweenTrap_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-17",
+          "taskId": "t-xl-17",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-AIV-227-002_SettAI_HalloweenBlastTreasure_DD-VEO-059-001_EN_24s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-14",
+          "taskId": "t-xl-14",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-228-002_SettAI_HalloweenBlastTreasure_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-15",
+          "taskId": "t-xl-15",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-229-002_SettAI_HalloweenMonopoly_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-16",
+          "taskId": "t-xl-16",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-231-002_SettAI_SpookyJackpot_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-18",
+          "taskId": "t-xl-18",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-AIV-233-002_SettAI_HalloweenKindomBuild_DD-VEO-059-001_EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-19",
+          "taskId": "t-xl-19",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DD-AIV-235-002_SettAI_WitchsPotion_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-20",
+          "taskId": "t-xl-20",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-AIV-239-002_SettAI_HalloweenDiamondBlast_DD-VEO-059-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-21",
+          "taskId": "t-xl-21",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-B-158-002_Riches_NewYearsWin | Design",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 7.2,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-1",
+          "taskId": "t-xl-1",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0197-005_SettAI_Halloween_Match2_DX-VEO-003-001_EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-2",
+          "taskId": "t-xl-2",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0213-002_SettAI_SavePeonHalloween_DX-VEO-055-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-3",
+          "taskId": "t-xl-3",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0215-002_SettAI_HallweenSkull_DX-VEO-055-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-5",
+          "taskId": "t-xl-5",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0218-002_SettAI_PuzzleHalloween_DX-VEO-055-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-6",
+          "taskId": "t-xl-6",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DX-AIV-0222-003_SettAI_HalloweenRelax_DX-VEO-055-001_EN_30s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-0",
+          "taskId": "t-xl-0",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0225-002_SettAI_HalloweenSave_DX-VEO-055-001_EN_60",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-7",
+          "taskId": "t-xl-7",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DX-AIV-0230-002_SettAI_HalloweenTower_ DX-VEO-055-001 _EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-9",
+          "taskId": "t-xl-9",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0406-002_SettAI_InteractiveHalloween_DX-VEO-055-001_EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-10",
+          "taskId": "t-xl-10",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-0407-002_SettAI_GraveEscape_DX-VEO-055-001_EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-4",
+          "taskId": "t-xl-4",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-216-002_SettAI_HalloweenCircle_DX-VEO-055-001_EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-8",
+          "taskId": "t-xl-8",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DX",
+          "conveyorId": "superplay:mgx:closed",
+          "name": "DX-AIV-231-002_SettAI_Halloween_Spirals_DX-VEO-055-001_EN_60s",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DX",
+          "status": "closed",
+          "statusLabel": "Closed",
+          "hours": 2.7,
+          "urgent": false
+        }
+      ],
+      "places": [
+        {
+          "kind": "place",
+          "id": "superplay:mgx:DX",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "line": "DX",
+          "label": "DX",
+          "declared": true,
+          "orders": 29
+        },
+        {
+          "kind": "place",
+          "id": "superplay:mgx:DD",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "line": "DD",
+          "label": "DD",
+          "declared": true,
+          "orders": 31
+        },
+        {
+          "kind": "place",
+          "id": "superplay:playables:DX",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "line": "DX",
+          "label": "DX",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "place",
+          "id": "superplay:playables:DD",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "line": "DD",
+          "label": "DD",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "place",
+          "id": "superplay:playables:DS",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "line": "DS",
+          "label": "DS",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "place",
+          "id": "superplay:playables:DM",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "line": "DM",
+          "label": "DM",
+          "declared": true,
+          "orders": 0
+        }
+      ],
+      "conveyors": [
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:new",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "new",
+          "label": "Ready to Start",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:wip",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "wip",
+          "label": "WIP · MD",
+          "declared": true,
+          "orders": 10
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:revision",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "revision",
+          "label": "Need Fixing",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:tlcheck",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "tlcheck",
+          "label": "TL Check",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:done",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "done",
+          "label": "Ready to send",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:approve",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "approve",
+          "label": "Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:closed",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "closed",
+          "label": "Closed",
+          "declared": true,
+          "orders": 50
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:paused",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "paused",
+          "label": "On Pause",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:mgx:cancelled",
+          "cabinetId": "superplay",
+          "direction": "mgx",
+          "status": "cancelled",
+          "label": "Cancelled",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:new",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "new",
+          "label": "Ready to Start",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:wip",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "wip",
+          "label": "WIP",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:check",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "check",
+          "label": "Check",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:clientart",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "clientart",
+          "label": "Art · Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:revision",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "revision",
+          "label": "Need Fixing",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:artready",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "artready",
+          "label": "to DEV",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:done",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "done",
+          "label": "Send · HTML",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:approve",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "approve",
+          "label": "HTML · Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:closed",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "closed",
+          "label": "Closed",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:paused",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "paused",
+          "label": "On Pause",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "superplay:playables:cancelled",
+          "cabinetId": "superplay",
+          "direction": "playables",
+          "status": "cancelled",
+          "label": "Cancelled",
+          "declared": true,
+          "orders": 0
+        }
+      ],
+      "counts": {
+        "orders": 60,
+        "byStatus": {
+          "closed": 50,
+          "wip": 10
+        },
+        "byDirection": {
+          "mgx": 60
+        },
+        "byLine": {
+          "DD": 31,
+          "DX": 29
+        }
+      }
+    },
+    "playtika": {
+      "ok": true,
+      "track": "constructor",
+      "layers": [
+        "cabinet",
+        "order",
+        "place",
+        "conveyor",
+        "field",
+        "update"
+      ],
+      "built": [
+        "cabinet",
+        "order",
+        "place",
+        "conveyor"
+      ],
+      "reserved": [
+        "field",
+        "update"
+      ],
+      "cabinetIds": [
+        "superplay",
+        "playtika",
+        "slotomania"
+      ],
+      "cabinets": [
+        {
+          "kind": "cabinet",
+          "id": "playtika",
+          "label": "Playtika",
+          "archived": false,
+          "builtin": true,
+          "money": "prepaid_hours",
+          "directions": [
+            "mgx"
+          ],
+          "lines": {
+            "mgx": [
+              "SGH",
+              "JPT"
+            ]
+          },
+          "lineDefault": {
+            "mgx": "SGH"
+          },
+          "excelKind": "hours",
+          "layers": {
+            "cabinet": "live",
+            "order": "projected",
+            "place": "projected",
+            "conveyor": "projected",
+            "field": "reserved",
+            "update": "reserved"
+          }
+        }
+      ],
+      "cabinet": {
+        "kind": "cabinet",
+        "id": "playtika",
+        "label": "Playtika",
+        "archived": false,
+        "builtin": true,
+        "money": "prepaid_hours",
+        "directions": [
+          "mgx"
+        ],
+        "lines": {
+          "mgx": [
+            "SGH",
+            "JPT"
+          ]
+        },
+        "lineDefault": {
+          "mgx": "SGH"
+        },
+        "excelKind": "hours",
+        "layers": {
+          "cabinet": "live",
+          "order": "projected",
+          "place": "projected",
+          "conveyor": "projected",
+          "field": "reserved",
+          "update": "reserved"
+        }
+      },
+      "orders": [],
+      "places": [
+        {
+          "kind": "place",
+          "id": "playtika:mgx:SGH",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "line": "SGH",
+          "label": "SGH",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "place",
+          "id": "playtika:mgx:JPT",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "line": "JPT",
+          "label": "JPT",
+          "declared": true,
+          "orders": 0
+        }
+      ],
+      "conveyors": [
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:new",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "new",
+          "label": "Ready to Start",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:wip",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "wip",
+          "label": "WIP · MD",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:revision",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "revision",
+          "label": "Need Fixing",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:done",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "done",
+          "label": "Sent to LP",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:preview",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "preview",
+          "label": "Preview · Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:finalize",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "finalize",
+          "label": "Finalize · MD",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:approve",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "approve",
+          "label": "Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:closed",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "closed",
+          "label": "Closed",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:paused",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "paused",
+          "label": "On Pause",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "playtika:mgx:cancelled",
+          "cabinetId": "playtika",
+          "direction": "mgx",
+          "status": "cancelled",
+          "label": "Cancelled",
+          "declared": true,
+          "orders": 0
+        }
+      ],
+      "counts": {
+        "orders": 0,
+        "byStatus": {},
+        "byDirection": {},
+        "byLine": {}
+      }
+    },
+    "slotomania": {
+      "ok": true,
+      "track": "constructor",
+      "layers": [
+        "cabinet",
+        "order",
+        "place",
+        "conveyor",
+        "field",
+        "update"
+      ],
+      "built": [
+        "cabinet",
+        "order",
+        "place",
+        "conveyor"
+      ],
+      "reserved": [
+        "field",
+        "update"
+      ],
+      "cabinetIds": [
+        "superplay",
+        "playtika",
+        "slotomania"
+      ],
+      "cabinets": [
+        {
+          "kind": "cabinet",
+          "id": "slotomania",
+          "label": "Slotomania",
+          "archived": false,
+          "builtin": true,
+          "money": "quote_po",
+          "directions": [
+            "playables"
+          ],
+          "lines": {
+            "playables": [
+              "SL"
+            ]
+          },
+          "lineDefault": {
+            "playables": "SL"
+          },
+          "excelKind": "hours",
+          "layers": {
+            "cabinet": "live",
+            "order": "projected",
+            "place": "projected",
+            "conveyor": "projected",
+            "field": "reserved",
+            "update": "reserved"
+          }
+        }
+      ],
+      "cabinet": {
+        "kind": "cabinet",
+        "id": "slotomania",
+        "label": "Slotomania",
+        "archived": false,
+        "builtin": true,
+        "money": "quote_po",
+        "directions": [
+          "playables"
+        ],
+        "lines": {
+          "playables": [
+            "SL"
+          ]
+        },
+        "lineDefault": {
+          "playables": "SL"
+        },
+        "excelKind": "hours",
+        "layers": {
+          "cabinet": "live",
+          "order": "projected",
+          "place": "projected",
+          "conveyor": "projected",
+          "field": "reserved",
+          "update": "reserved"
+        }
+      },
+      "orders": [
+        {
+          "kind": "order",
+          "id": "t-sl-2",
+          "taskId": "t-sl-2",
+          "cabinetId": "slotomania",
+          "placeId": "slotomania:playables:SL",
+          "conveyorId": "slotomania:playables:wip",
+          "name": "Battle Ship",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "SL",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 44.0,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-sl-4",
+          "taskId": "t-sl-4",
+          "cabinetId": "slotomania",
+          "placeId": "slotomania:playables:SL",
+          "conveyorId": "slotomania:playables:new",
+          "name": "Characters Playable",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "SL",
+          "status": "new",
+          "statusLabel": "Ready to Start",
+          "hours": 44.0,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-sl-3",
+          "taskId": "t-sl-3",
+          "cabinetId": "slotomania",
+          "placeId": "slotomania:playables:SL",
+          "conveyorId": "slotomania:playables:wip",
+          "name": "Coin Cruiser",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "SL",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 43.0,
+          "urgent": false
+        },
+        {
+          "kind": "order",
+          "id": "t-sl-1",
+          "taskId": "t-sl-1",
+          "cabinetId": "slotomania",
+          "placeId": "slotomania:playables:SL",
+          "conveyorId": "slotomania:playables:wip",
+          "name": "Snakes and Ladders",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "SL",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 32.0,
+          "urgent": false
+        }
+      ],
+      "places": [
+        {
+          "kind": "place",
+          "id": "slotomania:playables:SL",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "line": "SL",
+          "label": "SL",
+          "declared": true,
+          "orders": 4
+        }
+      ],
+      "conveyors": [
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:new",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "new",
+          "label": "Ready to Start",
+          "declared": true,
+          "orders": 1
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:wip",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "wip",
+          "label": "WIP",
+          "declared": true,
+          "orders": 3
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:check",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "check",
+          "label": "Check",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:clientart",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "clientart",
+          "label": "Art · Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:revision",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "revision",
+          "label": "Need Fixing",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:artready",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "artready",
+          "label": "to DEV",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:done",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "done",
+          "label": "Send · HTML",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:approve",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "approve",
+          "label": "HTML · Client",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:closed",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "closed",
+          "label": "Closed",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:paused",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "paused",
+          "label": "On Pause",
+          "declared": true,
+          "orders": 0
+        },
+        {
+          "kind": "conveyor",
+          "id": "slotomania:playables:cancelled",
+          "cabinetId": "slotomania",
+          "direction": "playables",
+          "status": "cancelled",
+          "label": "Cancelled",
+          "declared": true,
+          "orders": 0
+        }
+      ],
+      "counts": {
+        "orders": 4,
+        "byStatus": {
+          "wip": 3,
+          "new": 1
+        },
+        "byDirection": {
+          "playables": 4
+        },
+        "byLine": {
+          "SL": 4
+        }
+      }
+    }
+  }
+}

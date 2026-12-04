@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Конструктор</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-title">
+      <strong>Конструктор</strong>
+      <span class="pill" id="modePill">Зразок</span>
+    </div>
+    <p class="note" id="note">Завантаження дошки…</p>
+  </header>
+  <div class="shell">
+    <aside class="cabinets" id="cabinets" aria-label="Кабінети"></aside>
+    <section class="desk">
+      <div class="filters" id="filters"></div>
+      <div class="state" id="state" hidden></div>
+      <div class="board" id="board"></div>
+    </section>
+  </div>
+  <div class="shade" id="shade" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="Картка">
+    <button type="button" class="close" id="closeCard">Закрити</button>
+    <h2 id="cardName"></h2>
+    <dl id="cardFacts"></dl>
+    <p class="drawer-note" id="cardNote"></p>
+  </aside>
+  <script src="app.js"></script>
+</body>
+</html>

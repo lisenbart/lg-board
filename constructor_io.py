@@ -1,13 +1,16 @@
-"""Constructor read model. Cabinet, Order, and Place project the live desk.
+"""Constructor read model. Cabinet, Order, Place, and Conveyor project the live desk.
 
 Layers, in order: cabinet → order → place → conveyor → field → update.
-This slice builds cabinet, order, and place. Conveyor, field, and update stay
+This slice builds cabinet, order, place, and conveyor. Field and update stay
 reserved so task cards and client cabinets are not rewritten.
 
 An order is the same card: order id == task id. A place is a line the card
-already sits on (DD, SGH, SL), one shelf per direction. Nothing here writes db.json.
+already sits on (DD, SGH, SL). A conveyor column is one status in that
+direction's pipeline. Nothing here writes db.json.
 """
 from __future__ import annotations
+
+import json
 
 import board_env
 import client_io
@@ -15,16 +18,29 @@ import direction_io
 
 # Ukrainian names on the track: Кабінет, Замовлення, Місця, Конвеєр, Поля, Оновлення.
 LAYERS = ("cabinet", "order", "place", "conveyor", "field", "update")
-BUILT = ("cabinet", "order", "place")
+BUILT = ("cabinet", "order", "place", "conveyor")
 RESERVED = tuple(layer for layer in LAYERS if layer not in BUILT)
 LAYER_STATE = {
     "cabinet": "live",
     "order": "projected",
     "place": "projected",
-    "conveyor": "reserved",
+    "conveyor": "projected",
     "field": "reserved",
     "update": "reserved",
 }
+MGX_FLOW = (
+    "new",
+    "wip",
+    "revision",
+    "tlcheck",
+    "done",
+    "approve",
+    "closed",
+    "paused",
+    "cancelled",
+)
+# Keys the clickable sample is allowed to show. Rates, pins, and Drive URLs stay off it.
+_SAMPLE_DROP = {"drive", "rates", "pin", "login", "aliases"}
 
 
 def _hours(task: dict) -> float:
@@ -74,8 +90,26 @@ def place_id(cabinet_id: str, direction: str, line: str) -> str:
     return f"{cabinet_id}:{direction}:{line}"
 
 
+def conveyor_id(cabinet_id: str, direction: str, status: str) -> str:
+    return f"{cabinet_id}:{direction}:{status}"
+
+
+def conveyor_flow(cabinet_id: str, direction: str) -> list[tuple[str, str]]:
+    """Status columns for one direction, in pipeline order."""
+    if cabinet_id == client_io.PLAYTIKA:
+        keys = direction_io.PLAYTIKA_OPS_STATUSES
+        labels = direction_io.PLAYTIKA_STATUS
+    elif direction == direction_io.PLAYABLES:
+        keys = direction_io.PLAY_OPS_STATUSES
+        labels = direction_io.PLAY_STATUS
+    else:
+        keys = MGX_FLOW
+        labels = direction_io.MGX_STATUS
+    return [(str(key), str(labels.get(key) or key)) for key in keys]
+
+
 def project_order(task: dict, cabinet_id: str) -> dict:
-    """One card, read as an order. status is a conveyor key, not a conveyor record."""
+    """One card, read as an order."""
     status = str(task.get("studioStatus") or "new")
     direction = direction_io.of_task(task)
     line = client_io.line_of(task)
@@ -85,6 +119,7 @@ def project_order(task: dict, cabinet_id: str) -> dict:
         "taskId": str(task.get("id") or ""),
         "cabinetId": cabinet_id,
         "placeId": place_id(cabinet_id, direction, line),
+        "conveyorId": conveyor_id(cabinet_id, direction, status),
         "name": str(task.get("name") or "").strip(),
         "month": str(task.get("month") or ""),
         "direction": direction,
@@ -162,6 +197,62 @@ def project_places(cabinet: dict, orders: list[dict]) -> list[dict]:
     return out
 
 
+def project_conveyor(cabinet: dict, orders: list[dict]) -> list[dict]:
+    """One column per pipeline status. Empty columns stay, so the board is visible."""
+    cid = str(cabinet.get("id") or "")
+    directions = [str(d) for d in (cabinet.get("directions") or []) if str(d)]
+    for order in orders:
+        direction = str(order.get("direction") or "")
+        if direction and direction not in directions:
+            directions.append(direction)
+    columns: list[dict] = []
+    seen: set[str] = set()
+    for direction in directions:
+        for status, label in conveyor_flow(cid, direction):
+            col_id = conveyor_id(cid, direction, status)
+            if col_id in seen:
+                continue
+            seen.add(col_id)
+            columns.append(
+                {
+                    "kind": "conveyor",
+                    "id": col_id,
+                    "cabinetId": cid,
+                    "direction": direction,
+                    "status": status,
+                    "label": label,
+                    "declared": True,
+                    "orders": 0,
+                }
+            )
+    extras: list[dict] = []
+    for order in orders:
+        col_id = str(order.get("conveyorId") or "")
+        if not col_id or col_id in seen:
+            continue
+        seen.add(col_id)
+        extras.append(
+            {
+                "kind": "conveyor",
+                "id": col_id,
+                "cabinetId": cid,
+                "direction": str(order.get("direction") or ""),
+                "status": str(order.get("status") or ""),
+                "label": str(order.get("statusLabel") or order.get("status") or ""),
+                "declared": False,
+                "orders": 0,
+            }
+        )
+    extras.sort(key=lambda row: (row["direction"], row["status"]))
+    columns.extend(extras)
+    held = {row["id"]: row for row in columns}
+    for order in orders:
+        col = held.get(str(order.get("conveyorId") or ""))
+        if col is not None:
+            col["orders"] += 1
+    return columns
+
+
 def _counts(orders: list[dict]) -> dict:
     by_status: dict[str, int] = {}
     by_direction: dict[str, int] = {}
@@ -195,6 +286,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "cabinet": None,
             "orders": [],
             "places": [],
+            "conveyors": [],
             "counts": _counts([]),
         }
     picked = next((row for row in rows if row["id"] == want), None)
@@ -207,6 +299,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
         }
     orders = project_orders(db, want, month)
     places = project_places(picked, orders)
+    conveyors = project_conveyor(picked, orders)
     return {
         "ok": True,
         "track": "constructor",
@@ -218,5 +311,40 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
         "cabinet": picked,
         "orders": orders,
         "places": places,
+        "conveyors": conveyors,
         "counts": _counts(orders),
+    }
+
+
+def scrub_sample(obj):
+    """Drop rates, pins, logins, and Drive URLs from the clickable sample."""
+    if isinstance(obj, dict):
+        return {key: scrub_sample(value) for key, value in obj.items() if key not in _SAMPLE_DROP}
+    if isinstance(obj, list):
+        return [scrub_sample(value) for value in obj]
+    return obj
+
+
+def sample_pack(db: dict | None = None) -> dict:
+    """Every cabinet from seed.json, safe to open without a studio PIN.
+
+    Reads the committed seed only. Does not open data/db.json.
+    """
+    if db is None:
+        path = board_env.ROOT / "data" / "seed.json"
+        db = json.loads(path.read_text(encoding="utf-8"))
+    listed = scrub_sample(view(db))
+    boards = {}
+    for cid in listed.get("cabinetIds") or []:
+        boards[cid] = scrub_sample(view(db, cid))
+    return {
+        "ok": True,
+        "sample": True,
+        "source": "seed",
+        "layers": listed.get("layers") or list(LAYERS),
+        "built": listed.get("built") or list(BUILT),
+        "reserved": listed.get("reserved") or list(RESERVED),
+        "cabinetIds": listed.get("cabinetIds") or [],
+        "cabinets": listed.get("cabinets") or [],
+        "boards": boards,
     }

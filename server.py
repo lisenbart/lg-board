@@ -2034,6 +2034,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path in {"/playtica", "/playtica/"}:
             self._redirect("/playtika")
             return
+        if path in {"/constructor", "/constructor/"}:
+            self.path = "/constructor/index.html"
+            return SimpleHTTPRequestHandler.do_GET(self)
         if path in {"/superplay", "/superplay/", "/playtika", "/playtika/", "/slotomania", "/slotomania/"}:
             self.path = "/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
@@ -2291,8 +2294,12 @@ class Handler(SimpleHTTPRequestHandler):
                 client_io.load_cabinets(db)
             self._json(200, {"ok": True, "cabinets": client_io.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
             return
+        if path == "/api/constructor/sample":
+            # Committed seed only. No PIN, no live db.json, no Drive URLs.
+            self._json(200, constructor_io.sample_pack())
+            return
         if path == "/api/constructor":
-            # Read model only. Cabinet + order projection. Does not save the board.
+            # Read model only. Does not save the board.
             if not sess:
                 self._json(401, {"error": "sign in"})
                 return
