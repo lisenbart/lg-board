@@ -2549,7 +2549,13 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/login":
             pin = str(data.get("pin") or "")
             door = str(data.get("door") or "")
-            if door == "client":
+            # Mirror desk only: open as manager without a studio PIN so the real UI
+            # can be checked on the track branch. Live desk never takes this door.
+            if door == "mirror":
+                if not board_env.mirror_on():
+                    self._json(403, {"error": "mirror login only on the mirror desk"})
+                    return
+            elif door == "client":
                 got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
                 if got.get("error"):
                     self._json(403, {"error": got["error"]})
@@ -2570,7 +2576,20 @@ class Handler(SimpleHTTPRequestHandler):
                 people = db.get("people") or []
                 email = auth_io.resolve_email(data.get("email") or "")
                 seat = None
-                if door == "client":
+                if door == "mirror":
+                    person = next((p for p in people if p.get("role") == "manager"), None)
+                    if not person:
+                        person = next((p for p in people if p.get("role") in auth_io.STUDIO_ROLE_IDS), None)
+                    if not person:
+                        self._json(400, {"error": "no seat for this login"})
+                        return
+                    email = auth_io.email_for_person(person)
+                    seat = {
+                        "id": person.get("id"),
+                        "name": person.get("name") or "Mirror",
+                        "role": person.get("role") or "manager",
+                    }
+                elif door == "client":
                     cid = got.get("clientId") or client_io.SUPERPLAY
                     email = client_io.email_of(cid)
                     person = next(

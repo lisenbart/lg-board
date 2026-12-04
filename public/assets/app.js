@@ -564,10 +564,38 @@ function showHome() {
       <button type="button" class="home-door is-studio" id="doorStudio">
         <strong>Studio</strong>
       </button>
+      <button type="button" class="home-door is-studio" id="doorMirror" hidden>
+        <strong>Mirror desk</strong>
+        <span>Track branch — no PIN</span>
+      </button>
     </div>
   `;
   $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
   $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("doorMirror")?.addEventListener("click", () => openMirrorDesk());
+  fetch("/api/version", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((pack) => {
+      if (pack && pack.mirror && $("doorMirror")) $("doorMirror").hidden = false;
+    })
+    .catch(() => {});
+}
+async function openMirrorDesk() {
+  const out = await api("/api/login", { door: "mirror" });
+  if (!out || out.error) {
+    showHome();
+    toast(out?.error || "Mirror login failed");
+    return;
+  }
+  applyState(out.state, { render: false });
+  state.month = calendarMonth();
+  adoptPreferredMonth(knownClientId(out.session?.clientId || state.boardClient));
+  if (!applySession(out.session)) {
+    showHome();
+    return;
+  }
+  enterStudio();
+  render();
 }
 function loginBackHome() {
   if (isHoursPage()) {

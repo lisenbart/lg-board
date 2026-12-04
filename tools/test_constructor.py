@@ -635,6 +635,14 @@ def test_sample_pack_hides_secrets() -> None:
         client_io._CABINETS = saved
 
 
+def test_mirror_login_door_is_gated() -> None:
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    chunk = src.split('if path == "/api/login":', 1)[1].split("if path ==", 1)[0]
+    check("mirror login door exists", 'door == "mirror"' in chunk)
+    check("mirror login requires mirror mode", "board_env.mirror_on()" in chunk)
+    check("live desk still checks studio PIN", "pin_unlocks" in chunk)
+
+
 def test_route_is_read_only() -> None:
     src = (ROOT / "server.py").read_text(encoding="utf-8")
     chunk = src.split('if path == "/api/constructor":', 1)[1].split("if path ==", 1)[0]
@@ -754,6 +762,7 @@ def main() -> int:
         test_custom_cabinet,
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,
+        test_mirror_login_door_is_gated,
         test_route_is_read_only,
         test_mirror_guard,
     ):

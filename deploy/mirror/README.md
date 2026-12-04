@@ -26,6 +26,7 @@ bash deploy/mirror/run-local.sh
 ```
 
 Відкрити `http://127.0.0.1:43151/` — це звичайний борд, не `/constructor/`.
+На екрані входу є **Mirror desk** (лише коли `/api/version` каже `"mirror": true`) — відкриває стіл без PIN.
 База: `data/mirror-desk/db.json` (gitignored). Живий `data/db.json` не чіпається.
 На VPS: `bash deploy/mirror/install.sh` у дереві `~/lg-board-mirror`.
 
