@@ -556,25 +556,61 @@ function canDeskHop() {
   if (String(state.session?.homeRole || "") === "finance") return true;
   return isFinance();
 }
-function previewSeatChoices() {
-  const people = state.db?.people || [];
-  const order = ["finance", "manager", "teamlead", "designer", "art_director", "programmer"];
+const DESK_HOP_ROLES = ["finance", "manager", "teamlead", "designer", "art_director", "programmer"];
+const deskHopMemory = Object.create(null);
+function shortPersonName(name) {
+  const raw = String(name || "").trim();
+  if (!raw) return "Seat";
+  return raw.split(/\s+/)[0];
+}
+function previewSeatRoles() {
+  const people = (state.db?.people || []).filter((p) => p && DESK_HOP_ROLES.includes(p.role));
   const out = [];
-  const seen = new Set();
-  for (const role of order) {
-    const person = people.find((p) => p.role === role);
-    if (!person || seen.has(role)) continue;
-    seen.add(role);
+  for (const role of DESK_HOP_ROLES) {
+    const rows = people.filter((p) => p.role === role);
+    if (!rows.length) continue;
     const door = STUDIO_ROLES.find((r) => r.role === role);
     out.push({
-      id: person.id,
       role,
       label: door?.label || JOB_BADGE[role]?.code || role,
-      title: `${door?.blurb || ROLE_LABEL[role] || role}${person.name ? ` · ${person.name}` : ""}`,
-      name: person.name || "",
+      blurb: door?.blurb || ROLE_LABEL[role] || role,
+      people: rows,
     });
   }
   return out;
+}
+/** @deprecated kept for older tests — first seat per role */
+function previewSeatChoices() {
+  return previewSeatRoles().map((row) => {
+    const person = row.people[0];
+    return {
+      id: person.id,
+      role: row.role,
+      label: row.label,
+      title: `${row.blurb}${person.name ? ` · ${person.name}` : ""}`,
+      name: person.name || "",
+    };
+  });
+}
+function rememberDeskHopSeat(person) {
+  if (!person?.id || !person.role) return;
+  deskHopMemory[person.role] = person.id;
+  try {
+    sessionStorage.setItem(`lg-desk-hop:${person.role}`, person.id);
+  } catch (_) {
+    /* ignore */
+  }
+}
+function recalledDeskHopSeat(role, people) {
+  let want = deskHopMemory[role] || "";
+  if (!want) {
+    try {
+      want = sessionStorage.getItem(`lg-desk-hop:${role}`) || "";
+    } catch (_) {
+      want = "";
+    }
+  }
+  return people.find((p) => p.id === want) || people[0] || null;
 }
 async function switchPreviewSeat(personId) {
   if (!canDeskHop()) return;
@@ -604,14 +640,29 @@ async function switchPreviewSeat(personId) {
       return;
     }
   }
+  rememberDeskHopSeat(person);
   if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
     if (!isFinance()) state.view = "board";
   }
   paintDeskHop();
   render();
 }
+async function switchPreviewRole(role) {
+  const row = previewSeatRoles().find((r) => r.role === role);
+  if (!row?.people?.length) return;
+  const cur = state.session?.seatId || state.roleId || "";
+  const onRole = row.people.some((p) => p.id === cur);
+  if (onRole && row.people.length > 1) {
+    // Already on this role — keep seat, just ensure the person strip is visible.
+    paintDeskHop();
+    return;
+  }
+  const pick = recalledDeskHopSeat(role, row.people);
+  if (pick) await switchPreviewSeat(pick.id);
+}
 function paintDeskHop() {
   const hop = $("deskHop");
+  const peopleStrip = $("deskHopPeople");
   const preview = $("whoPreview");
   if (preview) {
     preview.hidden = !state.previewMode;
@@ -620,21 +671,47 @@ function paintDeskHop() {
   if (!canDeskHop()) {
     hop.hidden = true;
     hop.innerHTML = "";
+    if (peopleStrip) {
+      peopleStrip.hidden = true;
+      peopleStrip.innerHTML = "";
+    }
     $("previewBanner")?.remove();
     return;
   }
   // Drop the old bolted-on yellow strip if a prior build left it.
   $("previewBanner")?.remove();
-  const seats = previewSeatChoices();
+  const roles = previewSeatRoles();
   const cur = state.session?.seatId || state.roleId || "";
+  const curPerson = (state.db?.people || []).find((p) => p.id === cur);
+  const curRole = curPerson?.role || state.session?.role || "";
   hop.hidden = false;
-  hop.innerHTML = seats
-    .map((s) => {
-      const on = s.id === cur ? " is-on" : "";
-      return `<button type="button" class="desk-hop-seat${on}" data-seat="${escapeHtml(s.id)}" title="${escapeHtml(s.title)}" aria-pressed="${s.id === cur ? "true" : "false"}">${escapeHtml(s.label)}</button>`;
+  hop.innerHTML = roles
+    .map((row) => {
+      const on = row.role === curRole ? " is-on" : "";
+      const multi = row.people.length > 1;
+      const names = row.people.map((p) => shortPersonName(p.name)).join(", ");
+      const title = multi ? `${row.blurb} · ${names}` : `${row.blurb}${row.people[0]?.name ? ` · ${row.people[0].name}` : ""}`;
+      return `<button type="button" class="desk-hop-seat${on}${multi ? " is-multi" : ""}" data-role="${escapeHtml(row.role)}" title="${escapeHtml(title)}" aria-pressed="${row.role === curRole ? "true" : "false"}">${escapeHtml(row.label)}</button>`;
     })
     .join("");
   hop.querySelectorAll(".desk-hop-seat").forEach((btn) => {
+    btn.addEventListener("click", () => switchPreviewRole(btn.dataset.role));
+  });
+  if (!peopleStrip) return;
+  const active = roles.find((row) => row.role === curRole);
+  if (!active || active.people.length < 2) {
+    peopleStrip.hidden = true;
+    peopleStrip.innerHTML = "";
+    return;
+  }
+  peopleStrip.hidden = false;
+  peopleStrip.innerHTML = active.people
+    .map((p) => {
+      const on = p.id === cur ? " is-on" : "";
+      return `<button type="button" class="desk-hop-person${on}" data-seat="${escapeHtml(p.id)}" title="${escapeHtml(p.name || p.id)}" aria-pressed="${p.id === cur ? "true" : "false"}">${escapeHtml(shortPersonName(p.name))}</button>`;
+    })
+    .join("");
+  peopleStrip.querySelectorAll(".desk-hop-person").forEach((btn) => {
     btn.addEventListener("click", () => switchPreviewSeat(btn.dataset.seat));
   });
 }
@@ -652,6 +729,11 @@ function openLoginGate() {
   if (hop) {
     hop.hidden = true;
     hop.innerHTML = "";
+  }
+  const peopleStrip = $("deskHopPeople");
+  if (peopleStrip) {
+    peopleStrip.hidden = true;
+    peopleStrip.innerHTML = "";
   }
   const preview = $("whoPreview");
   if (preview) preview.hidden = true;

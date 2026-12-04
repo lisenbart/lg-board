@@ -698,8 +698,11 @@ def test_static_preview_pack_ships() -> None:
     check("preview people hide bank secrets", "bankCard" not in scrub and "iban" not in scrub)
     app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("boot opens static preview without API", "openStaticPreview" in app and "apiAlive()" in app)
-    check("preview can switch seats", "switchPreviewSeat" in app and "previewSeatChoices" in app)
-    check("desk hop lives in who box", "deskHop" in (ROOT / "public" / "index.html").read_text(encoding="utf-8") and "paintDeskHop" in app)
+    check("preview can switch seats", "switchPreviewSeat" in app and "previewSeatRoles" in app)
+    check("desk hop picks person in shared roles", "deskHopPeople" in app and "switchPreviewRole" in app)
+    html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+    check("desk hop lives in who rail", "deskHop" in html and "who-rail" in html and "paintDeskHop" in app)
+    check("person strip lives in who box", "deskHopPeople" in html)
     check("yellow preview banner removed from UI path", "preview-banner" not in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"))
 
 
