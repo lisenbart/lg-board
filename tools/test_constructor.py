@@ -50,6 +50,7 @@ def _has_key(obj, key: str) -> bool:
 def _restore_env(saved: dict) -> None:
     for key in (
         "LG_BOARD_MIRROR",
+        "LG_BOARD_CANARY",
         "LG_BOARD_PORT",
         "LG_BOARD_DB",
         "LG_BOARD_BIND",
@@ -963,16 +964,24 @@ def test_static_preview_pack_ships() -> None:
 def test_constructor_writes_gate() -> None:
     saved = {
         k: os.environ[k]
-        for k in ("LG_BOARD_MIRROR", "LG_BOARD_CONSTRUCTOR_WRITES")
+        for k in ("LG_BOARD_MIRROR", "LG_BOARD_CANARY", "LG_BOARD_CONSTRUCTOR_WRITES")
         if k in os.environ
     }
     try:
         os.environ.pop("LG_BOARD_MIRROR", None)
+        os.environ.pop("LG_BOARD_CANARY", None)
         os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
         check("live default: constructor writes off", board_env.constructor_writes() is False)
+        check("live default: canary off", board_env.canary_on() is False)
         os.environ["LG_BOARD_CONSTRUCTOR_WRITES"] = "1"
         check("live canary flag enables writes", board_env.constructor_writes() is True)
         os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
+        os.environ.pop("LG_BOARD_PORT", None)
+        os.environ["LG_BOARD_CANARY"] = "1"
+        check("canary desk enables writes", board_env.constructor_writes() is True)
+        check("canary desk flagged", board_env.canary_on() is True)
+        check("canary default port is 43161", board_env.port() == board_env.CANARY_PORT)
+        os.environ.pop("LG_BOARD_CANARY", None)
         os.environ["LG_BOARD_MIRROR"] = "1"
         check("mirror always enables writes", board_env.constructor_writes() is True)
     finally:
@@ -1115,7 +1124,7 @@ def test_mirror_guard() -> None:
                 drive_io._http("www.googleapis.com", "POST", "/drive/v3/files", {}, b"{}")
                 check("Drive POST is refused", False, "no error")
             except drive_io.DriveError as e:
-                check("Drive POST is refused", "read-only" in str(e), str(e))
+                check("Drive POST is refused", "read-only" in str(e).lower(), str(e))
             check("Drive POST opens no socket", called["n"] == 0, str(called))
             try:
                 drive_io._http("www.googleapis.com", "GET", "/drive/v3/files", {}, None)

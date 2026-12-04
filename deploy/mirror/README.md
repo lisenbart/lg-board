@@ -23,8 +23,11 @@
    / `archive_cabinet` + `_constructor_sync_cabinet` (ресник ордерів після зміни ліній).
    На дзеркалі це завжди увімкнено. На живому столі — лише з
    `LG_BOARD_CONSTRUCTOR_WRITES=1` (канарейка тонкого переносу; за замовчуванням вимкнено).
-4. Коли сценарії зелені — перенос у `studio` (merge + прапорець / unit). Люди не мають
-   помітити зміну вигляду. Локальний прогін: `python3 tools/run_mirror_scenarios.py`.
+4. **Канарейка** (окремий стіл, не VPS): `bash deploy/canary/run-local.sh` → порт **43161**,
+   база `data/canary-desk/`. Див. `deploy/canary/README.md`. Сценарії:
+   `python3 tools/run_canary_scenarios.py`.
+5. Коли канарейка зелена — перенос у `studio` (merge + прапорець у юніті). Люди не мають
+   помітити зміну вигляду. Дзеркало: `python3 tools/run_mirror_scenarios.py`.
 
 Освіжити тестовий стіл з живої бази (призначення як на проді).
 

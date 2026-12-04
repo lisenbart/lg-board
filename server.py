@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-04d"
+BUILD = "2026-12-04e"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -462,6 +462,9 @@ def combat_status() -> dict:
     }
     if board_env.mirror_on():
         pack["mirror"] = True
+    if board_env.canary_on():
+        pack["canary"] = True
+    pack["constructorWrites"] = bool(board_env.constructor_writes())
     return pack
 
 

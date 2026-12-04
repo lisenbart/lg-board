@@ -227,7 +227,7 @@ def _drop_conn(host: str) -> None:
 
 def _refuse_mirror_write(method: str) -> None:
     if board_env.drive_mutation(method):
-        raise DriveError("mirror is Drive read-only")
+        raise DriveError("mirror/canary is Drive read-only")
 
 
 def _http(host: str, method: str, path: str, headers: dict, body: bytes | None = None) -> tuple[int, str]:

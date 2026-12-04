@@ -422,7 +422,7 @@ def download_file(token: str, file_id: str) -> bytes:
 
 def _refuse_mirror_write() -> None:
     if board_env.drive_mutation("PATCH"):
-        raise DriveSyncError("mirror is Drive read-only")
+        raise DriveSyncError("mirror/canary is Drive read-only")
 
 
 def upload_media(file_id: str, blob: bytes, mime: str) -> dict:
@@ -526,7 +526,7 @@ def push_workbooks(*, excel: bool = True, calculator: bool = False) -> dict:
     import playables_io
 
     if board_env.mirror_on():
-        return {"ok": False, "skipped": True, "reason": "mirror is Drive read-only"}
+        return {"ok": False, "skipped": True, "reason": "mirror/canary is Drive read-only"}
     if not connected():
         return {"ok": False, "skipped": True, "reason": "Drive is not connected"}
     cfg = roots()
@@ -632,7 +632,7 @@ def push_board_backup(
     import drive_io
 
     if board_env.mirror_on():
-        return {"ok": False, "skipped": True, "reason": "mirror is Drive read-only"}
+        return {"ok": False, "skipped": True, "reason": "mirror/canary is Drive read-only"}
     if not connected():
         return {"ok": False, "skipped": True, "reason": "Drive is not connected"}
     folder = board_backup_folder_id()
