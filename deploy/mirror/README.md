@@ -24,7 +24,15 @@
 4. Коли сценарії зелені — перенос у `studio` (merge + прапорець / unit). Люди не мають
    помітити зміну вигляду. Локальний прогін: `python3 tools/run_mirror_scenarios.py`.
 
-Локально (той самий UI, копія seed, Drive read-only):
+Освіжити тестовий стіл з живої бази (призначення як на проді):
+
+```bash
+scp board:~/lg-board/data/db.json data/live-db.json
+python3 tools/refresh_test_desk.py --from data/live-db.json
+bash deploy/mirror/run-local.sh
+```
+
+Локально (той самий UI, копія seed / останній refresh, Drive read-only):
 
 ```bash
 bash deploy/mirror/run-local.sh

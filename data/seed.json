@@ -3,67 +3,81 @@
     "client": "SUPERPLAY",
     "board": "SUPERPLAY MGX",
     "month": "2026-10",
-    "shiftHours": 9,
-    "clientRateUsd": 35,
-    "designerRateUsd": 15,
-    "managerRateUsd": 5,
-    "taxPct": 0.06,
-    "driveCalculator": "https://drive.google.com/file/d/1ggptfxiIHFniWzeBnrcxmXk76KXDcrDL/view",
-    "driveInvoiceMgx": "https://drive.google.com/drive/folders/1BugYUcLPzb47sc4fZMwYXG6FPigzsyP5",
-    "driveLiveOctober": "https://drive.google.com/drive/folders/173mZwMf2SAg2tKouzHc-xIqE_WadwIEH",
-    "driveLiveDD": "https://drive.google.com/drive/folders/1cbyetaLxF2IiB47HOPMP_ffxo4v8T90p",
-    "driveLiveDX": "https://drive.google.com/drive/folders/1ZdT3oxP5W-Fs8uKhcoTkEaMU1XRrxf1P",
     "briefsFrom": "Live October folders + copied brief text where we already had the Doc",
     "mode": "mirror",
-    "bufferDirty": false,
-    "driveLiveExcel": "https://drive.google.com/file/d/1SvRLe-Txl-F9MTfuDb08GBCh6XywNlzE/view",
-    "mirrorAt": "2026-10-12T19:24:05Z",
-    "mirrorSource": "SP_MGX_check.xlsx · Google Drive · read only",
+    "bufferDirty": true,
+    "mirrorAt": "2026-12-04T12:19:23Z",
+    "mirrorSource": "SP_MGX_check.xlsx · files on disk",
+    "rev": 56,
+    "clientCabinets": {},
+    "playableClientRateUsd": 40.0,
+    "playtikaBank": {
+      "orders": [
+        {
+          "id": "pb-carry",
+          "at": "2026-12-04T12:19:23Z",
+          "hours": 0.0,
+          "note": "Carry left from previous order — set when known",
+          "kind": "carry",
+          "invoice": ""
+        },
+        {
+          "id": "pb-order-400",
+          "at": "2026-12-04T12:19:23Z",
+          "hours": 400.0,
+          "note": "New order 400h",
+          "kind": "order",
+          "invoice": ""
+        }
+      ],
+      "warnBelow": 40.0
+    },
+    "noticeSeq": 28,
+    "commentSeq": 4,
     "driveMode": "read",
-    "driveDocs": "https://drive.google.com/drive/folders/191q3zTumkNi-2tc9LCB1SG2lZwtu0pVs",
-    "driveMgxInvoices": "https://drive.google.com/drive/folders/16gIAIUwko4aykuvwQl3bvee600DFBb_9",
-    "drivePulledAt": "2026-10-12T19:20:00Z"
+    "refreshedFrom": "data/db.json",
+    "refreshedAt": "2026-12-04T15:41:39Z"
   },
   "people": [
     {
       "id": "finance",
       "name": "Dmytro Lisenbart",
       "role": "finance",
-      "email": "dmytro@lisenbart.games",
-      "color": "#0073ea"
+      "color": "#0073ea",
+      "directions": [
+        "mgx",
+        "playables"
+      ]
     },
     {
       "id": "manager",
       "name": "Анастасія",
       "role": "manager",
-      "email": "anastasiia@lisenbart.games",
       "color": "#FFD9A8",
-      "payOrder": 1,
       "jobTitle": "Line Producer",
-      "rateUsd": 5
+      "directions": [
+        "mgx",
+        "playables"
+      ]
     },
     {
       "id": "teamlead",
       "name": "Настя",
       "role": "teamlead",
       "color": "#FFC15A",
-      "payOrder": 2,
       "jobTitle": "Team Lead",
-      "rateUsd": 15,
-      "email": "cat44cat22@gmail.com"
+      "directions": [
+        "mgx"
+      ]
     },
     {
       "id": "designer2",
       "name": "Марія",
       "role": "designer",
       "color": "#92D050",
-      "payOrder": 4,
       "jobTitle": "Motion design",
-      "rateUsd": 15,
-      "aliases": [
-        "Маша",
-        "Мария",
-        "Masha"
+      "directions": [
+        "mgx"
       ]
     },
     {
@@ -72,43 +86,48 @@
       "role": "designer",
       "color": "#7EC4FF",
       "avatarStar": true,
-      "payOrder": 3,
       "jobTitle": "Motion design",
-      "rateUsd": 15,
-      "email": "lashenko285@gmail.com"
+      "directions": [
+        "mgx",
+        "playables"
+      ]
     },
     {
       "id": "designer4",
       "name": "Аліна",
       "role": "designer",
       "color": "#FF9EC8",
-      "payOrder": 5,
       "jobTitle": "Motion design",
-      "rateUsd": 15
+      "directions": [
+        "mgx"
+      ]
     },
     {
       "id": "designer5",
       "name": "Олекса",
       "role": "designer",
       "color": "#FFB38A",
-      "payOrder": 6,
       "jobTitle": "Motion design",
-      "rateUsd": 15
+      "directions": [
+        "mgx"
+      ]
     },
     {
       "id": "client",
       "name": "SuperPlay",
       "role": "client",
-      "email": "superplay@lg-board",
       "color": "#323338",
       "jobTitle": "Client",
-      "clientId": "superplay"
+      "clientId": "superplay",
+      "directions": [
+        "mgx",
+        "playables"
+      ]
     },
     {
       "id": "client-slotomania",
       "name": "Slotomania",
       "role": "client",
-      "email": "slotomania@lg-board",
       "color": "#323338",
       "jobTitle": "Client",
       "clientId": "slotomania",
@@ -120,7 +139,6 @@
       "id": "client-playtika",
       "name": "Playtika",
       "role": "client",
-      "email": "playtika@lg-board",
       "color": "#1d4ed8",
       "jobTitle": "Client",
       "directions": [
@@ -133,16 +151,9 @@
       "name": "Анна",
       "role": "art_director",
       "color": "#C9A0DC",
-      "payOrder": 7,
       "jobTitle": "Art Director",
-      "rateUsd": 15,
       "directions": [
         "playables"
-      ],
-      "aliases": [
-        "Anna",
-        "Анна Жук",
-        "Жук"
       ]
     },
     {
@@ -150,17 +161,9 @@
       "name": "Юля",
       "role": "art_director",
       "color": "#7ED4C2",
-      "payOrder": 8,
       "jobTitle": "Art Director",
-      "rateUsd": 15,
       "directions": [
         "playables"
-      ],
-      "aliases": [
-        "Yulia",
-        "Yuliia",
-        "Юлия",
-        "Пахомова"
       ]
     },
     {
@@ -168,17 +171,9 @@
       "name": "Богдан",
       "role": "programmer",
       "color": "#8AA2FF",
-      "payOrder": 9,
       "jobTitle": "Programmer",
-      "rateUsd": 15,
       "directions": [
         "playables"
-      ],
-      "aliases": [
-        "Bogdan",
-        "Bohdan",
-        "Lyopa",
-        "Льопа"
       ]
     }
   ],
@@ -202,7 +197,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1VM70Hvye1v2Z7pOtT4juuYwnh8ruHlVS",
       "docUrl": "https://docs.google.com/document/d/1NuvFcA2eGZDg3EzyoxLeV5mzXZUKLeoagOPbrrInlyU/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -229,7 +224,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1PjJysIs2QaeQ4VS_n5KBPTO1kDJUU3i2",
       "docUrl": "https://docs.google.com/document/d/1l7mERQoGHw1J1qoHvnjJUzN1FB2ZDAZEBkysSzj6qtw/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -256,7 +251,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1DCNRqZMfnnaZNjaR09GqJZJNcEXCB-lM",
       "docUrl": "https://docs.google.com/document/d/1MxvtP7e6jwyelIdh1QhuziMMzDyZF8KWlWMw6bVJrhk/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -283,7 +278,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1kgXzGSMxG-6mJUGWi_sK3CSUFDpTTeMx",
       "docUrl": "https://docs.google.com/document/d/1sePr7bA54TXm43HxXy5oKCRboMA1A56pw5-1W2PqAVI/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -310,7 +305,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1QqnBA4A3NxLx8hYmbe9sV1UIWm00Vh8f",
       "docUrl": "https://docs.google.com/document/d/17qvBCY_lkdPgVH3dUibSb2_YSZyRjLNMVWXGJK-gmn4/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -337,7 +332,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1gBbMAQlpuJgI_NMLwLp4uoFzmrZ_8V93",
       "docUrl": "https://docs.google.com/document/d/1teYLBN1zT0uoHIF8C469GkvtEZQ2ka1F6O8yuuA36Zg/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -364,7 +359,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1v5Yuazic-96C4yxvWzHszuxTHgCBYhYp",
       "docUrl": "https://docs.google.com/document/d/1wIJN1-csBKuwtGkksDiDO63wYyrHG2Ok-ecI9-a9MQo/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -396,7 +391,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1OeHcqfUqv4iwJuXCFROmYxU9HE1acFSw",
       "docUrl": "https://docs.google.com/document/d/1nDgVtJoqWeSKz4I3mcgpVmfJYInTEIxGJs6kKcm0t7M/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -423,7 +418,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1JAoByiIcek_UxVCQ5UHiKxIcE7DxObhd",
       "docUrl": "https://docs.google.com/document/d/10sroFa2Gp3-vDzQPVrvX9jLBXovmaQZ4o48sHCFF6pw/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -450,7 +445,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1kIT95u8WISMorVmAFV9-4bnFAEITFetn",
       "docUrl": "https://docs.google.com/document/d/1BQryGFMqe6Vz1LlyFIFoOSRTNjiI20EYWEJpXLZbztk/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -477,7 +472,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1xbB0fbK-wCqlUeSlKgWRpl8KF-Sh6I7L",
       "docUrl": "https://docs.google.com/document/d/1NEPTgEuFrL6A4F5vQW9OcRtK3dIB4Wd8ehcV_231Fs8/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -504,7 +499,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1sLKC5XB9SsrNa1RACyz3g7yJ5nEmplJO",
       "docUrl": "https://docs.google.com/document/d/1GW235f-1PlWduVfBbR-5T3gOta8qGyWWZhgypK43MFE/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -531,7 +526,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1HdB-e1XMARbnvLO28er_PJDOz0zSXEQC",
       "docUrl": "https://docs.google.com/document/d/1cPl7H3wSEuCkL3X-U-Wxb0HVtvHElsrV8hzPwuhMkeI/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -558,7 +553,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1dW3y_OUvasOSf8mBfeOde0ZAh9fyIKu_",
       "docUrl": "https://docs.google.com/document/d/1PJ5QwPsseC8R7kT70iepso-G31XKOl81L0xGzNEQyN8/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -585,7 +580,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1SwIt7qtsVbyyz60XOaVgRtSGx8AYJbV2",
       "docUrl": "https://docs.google.com/document/d/1ByB8z8es79ufM7GrWcER2WvCPCucwkPwfPCK3MgAT3E/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -612,7 +607,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1fgI2xlNTcKMrP9542rCxNb-p1K0OpDOt",
       "docUrl": "https://docs.google.com/document/d/1We3cvu10v2KXMxcEPWNmFL1ipcq8KpalrYUtn9BVYt8/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -639,7 +634,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1-wZSAsNW-NfxKG9SYlNbaFjO8uYh1hA4",
       "docUrl": "https://docs.google.com/document/d/1jjuiHO7Y6xvQiGyUIcOST4Boyrnljt5xTc7nQGPRsz4/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -666,7 +661,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/12ruVe_IxccG7JRmVkKCLuR6U5kRWPfY1",
       "docUrl": "https://docs.google.com/document/d/1UPc-dba8ByjbqAn6mOcirS5_zER4foPxWQ7rgbghRx4/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -693,7 +688,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1YhT8bBrTz3H_rnQiPxI82YZVu4raD7pN",
       "docUrl": "https://docs.google.com/document/d/1CXus4Oiw7R0uNX5d4R3CxvP5S99lQJOKcPN0_ZZj4iQ/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -720,7 +715,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1_DbnhESYtGgBHGvud7NaT0vdGFAtefvn",
       "docUrl": "https://docs.google.com/document/d/1yB0LTJa8ys2KgHLcNZg3sfV1EgshZzqOo4IEvYF2vJo/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -747,7 +742,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/18pMlpl0eZLuxjtoETGBK-OZPrjQubSCk",
       "docUrl": "https://docs.google.com/document/d/1KkKLaZ0Kf2F-0rsC09zGoJockJ9p3rym1zOLtUwtUc8/edit",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -774,7 +769,7 @@
       "folderUrl": "https://drive.google.com/drive/folders/1KvSlso5yYG6M6uBZyhsMW3k6suI2tQ8G",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:05Z",
@@ -801,7 +796,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -828,7 +823,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -855,7 +850,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -882,7 +877,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -909,7 +904,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -936,7 +931,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -963,7 +958,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -990,7 +985,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1017,7 +1012,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1044,7 +1039,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1071,7 +1066,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1098,7 +1093,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1125,7 +1120,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1152,7 +1147,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1179,7 +1174,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1206,7 +1201,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1233,7 +1228,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1260,7 +1255,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1287,7 +1282,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1314,7 +1309,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1341,7 +1336,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1368,7 +1363,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1395,7 +1390,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1422,7 +1417,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1449,7 +1444,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1476,7 +1471,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1503,7 +1498,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1530,7 +1525,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1557,7 +1552,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1584,7 +1579,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1616,7 +1611,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1643,7 +1638,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1670,7 +1665,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1697,7 +1692,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1724,7 +1719,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1751,7 +1746,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1778,7 +1773,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1805,7 +1800,7 @@
       "folderUrl": "",
       "docUrl": "",
       "resultUrl": "",
-      "source": "live-excel",
+      "source": "excel",
       "activity": [
         {
           "at": "2026-10-12T19:24:06Z",
@@ -1816,7 +1811,7 @@
     {
       "id": "t-sl-1",
       "name": "Snakes and Ladders",
-      "line": "PL",
+      "line": "SL",
       "department": "Playables",
       "clientId": "slotomania",
       "game": "Snakes and Ladders",
@@ -1836,19 +1831,33 @@
       "programmerHelp": [],
       "studioBuffer": 0,
       "folderUrl": "https://drive.google.com/drive/folders/17zmquJV3TXXvnKC7YHdxewTAH3UfTOr6",
-      "source": "portal",
+      "source": "excel",
       "quoteHours": 37.0,
       "quoteAmount": 1480.0,
       "quoteNumber": "46296",
       "quoteDate": "2026-10-01",
       "quoteStatus": "sent",
       "hoursApproved": true,
-      "poNumber": ""
+      "poNumber": "PO12020628",
+      "invoiceStatus": "invoiced",
+      "invoiceNumber": "11/02_01",
+      "invoiceDate": "2026-11-02",
+      "invoiceAmount": 1480.0,
+      "invoiceHours": 37.0,
+      "quoteUrl": "https://drive.google.com/file/d/1DOmxWHBP8o8HS-hlFROGqOg4I0G23MPE/view",
+      "invoiceUrl": "https://drive.google.com/file/d/1tRAE-Qo24lebDxAnlVw23YOCiNuF40P8/view",
+      "invoiceDocUrl": "https://docs.google.com/document/d/1s36dFrX2wtDMsBeMSqzTXA0QIgyP_d7O/edit",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:23Z",
+          "text": "Audit sync · invoice 11/02_01 · 2026-11-02 · PO PO12020628 · $1480"
+        }
+      ]
     },
     {
       "id": "t-sl-2",
       "name": "Battle Ship",
-      "line": "PL",
+      "line": "SL",
       "department": "Playables",
       "clientId": "slotomania",
       "game": "Battle Ship",
@@ -1868,19 +1877,33 @@
       "programmerHelp": [],
       "studioBuffer": 0,
       "folderUrl": "https://drive.google.com/drive/folders/1GlNzpKdsT7rB-g_NW3m8VRaP5heoPARp",
-      "source": "portal",
+      "source": "excel",
       "quoteHours": 49.0,
       "quoteAmount": 1960.0,
       "quoteNumber": "46324",
       "quoteDate": "2026-09-29",
       "quoteStatus": "sent",
       "hoursApproved": true,
-      "poNumber": ""
+      "poNumber": "PO12020627",
+      "invoiceStatus": "invoiced",
+      "invoiceNumber": "11/02_02",
+      "invoiceDate": "2026-11-02",
+      "invoiceAmount": 1960.0,
+      "invoiceHours": 49.0,
+      "quoteUrl": "https://drive.google.com/file/d/1VxlBXPAcQU1sCRHGgubMfZScNYedyK64/view",
+      "invoiceUrl": "https://drive.google.com/file/d/1_ATo6w5qo_BWx5UFnTVYeSVUOZb8BfiZ/view",
+      "invoiceDocUrl": "https://docs.google.com/document/d/1Yq_tOss6TGlJ4PKPSCAYmbA-JYokQREz/edit",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:23Z",
+          "text": "Audit sync · invoice 11/02_02 · 2026-11-02 · PO PO12020627 · $1960"
+        }
+      ]
     },
     {
       "id": "t-sl-3",
       "name": "Coin Cruiser",
-      "line": "PL",
+      "line": "SL",
       "department": "Playables",
       "clientId": "slotomania",
       "game": "Coin Cruiser",
@@ -1900,54 +1923,1078 @@
       "programmerHelp": [],
       "studioBuffer": 0,
       "folderUrl": "https://drive.google.com/drive/folders/1z8zpDjMnysSaft_pKjjtunAMxPxx6c_x",
-      "source": "portal",
+      "source": "excel",
       "quoteHours": 43.0,
       "quoteAmount": 1720.0,
       "quoteNumber": "46324",
       "quoteDate": "2026-10-29",
       "quoteStatus": "sent",
       "hoursApproved": true,
-      "poNumber": ""
+      "poNumber": "PO12020940",
+      "invoiceStatus": "invoiced",
+      "invoiceNumber": "11/25",
+      "invoiceDate": "2026-11-25",
+      "invoiceAmount": 1720.0,
+      "invoiceHours": 43.0,
+      "quoteUrl": "https://drive.google.com/file/d/1v-a0QbbLwDbE_BRoBfV1eqT3QKQ_vLR-/view",
+      "invoiceUrl": "https://drive.google.com/file/d/1RVa_bWc_hz-Jcp6txOd96hZXdkX7D3xd/view",
+      "invoiceDocUrl": "https://docs.google.com/document/d/1mHx5PqLdsT5gV7_M-uFeD6nLQ0mJmALd/edit",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:23Z",
+          "text": "Audit sync · invoice 11/25 · 2026-11-25 · PO PO12020940 · $1720"
+        }
+      ]
     },
     {
-      "id": "t-sl-4",
-      "name": "Characters Playable",
-      "line": "PL",
-      "department": "Playables",
-      "clientId": "slotomania",
-      "game": "Characters",
-      "shifts": 0,
-      "hours": 44.0,
-      "assigneeHours": 19.0,
-      "producerHours": 44.0,
-      "programmerId": "programmer1",
-      "programmerHours": 20.0,
-      "motionId": "designer3",
-      "motionHours": 5.0,
+      "id": "t-xl-65",
+      "name": "DD-TEST-0000001",
+      "line": "DD",
+      "department": "MGX",
+      "game": "",
+      "shifts": 0.3,
+      "hours": 2.7,
+      "deadline": "",
       "month": "2026-10",
-      "studioStatus": "new",
-      "mondayStatus": "Ready",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ]
+    },
+    {
+      "id": "t-xl-66",
+      "name": "DD-TEST-0000002",
+      "line": "DD",
+      "department": "MGX",
+      "game": "",
+      "shifts": 0.3,
+      "hours": 2.7,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ]
+    },
+    {
+      "id": "t-xl-67",
+      "name": "DD-test-task_001",
+      "line": "DD",
+      "department": "MGX",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 0.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ]
+    },
+    {
+      "id": "t-xl-68",
+      "name": "DD-test-task_002",
+      "line": "DD",
+      "department": "MGX",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 0.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ]
+    },
+    {
+      "id": "t-xl-69",
+      "name": "DD-P-000-001_MemoryDice",
+      "line": "DD",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 26.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "artdir1",
+      "help": [
+        {
+          "id": "artdir2",
+          "hours": 8.0
+        }
+      ],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 1.0,
+      "programmerId": "programmer1",
+      "programmerHours": 16.0,
+      "studioBuffer": 1.0,
+      "producerHours": 25.0
+    },
+    {
+      "id": "t-xl-70",
+      "name": "DS-P-060_MergeSolitaire",
+      "line": "DS",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 30.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
       "assigneeId": "artdir1",
       "help": [],
-      "programmerHelp": [],
-      "studioBuffer": 0,
+      "brief": "",
       "folderUrl": "",
-      "source": "portal",
-      "quoteHours": 44.0,
-      "quoteAmount": 1760.0,
-      "quoteNumber": "46324",
-      "quoteDate": "2026-10-29",
-      "quoteStatus": "sent",
-      "hoursApproved": false,
-      "poNumber": ""
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 9.0,
+      "programmerId": "programmer1",
+      "programmerHours": 20.0,
+      "studioBuffer": 1.0,
+      "producerHours": 29.0
+    },
+    {
+      "id": "t-xl-71",
+      "name": "DS-P-039_Kraken_ITR",
+      "line": "DS",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 5.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 0,
+      "programmerId": "programmer1",
+      "programmerHours": 4.0,
+      "studioBuffer": 1.0,
+      "producerHours": 4.0,
+      "playableHtml": true
+    },
+    {
+      "id": "t-xl-72",
+      "name": "DS-P-061-001_Stickerpuzzle",
+      "line": "DS",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 26.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "artdir1",
+      "help": [
+        {
+          "id": "artdir2",
+          "hours": 8.0
+        }
+      ],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 1.0,
+      "programmerId": "programmer1",
+      "programmerHours": 16.0,
+      "studioBuffer": 1.0,
+      "producerHours": 25.0
+    },
+    {
+      "id": "t-xl-73",
+      "name": "DS-P-065_DiamondMineFeature",
+      "line": "DS",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 28.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "artdir1",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 11.0,
+      "programmerId": "programmer1",
+      "programmerHours": 16.0,
+      "studioBuffer": 1.0,
+      "producerHours": 27.0
+    },
+    {
+      "id": "t-xl-74",
+      "name": "DS-P-064_ConnectTunes",
+      "line": "DS",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 27.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "artdir1",
+      "help": [],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 8.0,
+      "programmerId": "programmer1",
+      "programmerHours": 18.0,
+      "studioBuffer": 1.0,
+      "producerHours": 26.0
+    },
+    {
+      "id": "t-xl-75",
+      "name": "DS-P-063_MergeManina",
+      "line": "DS",
+      "department": "Playables",
+      "game": "",
+      "shifts": 0.0,
+      "hours": 30.0,
+      "deadline": "",
+      "month": "2026-10",
+      "excelStatus": "wip",
+      "studioStatus": "wip",
+      "mondayStatus": "WIP",
+      "assigneeId": "artdir1",
+      "help": [
+        {
+          "id": "artdir2",
+          "hours": 10.0
+        }
+      ],
+      "brief": "",
+      "folderUrl": "",
+      "docUrl": "",
+      "resultUrl": "",
+      "source": "excel",
+      "activity": [
+        {
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        }
+      ],
+      "assigneeHours": 1.0,
+      "programmerId": "programmer1",
+      "programmerHours": 18.0,
+      "studioBuffer": 1.0,
+      "producerHours": 29.0
     }
   ],
   "events": [
+    {
+      "at": "2026-12-04T12:19:35Z",
+      "text": "Deleted DD-CRASH-DEL-13H"
+    },
+    {
+      "at": "2026-12-04T12:19:33Z",
+      "text": "Deleted SL-PAY-121933"
+    },
+    {
+      "at": "2026-12-04T12:19:33Z",
+      "text": "Created task SL-PAY-121933"
+    },
+    {
+      "at": "2026-12-04T12:19:32Z",
+      "text": "Deleted DD-STATUS-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:31Z",
+      "text": "Created task DD-STATUS-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:31Z",
+      "text": "Deleted 131-STATUS-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:31Z",
+      "text": "Sent 1 tasks to client"
+    },
+    {
+      "at": "2026-12-04T12:19:28Z",
+      "text": "Created task 131-STATUS-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:28Z",
+      "text": "Deleted DD-TEST-TLBOUNCE-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:27Z",
+      "text": "Created task DD-TEST-TLBOUNCE-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:27Z",
+      "text": "Deleted DD-TEST-URGENT-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:25Z",
+      "text": "Created task DD-TEST-URGENT-121925"
+    },
+    {
+      "at": "2026-12-04T12:19:25Z",
+      "text": "Deleted DS-P-TEST-CREW-121923"
+    },
+    {
+      "at": "2026-12-04T12:19:23Z",
+      "text": "Created task DS-P-TEST-CREW-121923"
+    },
     {
       "at": "2026-10-12T19:24:06Z",
       "text": "Mirror snapshot from live SP_MGX_check.xlsx. Clicks stay in the portal buffer."
     }
   ],
-  "notices": [],
-  "noticeReads": {}
+  "notices": [
+    {
+      "id": "n-28",
+      "at": "2026-12-04T12:19:33Z",
+      "kind": "task.landed",
+      "actorId": "finance",
+      "taskId": "t-new-1",
+      "audience": [
+        "manager"
+      ],
+      "payload": {
+        "name": "SL-PAY-121933",
+        "line": "SL",
+        "actorName": "Dmytro Lisenbart",
+        "actorRole": "DL",
+        "actorWho": "DL Dmytro Lisenbart",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-27",
+      "at": "2026-12-04T12:19:32Z",
+      "kind": "task.sent",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "teamlead",
+        "designer3"
+      ],
+      "payload": {
+        "name": "DD-STATUS-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-26",
+      "at": "2026-12-04T12:19:32Z",
+      "kind": "task.ready",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance"
+      ],
+      "payload": {
+        "name": "DD-STATUS-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-25",
+      "at": "2026-12-04T12:19:31Z",
+      "kind": "task.assigned",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "designer3"
+      ],
+      "payload": {
+        "from": "",
+        "to": "designer3",
+        "name": "DD-STATUS-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-24",
+      "at": "2026-12-04T12:19:31Z",
+      "kind": "task.landed",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "teamlead"
+      ],
+      "payload": {
+        "name": "DD-STATUS-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-23",
+      "at": "2026-12-04T12:19:31Z",
+      "kind": "task.preview",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "designer3"
+      ],
+      "payload": {
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-22",
+      "at": "2026-12-04T12:19:30Z",
+      "kind": "task.ready",
+      "actorId": "designer3",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "manager"
+      ],
+      "payload": {
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Сергій",
+        "actorRole": "MD",
+        "actorWho": "MD Сергій",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-21",
+      "at": "2026-12-04T12:19:29Z",
+      "kind": "task.finalize",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "designer3"
+      ],
+      "payload": {
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-20",
+      "at": "2026-12-04T12:19:29Z",
+      "kind": "task.preview",
+      "actorId": "designer3",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "manager"
+      ],
+      "payload": {
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Сергій",
+        "actorRole": "MD",
+        "actorWho": "MD Сергій",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-19",
+      "at": "2026-12-04T12:19:29Z",
+      "kind": "task.ready",
+      "actorId": "designer3",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "manager"
+      ],
+      "payload": {
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Сергій",
+        "actorRole": "MD",
+        "actorWho": "MD Сергій",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-18",
+      "at": "2026-12-04T12:19:28Z",
+      "kind": "task.assigned",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "designer3"
+      ],
+      "payload": {
+        "from": "",
+        "to": "designer3",
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-17",
+      "at": "2026-12-04T12:19:28Z",
+      "kind": "task.landed",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance"
+      ],
+      "payload": {
+        "name": "131-STATUS-121925",
+        "line": "SGH",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-16",
+      "at": "2026-12-04T12:19:28Z",
+      "kind": "task.revision",
+      "actorId": "teamlead",
+      "taskId": "t-new-1",
+      "audience": [
+        "designer3"
+      ],
+      "payload": {
+        "name": "DD-TEST-TLBOUNCE-121925",
+        "line": "DD",
+        "actorName": "Настя",
+        "actorRole": "TL",
+        "actorWho": "TL Настя",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-15",
+      "at": "2026-12-04T12:19:28Z",
+      "kind": "task.tlcheck",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "teamlead"
+      ],
+      "payload": {
+        "name": "DD-TEST-TLBOUNCE-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-14",
+      "at": "2026-12-04T12:19:28Z",
+      "kind": "task.assigned",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "designer3"
+      ],
+      "payload": {
+        "from": "",
+        "to": "designer3",
+        "name": "DD-TEST-TLBOUNCE-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-13",
+      "at": "2026-12-04T12:19:27Z",
+      "kind": "task.landed",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "teamlead"
+      ],
+      "payload": {
+        "name": "DD-TEST-TLBOUNCE-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-12",
+      "at": "2026-12-04T12:19:26Z",
+      "kind": "task.closed",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "teamlead"
+      ],
+      "payload": {
+        "name": "DD-TEST-URGENT-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-11",
+      "at": "2026-12-04T12:19:26Z",
+      "kind": "task.ready",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance"
+      ],
+      "payload": {
+        "name": "DD-TEST-URGENT-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-10",
+      "at": "2026-12-04T12:19:25Z",
+      "kind": "task.landed",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance",
+        "teamlead"
+      ],
+      "payload": {
+        "name": "DD-TEST-URGENT-121925",
+        "line": "DD",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-9",
+      "at": "2026-12-04T12:19:25Z",
+      "kind": "task.artready",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "programmer1"
+      ],
+      "payload": {
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-8",
+      "at": "2026-12-04T12:19:25Z",
+      "kind": "task.mention",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "programmer1"
+      ],
+      "payload": {
+        "preview": "@Bohdan make a sequence from this video",
+        "actionLabel": "@ Ping",
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-7",
+      "at": "2026-12-04T12:19:25Z",
+      "kind": "task.comment",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "artdir1",
+        "programmer1"
+      ],
+      "payload": {
+        "preview": "@Bohdan make a sequence from this video",
+        "loop": "html",
+        "actionLabel": "Note · HTML",
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-6",
+      "at": "2026-12-04T12:19:24Z",
+      "kind": "task.comment",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "artdir1",
+        "programmer1"
+      ],
+      "payload": {
+        "preview": "crew note for HTML",
+        "loop": "html",
+        "actionLabel": "Note · HTML",
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-5",
+      "at": "2026-12-04T12:19:24Z",
+      "kind": "task.revision",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "artdir1"
+      ],
+      "payload": {
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-4",
+      "at": "2026-12-04T12:19:24Z",
+      "kind": "task.mention",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "programmer1"
+      ],
+      "payload": {
+        "preview": "make a sequence from this video",
+        "actionLabel": "@ Ping",
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-3",
+      "at": "2026-12-04T12:19:24Z",
+      "kind": "task.assigned",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "artdir1",
+        "programmer1"
+      ],
+      "payload": {
+        "from": "",
+        "to": "programmer1",
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-2",
+      "at": "2026-12-04T12:19:24Z",
+      "kind": "task.assigned",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "artdir1",
+        "programmer1"
+      ],
+      "payload": {
+        "from": "",
+        "to": "artdir1",
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    },
+    {
+      "id": "n-1",
+      "at": "2026-12-04T12:19:23Z",
+      "kind": "task.landed",
+      "actorId": "manager",
+      "taskId": "t-new-1",
+      "audience": [
+        "finance"
+      ],
+      "payload": {
+        "name": "DS-P-TEST-CREW-121923",
+        "line": "DS",
+        "actorName": "Анастасія",
+        "actorRole": "LP",
+        "actorWho": "LP Анастасія",
+        "preview": "New note under the brief"
+      },
+      "channels": [
+        "portal"
+      ]
+    }
+  ],
+  "noticeReads": {
+    "manager": {
+      "n-20": "2026-12-04T12:19:29Z",
+      "n-22": "2026-12-04T12:19:31Z",
+      "n-19": "2026-12-04T12:19:31Z"
+    },
+    "designer3": {
+      "n-18": "2026-12-04T12:19:29Z",
+      "n-16": "2026-12-04T12:19:29Z",
+      "n-14": "2026-12-04T12:19:29Z"
+    }
+  },
+  "droppedNames": [
+    "Characters Playable",
+    "DS-P-TEST-CREW-121923",
+    "DD-TEST-URGENT-121925",
+    "DD-TEST-TLBOUNCE-121925",
+    "131-STATUS-121925",
+    "DD-STATUS-121925",
+    "SL-PAY-121933",
+    "DD-CRASH-DEL-13H"
+  ]
 }

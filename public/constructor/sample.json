@@ -2144,6 +2144,471 @@
         },
         {
           "kind": "order",
+          "id": "t-xl-69",
+          "taskId": "t-xl-69",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DD",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DD-P-000-001_MemoryDice",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 26.0,
+          "urgent": false,
+          "values": {
+            "hours": 26.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "Анна",
+                "role": "art_director",
+                "seat": "assignee",
+                "seatLabel": "AD",
+                "hours": 1.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 16.0
+              },
+              {
+                "personId": "artdir2",
+                "name": "Юля",
+                "role": "art_director",
+                "seat": "help",
+                "seatLabel": "AD",
+                "hours": 8.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-69:0",
+              "orderId": "t-xl-69",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-65",
+          "taskId": "t-xl-65",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-TEST-0000001",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": []
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-65:0",
+              "orderId": "t-xl-65",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-66",
+          "taskId": "t-xl-66",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-TEST-0000002",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 2.7,
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": []
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-66:0",
+              "orderId": "t-xl-66",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-67",
+          "taskId": "t-xl-67",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-test-task_001",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 0.0,
+          "urgent": false,
+          "values": {
+            "hours": 0.0,
+            "deadline": "",
+            "who": []
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-67:0",
+              "orderId": "t-xl-67",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-68",
+          "taskId": "t-xl-68",
+          "cabinetId": "superplay",
+          "placeId": "superplay:mgx:DD",
+          "conveyorId": "superplay:mgx:wip",
+          "name": "DD-test-task_002",
+          "month": "2026-10",
+          "direction": "mgx",
+          "line": "DD",
+          "status": "wip",
+          "statusLabel": "WIP · MD",
+          "hours": 0.0,
+          "urgent": false,
+          "values": {
+            "hours": 0.0,
+            "deadline": "",
+            "who": []
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-68:0",
+              "orderId": "t-xl-68",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-71",
+          "taskId": "t-xl-71",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DS",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DS-P-039_Kraken_ITR",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DS",
+          "status": "wip",
+          "statusLabel": "WIP · DEV",
+          "hours": 5.0,
+          "urgent": false,
+          "values": {
+            "hours": 5.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 4.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-71:0",
+              "orderId": "t-xl-71",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-70",
+          "taskId": "t-xl-70",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DS",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DS-P-060_MergeSolitaire",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DS",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 30.0,
+          "urgent": false,
+          "values": {
+            "hours": 30.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "Анна",
+                "role": "art_director",
+                "seat": "assignee",
+                "seatLabel": "AD",
+                "hours": 9.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 20.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-70:0",
+              "orderId": "t-xl-70",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-72",
+          "taskId": "t-xl-72",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DS",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DS-P-061-001_Stickerpuzzle",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DS",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 26.0,
+          "urgent": false,
+          "values": {
+            "hours": 26.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "Анна",
+                "role": "art_director",
+                "seat": "assignee",
+                "seatLabel": "AD",
+                "hours": 1.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 16.0
+              },
+              {
+                "personId": "artdir2",
+                "name": "Юля",
+                "role": "art_director",
+                "seat": "help",
+                "seatLabel": "AD",
+                "hours": 8.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-72:0",
+              "orderId": "t-xl-72",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-75",
+          "taskId": "t-xl-75",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DS",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DS-P-063_MergeManina",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DS",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 30.0,
+          "urgent": false,
+          "values": {
+            "hours": 30.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "Анна",
+                "role": "art_director",
+                "seat": "assignee",
+                "seatLabel": "AD",
+                "hours": 1.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 18.0
+              },
+              {
+                "personId": "artdir2",
+                "name": "Юля",
+                "role": "art_director",
+                "seat": "help",
+                "seatLabel": "AD",
+                "hours": 10.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-75:0",
+              "orderId": "t-xl-75",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-74",
+          "taskId": "t-xl-74",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DS",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DS-P-064_ConnectTunes",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DS",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 27.0,
+          "urgent": false,
+          "values": {
+            "hours": 27.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "Анна",
+                "role": "art_director",
+                "seat": "assignee",
+                "seatLabel": "AD",
+                "hours": 8.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 18.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-74:0",
+              "orderId": "t-xl-74",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "t-xl-73",
+          "taskId": "t-xl-73",
+          "cabinetId": "superplay",
+          "placeId": "superplay:playables:DS",
+          "conveyorId": "superplay:playables:wip",
+          "name": "DS-P-065_DiamondMineFeature",
+          "month": "2026-10",
+          "direction": "playables",
+          "line": "DS",
+          "status": "wip",
+          "statusLabel": "WIP · Art",
+          "hours": 28.0,
+          "urgent": false,
+          "values": {
+            "hours": 28.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "Анна",
+                "role": "art_director",
+                "seat": "assignee",
+                "seatLabel": "AD",
+                "hours": 11.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "Богдан",
+                "role": "programmer",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 16.0
+              }
+            ]
+          },
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-xl-73:0",
+              "orderId": "t-xl-73",
+              "at": "2026-12-04T12:19:22Z",
+              "text": "Pulled from SP_MGX_check.xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "order",
           "id": "t-xl-1",
           "taskId": "t-xl-1",
           "cabinetId": "superplay",
@@ -2599,7 +3064,7 @@
           "line": "DD",
           "label": "DD",
           "declared": true,
-          "orders": 31
+          "orders": 35
         },
         {
           "kind": "place",
@@ -2619,7 +3084,7 @@
           "line": "DD",
           "label": "DD",
           "declared": true,
-          "orders": 0
+          "orders": 1
         },
         {
           "kind": "place",
@@ -2629,7 +3094,7 @@
           "line": "DS",
           "label": "DS",
           "declared": true,
-          "orders": 0
+          "orders": 6
         },
         {
           "kind": "place",
@@ -2661,7 +3126,7 @@
           "status": "wip",
           "label": "WIP · MD",
           "declared": true,
-          "orders": 10
+          "orders": 14
         },
         {
           "kind": "conveyor",
@@ -2751,7 +3216,7 @@
           "status": "wip",
           "label": "WIP",
           "declared": true,
-          "orders": 0
+          "orders": 7
         },
         {
           "kind": "conveyor",
@@ -3219,6 +3684,83 @@
         },
         {
           "kind": "update",
+          "id": "t-xl-69:0",
+          "orderId": "t-xl-69",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-65:0",
+          "orderId": "t-xl-65",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-66:0",
+          "orderId": "t-xl-66",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-67:0",
+          "orderId": "t-xl-67",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-68:0",
+          "orderId": "t-xl-68",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-71:0",
+          "orderId": "t-xl-71",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-70:0",
+          "orderId": "t-xl-70",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-72:0",
+          "orderId": "t-xl-72",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-75:0",
+          "orderId": "t-xl-75",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-74:0",
+          "orderId": "t-xl-74",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
+          "id": "t-xl-73:0",
+          "orderId": "t-xl-73",
+          "at": "2026-12-04T12:19:22Z",
+          "text": "Pulled from SP_MGX_check.xlsx"
+        },
+        {
+          "kind": "update",
           "id": "t-xl-1:0",
           "orderId": "t-xl-1",
           "at": "2026-10-12T19:24:05Z",
@@ -3296,17 +3838,19 @@
         }
       ],
       "counts": {
-        "orders": 60,
+        "orders": 71,
         "byStatus": {
           "closed": 50,
-          "wip": 10
+          "wip": 21
         },
         "byDirection": {
-          "mgx": 60
+          "mgx": 64,
+          "playables": 7
         },
         "byLine": {
-          "DD": 31,
-          "DX": 29
+          "DD": 36,
+          "DX": 29,
+          "DS": 6
         }
       }
     },
@@ -3686,54 +4230,15 @@
               }
             ]
           },
-          "updates": []
-        },
-        {
-          "kind": "order",
-          "id": "t-sl-4",
-          "taskId": "t-sl-4",
-          "cabinetId": "slotomania",
-          "placeId": "slotomania:playables:SL",
-          "conveyorId": "slotomania:playables:new",
-          "name": "Characters Playable",
-          "month": "2026-10",
-          "direction": "playables",
-          "line": "SL",
-          "status": "new",
-          "statusLabel": "Ready to Start",
-          "hours": 44.0,
-          "urgent": false,
-          "values": {
-            "hours": 44.0,
-            "deadline": "",
-            "who": [
-              {
-                "personId": "artdir1",
-                "name": "Анна",
-                "role": "art_director",
-                "seat": "assignee",
-                "seatLabel": "AD",
-                "hours": 19.0
-              },
-              {
-                "personId": "programmer1",
-                "name": "Богдан",
-                "role": "programmer",
-                "seat": "dev",
-                "seatLabel": "DEV",
-                "hours": 20.0
-              },
-              {
-                "personId": "designer3",
-                "name": "Сергій",
-                "role": "designer",
-                "seat": "md",
-                "seatLabel": "Дизайнер",
-                "hours": 5.0
-              }
-            ]
-          },
-          "updates": []
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-sl-2:0",
+              "orderId": "t-sl-2",
+              "at": "2026-12-04T12:19:23Z",
+              "text": "Audit sync · invoice 11/02_02 · 2026-11-02 · PO PO12020627 · $1960"
+            }
+          ]
         },
         {
           "kind": "order",
@@ -3780,7 +4285,15 @@
               }
             ]
           },
-          "updates": []
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-sl-3:0",
+              "orderId": "t-sl-3",
+              "at": "2026-12-04T12:19:23Z",
+              "text": "Audit sync · invoice 11/25 · 2026-11-25 · PO PO12020940 · $1720"
+            }
+          ]
         },
         {
           "kind": "order",
@@ -3819,7 +4332,15 @@
               }
             ]
           },
-          "updates": []
+          "updates": [
+            {
+              "kind": "update",
+              "id": "t-sl-1:0",
+              "orderId": "t-sl-1",
+              "at": "2026-12-04T12:19:23Z",
+              "text": "Audit sync · invoice 11/02_01 · 2026-11-02 · PO PO12020628 · $1480"
+            }
+          ]
         }
       ],
       "places": [
@@ -3831,7 +4352,7 @@
           "line": "SL",
           "label": "SL",
           "declared": true,
-          "orders": 4
+          "orders": 3
         }
       ],
       "conveyors": [
@@ -3843,7 +4364,7 @@
           "status": "new",
           "label": "Ready to Start",
           "declared": true,
-          "orders": 1
+          "orders": 0
         },
         {
           "kind": "conveyor",
@@ -3975,18 +4496,39 @@
           "declared": true
         }
       ],
-      "updates": [],
+      "updates": [
+        {
+          "kind": "update",
+          "id": "t-sl-2:0",
+          "orderId": "t-sl-2",
+          "at": "2026-12-04T12:19:23Z",
+          "text": "Audit sync · invoice 11/02_02 · 2026-11-02 · PO PO12020627 · $1960"
+        },
+        {
+          "kind": "update",
+          "id": "t-sl-3:0",
+          "orderId": "t-sl-3",
+          "at": "2026-12-04T12:19:23Z",
+          "text": "Audit sync · invoice 11/25 · 2026-11-25 · PO PO12020940 · $1720"
+        },
+        {
+          "kind": "update",
+          "id": "t-sl-1:0",
+          "orderId": "t-sl-1",
+          "at": "2026-12-04T12:19:23Z",
+          "text": "Audit sync · invoice 11/02_01 · 2026-11-02 · PO PO12020628 · $1480"
+        }
+      ],
       "counts": {
-        "orders": 4,
+        "orders": 3,
         "byStatus": {
-          "wip": 3,
-          "new": 1
+          "wip": 3
         },
         "byDirection": {
-          "playables": 4
+          "playables": 3
         },
         "byLine": {
-          "SL": 4
+          "SL": 3
         }
       }
     }
