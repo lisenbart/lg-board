@@ -49,6 +49,13 @@
       <div class="drawer-body">
         <p class="card-meta" id="cardMeta"></p>
         <dl id="cardFacts"></dl>
+        <form class="form-body draft-edit" id="draftEdit" hidden>
+          <div id="editFields"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary">Зберегти</button>
+            <button type="button" class="btn danger" id="deleteCard">Видалити</button>
+          </div>
+        </form>
         <h3 class="who-title">Who</h3>
         <ul class="seats" id="cardSeats"></ul>
         <h3 class="who-title">Updates</h3>

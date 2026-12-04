@@ -41,6 +41,8 @@ const cardFacts = document.getElementById("cardFacts");
 const cardSeats = document.getElementById("cardSeats");
 const cardUpdates = document.getElementById("cardUpdates");
 const cardNote = document.getElementById("cardNote");
+const draftEdit = document.getElementById("draftEdit");
+const editFields = document.getElementById("editFields");
 
 let pack = null;
 let drafts = [];
@@ -49,6 +51,7 @@ let direction = "";
 let month = "";
 let placeId = "";
 let formMode = "";
+let activeOrderId = "";
 
 function monthName(ym) {
   const parts = String(ym || "").split("-");
@@ -188,15 +191,19 @@ function recount(board) {
   }
 }
 
-function openCard(order, cabinet) {
+function renderCardBody(order, cabinet) {
   const values = valuesOf(order);
   cardName.textContent = order.name || "Untitled";
   cardMeta.textContent = (cabinet.label || cabinet.id) + " · " + directionLabel(order.direction) + " · " + (order.line || "—");
   cardFacts.replaceChildren();
-  fact("Time", String(values.hours ?? order.hours ?? 0) + "h");
-  fact("Status", order.statusLabel || order.status || "—");
-  fact("Dead Line", values.deadline ? shortDate(values.deadline) : "—");
-  fact("Month", monthName(order.month));
+  if (!cabinet.draft) {
+    fact("Time", String(values.hours ?? order.hours ?? 0) + "h");
+    fact("Status", order.statusLabel || order.status || "—");
+    fact("Dead Line", values.deadline ? shortDate(values.deadline) : "—");
+    fact("Month", monthName(order.month));
+  } else {
+    fact("Month", monthName(order.month));
+  }
   cardSeats.replaceChildren();
   const seats = values.who || [];
   if (!seats.length) {
@@ -231,10 +238,152 @@ function openCard(order, cabinet) {
     cardUpdates.append(li);
   }
   cardNote.textContent = cabinet.draft
-    ? "Чернетка в цьому браузері. Живий борд не змінюється."
+    ? "Чернетка в цьому браузері. Зміни лишаються тут і не йдуть у живий борд."
     : pack.sample
       ? "Це зразок. Кнопка нічого не записує в живий борд."
       : "Картка відкрита для перегляду. Ця сторінка нічого не записує.";
+}
+
+function fillDraftEdit(order, board) {
+  editFields.replaceChildren();
+  const name = document.createElement("input");
+  name.name = "name";
+  name.required = true;
+  name.value = order.name || "";
+  const line = document.createElement("select");
+  line.name = "line";
+  for (const place of (board.places || []).filter((row) => row.direction === order.direction)) {
+    const opt = document.createElement("option");
+    opt.value = place.line;
+    opt.textContent = place.line;
+    if (place.line === order.line) opt.selected = true;
+    line.append(opt);
+  }
+  const status = document.createElement("select");
+  status.name = "status";
+  for (const col of (board.conveyors || []).filter((row) => row.direction === order.direction)) {
+    const opt = document.createElement("option");
+    opt.value = col.status;
+    opt.textContent = col.label;
+    if (col.status === order.status) opt.selected = true;
+    status.append(opt);
+  }
+  const hours = document.createElement("input");
+  hours.name = "hours";
+  hours.type = "number";
+  hours.min = "0";
+  hours.step = "0.1";
+  hours.value = String(valuesOf(order).hours ?? order.hours ?? 0);
+  const who = document.createElement("input");
+  who.name = "who";
+  who.value = ((valuesOf(order).who || [])[0] || {}).name || "";
+  const deadline = document.createElement("input");
+  deadline.name = "deadline";
+  deadline.type = "date";
+  deadline.value = valuesOf(order).deadline || "";
+  editFields.append(
+    field("Project", name),
+    field("Line", line),
+    field("Status", status),
+    field("Time (h)", hours),
+    field("Who", who),
+    field("Dead Line", deadline),
+  );
+}
+
+function patchDraftOrder(board, order, data) {
+  const before = {
+    name: order.name,
+    line: order.line,
+    status: order.status,
+    hours: order.hours,
+    deadline: valuesOf(order).deadline || "",
+    who: ((valuesOf(order).who || [])[0] || {}).name || "",
+  };
+  const dir = order.direction;
+  if ("name" in data) order.name = String(data.name || "").trim() || order.name;
+  if ("line" in data) {
+    const line = String(data.line || "").trim().toUpperCase() || order.line;
+    order.line = line;
+    order.placeId = board.cabinet.id + ":" + dir + ":" + line;
+    if (!(board.places || []).some((place) => place.id === order.placeId)) {
+      board.places.push({
+        kind: "place",
+        id: order.placeId,
+        cabinetId: board.cabinet.id,
+        direction: dir,
+        line,
+        label: line,
+        declared: false,
+        drive: "",
+        orders: 0,
+      });
+    }
+  }
+  if ("status" in data) {
+    const status = String(data.status || order.status);
+    const col = (board.conveyors || []).find((row) => row.direction === dir && row.status === status);
+    order.status = status;
+    order.statusLabel = (col && col.label) || status;
+    order.conveyorId = board.cabinet.id + ":" + dir + ":" + status;
+  }
+  const values = { ...(order.values || {}) };
+  if ("hours" in data) {
+    const hours = Number(data.hours) || 0;
+    order.hours = hours;
+    values.hours = hours;
+    if (values.who && values.who[0]) values.who = [{ ...values.who[0], hours }];
+  }
+  if ("deadline" in data) values.deadline = String(data.deadline || "").slice(0, 10);
+  if ("who" in data) {
+    const whoName = String(data.who || "").trim();
+    const hours = Number(values.hours ?? order.hours) || 0;
+    values.who = whoName
+      ? [{ personId: "draft-who", name: whoName, role: "", seat: "assignee", seatLabel: "Веде", hours }]
+      : [];
+  }
+  order.values = values;
+  const after = {
+    name: order.name,
+    line: order.line,
+    status: order.status,
+    hours: order.hours,
+    deadline: values.deadline || "",
+    who: ((values.who || [])[0] || {}).name || "",
+  };
+  const changed = Object.keys(before).filter((key) => before[key] !== after[key]);
+  if (changed.length) {
+    order.updates = order.updates || [];
+    order.updates.unshift({
+      kind: "update",
+      id: order.id + ":" + order.updates.length,
+      orderId: order.id,
+      at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      text: "Updated " + changed.map((key) => key + ": " + (before[key] || "—") + " → " + (after[key] || "—")).join("; "),
+    });
+  }
+  recount(board);
+  saveDrafts();
+  return order;
+}
+
+function deleteDraftOrder(board, orderId) {
+  board.orders = (board.orders || []).filter((row) => row.id !== orderId);
+  recount(board);
+  saveDrafts();
+}
+
+function openCard(order, cabinet) {
+  activeOrderId = order.id;
+  const board = draftById(cabinet.id)?.board;
+  renderCardBody(order, cabinet);
+  if (cabinet.draft && board) {
+    draftEdit.hidden = false;
+    fillDraftEdit(order, board);
+  } else {
+    draftEdit.hidden = true;
+    editFields.replaceChildren();
+  }
   shade.hidden = false;
   document.getElementById("closeCard").focus();
 }
@@ -729,6 +878,26 @@ document.getElementById("closeCard").addEventListener("click", closeCard);
 document.getElementById("closeForm").addEventListener("click", closeForm);
 document.getElementById("formCancel").addEventListener("click", closeForm);
 document.getElementById("newCabinet").addEventListener("click", openCabinetForm);
+draftEdit.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const draft = draftById(cabinetId);
+  if (!draft) return;
+  const order = (draft.board.orders || []).find((row) => row.id === activeOrderId);
+  if (!order) return;
+  const data = Object.fromEntries(new FormData(event.target).entries());
+  patchDraftOrder(draft.board, order, data);
+  renderCardBody(order, draft.board.cabinet);
+  fillDraftEdit(order, draft.board);
+  render().catch((err) => setState(String(err.message || err)));
+});
+document.getElementById("deleteCard").addEventListener("click", () => {
+  const draft = draftById(cabinetId);
+  if (!draft || !activeOrderId) return;
+  deleteDraftOrder(draft.board, activeOrderId);
+  activeOrderId = "";
+  closeCard();
+  render().catch((err) => setState(String(err.message || err)));
+});
 shade.addEventListener("click", (event) => {
   if (event.target === shade) closeCard();
 });

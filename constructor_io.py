@@ -512,6 +512,93 @@ def draft_order(cabinet: dict, raw: dict | None = None) -> dict:
     }
 
 
+def patch_draft_order(cabinet: dict, order: dict, raw: dict | None = None) -> dict:
+    """Change a draft card. Appends one update line. Does not write db.json."""
+    raw = raw or {}
+    cid = str(cabinet.get("id") or "")
+    direction = str(order.get("direction") or (cabinet.get("directions") or ["mgx"])[0])
+    labels = {key: label for key, label in conveyor_flow(cid, direction, str(cabinet.get("pipeline") or ""))}
+    before = {
+        "name": order.get("name"),
+        "line": order.get("line"),
+        "status": order.get("status"),
+        "hours": order.get("hours"),
+        "deadline": (order.get("values") or {}).get("deadline"),
+        "who": ((order.get("values") or {}).get("who") or [{}])[0].get("name") if (order.get("values") or {}).get("who") else "",
+    }
+    if "name" in raw:
+        order["name"] = str(raw.get("name") or "").strip() or order["name"]
+    if "line" in raw:
+        line = str(raw.get("line") or "").strip().upper() or order.get("line") or "DD"
+        order["line"] = line
+        order["placeId"] = place_id(cid, direction, line)
+    if "status" in raw:
+        status = str(raw.get("status") or "").strip() or order.get("status") or "new"
+        if status not in labels:
+            status = order.get("status") or next(iter(labels), "new")
+        order["status"] = status
+        order["statusLabel"] = labels.get(status) or status
+        order["conveyorId"] = conveyor_id(cid, direction, status)
+    if "hours" in raw:
+        hours = _num(raw.get("hours"))
+        order["hours"] = hours
+        values = dict(order.get("values") or {})
+        values["hours"] = hours
+        who = list(values.get("who") or [])
+        if who:
+            who[0] = dict(who[0])
+            who[0]["hours"] = hours
+            values["who"] = who
+        order["values"] = values
+    if "deadline" in raw:
+        values = dict(order.get("values") or {})
+        values["deadline"] = _deadline({"deadline": raw.get("deadline")})
+        order["values"] = values
+    if "who" in raw:
+        values = dict(order.get("values") or {})
+        name = str(raw.get("who") or "").strip()
+        hours = float(values.get("hours") or order.get("hours") or 0)
+        values["who"] = (
+            [
+                {
+                    "personId": "draft-who",
+                    "name": name,
+                    "role": "",
+                    "seat": "assignee",
+                    "seatLabel": "Веде",
+                    "hours": hours,
+                }
+            ]
+            if name
+            else []
+        )
+        order["values"] = values
+    after = {
+        "name": order.get("name"),
+        "line": order.get("line"),
+        "status": order.get("status"),
+        "hours": order.get("hours"),
+        "deadline": (order.get("values") or {}).get("deadline"),
+        "who": ((order.get("values") or {}).get("who") or [{}])[0].get("name") if (order.get("values") or {}).get("who") else "",
+    }
+    changed = [key for key in before if before[key] != after[key]]
+    if changed:
+        bits = []
+        for key in changed:
+            bits.append(f"{key}: {before[key] or '—'} → {after[key] or '—'}")
+        order.setdefault("updates", []).insert(
+            0,
+            {
+                "kind": "update",
+                "id": f"{order.get('id')}:{len(order.get('updates') or [])}",
+                "orderId": str(order.get("id") or ""),
+                "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "text": "Updated " + "; ".join(bits),
+            },
+        )
+    return order
+
+
 def view_blueprint(blueprint: dict, orders: list[dict] | None = None) -> dict:
     """Empty or draft-filled board for a blueprint. Does not write the db."""
     cabinet = project_blueprint_cabinet(blueprint)

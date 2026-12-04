@@ -368,6 +368,23 @@ def test_blueprints() -> None:
     check("draft order sits on the AA place", filled["orders"][0]["placeId"] == "acme-ads:mgx:AA")
     check("draft order keeps who and deadline", filled["orders"][0]["values"]["who"][0]["name"] == "Ira" and filled["orders"][0]["values"]["deadline"] == "2026-12-01")
     check("draft board lists the update", filled["updates"] and "constructor draft" in filled["updates"][0]["text"])
+    patched = constructor_io.patch_draft_order(
+        cab,
+        filled["orders"][0],
+        {"status": "done", "hours": 5, "who": "Olya", "deadline": "2026-12-20", "line": "BB"},
+    )
+    check(
+        "patch moves the draft card",
+        patched["status"] == "done"
+        and patched["placeId"] == "acme-ads:mgx:BB"
+        and patched["values"]["who"][0]["name"] == "Olya"
+        and patched["values"]["deadline"] == "2026-12-20"
+        and patched["hours"] == 5,
+        str(patched),
+    )
+    check("patch appends an update line", "Updated" in patched["updates"][0]["text"] and "status:" in patched["updates"][0]["text"])
+    same = constructor_io.patch_draft_order(cab, patched, {})
+    check("empty patch writes no update", same["updates"][0]["text"] == patched["updates"][0]["text"])
     check("blueprint does not need a db", "db" not in filled)
     recipes = constructor_io.templates()
     check("three pipeline templates ship with the sample", [t["id"] for t in recipes] == ["mgx", "playables", "playtika"])
