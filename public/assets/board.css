@@ -1466,12 +1466,13 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 .cell-invoiced .inv-pay-chip,
 .cell-paid .crew-pay-chip { margin-left: 0; }
 /* Slotomania Finance/Ops: … Dead Line | Quote | Invoiced | Paid */
-.group.sheet.sl-money-cols { --meta-width: 708px; }
+.group.sheet.sl-money-cols { --meta-width: 756px; }
 .cols.ops.sl-money-cols .meta,
 .row.ops.sl-money-cols .meta,
 .cols.exec.sl-money-cols .meta,
 .row.exec.sl-money-cols .meta {
-  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px 56px 56px 56px;
+  /* Dead Line · Quote · Invoiced · Paid — 72px fits "Invoiced" without ellipsis. */
+  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px 72px 72px 72px;
 }
 .due {
   position: relative;
@@ -5272,7 +5273,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   .team-ios-group .team-save { grid-area: save; }
   .team-ios-group .team-del { grid-area: del; }
   .group.sheet { --meta-width: 540px; }
-  .group.sheet.sl-money-cols { --meta-width: 708px; }
+  .group.sheet.sl-money-cols { --meta-width: 756px; }
   .group.sheet.no-time { --meta-width: 436px; }
   .cols.ops .meta, .row.ops .meta,
   .cols.exec .meta, .row.exec .meta {
@@ -5280,7 +5281,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   .cols.ops.sl-money-cols .meta, .row.ops.sl-money-cols .meta,
   .cols.exec.sl-money-cols .meta, .row.exec.sl-money-cols .meta {
-    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px 56px 56px 56px;
+    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px 72px 72px 72px;
   }
   .group.sheet.no-time .cols.ops .meta,
   .group.sheet.no-time .row.ops .meta,
