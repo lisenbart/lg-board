@@ -130,9 +130,10 @@ def test_cabinets_and_orders() -> None:
             and listed["places"] == []
             and listed["conveyors"] == []
             and listed["fields"] == []
+            and listed["updates"] == []
             and listed["cabinet"] is None,
         )
-        check("reserved layers are named", listed["reserved"] == ["update"])
+        check("every layer is built", listed["reserved"] == [] and listed["built"][-1] == "update")
         check("pin is not in the cabinet model", not _has_key(listed, "pin"))
         sl = constructor_io.view(db, "slotomania", "2026-10")
         check("slotomania order is the same card", [o["id"] for o in sl["orders"]] == ["t-sl"])
@@ -171,6 +172,7 @@ def test_cabinets_and_orders() -> None:
         check("place is projected on the cabinet", cab["layers"]["place"] == "projected")
         check("conveyor is projected on the cabinet", cab["layers"]["conveyor"] == "projected")
         check("field is projected on the cabinet", cab["layers"]["field"] == "projected")
+        check("update is projected on the cabinet", cab["layers"]["update"] == "projected")
         check(
             "cabinet declares hours, deadline, and who",
             [f["key"] for f in sl["fields"]] == ["hours", "deadline", "who"]
@@ -250,6 +252,11 @@ def test_fields() -> None:
                 "motionId": "mo",
                 "motionHours": 4,
                 "help": [{"id": "pal", "hours": 2}, {"id": "ada", "hours": 9}],
+                "activity": [
+                    {"at": "2026-10-01T10:00:00Z", "text": "Created on the portal"},
+                    {"at": "2026-10-02T12:00:00Z", "text": "Hours set"},
+                    {"at": "", "text": ""},
+                ],
             },
             {
                 "id": "t-mgx",
@@ -304,6 +311,17 @@ def test_fields() -> None:
         check("a card with nobody has an empty who list", by_id["t-empty"]["values"]["who"] == [])
         check("field catalog is the same three keys", [f["key"] for f in sp["fields"]] == ["hours", "deadline", "who"])
         check("fields do not write the task", db["tasks"][0]["deadline"] == "2026-10-20T18:00:00")
+        updates = sl["orders"][0]["updates"]
+        check(
+            "updates are newest first and skip blanks",
+            [row["text"] for row in updates] == ["Hours set", "Created on the portal"]
+            and updates[0]["id"] == "t-sl:1"
+            and updates[1]["id"] == "t-sl:0",
+            str(updates),
+        )
+        check("cabinet update list follows the orders", sl["updates"] == updates)
+        check("a card with no activity has no updates", by_id["t-empty"]["updates"] == [])
+        check("updates do not rewrite activity", db["tasks"][0]["activity"][0]["text"] == "Created on the portal")
     finally:
         client_io._CABINETS = saved_cabs
 
@@ -411,6 +429,15 @@ def test_seed_orders_match_cards() -> None:
                     return
         check("seed who matches cards that have a seat", got_seated == seated, f"{got_seated} vs {seated}")
         check("seed deadlines match dated cards", got_dated == dated, f"{got_dated} vs {dated}")
+        want_updates = 0
+        got_updates = 0
+        for task in db.get("tasks") or []:
+            if isinstance(task, dict):
+                want_updates += sum(1 for row in (task.get("activity") or []) if isinstance(row, dict) and (row.get("text") or row.get("at")))
+        for cid in client_io.visible_ids():
+            shown = constructor_io.view(db, cid)
+            got_updates += len(shown.get("updates") or [])
+        check("seed updates match activity lines", got_updates == want_updates, f"{got_updates} vs {want_updates}")
         check("seed projection writes nothing", json.dumps(db.get("tasks")) == before)
     finally:
         client_io._CABINETS = saved_cabs

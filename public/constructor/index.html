@@ -10,30 +10,50 @@
   <link rel="stylesheet" href="app.css" />
 </head>
 <body>
-  <header class="top">
-    <div class="top-title">
-      <strong>Конструктор</strong>
-      <span class="pill" id="modePill">Зразок</span>
-    </div>
-    <p class="note" id="note">Завантаження дошки…</p>
-  </header>
-  <div class="shell">
-    <aside class="cabinets" id="cabinets" aria-label="Кабінети"></aside>
-    <section class="desk">
-      <div class="filters" id="filters"></div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-logo" src="logo.png" alt="Lisenbart Games Animation" />
+      </div>
+      <div class="side-scroll">
+        <div class="nav-label">Boards</div>
+        <nav id="cabinets" class="boards-nav" aria-label="Кабінети"></nav>
+      </div>
+      <p class="side-note" id="note">Завантаження…</p>
+    </aside>
+    <section class="main">
+      <header class="topbar">
+        <h1 class="board-title" id="boardTitle">Конструктор</h1>
+        <span class="dir-pill" id="dirPill" hidden></span>
+        <span class="sample-pill" id="modePill">Зразок</span>
+        <div class="month-switch">
+          <button type="button" class="month-btn" id="monthPrev" aria-label="Попередній місяць">‹</button>
+          <strong id="monthLabel">—</strong>
+          <button type="button" class="month-btn" id="monthNext" aria-label="Наступний місяць">›</button>
+        </div>
+      </header>
+      <div class="toolbar" id="filters"></div>
       <div class="state" id="state" hidden></div>
       <div class="board" id="board"></div>
     </section>
   </div>
-  <div class="shade" id="shade" hidden></div>
-  <aside class="drawer" id="drawer" hidden aria-label="Картка">
-    <button type="button" class="close" id="closeCard">Закрити</button>
-    <h2 id="cardName"></h2>
-    <dl id="cardFacts"></dl>
-    <h3 class="who-title" id="whoTitle"></h3>
-    <ul class="seats" id="cardSeats"></ul>
-    <p class="drawer-note" id="cardNote"></p>
-  </aside>
+  <div class="drawer-bg" id="shade" hidden>
+    <aside class="drawer" id="drawer" aria-label="Картка">
+      <div class="drawer-head">
+        <h2 id="cardName"></h2>
+        <button type="button" class="drawer-x" id="closeCard" aria-label="Закрити">×</button>
+      </div>
+      <div class="drawer-body">
+        <p class="card-meta" id="cardMeta"></p>
+        <dl id="cardFacts"></dl>
+        <h3 class="who-title" id="whoTitle">Who</h3>
+        <ul class="seats" id="cardSeats"></ul>
+        <h3 class="who-title" id="updatesTitle">Updates</h3>
+        <ul class="updates" id="cardUpdates"></ul>
+        <p class="drawer-note" id="cardNote"></p>
+      </div>
+    </aside>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

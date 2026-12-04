@@ -1,51 +1,21 @@
-const MONEY = {
-  month_end: "за місяць",
-  prepaid_hours: "пакет годин",
-  quote_po: "кошторис",
-};
 const MONTHS = [
-  "січень",
-  "лютий",
-  "березень",
-  "квітень",
-  "травень",
-  "червень",
-  "липень",
-  "серпень",
-  "вересень",
-  "жовтень",
-  "листопад",
-  "грудень",
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
 ];
-const MONTHS_OF = [
-  "січня",
-  "лютого",
-  "березня",
-  "квітня",
-  "травня",
-  "червня",
-  "липня",
-  "серпня",
-  "вересня",
-  "жовтня",
-  "листопада",
-  "грудня",
-];
-const ACCENT = {
-  new: "#ff793d",
-  wip: "#4c8bf5",
-  check: "#1a9ad8",
-  revision: "#e53935",
-  tlcheck: "#a25ddc",
-  clientart: "#66ccff",
-  artready: "#7b6cf0",
-  done: "#037f4c",
-  preview: "#fdab3d",
-  finalize: "#65a30d",
-  approve: "#0073ea",
-  closed: "#676879",
-  paused: "#9799a6",
-  cancelled: "#323338",
+const STATUS_CLASS = {
+  new: "status-new",
+  wip: "status-wip",
+  revision: "status-revision",
+  tlcheck: "status-tlcheck",
+  check: "status-check",
+  artready: "status-todev",
+  done: "status-done",
+  approve: "status-approve",
+  preview: "status-preview",
+  finalize: "status-finalize",
+  closed: "status-closed",
+  paused: "status-paused",
+  cancelled: "status-cancelled",
 };
 
 const cabinetsEl = document.getElementById("cabinets");
@@ -54,12 +24,17 @@ const boardEl = document.getElementById("board");
 const stateEl = document.getElementById("state");
 const noteEl = document.getElementById("note");
 const modePill = document.getElementById("modePill");
+const boardTitle = document.getElementById("boardTitle");
+const dirPill = document.getElementById("dirPill");
+const monthLabelEl = document.getElementById("monthLabel");
+const monthPrev = document.getElementById("monthPrev");
+const monthNext = document.getElementById("monthNext");
 const shade = document.getElementById("shade");
-const drawer = document.getElementById("drawer");
 const cardName = document.getElementById("cardName");
+const cardMeta = document.getElementById("cardMeta");
 const cardFacts = document.getElementById("cardFacts");
-const whoTitle = document.getElementById("whoTitle");
 const cardSeats = document.getElementById("cardSeats");
+const cardUpdates = document.getElementById("cardUpdates");
 const cardNote = document.getElementById("cardNote");
 
 let pack = null;
@@ -68,20 +43,30 @@ let direction = "";
 let month = "";
 let placeId = "";
 
-function monthLabel(ym) {
+function monthName(ym) {
   const parts = String(ym || "").split("-");
   const index = Number(parts[1]) - 1;
-  if (!parts[0] || !(index >= 0 && index < 12)) return ym || "без місяця";
-  const name = MONTHS[index];
-  return name.charAt(0).toUpperCase() + name.slice(1) + " " + parts[0];
+  if (!parts[0] || !(index >= 0 && index < 12)) return ym || "All months";
+  return MONTHS[index] + " " + parts[0];
 }
 
-function dateLabel(iso) {
+function shortDate(iso) {
   const parts = String(iso || "").split("-");
-  const index = Number(parts[1]) - 1;
-  const day = Number(parts[2]);
-  if (!parts[0] || !(index >= 0 && index < 12) || !day) return iso ? String(iso) : "—";
-  return day + " " + MONTHS_OF[index] + " " + parts[0];
+  if (parts.length < 3 || !parts[2]) return "—";
+  return parts[2] + "." + parts[1];
+}
+
+function whenLabel(iso) {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return iso || "—";
+  return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: "Europe/Warsaw",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }
 
 function valuesOf(order) {
@@ -94,20 +79,18 @@ function seatTitle(seat) {
 
 function whoSummary(order) {
   const seats = valuesOf(order).who || [];
-  if (!seats.length) return "";
+  if (!seats.length) return "—";
   const first = seatTitle(seats[0]);
-  if (seats.length === 1) return first;
-  return first + " +" + (seats.length - 1);
+  return seats.length === 1 ? first : first + " +" + (seats.length - 1);
+}
+
+function directionLabel(id) {
+  return id === "playables" ? "Playables" : "MGX";
 }
 
 function setState(text) {
-  if (!text) {
-    stateEl.hidden = true;
-    stateEl.textContent = "";
-    return;
-  }
-  stateEl.hidden = false;
-  stateEl.textContent = text;
+  stateEl.hidden = !text;
+  stateEl.textContent = text || "";
 }
 
 function fact(label, value) {
@@ -119,25 +102,20 @@ function fact(label, value) {
 }
 
 function closeCard() {
-  drawer.hidden = true;
   shade.hidden = true;
 }
 
 function openCard(order, cabinet) {
   const values = valuesOf(order);
-  cardName.textContent = order.name || "Без назви";
+  cardName.textContent = order.name || "Untitled";
+  cardMeta.textContent = (cabinet.label || cabinet.id) + " · " + directionLabel(order.direction) + " · " + (order.line || "—");
   cardFacts.replaceChildren();
-  fact("Кабінет", cabinet.label || cabinet.id);
-  fact("Напрямок", order.direction === "playables" ? "Playables" : "MGX");
-  fact("Місце", order.line || "—");
-  fact("Статус", order.statusLabel || order.status || "—");
-  fact("Години", String(values.hours ?? order.hours ?? 0));
-  fact("Термін", dateLabel(values.deadline));
-  fact("Місяць", monthLabel(order.month));
-  if (order.urgent) fact("Позначка", "Терміново");
-  const seats = values.who || [];
-  whoTitle.textContent = "Хто сидить";
+  fact("Time", String(values.hours ?? order.hours ?? 0) + "h");
+  fact("Status", order.statusLabel || order.status || "—");
+  fact("Dead Line", values.deadline ? shortDate(values.deadline) : "—");
+  fact("Month", monthName(order.month));
   cardSeats.replaceChildren();
+  const seats = values.who || [];
   if (!seats.length) {
     const empty = document.createElement("li");
     empty.textContent = "Ніхто не призначений";
@@ -148,15 +126,31 @@ function openCard(order, cabinet) {
     const name = document.createElement("b");
     name.textContent = seat.name || "Немає в списку людей";
     const meta = document.createElement("span");
-    meta.textContent = (seat.seatLabel || seat.seat || "Місце") + " · " + (seat.hours ?? 0) + " год";
+    meta.textContent = (seat.seatLabel || seat.seat || "Seat") + " · " + (seat.hours ?? 0) + "h";
     li.append(name, meta);
     cardSeats.append(li);
+  }
+  cardUpdates.replaceChildren();
+  const updates = order.updates || [];
+  if (!updates.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "Оновлень ще немає";
+    cardUpdates.append(empty);
+  }
+  for (const update of updates) {
+    const li = document.createElement("li");
+    const time = document.createElement("time");
+    time.dateTime = update.at || "";
+    time.textContent = whenLabel(update.at);
+    const text = document.createElement("p");
+    text.textContent = update.text || "—";
+    li.append(time, text);
+    cardUpdates.append(li);
   }
   cardNote.textContent = pack.sample
     ? "Це зразок. Кнопка нічого не записує в живий борд."
     : "Картка відкрита для перегляду. Ця сторінка нічого не записує.";
   shade.hidden = false;
-  drawer.hidden = false;
   document.getElementById("closeCard").focus();
 }
 
@@ -180,13 +174,15 @@ async function boardOf(id) {
   return data;
 }
 
-function pickDefaults(board) {
-  const dirs = (board.cabinet && board.cabinet.directions) || [];
-  const counts = {};
+function monthsFor(board) {
+  const seen = new Set();
   for (const order of board.orders || []) {
-    counts[order.direction] = (counts[order.direction] || 0) + 1;
+    if (order.direction === direction && order.month) seen.add(order.month);
   }
-  direction = dirs.slice().sort((a, b) => (counts[b] || 0) - (counts[a] || 0))[0] || dirs[0] || "";
+  return [...seen].sort();
+}
+
+function pickMonth(board) {
   const active = {};
   const all = {};
   for (const order of board.orders || []) {
@@ -196,25 +192,31 @@ function pickDefaults(board) {
   }
   const pool = Object.keys(active).length ? active : all;
   month = Object.keys(pool).sort((a, b) => pool[b] - pool[a] || (a < b ? 1 : -1))[0] || "";
+}
+
+function pickDefaults(board) {
+  const dirs = (board.cabinet && board.cabinet.directions) || [];
+  const counts = {};
+  for (const order of board.orders || []) counts[order.direction] = (counts[order.direction] || 0) + 1;
+  direction = dirs.slice().sort((a, b) => (counts[b] || 0) - (counts[a] || 0))[0] || dirs[0] || "";
+  pickMonth(board);
   placeId = "";
 }
 
 function renderCabinets() {
   cabinetsEl.replaceChildren();
-  const title = document.createElement("h2");
-  title.textContent = "Кабінети";
-  cabinetsEl.append(title);
   for (const cab of pack.cabinets || []) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cab";
-    btn.setAttribute("aria-pressed", cab.id === cabinetId ? "true" : "false");
+    const group = document.createElement("div");
+    group.className = "nav-group";
+    group.dataset.client = cab.id;
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "nav-group-h";
+    head.setAttribute("aria-pressed", cab.id === cabinetId ? "true" : "false");
     const name = document.createElement("span");
     name.textContent = cab.label || cab.id;
-    const meta = document.createElement("small");
-    meta.textContent = MONEY[cab.money] || cab.money || "";
-    btn.append(name, meta);
-    btn.addEventListener("click", () => {
+    head.append(name);
+    head.addEventListener("click", () => {
       cabinetId = cab.id;
       direction = "";
       month = "";
@@ -222,73 +224,55 @@ function renderCabinets() {
       closeCard();
       render().catch((err) => setState(String(err.message || err)));
     });
-    cabinetsEl.append(btn);
+    group.append(head);
+    const dirs = cab.directions || [];
+    if (dirs.length > 1) {
+      for (const id of dirs) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "nav-item";
+        item.textContent = directionLabel(id);
+        item.setAttribute("aria-pressed", cab.id === cabinetId && id === direction ? "true" : "false");
+        item.addEventListener("click", () => {
+          const same = cabinetId === cab.id;
+          cabinetId = cab.id;
+          direction = id;
+          if (!same) month = "";
+          placeId = "";
+          closeCard();
+          render().catch((err) => setState(String(err.message || err)));
+        });
+        group.append(item);
+      }
+    }
+    cabinetsEl.append(group);
   }
 }
 
-function addSelect(label, value, options, onChange) {
-  const wrap = document.createElement("label");
-  wrap.textContent = label;
-  const select = document.createElement("select");
-  for (const opt of options) {
-    const node = document.createElement("option");
-    node.value = opt.value;
-    node.textContent = opt.label;
-    if (opt.value === value) node.selected = true;
-    select.append(node);
-  }
-  select.addEventListener("change", () => onChange(select.value));
-  wrap.append(select);
-  filtersEl.append(wrap);
+function visibleOrders(board) {
+  return (board.orders || []).filter((order) => {
+    if (order.direction !== direction) return false;
+    if (month && order.month !== month) return false;
+    if (placeId && order.placeId !== placeId) return false;
+    return true;
+  });
 }
 
 function renderFilters(board) {
   filtersEl.replaceChildren();
-  const dirs = (board.cabinet && board.cabinet.directions) || [];
-  if (dirs.length > 1) {
-    addSelect(
-      "Напрямок",
-      direction,
-      dirs.map((id) => ({ value: id, label: id === "playables" ? "Playables" : "MGX" })),
-      (value) => {
-        direction = value;
-        placeId = "";
-        renderBoard(board);
-        renderFilters(board);
-      },
-    );
-  }
-  const months = [];
-  const seen = new Set();
-  for (const order of board.orders || []) {
-    if (order.direction !== direction || !order.month || seen.has(order.month)) continue;
-    seen.add(order.month);
-    months.push(order.month);
-  }
-  months.sort();
-  addSelect(
-    "Місяць",
-    month,
-    [{ value: "", label: "Усі місяці" }].concat(months.map((ym) => ({ value: ym, label: monthLabel(ym) }))),
-    (value) => {
-      month = value;
-      renderBoard(board);
-    },
-  );
   const places = (board.places || []).filter((row) => row.direction === direction);
-  const row = document.createElement("div");
-  row.className = "chiprow";
+  if (places.length < 2) return;
   const all = document.createElement("button");
   all.type = "button";
   all.className = "chip";
-  all.textContent = "Усі місця";
+  all.textContent = "All lines";
   all.setAttribute("aria-pressed", placeId ? "false" : "true");
   all.addEventListener("click", () => {
     placeId = "";
     renderFilters(board);
     renderBoard(board);
   });
-  row.append(all);
+  filtersEl.append(all);
   for (const place of places) {
     const chip = document.createElement("button");
     chip.type = "button";
@@ -300,95 +284,106 @@ function renderFilters(board) {
       renderFilters(board);
       renderBoard(board);
     });
-    row.append(chip);
-  }
-  filtersEl.append(row);
-  const fields = board.fields || [];
-  if (fields.length) {
-    const strip = document.createElement("p");
-    strip.className = "fieldstrip";
-    strip.textContent = "Поля: " + fields.map((field) => field.label).join(" · ");
-    filtersEl.append(strip);
+    filtersEl.append(chip);
   }
 }
 
+function renderMonth(board) {
+  const months = monthsFor(board);
+  const index = months.indexOf(month);
+  monthLabelEl.textContent = month ? monthName(month) : "All months";
+  monthPrev.disabled = index <= 0;
+  monthNext.disabled = index < 0 || index >= months.length - 1;
+  monthPrev.onclick = () => {
+    if (index > 0) {
+      month = months[index - 1];
+      renderMonth(board);
+      renderBoard(board);
+    }
+  };
+  monthNext.onclick = () => {
+    if (index >= 0 && index < months.length - 1) {
+      month = months[index + 1];
+      renderMonth(board);
+      renderBoard(board);
+    }
+  };
+}
+
+function cell(className, text) {
+  const node = document.createElement("div");
+  node.className = "cell " + className;
+  node.textContent = text;
+  return node;
+}
+
 function renderBoard(board) {
+  const cabinet = board.cabinet || { id: cabinetId, label: cabinetId };
+  boardTitle.textContent = (cabinet.label || cabinet.id) + (direction ? " " + directionLabel(direction) : "");
+  dirPill.hidden = !direction;
+  dirPill.textContent = directionLabel(direction);
   boardEl.replaceChildren();
   const columns = (board.conveyors || []).filter((col) => col.direction === direction);
-  const orders = (board.orders || []).filter((order) => {
-    if (order.direction !== direction) return false;
-    if (month && order.month !== month) return false;
-    if (placeId && order.placeId !== placeId) return false;
-    return true;
+  const rank = new Map(columns.map((col, index) => [col.id, index]));
+  const orders = visibleOrders(board).slice().sort((a, b) => {
+    const left = rank.has(a.conveyorId) ? rank.get(a.conveyorId) : 999;
+    const right = rank.has(b.conveyorId) ? rank.get(b.conveyorId) : 999;
+    return left - right || a.name.localeCompare(b.name);
   });
-  if (!columns.length) {
-    setState("У цьому кабінеті ще немає колонок.");
-    return;
-  }
+  const sheet = document.createElement("section");
+  sheet.className = "group sheet";
+  const head = document.createElement("div");
+  head.className = "cols";
+  const frozenHead = document.createElement("div");
+  frozenHead.className = "frozen";
+  frozenHead.append(cell("", "Line"), cell("", "Project"));
+  const metaHead = document.createElement("div");
+  metaHead.className = "meta";
+  metaHead.append(cell("", "Time"), cell("", "Status"), cell("", "Who"), cell("", "Dead Line"));
+  head.append(frozenHead, metaHead);
+  sheet.append(head);
   if (!orders.length) {
-    setState("У цьому перегляді карток немає. Колонки лишаються — це конвеєр кабінету.");
+    const empty = document.createElement("div");
+    empty.className = "empty-row";
+    empty.textContent = "No projects in " + (month ? monthName(month) : "this view");
+    sheet.append(empty);
+    setState("");
   } else {
     setState("");
   }
-  for (const column of columns) {
-    const cards = orders.filter((order) => order.conveyorId === column.id);
-    const col = document.createElement("section");
-    col.className = "column";
-    const head = document.createElement("header");
-    const title = document.createElement("b");
-    title.textContent = column.label || column.status;
-    const count = document.createElement("span");
-    count.className = "count";
-    count.textContent = String(cards.length);
-    head.append(title, count);
-    const list = document.createElement("div");
-    list.className = "cards";
-    if (!cards.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty-col";
-      empty.textContent = "Порожньо";
-      list.append(empty);
-    }
-    for (const order of cards) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "card";
-      btn.style.setProperty("--accent", ACCENT[order.status] || "#676879");
-      const values = valuesOf(order);
-      const name = document.createElement("strong");
-      name.textContent = order.name || "Без назви";
-      const meta = document.createElement("span");
-      const bits = [(order.line || "—") + " · " + (values.hours ?? order.hours ?? 0) + " год"];
-      if (values.deadline) bits.push(dateLabel(values.deadline));
-      meta.textContent = bits.join(" · ");
-      btn.append(name, meta);
-      const who = whoSummary(order);
-      if (who) {
-        const sitting = document.createElement("span");
-        sitting.className = "who";
-        sitting.textContent = who;
-        btn.append(sitting);
-      }
-      if (order.urgent) {
-        const flag = document.createElement("span");
-        flag.className = "urgent";
-        flag.textContent = "Терміново";
-        btn.append(flag);
-      }
-      btn.addEventListener("click", () => openCard(order, board.cabinet || { id: cabinetId, label: cabinetId }));
-      list.append(btn);
-    }
-    col.append(head, list);
-    boardEl.append(col);
+  let previous = "";
+  for (const order of orders) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "row" + (previous && previous !== order.status ? " status-gap" : "") + (order.urgent ? " is-urgent" : "");
+    previous = order.status;
+    const frozen = document.createElement("div");
+    frozen.className = "frozen";
+    const line = document.createElement("span");
+    line.className = "line line-" + (order.line || "");
+    line.textContent = order.line || "—";
+    const project = cell("project", order.name || "Untitled");
+    frozen.append(line, project);
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const values = valuesOf(order);
+    const status = document.createElement("span");
+    status.className = "pill " + (STATUS_CLASS[order.status] || "status-paused");
+    status.textContent = order.statusLabel || order.status || "—";
+    const statusCell = document.createElement("div");
+    statusCell.className = "cell";
+    statusCell.append(status);
+    meta.append(
+      cell("", String(values.hours ?? order.hours ?? 0) + "h"),
+      statusCell,
+      cell("", whoSummary(order)),
+      cell("", values.deadline ? shortDate(values.deadline) : "—"),
+    );
+    row.append(frozen, meta);
+    row.addEventListener("click", () => openCard(order, cabinet));
+    sheet.append(row);
   }
-  const firstWithCard = boardEl.querySelector(".card");
-  const column = firstWithCard && firstWithCard.closest(".column");
-  if (!column) {
-    boardEl.scrollLeft = 0;
-    return;
-  }
-  const delta = column.getBoundingClientRect().left - boardEl.getBoundingClientRect().left;
-  boardEl.scrollLeft += delta - 8;
+  boardEl.append(sheet);
 }
 
 async function render() {
@@ -396,12 +391,17 @@ async function render() {
   setState("Відкриваю кабінет…");
   const board = await boardOf(cabinetId);
   if (!direction) pickDefaults(board);
+  else if (!month) pickMonth(board);
+  renderCabinets();
+  renderMonth(board);
   renderFilters(board);
   renderBoard(board);
 }
 
 document.getElementById("closeCard").addEventListener("click", closeCard);
-shade.addEventListener("click", closeCard);
+shade.addEventListener("click", (event) => {
+  if (event.target === shade) closeCard();
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeCard();
 });
@@ -411,7 +411,7 @@ async function boot() {
   try {
     pack = await loadSample();
     modePill.textContent = "Зразок";
-    noteEl.textContent = "Зразок карток. Клік відкриває картку і нічого не записує в живий борд.";
+    noteEl.textContent = "Зразок. Клік нічого не записує в живий борд.";
   } catch (err) {
     setState("Дошка не відкрилась. " + (err && err.message ? err.message : ""));
     noteEl.textContent = "Немає даних для дошки.";

@@ -1,13 +1,12 @@
-"""Constructor read model. Cabinet through Field project the live desk.
+"""Constructor read model. Cabinet through Update project the live desk.
 
 Layers, in order: cabinet → order → place → conveyor → field → update.
-This slice builds cabinet, order, place, conveyor, and field. Update stays
-reserved so task cards and client cabinets are not rewritten.
+This slice builds every layer. Task cards and client cabinets are not rewritten.
 
 An order is the same card: order id == task id. A place is a line the card
 already sits on (DD, SGH, SL). A conveyor column is one status in that
-direction's pipeline. A field is one value on that card: hours, deadline,
-and who sits. Nothing here writes db.json.
+direction's pipeline. A field is hours, deadline, or who sits. An update is
+one line already stored on the card's activity list. Nothing here writes db.json.
 """
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ import direction_io
 
 # Ukrainian names on the track: Кабінет, Замовлення, Місця, Конвеєр, Поля, Оновлення.
 LAYERS = ("cabinet", "order", "place", "conveyor", "field", "update")
-BUILT = ("cabinet", "order", "place", "conveyor", "field")
+BUILT = ("cabinet", "order", "place", "conveyor", "field", "update")
 RESERVED = tuple(layer for layer in LAYERS if layer not in BUILT)
 LAYER_STATE = {
     "cabinet": "live",
@@ -27,7 +26,7 @@ LAYER_STATE = {
     "place": "projected",
     "conveyor": "projected",
     "field": "projected",
-    "update": "reserved",
+    "update": "projected",
 }
 # The three columns every cabinet shows. Values stay on the order.
 FIELD_DEFS = (
@@ -194,6 +193,30 @@ def project_who(task: dict, people: dict | None = None) -> list[dict]:
     return seats
 
 
+def project_updates(task: dict) -> list[dict]:
+    """Activity lines already on the card, newest first. Ids keep the source index."""
+    tid = str(task.get("id") or "")
+    rows: list[dict] = []
+    for index, row in enumerate(task.get("activity") or []):
+        if not isinstance(row, dict):
+            continue
+        text = str(row.get("text") or "").strip()
+        at = str(row.get("at") or "").strip()
+        if not text and not at:
+            continue
+        rows.append(
+            {
+                "kind": "update",
+                "id": f"{tid}:{index}",
+                "orderId": tid,
+                "at": at,
+                "text": text,
+            }
+        )
+    rows.sort(key=lambda item: item["at"], reverse=True)
+    return rows
+
+
 def project_values(task: dict, people: dict | None = None) -> dict:
     return {
         "hours": _hours(task),
@@ -281,6 +304,7 @@ def project_order(task: dict, cabinet_id: str, people: dict | None = None) -> di
         "hours": _hours(task),
         "urgent": bool(task.get("urgent")),
         "values": project_values(task, people),
+        "updates": project_updates(task),
     }
 
 
@@ -442,6 +466,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "places": [],
             "conveyors": [],
             "fields": [],
+            "updates": [],
             "counts": _counts([]),
         }
     picked = next((row for row in rows if row["id"] == want), None)
@@ -456,6 +481,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
     places = project_places(picked, orders)
     conveyors = project_conveyor(picked, orders)
     fields = project_fields(want)
+    updates = [row for order in orders for row in order.get("updates") or []]
     return {
         "ok": True,
         "track": "constructor",
@@ -469,6 +495,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
         "places": places,
         "conveyors": conveyors,
         "fields": fields,
+        "updates": updates,
         "counts": _counts(orders),
     }
 
