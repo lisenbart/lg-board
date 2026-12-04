@@ -3442,10 +3442,17 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .studio-page .ios-page-actions {
   margin-left: auto;
+  gap: 6px;
+}
+.studio-page .ios-page-actions .ios-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: 8px;
 }
 .studio-page .ios-stack {
-  gap: 10px;
-  max-width: 680px;
+  gap: 8px;
+  max-width: min(920px, 100%);
 }
 .studio-page .ios-hero {
   gap: 10px;
@@ -3571,15 +3578,16 @@ a.pack-work:hover { background: #e2e4ec; }
 }
 .team-fields {
   display: flex;
-  flex: 1 1 320px;
-  flex-wrap: wrap;
+  flex: 1 1 420px;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
-.team-fields .team-name { flex: 1 1 120px; min-width: 100px; }
-.team-fields .team-pin { flex: 0 0 88px; width: 88px; }
-.team-fields .job-mark { flex: 0 1 160px; min-width: 120px; }
+.team-fields .team-name { flex: 1 1 140px; min-width: 110px; }
+.team-fields .team-pin { flex: 0 0 72px; width: 72px; }
+.team-fields .job-mark { flex: 0 1 140px; min-width: 110px; max-width: 160px; }
+.team-fields .ios-btn { flex: 0 0 auto; min-height: 30px; padding: 0 10px; }
 .team-fields .team-job {
   width: 100%;
   border: 0;

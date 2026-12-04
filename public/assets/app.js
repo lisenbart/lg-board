@@ -9673,11 +9673,10 @@ function bindStudioTabs() {
   });
 }
 
-function studioPageHtml({ title, actions = "", body = "" }) {
+function studioPageHtml({ actions = "", body = "" }) {
   return `<section class="ios-page studio-page">
       <header class="ios-page-header studio-head">
         <div class="studio-head-row">
-          <h2>${escapeHtml(title)}</h2>
           ${studioTabsHtml()}
           <div class="ios-page-actions">${actions}</div>
         </div>
@@ -10040,7 +10039,7 @@ function paintCabinetsView() {
           ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
           <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
           ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
-  $("board").innerHTML = studioPageHtml({ title, actions, body });
+  $("board").innerHTML = studioPageHtml({ actions, body });
   bindStudioTabs();
   bindCabinetCards();
   bindCabinetAddForm();
@@ -10172,10 +10171,7 @@ function renderTeam() {
         </div>
       </div>
       `;
-  $("board").innerHTML = studioPageHtml({
-    title: "Team",
-    body,
-  });
+  $("board").innerHTML = studioPageHtml({ body });
   bindStudioTabs();
   $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
