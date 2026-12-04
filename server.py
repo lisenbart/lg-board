@@ -4883,6 +4883,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "finance": "Finance",
                     "art_director": "Art Director",
                     "programmer": "Programmer",
+                    "client": "Client",
                 }
                 if job not in labels:
                     self._json(400, {"error": "unknown role"})
@@ -4901,6 +4902,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "finance": ["#0073ea", "#0059b3"],
                     "art_director": ["#C9A0DC", "#7ED4C2", "#a25ddc"],
                     "programmer": ["#8AA2FF", "#579bfc", "#00c2e0"],
+                    "client": ["#7c3aed", "#a855f7", "#c084fc"],
                 }[job]
                 count = len([p for p in db["people"] if p.get("role") == job])
                 person = {

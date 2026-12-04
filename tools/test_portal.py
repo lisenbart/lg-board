@@ -498,7 +498,11 @@ def test_studio_clients_registry() -> None:
         "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
-    check("Studio keeps All cabinets overview", 'id="navCabinets"' in html and "All cabinets" in html)
+    check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
+    check(
+        "Studio hub switches Clients and Team",
+        "studioTabsHtml" in js and 'data-studio-tab="clients"' in js and 'data-studio-tab="team"' in js and "cabinetAddCardHtml" in js,
+    )
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)
     saved = client_io.save_cabinet(cab_db, {"id": "playtika", "rates": {"mgx": 35}, "label": "Playtika"})
