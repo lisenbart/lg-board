@@ -644,6 +644,17 @@ def test_mirror_login_door_is_gated() -> None:
     check("login throttles failed attempts", "login_blocked" in chunk and "note_login_fail" in chunk)
 
 
+def test_static_preview_pack_ships() -> None:
+    pack_path = ROOT / "public" / "assets" / "preview-state.json"
+    check("preview-state.json exists", pack_path.is_file())
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    check("preview pack marks preview mode", (pack.get("meta") or {}).get("preview") is True)
+    check("preview pack has people", len(pack.get("people") or []) >= 1)
+    check("preview pack has tasks", len(pack.get("tasks") or []) >= 1)
+    app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    check("boot opens static preview without API", "openStaticPreview" in app and "apiAlive()" in app)
+
+
 def test_pins_are_not_shipped_in_source() -> None:
     auth = (ROOT / "auth_io.py").read_text(encoding="utf-8")
     client = (ROOT / "client_io.py").read_text(encoding="utf-8")
@@ -784,6 +795,7 @@ def main() -> int:
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,
         test_mirror_login_door_is_gated,
+        test_static_preview_pack_ships,
         test_pins_are_not_shipped_in_source,
         test_route_is_read_only,
         test_mirror_guard,

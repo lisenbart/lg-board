@@ -221,11 +221,19 @@ const state = {
   searchFocus: false,
   searchCaret: 0,
   direction: localStorage.getItem("lg-direction") || "playables",
+  previewMode: false,
 };
 const $ = (id) => document.getElementById(id);
 
 function isLocalHost() {
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+}
+function isCursorAppHost() {
+  const host = String(location.hostname || "");
+  return host.endsWith(".apps.grok.bot") || host.endsWith(".grok.bot");
+}
+function apiAlive() {
+  return window.__lgStudioApi === true;
 }
 function isHoursPage() {
   return (
@@ -530,10 +538,29 @@ function enterStudio() {
   $("loginGate").hidden = true;
   document.title = isHoursPage()
     ? `${clientMeta(activeClientId()).label} — Lisenbart Board`
-    : "Lisenbart Board";
-  startLiveSync();
-  unlockNoticeSound();
-  startPush();
+    : state.previewMode
+      ? "Lisenbart Board · Preview"
+      : "Lisenbart Board";
+  if (!state.previewMode) {
+    startLiveSync();
+    unlockNoticeSound();
+    startPush();
+  }
+  paintPreviewBanner();
+}
+function paintPreviewBanner() {
+  let bar = $("previewBanner");
+  if (!state.previewMode) {
+    bar?.remove();
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "previewBanner";
+    bar.className = "preview-banner";
+    document.body.prepend(bar);
+  }
+  bar.textContent = "Preview — same board look, not the live desk. Just look around.";
 }
 function openLoginGate() {
   document.documentElement.classList.remove("in-app");
@@ -587,6 +614,7 @@ async function openMirrorDesk() {
     toast(out?.error || "Mirror login failed");
     return;
   }
+  state.previewMode = false;
   applyState(out.state, { render: false });
   state.month = calendarMonth();
   adoptPreferredMonth(knownClientId(out.session?.clientId || state.boardClient));
@@ -596,6 +624,75 @@ async function openMirrorDesk() {
   }
   enterStudio();
   render();
+}
+function preferBusyPreviewBoard(pack) {
+  // Call after applyState so clientOf/directionOf/taskMonth see state.db.
+  const counts = {};
+  for (const task of pack.tasks || state.db?.tasks || []) {
+    if (String(task.status || "") === "cancelled") continue;
+    const cid = clientOf(task) || "superplay";
+    const dir = directionOf(task) || "mgx";
+    const ym = taskMonth(task) || String(task.month || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(ym)) continue;
+    const key = `${cid}|${dir}|${ym}`;
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  let best = "";
+  let n = 0;
+  for (const [key, count] of Object.entries(counts)) {
+    if (count > n) {
+      n = count;
+      best = key;
+    }
+  }
+  if (!best) return;
+  const [cid, dir, ym] = best.split("|");
+  state.boardClient = cid;
+  state.direction = dir;
+  state.month = ym;
+  try {
+    localStorage.setItem(CLIENT_KEY, cid);
+    localStorage.setItem(DIR_KEY, dir);
+    localStorage.setItem(MONTH_KEY, ym);
+  } catch (_) {}
+}
+async function openStaticPreview() {
+  try {
+    const res = await fetch("assets/preview-state.json?v=1", { cache: "no-store" });
+    if (!res.ok) throw new Error("preview pack missing");
+    const pack = await res.json();
+    state.previewMode = true;
+    document.documentElement.classList.add("preview-host");
+    applyState(pack, { render: false });
+    const people = pack.people || [];
+    const person =
+      people.find((p) => p.role === "manager") ||
+      people.find((p) => p.role === "finance") ||
+      people[0];
+    if (!person?.id) throw new Error("no preview seat");
+    preferBusyPreviewBoard(pack);
+    if (!state.month) {
+      state.month = calendarMonth();
+      adoptPreferredMonth(knownClientId(state.boardClient));
+    }
+    if (
+      !applySession({
+        email: person.email || "preview@lg-board",
+        seatId: person.id,
+        personId: person.id,
+        role: person.role || "manager",
+        clientId: "",
+        preview: true,
+      })
+    ) {
+      throw new Error("preview session failed");
+    }
+    enterStudio();
+    render();
+  } catch (err) {
+    console.warn("static preview failed", err);
+    showNeedServer();
+  }
 }
 function loginBackHome() {
   if (isHoursPage()) {
@@ -2338,6 +2435,13 @@ function refreshEmailGo() {
 }
 
 async function api(path, payload, opts = {}) {
+  if (state.previewMode) {
+    if (payload) return { error: "preview only — open the live desk to save" };
+    if (path === "/api/me") {
+      return { session: state.session, state: state.db };
+    }
+    return { error: "preview only" };
+  }
   const ctrl = new AbortController();
   const ms = opts.timeout || (payload ? 12000 : 8000);
   const timer = setTimeout(() => ctrl.abort(), ms);
@@ -12881,6 +12985,7 @@ async function liveSyncLoop() {
 
 function startLiveSync() {
   if (liveSyncOn) return;
+  if (state.previewMode || !apiAlive()) return;
   if (!isStudioHost()) return;
   liveSyncOn = true;
   liveSyncLoop();
@@ -13292,15 +13397,30 @@ document.addEventListener("keydown", (e) => {
 
 probeStudioApi()
   .then(async () => {
-    if (!isStudioHost()) {
-      showNeedServer();
+    // Published Cursor host serves static files only — no Python /api.
+    // Open the baked preview board immediately so you can just look.
+    if (!apiAlive()) {
+      await openStaticPreview();
       return;
     }
     const meOut = await api("/api/me");
     if (!meOut || meOut.error || !meOut.session) {
+      try {
+        const verRes = await fetch("/api/version", { cache: "no-store" });
+        const ver = verRes.ok ? await verRes.json() : null;
+        if (ver && ver.mirror) {
+          await openMirrorDesk();
+          return;
+        }
+      } catch (_) {}
+      if (isCursorAppHost()) {
+        await openStaticPreview();
+        return;
+      }
       showLogin();
       return;
     }
+    state.previewMode = false;
     applyState(meOut.state, { render: false });
     state.month = calendarMonth();
     adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
@@ -13321,7 +13441,4 @@ probeStudioApi()
     const tid = pendingTaskId();
     if (tid) openTask(tid);
   })
-  .catch(() => {
-    if (isStudioHost()) showLogin();
-    else showNeedServer();
-  });
+  .catch(() => openStaticPreview());
