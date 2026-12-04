@@ -9971,13 +9971,25 @@ function teamGroupSectionsHtml(people) {
   return blocks + orphanBlocks;
 }
 
+function studioPeople() {
+  const cabinets = state.db?.meta?.clientCabinets || {};
+  return (state.db.people || []).filter((p) => {
+    if (!p || p.role !== "client") return true;
+    const cid = String(p.clientId || "").trim().toLowerCase();
+    if (!cid) return true;
+    const cab = cabinets[cid];
+    if (cab && cab.archived) return false;
+    return true;
+  });
+}
+
 function renderTeam() {
   if (!isFinance()) {
     state.view = "board";
     render();
     return;
   }
-  const people = [...(state.db.people || [])];
+  const people = [...studioPeople()];
   const filter = state.teamGroupFilter || "all";
   const chips = [
     `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
