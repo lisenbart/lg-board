@@ -646,8 +646,41 @@ def test_mirror_login_door_is_gated() -> None:
     chunk = src.split('if path == "/api/login":', 1)[1].split("if path ==", 1)[0]
     check("mirror login door exists", 'door == "mirror"' in chunk)
     check("mirror login requires mirror mode", "board_env.mirror_on()" in chunk)
+    check("mirror login requires a studio PIN", "pin_unlocks" in chunk and "wrong login or PIN" in chunk)
     check("live desk still checks studio PIN", "pin_unlocks" in chunk)
     check("login throttles failed attempts", "login_blocked" in chunk and "note_login_fail" in chunk)
+    peer = src.split("def _peer_ip", 1)[1].split("\n    def ", 1)[0]
+    check("lockout prefers X-Real-IP", "X-Real-IP" in peer)
+    check("lockout trusts last X-Forwarded-For hop", "reversed(parts)" in peer)
+    check("lockout ignores spoofed first XFF hop", "Never trust the first X-Forwarded-For" in peer)
+    app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    check("mirror door opens a PIN form", 'showDoorForm("mirror")' in app)
+    check("mirror door no longer says no PIN", "no PIN" not in app.split("doorMirror")[1].split("</button>")[0])
+    # Runtime: spoofed left-hand XFF must not win over X-Real-IP / last hop.
+    import server as board_server
+
+    peer_cls = next(
+        cls
+        for cls in vars(board_server).values()
+        if isinstance(cls, type) and hasattr(cls, "_peer_ip")
+    )
+
+    class _Hdr(dict):
+        def get(self, key, default=None):
+            return super().get(key, default)
+
+    class _Req:
+        def __init__(self, headers, client=("10.0.0.9", 1234)):
+            self.headers = _Hdr(headers)
+            self.client_address = client
+            self._peer_ip = peer_cls._peer_ip.__get__(self, peer_cls)
+
+    spoof = _Req({"X-Forwarded-For": "1.2.3.4, 203.0.113.10", "X-Real-IP": "203.0.113.10"})
+    check("X-Real-IP wins over spoofed XFF", spoof._peer_ip() == "203.0.113.10", spoof._peer_ip())
+    only_xff = _Req({"X-Forwarded-For": "1.2.3.4, 198.51.100.7"})
+    check("last XFF hop wins without X-Real-IP", only_xff._peer_ip() == "198.51.100.7", only_xff._peer_ip())
+    bare = _Req({})
+    check("falls back to socket peer", bare._peer_ip() == "10.0.0.9", bare._peer_ip())
 
 
 def test_finance_desk_hop() -> None:

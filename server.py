@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import re
 import secrets
@@ -1951,10 +1952,30 @@ class Handler(SimpleHTTPRequestHandler):
         return auth_io.session_of(self._token())
 
     def _peer_ip(self) -> str:
-        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-        if forwarded:
-            return forwarded
-        return str((self.client_address or ("",))[0] or "")
+        """IP for login lockout. Never trust the first X-Forwarded-For hop.
+
+        nginx sets X-Real-IP to $remote_addr and appends that same address at the
+        end of X-Forwarded-For. Spoofed left-hand XFF values must not reset lockout.
+        """
+
+        def ok(raw: str) -> str:
+            text = str(raw or "").strip()
+            if not text or len(text) > 45 or " " in text or "/" in text:
+                return ""
+            try:
+                return str(ipaddress.ip_address(text.split("%", 1)[0]))
+            except ValueError:
+                return ""
+
+        real = ok(self.headers.get("X-Real-IP") or "")
+        if real:
+            return real
+        parts = [p.strip() for p in str(self.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+        for cand in reversed(parts):
+            hit = ok(cand)
+            if hit:
+                return hit
+        return ok((self.client_address or ("",))[0] or "") or "unknown"
 
     def _bind_actor(self, data: dict, sess: dict) -> dict:
         data = dict(data or {})
@@ -2565,37 +2586,40 @@ class Handler(SimpleHTTPRequestHandler):
             pin = str(data.get("pin") or "")
             door = str(data.get("door") or "")
             peer = self._peer_ip()
-            # Mirror desk only: open as manager without a studio PIN so the real UI
-            # can be checked on the track branch. Live desk never takes this door.
+            blocked = auth_io.login_blocked(peer)
+            if blocked:
+                self._json(429, {"error": blocked})
+                return
+            # Mirror desk: track-branch UI check only. Still requires a studio PIN —
+            # never a PIN-less door, even when LG_BOARD_MIRROR=1.
             if door == "mirror":
                 if not board_env.mirror_on():
                     self._json(403, {"error": "mirror login only on the mirror desk"})
                     return
-            else:
-                blocked = auth_io.login_blocked(peer)
-                if blocked:
-                    self._json(429, {"error": blocked})
-                    return
-                if door == "client":
-                    got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
-                    if got.get("error"):
-                        auth_io.note_login_fail(peer)
-                        self._json(403, {"error": got["error"]})
-                        return
-                elif door == "studio":
-                    role = str(data.get("role") or "").strip()
-                    if role and role not in auth_io.STUDIO_ROLE_IDS:
-                        auth_io.note_login_fail(peer)
-                        self._json(403, {"error": "wrong login or PIN"})
-                        return
-                    if not auth_io.pin_unlocks(pin):
-                        auth_io.note_login_fail(peer)
-                        self._json(403, {"error": "wrong login or PIN"})
-                        return
-                else:
+                if not auth_io.pin_unlocks(pin):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
+            elif door == "client":
+                got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
+                if got.get("error"):
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": got["error"]})
+                    return
+            elif door == "studio":
+                role = str(data.get("role") or "").strip()
+                if role and role not in auth_io.STUDIO_ROLE_IDS:
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "wrong login or PIN"})
+                    return
+                if not auth_io.pin_unlocks(pin):
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "wrong login or PIN"})
+                    return
+            else:
+                auth_io.note_login_fail(peer)
+                self._json(403, {"error": "wrong login or PIN"})
+                return
             with LOCK:
                 db = peek_db()
                 people = db.get("people") or []

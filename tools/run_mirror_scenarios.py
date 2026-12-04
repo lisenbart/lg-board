@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import http.cookiejar
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -66,12 +67,21 @@ def main() -> int:
         print("Mirror not reachable. Start: bash deploy/mirror/run-local.sh")
         return 1
 
-    code, login = call("POST", "/api/login", {"door": "mirror"})
+    pins_path = ROOT / "data" / "secrets" / "pins.json"
+    pin = ""
+    if pins_path.is_file():
+        try:
+            pin = str(json.loads(pins_path.read_text(encoding="utf-8")).get("manager") or "").strip()
+        except Exception:
+            pin = ""
+    if not pin:
+        pin = str(os.environ.get("LG_BOARD_MIRROR_PIN") or "").strip()
+    code, login = call("POST", "/api/login", {"door": "mirror", "pin": pin})
     sess = login.get("session") or {}
     role = sess.get("role") or "manager"
     actor = sess.get("personId") or "manager"
     people = (login.get("state") or {}).get("people") or []
-    check("mirror login", code == 200 and bool(sess), str(list(login.keys())))
+    check("mirror login", code == 200 and bool(sess), str(list(login.keys()) if isinstance(login, dict) else login))
     artist = next((p for p in people if p.get("role") in ("artist", "designer", "art_director")), None)
     aid = (artist or {}).get("id") or ""
 

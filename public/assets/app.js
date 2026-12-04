@@ -931,37 +931,19 @@ function showHome() {
       </button>
       <button type="button" class="home-door is-studio" id="doorMirror" hidden>
         <strong>Mirror desk</strong>
-        <span>Track branch — no PIN</span>
+        <span>Track branch — studio PIN</span>
       </button>
     </div>
   `;
   $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
   $("doorStudio")?.addEventListener("click", () => showStudioRoster());
-  $("doorMirror")?.addEventListener("click", () => openMirrorDesk());
+  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
       if (pack && pack.mirror && $("doorMirror")) $("doorMirror").hidden = false;
     })
     .catch(() => {});
-}
-async function openMirrorDesk() {
-  const out = await api("/api/login", { door: "mirror" });
-  if (!out || out.error) {
-    showHome();
-    toast(out?.error || "Mirror login failed");
-    return;
-  }
-  state.previewMode = false;
-  applyState(out.state, { render: false });
-  state.month = calendarMonth();
-  adoptPreferredMonth(knownClientId(out.session?.clientId || state.boardClient));
-  if (!applySession(out.session)) {
-    showHome();
-    return;
-  }
-  enterStudio();
-  render();
 }
 function preferBusyPreviewBoard(pack) {
   // Call after applyState so clientOf/directionOf/taskMonth see state.db.
@@ -1149,6 +1131,28 @@ function showDoorForm(door, error) {
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
   $("loginLead").hidden = false;
+  if (door === "mirror") {
+    $("loginTitle").textContent = "Mirror desk";
+    $("loginLead").textContent = "Studio PIN required — same as the live desk.";
+    document.title = "Mirror desk";
+    $("loginAccounts").innerHTML = `
+    <form id="loginForm" class="login-form">
+      <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
+      <label class="login-pin-lab" for="loginPin">PIN</label>
+      <input id="loginPin" class="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" />
+      ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
+      <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
+    </form>
+  `;
+    $("loginBack")?.addEventListener("click", loginBackHome);
+    $("loginForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitDoorLogin();
+    });
+    bindLoginGo();
+    $("loginPin")?.focus();
+    return;
+  }
   const pageClient = pathClientId();
   $("loginTitle").textContent = "Sign in";
   $("loginLead").textContent = pageClient
@@ -2743,6 +2747,7 @@ function setIdleEnabled(el, on) {
 function pinLooksReady(pin, door) {
   const got = String(pin || "").trim();
   if (door === "client") return got.length >= 4;
+  if (door === "mirror" || door === "studio") return /^\d{4,8}$/.test(got);
   return /^\d{4,8}$/.test(got);
 }
 
