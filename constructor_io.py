@@ -6,11 +6,16 @@ This slice builds every layer. Task cards and client cabinets are not rewritten.
 An order is the same card: order id == task id. A place is a line the card
 already sits on (DD, SGH, SL). A conveyor column is one status in that
 direction's pipeline. A field is hours, deadline, or who sits. An update is
-one line already stored on the card's activity list. Nothing here writes db.json.
+one line already stored on the card's activity list.
+
+A blueprint is a draft cabinet shape (template + lines). Draft boards never
+touch data/db.json; the click page keeps them in the browser.
 """
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime, timezone
 
 import board_env
 import client_io
@@ -60,6 +65,36 @@ MGX_FLOW = (
     "paused",
     "cancelled",
 )
+# Draft pipelines. Labels match the live desk; ids stay stable for conveyors.
+PIPELINES = {
+    "mgx": {
+        "id": "mgx",
+        "label": "MGX",
+        "direction": "mgx",
+        "defaultLines": ("DX", "DD"),
+        "statuses": [(key, direction_io.MGX_STATUS[key]) for key in MGX_FLOW],
+    },
+    "playables": {
+        "id": "playables",
+        "label": "Playables",
+        "direction": "playables",
+        "defaultLines": ("DX", "DD", "DS", "DM"),
+        "statuses": [
+            (key, direction_io.PLAY_STATUS[key]) for key in direction_io.PLAY_OPS_STATUSES
+        ],
+    },
+    "playtika": {
+        "id": "playtika",
+        "label": "Playtika MGX",
+        "direction": "mgx",
+        "defaultLines": ("SGH", "JPT"),
+        "statuses": [
+            (key, direction_io.PLAYTIKA_STATUS[key]) for key in direction_io.PLAYTIKA_OPS_STATUSES
+        ],
+    },
+}
+_MONEY = ("month_end", "prepaid_hours", "quote_po")
+_SLUG = re.compile(r"[^a-z0-9]+")
 # Keys the clickable sample is allowed to show. Rates, pins, payroll, and Drive URLs stay off it.
 _SAMPLE_DROP = {
     "drive",
@@ -269,8 +304,11 @@ def conveyor_id(cabinet_id: str, direction: str, status: str) -> str:
     return f"{cabinet_id}:{direction}:{status}"
 
 
-def conveyor_flow(cabinet_id: str, direction: str) -> list[tuple[str, str]]:
+def conveyor_flow(cabinet_id: str, direction: str, pipeline: str = "") -> list[tuple[str, str]]:
     """Status columns for one direction, in pipeline order."""
+    pipe = str(pipeline or "").strip().lower()
+    if pipe in PIPELINES:
+        return list(PIPELINES[pipe]["statuses"])
     if cabinet_id == client_io.PLAYTIKA:
         keys = direction_io.PLAYTIKA_OPS_STATUSES
         labels = direction_io.PLAYTIKA_STATUS
@@ -281,6 +319,249 @@ def conveyor_flow(cabinet_id: str, direction: str) -> list[tuple[str, str]]:
         keys = MGX_FLOW
         labels = direction_io.MGX_STATUS
     return [(str(key), str(labels.get(key) or key)) for key in keys]
+
+
+def slug_id(label: str) -> str:
+    raw = _SLUG.sub("-", str(label or "").strip().lower()).strip("-")
+    return raw[:40] or "cabinet"
+
+
+def _line_list(raw) -> list[str]:
+    if isinstance(raw, str):
+        parts = re.split(r"[\s,;/|]+", raw)
+    elif isinstance(raw, (list, tuple)):
+        parts = list(raw)
+    else:
+        parts = []
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        line = str(part or "").strip().upper()
+        if not line or line in seen:
+            continue
+        seen.add(line)
+        out.append(line[:12])
+    return out
+
+
+def normalize_blueprint(raw: dict | None = None) -> dict:
+    """Turn a draft form into a stable cabinet blueprint. Does not write the db."""
+    raw = raw or {}
+    pipeline = str(raw.get("pipeline") or "mgx").strip().lower()
+    if pipeline not in PIPELINES:
+        pipeline = "mgx"
+    pipe = PIPELINES[pipeline]
+    direction = str(pipe["direction"])
+    label = str(raw.get("label") or "").strip() or "Новий кабінет"
+    cid = slug_id(str(raw.get("id") or label))
+    if cid in client_io.CLIENTS:
+        cid = f"draft-{cid}"
+    lines = _line_list(raw.get("lines")) or list(pipe["defaultLines"])
+    money = str(raw.get("money") or "month_end").strip()
+    if money not in _MONEY:
+        money = "month_end"
+    return {
+        "id": cid,
+        "label": label,
+        "pipeline": pipeline,
+        "directions": [direction],
+        "lines": {direction: lines},
+        "lineDefault": {direction: lines[0]},
+        "money": money,
+        "draft": True,
+        "builtin": False,
+    }
+
+
+def project_blueprint_cabinet(blueprint: dict) -> dict:
+    """Draft cabinet row. Same shape as a live cabinet, without rates or Drive."""
+    bp = normalize_blueprint(blueprint)
+    direction = bp["directions"][0]
+    return {
+        "kind": "cabinet",
+        "id": bp["id"],
+        "label": bp["label"],
+        "archived": False,
+        "builtin": False,
+        "draft": True,
+        "pipeline": bp["pipeline"],
+        "money": bp["money"],
+        "directions": list(bp["directions"]),
+        "lines": {str(k): list(v) for k, v in bp["lines"].items()},
+        "lineDefault": {str(k): str(v) for k, v in bp["lineDefault"].items()},
+        "excelKind": "hours",
+        "drive": {"root": "", "docs": "", "calc": "", "lines": {}, "mode": "draft"},
+        "layers": {layer: "draft" for layer in LAYERS},
+        "boardLabel": {direction: f"{bp['label'].upper()} {PIPELINES[bp['pipeline']]['label']}"},
+    }
+
+
+def project_conveyor(cabinet: dict, orders: list[dict]) -> list[dict]:
+    """One column per pipeline status. Empty columns stay, so the board is visible."""
+    cid = str(cabinet.get("id") or "")
+    pipeline = str(cabinet.get("pipeline") or "")
+    directions = [str(d) for d in (cabinet.get("directions") or []) if str(d)]
+    for order in orders:
+        direction = str(order.get("direction") or "")
+        if direction and direction not in directions:
+            directions.append(direction)
+    columns: list[dict] = []
+    seen: set[str] = set()
+    for direction in directions:
+        for status, label in conveyor_flow(cid, direction, pipeline):
+            col_id = conveyor_id(cid, direction, status)
+            if col_id in seen:
+                continue
+            seen.add(col_id)
+            columns.append(
+                {
+                    "kind": "conveyor",
+                    "id": col_id,
+                    "cabinetId": cid,
+                    "direction": direction,
+                    "status": status,
+                    "label": label,
+                    "declared": True,
+                    "orders": 0,
+                }
+            )
+    extras: list[dict] = []
+    for order in orders:
+        col_id = str(order.get("conveyorId") or "")
+        if not col_id or col_id in seen:
+            continue
+        seen.add(col_id)
+        extras.append(
+            {
+                "kind": "conveyor",
+                "id": col_id,
+                "cabinetId": cid,
+                "direction": str(order.get("direction") or ""),
+                "status": str(order.get("status") or ""),
+                "label": str(order.get("statusLabel") or order.get("status") or ""),
+                "declared": False,
+                "orders": 0,
+            }
+        )
+    extras.sort(key=lambda row: (row["direction"], row["status"]))
+    columns.extend(extras)
+    held = {row["id"]: row for row in columns}
+    for order in orders:
+        col = held.get(str(order.get("conveyorId") or ""))
+        if col is not None:
+            col["orders"] += 1
+    return columns
+
+
+def draft_order(cabinet: dict, raw: dict | None = None) -> dict:
+    """One order for a draft board. Lives only in the draft, never in db.json."""
+    raw = raw or {}
+    cid = str(cabinet.get("id") or "")
+    direction = str((cabinet.get("directions") or ["mgx"])[0])
+    defaults = (cabinet.get("lineDefault") or {}).get(direction) or ""
+    lines = (cabinet.get("lines") or {}).get(direction) or []
+    line = str(raw.get("line") or defaults or (lines[0] if lines else "DD")).strip().upper() or "DD"
+    status = str(raw.get("status") or "new").strip() or "new"
+    labels = {key: label for key, label in conveyor_flow(cid, direction, str(cabinet.get("pipeline") or ""))}
+    if status not in labels:
+        status = next(iter(labels), "new")
+    name = str(raw.get("name") or "").strip() or "New project"
+    hours = _num(raw.get("hours"))
+    deadline = _deadline({"deadline": raw.get("deadline")})
+    month = str(raw.get("month") or datetime.now(timezone.utc).strftime("%Y-%m")).strip()
+    oid = str(raw.get("id") or f"draft-{cid}-{int(datetime.now(timezone.utc).timestamp())}")
+    who_name = str(raw.get("who") or "").strip()
+    who = []
+    if who_name:
+        who.append(
+            {
+                "personId": "draft-who",
+                "name": who_name,
+                "role": "",
+                "seat": "assignee",
+                "seatLabel": "Веде",
+                "hours": hours,
+            }
+        )
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {
+        "kind": "order",
+        "id": oid,
+        "taskId": oid,
+        "cabinetId": cid,
+        "placeId": place_id(cid, direction, line),
+        "conveyorId": conveyor_id(cid, direction, status),
+        "name": name,
+        "month": month,
+        "direction": direction,
+        "line": line,
+        "status": status,
+        "statusLabel": labels.get(status) or status,
+        "hours": hours,
+        "urgent": bool(raw.get("urgent")),
+        "values": {"hours": hours, "deadline": deadline, "who": who},
+        "updates": [
+            {
+                "kind": "update",
+                "id": f"{oid}:0",
+                "orderId": oid,
+                "at": str(raw.get("at") or now),
+                "text": str(raw.get("note") or "Created in the constructor draft"),
+            }
+        ],
+    }
+
+
+def view_blueprint(blueprint: dict, orders: list[dict] | None = None) -> dict:
+    """Empty or draft-filled board for a blueprint. Does not write the db."""
+    cabinet = project_blueprint_cabinet(blueprint)
+    rows = list(orders or [])
+    places = project_places(cabinet, rows)
+    conveyors = project_conveyor(cabinet, rows)
+    fields = project_fields(cabinet["id"])
+    updates = [row for order in rows for row in order.get("updates") or []]
+    return {
+        "ok": True,
+        "track": "constructor",
+        "draft": True,
+        "layers": list(LAYERS),
+        "built": list(BUILT),
+        "reserved": list(RESERVED),
+        "cabinetIds": [cabinet["id"]],
+        "cabinets": [cabinet],
+        "cabinet": cabinet,
+        "orders": rows,
+        "places": places,
+        "conveyors": conveyors,
+        "fields": fields,
+        "updates": updates,
+        "counts": _counts(rows),
+    }
+
+
+def templates() -> list[dict]:
+    """Pipeline recipes the click page can clone into a draft."""
+    out = []
+    for pipe in PIPELINES.values():
+        board = view_blueprint(
+            {
+                "id": f"template-{pipe['id']}",
+                "label": pipe["label"],
+                "pipeline": pipe["id"],
+                "lines": list(pipe["defaultLines"]),
+            }
+        )
+        out.append(
+            {
+                "id": pipe["id"],
+                "label": pipe["label"],
+                "direction": pipe["direction"],
+                "defaultLines": list(pipe["defaultLines"]),
+                "statuses": [{"status": key, "label": label} for key, label in pipe["statuses"]],
+                "board": scrub_sample(board),
+            }
+        )
+    return out
 
 
 def project_order(task: dict, cabinet_id: str, people: dict | None = None) -> dict:
@@ -373,62 +654,6 @@ def project_places(cabinet: dict, orders: list[dict]) -> list[dict]:
             }
         )
     return out
-
-
-def project_conveyor(cabinet: dict, orders: list[dict]) -> list[dict]:
-    """One column per pipeline status. Empty columns stay, so the board is visible."""
-    cid = str(cabinet.get("id") or "")
-    directions = [str(d) for d in (cabinet.get("directions") or []) if str(d)]
-    for order in orders:
-        direction = str(order.get("direction") or "")
-        if direction and direction not in directions:
-            directions.append(direction)
-    columns: list[dict] = []
-    seen: set[str] = set()
-    for direction in directions:
-        for status, label in conveyor_flow(cid, direction):
-            col_id = conveyor_id(cid, direction, status)
-            if col_id in seen:
-                continue
-            seen.add(col_id)
-            columns.append(
-                {
-                    "kind": "conveyor",
-                    "id": col_id,
-                    "cabinetId": cid,
-                    "direction": direction,
-                    "status": status,
-                    "label": label,
-                    "declared": True,
-                    "orders": 0,
-                }
-            )
-    extras: list[dict] = []
-    for order in orders:
-        col_id = str(order.get("conveyorId") or "")
-        if not col_id or col_id in seen:
-            continue
-        seen.add(col_id)
-        extras.append(
-            {
-                "kind": "conveyor",
-                "id": col_id,
-                "cabinetId": cid,
-                "direction": str(order.get("direction") or ""),
-                "status": str(order.get("status") or ""),
-                "label": str(order.get("statusLabel") or order.get("status") or ""),
-                "declared": False,
-                "orders": 0,
-            }
-        )
-    extras.sort(key=lambda row: (row["direction"], row["status"]))
-    columns.extend(extras)
-    held = {row["id"]: row for row in columns}
-    for order in orders:
-        col = held.get(str(order.get("conveyorId") or ""))
-        if col is not None:
-            col["orders"] += 1
-    return columns
 
 
 def _counts(orders: list[dict]) -> dict:
@@ -531,4 +756,5 @@ def sample_pack(db: dict | None = None) -> dict:
         "cabinetIds": listed.get("cabinetIds") or [],
         "cabinets": listed.get("cabinets") or [],
         "boards": boards,
+        "templates": templates(),
     }

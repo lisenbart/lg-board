@@ -18,6 +18,8 @@
       <div class="side-scroll">
         <div class="nav-label">Boards</div>
         <nav id="cabinets" class="boards-nav" aria-label="Кабінети"></nav>
+        <div class="nav-label">Constructor</div>
+        <button type="button" class="new-cab" id="newCabinet">+ Новий кабінет</button>
       </div>
       <p class="side-note" id="note">Завантаження…</p>
     </aside>
@@ -37,6 +39,7 @@
       <div class="board" id="board"></div>
     </section>
   </div>
+
   <div class="drawer-bg" id="shade" hidden>
     <aside class="drawer" id="drawer" aria-label="Картка">
       <div class="drawer-head">
@@ -46,14 +49,32 @@
       <div class="drawer-body">
         <p class="card-meta" id="cardMeta"></p>
         <dl id="cardFacts"></dl>
-        <h3 class="who-title" id="whoTitle">Who</h3>
+        <h3 class="who-title">Who</h3>
         <ul class="seats" id="cardSeats"></ul>
-        <h3 class="who-title" id="updatesTitle">Updates</h3>
+        <h3 class="who-title">Updates</h3>
         <ul class="updates" id="cardUpdates"></ul>
         <p class="drawer-note" id="cardNote"></p>
       </div>
     </aside>
   </div>
+
+  <div class="drawer-bg" id="formShade" hidden>
+    <aside class="drawer form-drawer" id="formDrawer" aria-label="Форма">
+      <div class="drawer-head">
+        <h2 id="formTitle">Новий кабінет</h2>
+        <button type="button" class="drawer-x" id="closeForm" aria-label="Закрити">×</button>
+      </div>
+      <form class="drawer-body form-body" id="draftForm">
+        <div id="formFields"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn primary" id="formSubmit">Зберегти</button>
+          <button type="button" class="btn" id="formCancel">Скасувати</button>
+        </div>
+        <p class="drawer-note" id="formNote">Чернетка лишається в цьому браузері. Живий борд не змінюється.</p>
+      </form>
+    </aside>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>

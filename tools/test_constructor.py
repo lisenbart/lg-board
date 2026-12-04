@@ -326,6 +326,53 @@ def test_fields() -> None:
         client_io._CABINETS = saved_cabs
 
 
+def test_blueprints() -> None:
+    board = constructor_io.view_blueprint(
+        {"label": "Acme Ads", "pipeline": "mgx", "lines": "AA, BB", "money": "quote_po"}
+    )
+    cab = board["cabinet"]
+    check("blueprint makes a draft cabinet", cab["draft"] is True and cab["id"] == "acme-ads")
+    check("blueprint keeps the money kind", cab["money"] == "quote_po")
+    check(
+        "blueprint places come from the form",
+        [p["line"] for p in board["places"]] == ["AA", "BB"] and board["orders"] == [],
+        str(board["places"]),
+    )
+    check(
+        "MGX blueprint has Ready and TL Check",
+        any(c["status"] == "new" for c in board["conveyors"])
+        and any(c["status"] == "tlcheck" for c in board["conveyors"]),
+    )
+    play = constructor_io.view_blueprint({"label": "Game Pack", "pipeline": "playables"})
+    check(
+        "Playables blueprint skips TL Check and has to DEV",
+        all(c["status"] != "tlcheck" for c in play["conveyors"])
+        and any(c["status"] == "artready" for c in play["conveyors"]),
+    )
+    pt = constructor_io.view_blueprint({"label": "PT Copy", "pipeline": "playtika"})
+    check(
+        "Playtika blueprint has Preview and default SGH/JPT",
+        any(c["status"] == "preview" for c in pt["conveyors"])
+        and [p["line"] for p in pt["places"]] == ["SGH", "JPT"],
+    )
+    clash = constructor_io.normalize_blueprint({"label": "SuperPlay", "pipeline": "mgx"})
+    check("builtin names get a draft prefix", clash["id"] == "draft-superplay")
+    order = constructor_io.draft_order(
+        cab,
+        {"name": "AA-TEST-1", "line": "AA", "status": "wip", "hours": 3, "who": "Ira", "deadline": "2026-12-01"},
+    )
+    filled = constructor_io.view_blueprint(
+        {"label": "Acme Ads", "pipeline": "mgx", "lines": "AA, BB"},
+        [order],
+    )
+    check("draft order sits on the AA place", filled["orders"][0]["placeId"] == "acme-ads:mgx:AA")
+    check("draft order keeps who and deadline", filled["orders"][0]["values"]["who"][0]["name"] == "Ira" and filled["orders"][0]["values"]["deadline"] == "2026-12-01")
+    check("draft board lists the update", filled["updates"] and "constructor draft" in filled["updates"][0]["text"])
+    check("blueprint does not need a db", "db" not in filled)
+    recipes = constructor_io.templates()
+    check("three pipeline templates ship with the sample", [t["id"] for t in recipes] == ["mgx", "playables", "playtika"])
+
+
 def test_custom_cabinet() -> None:
     saved_cabs = client_io._CABINETS
     db = {"meta": {}, "tasks": []}
@@ -451,6 +498,7 @@ def test_sample_pack_hides_secrets() -> None:
         check("sample opens without a cabinet filter", pack.get("sample") is True and "superplay" in pack["cabinetIds"])
         board = pack["boards"]["slotomania"]
         check("sample board has columns and cards", board["orders"] and board["conveyors"] and board["places"])
+        check("sample ships the three templates", [t["id"] for t in pack.get("templates") or []] == ["mgx", "playables", "playtika"])
         for banned in ("pin", "rates", "drive", "iban", "bankCard", "taxId"):
             check(f"sample has no {banned}", not _has_key(pack, banned))
         check("sample json matches the pack", json.loads((ROOT / "public" / "constructor" / "sample.json").read_text(encoding="utf-8")) == pack)
@@ -572,6 +620,7 @@ def main() -> int:
         test_live_defaults,
         test_cabinets_and_orders,
         test_fields,
+        test_blueprints,
         test_custom_cabinet,
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,

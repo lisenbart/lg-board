@@ -3990,5 +3990,954 @@
         }
       }
     }
-  }
+  },
+  "templates": [
+    {
+      "id": "mgx",
+      "label": "MGX",
+      "direction": "mgx",
+      "defaultLines": [
+        "DX",
+        "DD"
+      ],
+      "statuses": [
+        {
+          "status": "new",
+          "label": "Ready to Start"
+        },
+        {
+          "status": "wip",
+          "label": "WIP · MD"
+        },
+        {
+          "status": "revision",
+          "label": "Need Fixing"
+        },
+        {
+          "status": "tlcheck",
+          "label": "TL Check"
+        },
+        {
+          "status": "done",
+          "label": "Ready to send"
+        },
+        {
+          "status": "approve",
+          "label": "Client"
+        },
+        {
+          "status": "closed",
+          "label": "Closed"
+        },
+        {
+          "status": "paused",
+          "label": "On Pause"
+        },
+        {
+          "status": "cancelled",
+          "label": "Cancelled"
+        }
+      ],
+      "board": {
+        "ok": true,
+        "track": "constructor",
+        "draft": true,
+        "layers": [
+          "cabinet",
+          "order",
+          "place",
+          "conveyor",
+          "field",
+          "update"
+        ],
+        "built": [
+          "cabinet",
+          "order",
+          "place",
+          "conveyor",
+          "field",
+          "update"
+        ],
+        "reserved": [],
+        "cabinetIds": [
+          "template-mgx"
+        ],
+        "cabinets": [
+          {
+            "kind": "cabinet",
+            "id": "template-mgx",
+            "label": "MGX",
+            "archived": false,
+            "builtin": false,
+            "draft": true,
+            "pipeline": "mgx",
+            "money": "month_end",
+            "directions": [
+              "mgx"
+            ],
+            "lines": {
+              "mgx": [
+                "DX",
+                "DD"
+              ]
+            },
+            "lineDefault": {
+              "mgx": "DX"
+            },
+            "excelKind": "hours",
+            "layers": {
+              "cabinet": "draft",
+              "order": "draft",
+              "place": "draft",
+              "conveyor": "draft",
+              "field": "draft",
+              "update": "draft"
+            },
+            "boardLabel": {
+              "mgx": "MGX MGX"
+            }
+          }
+        ],
+        "cabinet": {
+          "kind": "cabinet",
+          "id": "template-mgx",
+          "label": "MGX",
+          "archived": false,
+          "builtin": false,
+          "draft": true,
+          "pipeline": "mgx",
+          "money": "month_end",
+          "directions": [
+            "mgx"
+          ],
+          "lines": {
+            "mgx": [
+              "DX",
+              "DD"
+            ]
+          },
+          "lineDefault": {
+            "mgx": "DX"
+          },
+          "excelKind": "hours",
+          "layers": {
+            "cabinet": "draft",
+            "order": "draft",
+            "place": "draft",
+            "conveyor": "draft",
+            "field": "draft",
+            "update": "draft"
+          },
+          "boardLabel": {
+            "mgx": "MGX MGX"
+          }
+        },
+        "orders": [],
+        "places": [
+          {
+            "kind": "place",
+            "id": "template-mgx:mgx:DX",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "line": "DX",
+            "label": "DX",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "place",
+            "id": "template-mgx:mgx:DD",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "line": "DD",
+            "label": "DD",
+            "declared": true,
+            "orders": 0
+          }
+        ],
+        "conveyors": [
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:new",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "new",
+            "label": "Ready to Start",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:wip",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "wip",
+            "label": "WIP · MD",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:revision",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "revision",
+            "label": "Need Fixing",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:tlcheck",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "tlcheck",
+            "label": "TL Check",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:done",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "done",
+            "label": "Ready to send",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:approve",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "approve",
+            "label": "Client",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:closed",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "closed",
+            "label": "Closed",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:paused",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "paused",
+            "label": "On Pause",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-mgx:mgx:cancelled",
+            "cabinetId": "template-mgx",
+            "direction": "mgx",
+            "status": "cancelled",
+            "label": "Cancelled",
+            "declared": true,
+            "orders": 0
+          }
+        ],
+        "fields": [
+          {
+            "kind": "field",
+            "id": "template-mgx:hours",
+            "key": "hours",
+            "cabinetId": "template-mgx",
+            "label": "Години",
+            "type": "number",
+            "declared": true
+          },
+          {
+            "kind": "field",
+            "id": "template-mgx:deadline",
+            "key": "deadline",
+            "cabinetId": "template-mgx",
+            "label": "Термін",
+            "type": "date",
+            "declared": true
+          },
+          {
+            "kind": "field",
+            "id": "template-mgx:who",
+            "key": "who",
+            "cabinetId": "template-mgx",
+            "label": "Хто сидить",
+            "type": "people",
+            "declared": true
+          }
+        ],
+        "updates": [],
+        "counts": {
+          "orders": 0,
+          "byStatus": {},
+          "byDirection": {},
+          "byLine": {}
+        }
+      }
+    },
+    {
+      "id": "playables",
+      "label": "Playables",
+      "direction": "playables",
+      "defaultLines": [
+        "DX",
+        "DD",
+        "DS",
+        "DM"
+      ],
+      "statuses": [
+        {
+          "status": "new",
+          "label": "Ready to Start"
+        },
+        {
+          "status": "wip",
+          "label": "WIP"
+        },
+        {
+          "status": "check",
+          "label": "Check"
+        },
+        {
+          "status": "clientart",
+          "label": "Art · Client"
+        },
+        {
+          "status": "revision",
+          "label": "Need Fixing"
+        },
+        {
+          "status": "artready",
+          "label": "to DEV"
+        },
+        {
+          "status": "done",
+          "label": "Send · HTML"
+        },
+        {
+          "status": "approve",
+          "label": "HTML · Client"
+        },
+        {
+          "status": "closed",
+          "label": "Closed"
+        },
+        {
+          "status": "paused",
+          "label": "On Pause"
+        },
+        {
+          "status": "cancelled",
+          "label": "Cancelled"
+        }
+      ],
+      "board": {
+        "ok": true,
+        "track": "constructor",
+        "draft": true,
+        "layers": [
+          "cabinet",
+          "order",
+          "place",
+          "conveyor",
+          "field",
+          "update"
+        ],
+        "built": [
+          "cabinet",
+          "order",
+          "place",
+          "conveyor",
+          "field",
+          "update"
+        ],
+        "reserved": [],
+        "cabinetIds": [
+          "template-playables"
+        ],
+        "cabinets": [
+          {
+            "kind": "cabinet",
+            "id": "template-playables",
+            "label": "Playables",
+            "archived": false,
+            "builtin": false,
+            "draft": true,
+            "pipeline": "playables",
+            "money": "month_end",
+            "directions": [
+              "playables"
+            ],
+            "lines": {
+              "playables": [
+                "DX",
+                "DD",
+                "DS",
+                "DM"
+              ]
+            },
+            "lineDefault": {
+              "playables": "DX"
+            },
+            "excelKind": "hours",
+            "layers": {
+              "cabinet": "draft",
+              "order": "draft",
+              "place": "draft",
+              "conveyor": "draft",
+              "field": "draft",
+              "update": "draft"
+            },
+            "boardLabel": {
+              "playables": "PLAYABLES Playables"
+            }
+          }
+        ],
+        "cabinet": {
+          "kind": "cabinet",
+          "id": "template-playables",
+          "label": "Playables",
+          "archived": false,
+          "builtin": false,
+          "draft": true,
+          "pipeline": "playables",
+          "money": "month_end",
+          "directions": [
+            "playables"
+          ],
+          "lines": {
+            "playables": [
+              "DX",
+              "DD",
+              "DS",
+              "DM"
+            ]
+          },
+          "lineDefault": {
+            "playables": "DX"
+          },
+          "excelKind": "hours",
+          "layers": {
+            "cabinet": "draft",
+            "order": "draft",
+            "place": "draft",
+            "conveyor": "draft",
+            "field": "draft",
+            "update": "draft"
+          },
+          "boardLabel": {
+            "playables": "PLAYABLES Playables"
+          }
+        },
+        "orders": [],
+        "places": [
+          {
+            "kind": "place",
+            "id": "template-playables:playables:DX",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "line": "DX",
+            "label": "DX",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "place",
+            "id": "template-playables:playables:DD",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "line": "DD",
+            "label": "DD",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "place",
+            "id": "template-playables:playables:DS",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "line": "DS",
+            "label": "DS",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "place",
+            "id": "template-playables:playables:DM",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "line": "DM",
+            "label": "DM",
+            "declared": true,
+            "orders": 0
+          }
+        ],
+        "conveyors": [
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:new",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "new",
+            "label": "Ready to Start",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:wip",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "wip",
+            "label": "WIP",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:check",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "check",
+            "label": "Check",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:clientart",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "clientart",
+            "label": "Art · Client",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:revision",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "revision",
+            "label": "Need Fixing",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:artready",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "artready",
+            "label": "to DEV",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:done",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "done",
+            "label": "Send · HTML",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:approve",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "approve",
+            "label": "HTML · Client",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:closed",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "closed",
+            "label": "Closed",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:paused",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "paused",
+            "label": "On Pause",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playables:playables:cancelled",
+            "cabinetId": "template-playables",
+            "direction": "playables",
+            "status": "cancelled",
+            "label": "Cancelled",
+            "declared": true,
+            "orders": 0
+          }
+        ],
+        "fields": [
+          {
+            "kind": "field",
+            "id": "template-playables:hours",
+            "key": "hours",
+            "cabinetId": "template-playables",
+            "label": "Години",
+            "type": "number",
+            "declared": true
+          },
+          {
+            "kind": "field",
+            "id": "template-playables:deadline",
+            "key": "deadline",
+            "cabinetId": "template-playables",
+            "label": "Термін",
+            "type": "date",
+            "declared": true
+          },
+          {
+            "kind": "field",
+            "id": "template-playables:who",
+            "key": "who",
+            "cabinetId": "template-playables",
+            "label": "Хто сидить",
+            "type": "people",
+            "declared": true
+          }
+        ],
+        "updates": [],
+        "counts": {
+          "orders": 0,
+          "byStatus": {},
+          "byDirection": {},
+          "byLine": {}
+        }
+      }
+    },
+    {
+      "id": "playtika",
+      "label": "Playtika MGX",
+      "direction": "mgx",
+      "defaultLines": [
+        "SGH",
+        "JPT"
+      ],
+      "statuses": [
+        {
+          "status": "new",
+          "label": "Ready to Start"
+        },
+        {
+          "status": "wip",
+          "label": "WIP · MD"
+        },
+        {
+          "status": "revision",
+          "label": "Need Fixing"
+        },
+        {
+          "status": "done",
+          "label": "Sent to LP"
+        },
+        {
+          "status": "preview",
+          "label": "Preview · Client"
+        },
+        {
+          "status": "finalize",
+          "label": "Finalize · MD"
+        },
+        {
+          "status": "approve",
+          "label": "Client"
+        },
+        {
+          "status": "closed",
+          "label": "Closed"
+        },
+        {
+          "status": "paused",
+          "label": "On Pause"
+        },
+        {
+          "status": "cancelled",
+          "label": "Cancelled"
+        }
+      ],
+      "board": {
+        "ok": true,
+        "track": "constructor",
+        "draft": true,
+        "layers": [
+          "cabinet",
+          "order",
+          "place",
+          "conveyor",
+          "field",
+          "update"
+        ],
+        "built": [
+          "cabinet",
+          "order",
+          "place",
+          "conveyor",
+          "field",
+          "update"
+        ],
+        "reserved": [],
+        "cabinetIds": [
+          "template-playtika"
+        ],
+        "cabinets": [
+          {
+            "kind": "cabinet",
+            "id": "template-playtika",
+            "label": "Playtika MGX",
+            "archived": false,
+            "builtin": false,
+            "draft": true,
+            "pipeline": "playtika",
+            "money": "month_end",
+            "directions": [
+              "mgx"
+            ],
+            "lines": {
+              "mgx": [
+                "SGH",
+                "JPT"
+              ]
+            },
+            "lineDefault": {
+              "mgx": "SGH"
+            },
+            "excelKind": "hours",
+            "layers": {
+              "cabinet": "draft",
+              "order": "draft",
+              "place": "draft",
+              "conveyor": "draft",
+              "field": "draft",
+              "update": "draft"
+            },
+            "boardLabel": {
+              "mgx": "PLAYTIKA MGX Playtika MGX"
+            }
+          }
+        ],
+        "cabinet": {
+          "kind": "cabinet",
+          "id": "template-playtika",
+          "label": "Playtika MGX",
+          "archived": false,
+          "builtin": false,
+          "draft": true,
+          "pipeline": "playtika",
+          "money": "month_end",
+          "directions": [
+            "mgx"
+          ],
+          "lines": {
+            "mgx": [
+              "SGH",
+              "JPT"
+            ]
+          },
+          "lineDefault": {
+            "mgx": "SGH"
+          },
+          "excelKind": "hours",
+          "layers": {
+            "cabinet": "draft",
+            "order": "draft",
+            "place": "draft",
+            "conveyor": "draft",
+            "field": "draft",
+            "update": "draft"
+          },
+          "boardLabel": {
+            "mgx": "PLAYTIKA MGX Playtika MGX"
+          }
+        },
+        "orders": [],
+        "places": [
+          {
+            "kind": "place",
+            "id": "template-playtika:mgx:SGH",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "line": "SGH",
+            "label": "SGH",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "place",
+            "id": "template-playtika:mgx:JPT",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "line": "JPT",
+            "label": "JPT",
+            "declared": true,
+            "orders": 0
+          }
+        ],
+        "conveyors": [
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:new",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "new",
+            "label": "Ready to Start",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:wip",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "wip",
+            "label": "WIP · MD",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:revision",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "revision",
+            "label": "Need Fixing",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:done",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "done",
+            "label": "Sent to LP",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:preview",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "preview",
+            "label": "Preview · Client",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:finalize",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "finalize",
+            "label": "Finalize · MD",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:approve",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "approve",
+            "label": "Client",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:closed",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "closed",
+            "label": "Closed",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:paused",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "paused",
+            "label": "On Pause",
+            "declared": true,
+            "orders": 0
+          },
+          {
+            "kind": "conveyor",
+            "id": "template-playtika:mgx:cancelled",
+            "cabinetId": "template-playtika",
+            "direction": "mgx",
+            "status": "cancelled",
+            "label": "Cancelled",
+            "declared": true,
+            "orders": 0
+          }
+        ],
+        "fields": [
+          {
+            "kind": "field",
+            "id": "template-playtika:hours",
+            "key": "hours",
+            "cabinetId": "template-playtika",
+            "label": "Години",
+            "type": "number",
+            "declared": true
+          },
+          {
+            "kind": "field",
+            "id": "template-playtika:deadline",
+            "key": "deadline",
+            "cabinetId": "template-playtika",
+            "label": "Термін",
+            "type": "date",
+            "declared": true
+          },
+          {
+            "kind": "field",
+            "id": "template-playtika:who",
+            "key": "who",
+            "cabinetId": "template-playtika",
+            "label": "Хто сидить",
+            "type": "people",
+            "declared": true
+          }
+        ],
+        "updates": [],
+        "counts": {
+          "orders": 0,
+          "byStatus": {},
+          "byDirection": {},
+          "byLine": {}
+        }
+      }
+    }
+  ]
 }
