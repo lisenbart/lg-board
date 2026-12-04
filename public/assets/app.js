@@ -385,10 +385,13 @@ function boardHeading() {
     return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
   }
   if (state.view === "close") return `${c.label} Finance`;
-  if (state.view === "report") return c.label;
+  if (state.view === "report") return `${c.label} Hours`;
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
-  return `${c.label.toUpperCase()} ${dir}`;
+  // Phone hides the MGX/Playables pill — keep direction in the title there.
+  // Desktop already has the pill, so the title is just the client name (avoids "Playabl…").
+  if (isPhone()) return `${c.label} · ${dir}`;
+  return c.label;
 }
 function pathClientId() {
   if (/\/slotomania\/?$/.test(location.pathname)) return "slotomania";
@@ -2761,6 +2764,10 @@ function pinLooksReady(pin, door) {
   return /^\d{4,8}$/.test(got);
 }
 
+function clearLoginErr() {
+  $("loginAccounts")?.querySelector(".login-err")?.remove();
+}
+
 function bindLoginGo() {
   const pin = $("loginPin");
   const email = $("loginEmail");
@@ -2771,10 +2778,14 @@ function bindLoginGo() {
       state.loginDoor !== "client" || Boolean(pathClientId()) || String(email?.value || "").trim();
     setIdleEnabled(go, pinOk && emailOk);
   };
-  pin?.addEventListener("input", sync);
-  pin?.addEventListener("change", sync);
-  email?.addEventListener("input", sync);
-  email?.addEventListener("change", sync);
+  const onEdit = () => {
+    clearLoginErr();
+    sync();
+  };
+  pin?.addEventListener("input", onEdit);
+  pin?.addEventListener("change", onEdit);
+  email?.addEventListener("input", onEdit);
+  email?.addEventListener("change", onEdit);
   sync();
   setTimeout(sync, 80);
 }
@@ -10009,7 +10020,7 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
         ${cabinetFieldRow("CALC", `<input class="cab-drive-calc ios-input" value="${escapeHtml(row.driveCalc || "")}" />`, { last: true })}
       </div>
       <div class="ios-actions">
-        <button type="button" class="ios-btn ios-btn-primary cab-save">Save</button>
+        <button type="button" class="ios-btn ios-btn-primary cab-save" disabled>Save</button>
         <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
       </div>`;
   return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}${collapsed ? " is-collapsed" : ""}" data-id="${escapeHtml(row.id)}">
@@ -10060,6 +10071,30 @@ function cabinetPayloadFromCard(card) {
     driveCalc: String(card.querySelector(".cab-drive-calc")?.value || "").trim(),
     role: "finance",
   };
+}
+
+function cabinetCardFingerprint(card) {
+  const p = cabinetPayloadFromCard(card);
+  return JSON.stringify({
+    label: p.label,
+    login: p.login,
+    pin: p.pin,
+    money: p.money,
+    directions: p.directions,
+    rates: p.rates,
+    lines: p.lines,
+    driveRoot: p.driveRoot,
+    driveDocs: p.driveDocs,
+    driveCalc: p.driveCalc,
+  });
+}
+
+function refreshCabinetSave(card) {
+  if (!card) return;
+  const btn = card.querySelector(".cab-save");
+  if (!btn) return;
+  const base = card.dataset.cabBase || "";
+  setIdleEnabled(btn, cabinetCardFingerprint(card) !== base);
 }
 
 function cabinetAddCardHtml() {
@@ -10121,8 +10156,18 @@ function bindCabinetCards() {
       if (lastRow) lastRow.classList.add("is-last");
     };
     syncDirs();
+    card.dataset.cabBase = cabinetCardFingerprint(card);
+    refreshCabinetSave(card);
+    const markDirty = () => {
+      syncDirs();
+      refreshCabinetSave(card);
+    };
     card.querySelectorAll(".cab-dir-mgx, .cab-dir-play").forEach((input) => {
-      input.addEventListener("change", syncDirs);
+      input.addEventListener("change", markDirty);
+    });
+    card.querySelectorAll(".cab-body input, .cab-body select").forEach((el) => {
+      el.addEventListener("input", () => refreshCabinetSave(card));
+      el.addEventListener("change", markDirty);
     });
     card.querySelector(".cab-toggle")?.addEventListener("click", () => {
       const id = card.dataset.id;
@@ -10138,7 +10183,7 @@ function bindCabinetCards() {
   $("board").querySelectorAll(".cab-save").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const card = btn.closest(".ios-cabinet");
-      if (!card) return;
+      if (!card || btn.disabled) return;
       const payload = cabinetPayloadFromCard(card);
       if (!payload.label) {
         toast("Name cannot be empty");

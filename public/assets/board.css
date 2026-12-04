@@ -315,12 +315,14 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   min-width: 0;
 }
 .top-row > .board-title {
-  min-width: 0;
+  /* Client names are short; never let the seat rail crush the title to 0. */
+  flex: 0 0 auto;
+  max-width: 42vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.top-row > .month-switch { flex: 0 1 auto; }
+.top-row > .month-switch { flex: 0 0 auto; }
 .top-row > .pill { flex: 0 0 auto; }
 .month-switch {
   display: flex;
@@ -586,9 +588,10 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   margin-left: auto;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   min-width: 0;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
 }
 .who {
   display: flex;
@@ -1402,7 +1405,7 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 .group.sheet {
   --name-width: 412px;
   /* Time+Status+Brief+Result+Who+Due + meta pad — keep tight, no air between tracks. */
-  --meta-width: 524px;
+  --meta-width: 540px;
   position: relative;
   width: max(100%, calc(var(--name-width) + var(--meta-width)));
   min-width: max(100%, calc(var(--name-width) + var(--meta-width)));
@@ -1463,12 +1466,12 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 .cell-invoiced .inv-pay-chip,
 .cell-paid .crew-pay-chip { margin-left: 0; }
 /* Slotomania Finance/Ops: … Dead Line | Quote | Invoiced | Paid */
-.group.sheet.sl-money-cols { --meta-width: 692px; }
+.group.sheet.sl-money-cols { --meta-width: 708px; }
 .cols.ops.sl-money-cols .meta,
 .row.ops.sl-money-cols .meta,
 .cols.exec.sl-money-cols .meta,
 .row.exec.sl-money-cols .meta {
-  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px 56px;
+  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px 56px 56px 56px;
 }
 .due {
   position: relative;
@@ -1629,18 +1632,18 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 }
 .cols.ops .meta, .row.ops .meta,
 .cols.exec .meta, .row.exec .meta {
-  /* Time · Status · Brief · Result · Who · Due — Status matches Next step chip width. */
-  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px;
+  /* Time · Status · Brief · Result · Who · Dead Line — Status matches Next step chip width. */
+  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px;
 }
 /* Playtika MGX: no Time column — hours are Who · hours on the card, not SuperPlay shifts. */
 .group.sheet.no-time {
-  --meta-width: 420px;
+  --meta-width: 436px;
 }
 .group.sheet.no-time .cols.ops .meta,
 .group.sheet.no-time .row.ops .meta,
 .group.sheet.no-time .cols.exec .meta,
 .group.sheet.no-time .row.exec .meta {
-  grid-template-columns: var(--status-pill-w) 48px 48px 112px 56px;
+  grid-template-columns: var(--status-pill-w) 48px 48px 112px 72px;
 }
 .col-splitter {
   position: absolute;
@@ -5268,22 +5271,22 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   .team-ios-group .team-pin { grid-area: pin; max-width: none; }
   .team-ios-group .team-save { grid-area: save; }
   .team-ios-group .team-del { grid-area: del; }
-  .group.sheet { --meta-width: 524px; }
-  .group.sheet.sl-money-cols { --meta-width: 692px; }
-  .group.sheet.no-time { --meta-width: 420px; }
+  .group.sheet { --meta-width: 540px; }
+  .group.sheet.sl-money-cols { --meta-width: 708px; }
+  .group.sheet.no-time { --meta-width: 436px; }
   .cols.ops .meta, .row.ops .meta,
   .cols.exec .meta, .row.exec .meta {
-    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px;
+    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px;
   }
   .cols.ops.sl-money-cols .meta, .row.ops.sl-money-cols .meta,
   .cols.exec.sl-money-cols .meta, .row.exec.sl-money-cols .meta {
-    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px 56px;
+    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 72px 56px 56px 56px;
   }
   .group.sheet.no-time .cols.ops .meta,
   .group.sheet.no-time .row.ops .meta,
   .group.sheet.no-time .cols.exec .meta,
   .group.sheet.no-time .row.exec .meta {
-    grid-template-columns: var(--status-pill-w) 48px 48px 112px 56px;
+    grid-template-columns: var(--status-pill-w) 48px 48px 112px 72px;
   }
   .hide-sm { display: none !important; }
   .search-wrap { min-width: 0; width: 100%; margin-left: 0; }
