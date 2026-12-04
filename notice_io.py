@@ -495,10 +495,8 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
     if new_status and new_status != old_status:
         stamp_status(db, task, old_status, new_status, actor_id)
         if new_status == "revision":
-            # Clear sequence first so playable_work_ids routes the ping to MD when seated.
-            if direction_io.is_playables(task) and direction_io.playable_in_html(task):
-                direction_io.clear_playable_sequence_ready(task)
-                task["sequenceUrl"] = ""
+            # Sequence stays: Need Fixing · HTML is DEV's loop. Only WIP · MD
+            # clears sequenceReady / sequenceUrl when a fresh sequence is required.
             emit(db, "task.revision", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.revision"))
         elif new_status == "tlcheck":
             emit(db, "task.tlcheck", actor_id=actor_id, task=task)
@@ -548,9 +546,6 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
         # and Status history see the new loop, and ping the seat that must fix.
         stamp_status(db, task, old_status, new_status, actor_id)
         if new_status == "revision":
-            if direction_io.playable_in_html(task):
-                direction_io.clear_playable_sequence_ready(task)
-                task["sequenceUrl"] = ""
             emit(db, "task.revision", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.revision"))
         elif new_status == "wip":
             emit(db, "task.wip", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.wip"))

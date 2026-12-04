@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-03o"
+BUILD = "2026-12-04b"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -149,8 +149,11 @@ def _read_db_file() -> dict:
     return _empty_db()
 
 
+_SLOTOMANIA_MONEY_SYNCED = False
+
+
 def load_db() -> dict:
-    global _FILES_SYNCED, _PLAYABLES_SEEDED
+    global _FILES_SYNCED, _PLAYABLES_SEEDED, _SLOTOMANIA_MONEY_SYNCED
     DATA.mkdir(exist_ok=True)
     if not DB_PATH.exists():
         db = _empty_db()
@@ -222,6 +225,20 @@ def load_db() -> dict:
         save_db(db)
     if _link_live_briefs(db):
         save_db(db)
+    # Once per process: pull Slotomania quote/invoice folders so Quote | Invoiced
+    # columns light up even when ensure_crew had nothing else dirty.
+    if not _SLOTOMANIA_MONEY_SYNCED:
+        money_dirty = False
+        try:
+            if client_io.sync_slotomania_quotes_from_drive(db, force=True):
+                money_dirty = True
+            if client_io.sync_slotomania_invoices_from_drive(db, force=True):
+                money_dirty = True
+        except Exception as e:
+            print(f"[slotomania] money sync: {e}", flush=True)
+        _SLOTOMANIA_MONEY_SYNCED = True
+        if money_dirty:
+            save_db(db)
     return db
 
 
@@ -1215,6 +1232,23 @@ def undrop_name(db: dict, name: str) -> None:
 COMMENT_ROLES = {"manager", "finance", "teamlead"}
 # Seated crew can @-ping a seat without bouncing client-note status.
 PING_ROLES = COMMENT_ROLES | {"designer", "art_director", "programmer"}
+
+
+def playable_mention_ids(task: dict, raw_to, actor_id: str = "") -> list[str]:
+    """One filter for @ pings on Playables: seated crew only, no self."""
+    if not direction_io.is_playables(task):
+        return []
+    seated = set(direction_io.playable_crew_ids(task))
+    actor = str(actor_id or "").strip()
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_to if isinstance(raw_to, list) else []:
+        pid = str(raw or "").strip()
+        if not pid or pid in seen or pid not in seated or pid == actor:
+            continue
+        seen.add(pid)
+        out.append(pid)
+    return out
 COMMENT_FILES = DATA / "comments"
 URL_IN_TEXT = re.compile(r"https?://[^\s<>\"')\]]+", re.I)
 IMAGE_URL = re.compile(r"\.(?:png|jpe?g|gif|webp|bmp)(?:\?|$)", re.I)
@@ -3963,6 +3997,20 @@ class Handler(SimpleHTTPRequestHandler):
                 elif nxt == "approve" and nxt != task.get("studioStatus") and role not in OPS_ROLES:
                     self._json(403, {"error": "Client is set only when you Send to client"})
                     return
+                if (
+                    playable
+                    and nxt == "approve"
+                    and nxt != task.get("studioStatus")
+                    and role in OPS_ROLES
+                ):
+                    trial = dict(task)
+                    if "htmlUrl" in data:
+                        trial["htmlUrl"] = data.get("htmlUrl")
+                    if "resultUrl" in data:
+                        trial["resultUrl"] = data.get("resultUrl")
+                    if not direction_io.playable_html_url(trial):
+                        self._json(400, {"error": "Paste the HTML link before HTML · Client"})
+                        return
                 playtika_mgx = (not playable) and client_io.is_playtika(task)
                 def _status_err(code: int, error: str):
                     # Always return state so an optimistic Preview · Client chip cannot
@@ -4228,7 +4276,26 @@ class Handler(SimpleHTTPRequestHandler):
                 if role not in OPS_ROLES:
                     data.pop("poNumber", None)
                     data.pop("quoteStatus", None)
+                    data.pop("quoteHours", None)
+                    data.pop("quoteAmount", None)
                     data.pop("hoursApproved", None)
+                if "quoteHours" in data:
+                    try:
+                        data["quoteHours"] = round(float(data.get("quoteHours") or 0), 1)
+                    except (TypeError, ValueError):
+                        self._json(400, {"error": "quote hours must be a number"})
+                        return
+                    if data["quoteHours"] < 0:
+                        self._json(400, {"error": "quote hours must be 0 or more"})
+                        return
+                if "quoteAmount" in data:
+                    try:
+                        data["quoteAmount"] = round(float(data.get("quoteAmount") or 0), 2)
+                    except (TypeError, ValueError):
+                        self._json(400, {"error": "quote amount must be a number"})
+                        return
+                if "hoursApproved" in data:
+                    data["hoursApproved"] = data.get("hoursApproved") in (True, 1, "1", "true", "yes")
                 if role != "finance":
                     data.pop("crewPaid", None)
                     data.pop("crewPaidAt", None)
@@ -4275,6 +4342,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "docUrl",
                     "poNumber",
                     "quoteStatus",
+                    "quoteHours",
+                    "quoteAmount",
                     "hoursApproved",
                 ):
                     if key in data:
@@ -4405,6 +4474,7 @@ class Handler(SimpleHTTPRequestHandler):
                             task,
                             prev=before.get("studioStatus"),
                             force_art=art_bounce and not both_fix,
+                            # Lead MD hours = sum of that MD's length rows when lengths exist.
                             force_html=bool(html_wip or md_wip or both_fix),
                         )
                     if both_fix and st == "revision":
@@ -4416,6 +4486,8 @@ class Handler(SimpleHTTPRequestHandler):
                     elif md_wip and st == "wip":
                         task["playableHtml"] = True
                         direction_io.clear_playable_sequence_ready(task)
+                        # Fresh sequence required — stale URL must not unlock Send to DEV.
+                        task["sequenceUrl"] = ""
                     elif html_wip and st in {"wip", "check", "revision"}:
                         task["playableHtml"] = True
                         if st == "wip":
@@ -4546,12 +4618,37 @@ class Handler(SimpleHTTPRequestHandler):
                     if not text and not (found.get("attachments") or []):
                         self._json(400, {"error": "paste client text"})
                         return
+                    actor_id = str(data.get("actorId") or "").strip()
+                    prev_mentions = {
+                        str(x).strip()
+                        for x in (found.get("notifyIds") or [])
+                        if str(x or "").strip()
+                    }
+                    mention_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
                     found["body"] = text
                     found["editedAt"] = utc_now()
+                    if mention_ids:
+                        found["notifyIds"] = mention_ids
+                    elif "notifyIds" in found:
+                        found.pop("notifyIds", None)
                     drive_err = push_comment_to_drive(task, found)
                     if drive_err:
                         print(f"[drive] comment edit {found.get('id')}: {drive_err}", flush=True)
                     _constructor_sync_task(db, task)
+                    fresh_mentions = [pid for pid in mention_ids if pid not in prev_mentions]
+                    if fresh_mentions:
+                        preview = " ".join(text.split())[:140]
+                        notice_io.emit(
+                            db,
+                            "task.mention",
+                            actor_id=actor_id,
+                            task=task,
+                            payload={
+                                "preview": preview,
+                                "actionLabel": "@ Ping",
+                            },
+                            audience_ids=fresh_mentions,
+                        )
                     save_db(db)
                     out = {"comment": found, "task": task, "state": db}
                     if drive_err:
@@ -4574,19 +4671,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if direction_io.is_playables(task):
                     comment["loop"] = direction_io.comment_loop_key(data.get("loop"), task)
                 actor_id = str(data.get("actorId") or "").strip()
-                mention_ids = []
-                if direction_io.is_playables(task):
-                    seated = set(direction_io.playable_crew_ids(task))
-                    raw_to = data.get("toIds") if isinstance(data.get("toIds"), list) else []
-                    seen_to = set()
-                    for raw in raw_to:
-                        pid = str(raw or "").strip()
-                        if not pid or pid in seen_to or pid not in seated or pid == actor_id:
-                            continue
-                        seen_to.add(pid)
-                        mention_ids.append(pid)
-                    if mention_ids:
-                        comment["notifyIds"] = mention_ids
+                mention_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
+                if mention_ids:
+                    comment["notifyIds"] = mention_ids
                 task.setdefault("comments", []).append(comment)
                 if task.get("brief") != brief_before:
                     task["brief"] = brief_before
@@ -4679,18 +4766,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if not direction_io.is_playables(task):
                     self._json(400, {"error": "@ ping is for Playables cards"})
                     return
-                seated = set(direction_io.playable_crew_ids(task))
-                raw_to = data.get("toIds") if isinstance(data.get("toIds"), list) else []
-                to_ids = []
-                seen = set()
-                for raw in raw_to:
-                    pid = str(raw or "").strip()
-                    if not pid or pid in seen or pid not in seated:
-                        continue
-                    seen.add(pid)
-                    to_ids.append(pid)
                 actor_id = str(data.get("actorId") or "").strip()
-                to_ids = [pid for pid in to_ids if pid != actor_id]
+                to_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
                 if not to_ids:
                     self._json(400, {"error": "pick someone seated on this card"})
                     return

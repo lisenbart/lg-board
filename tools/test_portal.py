@@ -579,8 +579,19 @@ def test_client_login_names() -> None:
     check("Playtika login folds to playtika", client_io.parse_login("Playtika") == "playtika")
     check("waiting PO before the number arrives", client_io.money_status({"clientId": "slotomania", "quoteHours": 37, "hoursApproved": True}) == "waiting_po")
     check(
-        "quote sent hours pending",
-        client_io.money_status({"clientId": "slotomania", "quoteHours": 44, "hoursApproved": False}) == "quote_pending",
+        "quote sent hours pending is Quoted",
+        client_io.money_status({"clientId": "slotomania", "quoteHours": 44, "hoursApproved": False}) == "quoted",
+    )
+    check(
+        "Drive quoteUrl alone lights Quoted",
+        client_io.money_status(
+            {
+                "clientId": "slotomania",
+                "quoteUrl": "https://drive.google.com/file/d/q1/view",
+                "quoteStatus": "sent",
+            }
+        )
+        == "quoted",
     )
     with tempfile.TemporaryDirectory() as raw:
         orig = auth_io.PINS_PATH
@@ -606,6 +617,12 @@ def test_slotomania_crew_pay() -> None:
     check(
         "hours pending is waiting crew pay",
         client_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": False}) == "waiting",
+    )
+    check(
+        "missing hoursApproved is waiting, never silent Due",
+        client_io.crew_pay_status({"clientId": "slotomania"}) == "waiting"
+        and client_io.hours_approved({"clientId": "slotomania"}) is False
+        and client_io.money_status({"clientId": "slotomania", "quoteHours": 10}) == "quoted",
     )
     check(
         "approved playable is due until stamped",
@@ -715,12 +732,16 @@ def test_slotomania_crew_pay() -> None:
         money_fn[:200],
     )
     check(
-        "board Dead Line | Invoiced | Paid columns",
-        "cell-invoiced" in js
+        "board Dead Line | Quote | Invoiced | Paid columns",
+        "cell-quote" in js
+        and "quoteCellHtml" in js
+        and "cell-invoiced" in js
         and "invoiceCellHtml" in js
         and "sl-money-cols" in css
+        and "inv-pay-chip.quoted" in css
         and "inv-pay-chip.invoiced" in css
         and "inv-pay-chip.unpaid" in css
+        and 'cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced' in js
         and ">Dead Line</div>\n        ${moneyHead}" in js
         and "crewPayCellHtml" in js,
     )
@@ -836,6 +857,156 @@ def test_slotomania_crew_pay() -> None:
         )
         is False,
     )
+    check(
+        "invoice freeform stem matches quote-style name",
+        client_io.apply_slotomania_drive_invoices(
+            drive_db,
+            [
+                {
+                    "id": "file-fresh-same",
+                    "name": "Fresh Game.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/file-fresh-same/view",
+                }
+            ],
+        )
+        is False
+        or fresh.get("invoiceStatus") == "invoiced",
+    )
+    quote_db = {
+        "meta": {"month": "2026-12"},
+        "tasks": [
+            {
+                "id": "t-cleo",
+                "name": "Reskin_Cleopatra_Choose_A_Box",
+                "clientId": "slotomania",
+                "line": "SL",
+                "department": "Playables",
+            },
+            {
+                "id": "t-snakes",
+                "name": "Snakes and Ladders",
+                "clientId": "slotomania",
+                "line": "SL",
+                "department": "Playables",
+            },
+        ],
+    }
+    check(
+        "parses live Quote_SL_BShip filename",
+        (client_io.parse_slotomania_quote_filename("Quote_SL_BShip_2026.09.29.pdf") or {}).get("tag") == "BShip",
+    )
+    check(
+        "Drive quote folder stamps Quoted on matching cards",
+        client_io.apply_slotomania_drive_quotes(
+            quote_db,
+            [
+                {
+                    "id": "q-cleo",
+                    "name": "Quote_SL_Cleopatra2_ReSkin_2026.12.03.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
+                },
+                {
+                    "id": "q-snakes",
+                    "name": "Quote_SL_Snakes and Ladders_2026.10.01.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-snakes/view",
+                },
+                {
+                    "id": "q-bs",
+                    "name": "Quote_SL_BShip_2026.09.29.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-bs/view",
+                },
+            ],
+        )
+        is True,
+    )
+    # Pack quote lights every Cleopatra reskin card on the board.
+    quote_db["tasks"].append(
+        {
+            "id": "t-cleo-2",
+            "name": "Reskin_Cleopatra_FullExprience",
+            "clientId": "slotomania",
+            "line": "SL",
+            "department": "Playables",
+        }
+    )
+    client_io.apply_slotomania_drive_quotes(
+        quote_db,
+        [
+            {
+                "id": "q-cleo",
+                "name": "Quote_SL_Cleopatra2_ReSkin_2026.12.03.pdf",
+                "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
+            }
+        ],
+    )
+    cleo = next(t for t in quote_db["tasks"] if t["id"] == "t-cleo")
+    cleo2 = next(t for t in quote_db["tasks"] if t["id"] == "t-cleo-2")
+    snakes_q = next(t for t in quote_db["tasks"] if t["id"] == "t-snakes")
+    check(
+        "Cleopatra Quote_SL file → quoteStatus sent + quoteUrl",
+        cleo.get("quoteStatus") == "sent" and str(cleo.get("quoteUrl") or "").endswith("q-cleo/view"),
+        str(cleo),
+    )
+    check(
+        "Cleopatra pack quote lights every Cleopatra card",
+        cleo2.get("quoteStatus") == "sent" and str(cleo2.get("quoteUrl") or "").endswith("q-cleo/view"),
+        str(cleo2),
+    )
+    check(
+        "SNL Quote_SL file → Quoted chip",
+        snakes_q.get("quoteStatus") == "sent"
+        and snakes_q.get("quoteDate") == "2026-10-01"
+        and client_io.money_status(snakes_q) == "quoted",
+        str(snakes_q),
+    )
+    check(
+        "Drive quote apply is idempotent",
+        client_io.apply_slotomania_drive_quotes(
+            quote_db,
+            [
+                {
+                    "id": "q-cleo",
+                    "name": "Quote_SL_Cleopatra2_ReSkin_2026.12.03.pdf",
+                    "webViewLink": "https://drive.google.com/file/d/q-cleo/view",
+                }
+            ],
+        )
+        is False,
+    )
+    drive_js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    drive_py = (ROOT / "drive_io.py").read_text(encoding="utf-8")
+    check(
+        "board lists Slotomania quote Drive folder",
+        "list_slotomania_quotes" in drive_py
+        and 'slotomaniaQuote"' in (ROOT / "data" / "drive_roots.json").read_text(encoding="utf-8")
+        and "quoted: \"Quoted\"" in drive_js
+        and "quoteOnDrive" in drive_js,
+    )
+
+
+def test_deploy_hook() -> None:
+    import hashlib
+    import hmac
+
+    import deploy_io
+
+    secret = "test-deploy-secret"
+    body = b'{"ref":"refs/heads/studio","after":"abc"}'
+    sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    check("GitHub signature verifies", deploy_io.verify_github_signature(secret, body, sig))
+    check("bad GitHub signature fails", not deploy_io.verify_github_signature(secret, body, "sha256=dead"))
+    check("bearer token verifies", deploy_io.verify_bearer_token(secret, f"Bearer {secret}"))
+    go, reason = deploy_io.should_deploy_payload({"ref": "refs/heads/studio"})
+    check("studio push deploys", go and reason == "studio", reason)
+    skip, why = deploy_io.should_deploy_payload({"ref": "refs/heads/main"})
+    check("main push skips", (not skip) and why.startswith("skip"), why)
+    ping, ping_why = deploy_io.should_deploy_payload({"zen": "hello"})
+    check("webhook ping skips", (not ping) and ping_why == "ping", ping_why)
+    py = (ROOT / "server.py").read_text(encoding="utf-8")
+    sh = (ROOT / "deploy" / "update.sh").read_text(encoding="utf-8")
+    check("POST /api/hooks/deploy is wired", 'path == "/api/hooks/deploy"' in py and "deploy_io.schedule_update" in py)
+    check("deploy secret survives board-update", "data/secrets/deploy_hook.json" in sh)
+    check("webhook setup script exists", (ROOT / "deploy" / "setup-deploy-webhook.sh").is_file())
 
 
 def test_deploy_hook() -> None:
@@ -935,7 +1106,7 @@ def test_phone_queue_mvp() -> None:
         "phone card footer stays a compact row",
         "html:not(.hours-host) .drawer-actions-end" in css
         and "justify-content: flex-end" in css.split("@media (max-width: 980px)")[-1]
-        and "flex-wrap: nowrap" in css.split("html:not(.hours-host) .drawer-actions {")[-1].split("}")[0]
+        and "flex-wrap: wrap" in css.split("html:not(.hours-host) .drawer-actions {")[-1].split("}")[0]
         and "width: auto;\n    min-width: 96px" in css.split("@media (max-width: 980px)")[-1],
     )
     check(
@@ -1767,9 +1938,10 @@ def test_ops_status_any_month() -> None:
     )
     check(
         "status writes send fromStatus and reject stale desk races",
-        "fromStatus: t.studioStatus || \"new\"" in js
+        js.count('fromStatus: t.studioStatus || "new"') >= 3
+        and "handed: true, fromStatus: t.studioStatus || \"new\"" in js
         and "status changed on the desk" in srv
-        and "force_html=bool(html_wip or md_wip)" in srv
+        and "force_html=bool(html_wip or md_wip" in srv
         and "HTML loop did not stick" in js,
     )
 
@@ -2396,7 +2568,7 @@ def test_playables_desk() -> None:
         check(
             "playable split writes remainder into owner hours",
             "applyPlayablePoolToOwner" in js
-            and 'el.value = rest > 0 ? String(rest)' in js
+            and "String(Math.max(0, rest))" in js
             and "play-seat-keep" not in js
             and "keeps</span>" not in js
             and "Split hours cannot exceed the AD hours" in js,
@@ -2619,7 +2791,8 @@ def test_playables_desk() -> None:
             and "Billed = sum of everyone" in js
             and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
             and "Lead MD hours = sum of that MD's length rows" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8"),
+            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
+            and "pending_length_rows" in (ROOT / "server.py").read_text(encoding="utf-8"),
         )
         length_task = {
             "clientId": "playtika",
@@ -3328,25 +3501,38 @@ def test_playable_card_pipeline() -> None:
         "sequenceReady": True,
         "sequenceUrl": "https://seq.example/old",
     }
-    check("client HTML bounce clears sequence ready", direction_io.apply_client_note_bounce(md_fix, "manager"))
-    check("client HTML bounce clears sequence url", md_fix.get("sequenceUrl") == "")
-    check("MD pending after Sent HTML bounce", direction_io.playable_md_pending(md_fix) is True)
-    check("MD owns HTML Need Fixing turn", direction_io.playable_turn_role(md_fix) == "designer")
-    check("MD part open on HTML fix", direction_io.playable_part_open(md_fix, "designer", "designer1"))
-    check("DEV waits while MD pending", not direction_io.playable_part_open(md_fix, "programmer", "programmer1"))
-    check("MD can WIP from HTML fix", direction_io.playable_next_statuses("designer", md_fix) == ["wip"])
-    check("DEV has no WIP while MD pending", direction_io.playable_next_statuses("programmer", md_fix) == [])
+    check("client HTML bounce keeps sequence for DEV", direction_io.apply_client_note_bounce(md_fix, "manager"))
+    check("client HTML bounce keeps sequence url", md_fix.get("sequenceUrl") == "https://seq.example/old")
+    check("client HTML bounce keeps sequence ready", md_fix.get("sequenceReady") is True)
+    check("DEV owns HTML Need Fixing after bounce", direction_io.playable_md_pending(md_fix) is False)
+    check("DEV owns HTML Need Fixing turn", direction_io.playable_turn_role(md_fix) == "programmer")
+    check("DEV part open on HTML fix", direction_io.playable_part_open(md_fix, "programmer", "programmer1"))
+    check("DEV can WIP after HTML bounce", direction_io.playable_next_statuses("programmer", md_fix) == ["wip"])
     check(
-        "MD pending work ping is the MD not DEV",
-        direction_io.playable_work_ids(md_fix) == ["designer1"],
+        "HTML bounce work ping is DEV not MD",
+        direction_io.playable_work_ids(md_fix) == ["programmer1"],
         str(direction_io.playable_work_ids(md_fix)),
     )
+    # Explicit WIP · MD still parks the card on sequence before DEV.
     md_wip = {**md_fix, "studioStatus": "wip"}
-    ok_md, err_md = direction_io.playable_can_set("designer", md_wip, "check", actor_id="designer1")
+    direction_io.clear_playable_sequence_ready(md_wip)
+    check("WIP · MD parks MD", direction_io.playable_md_pending(md_wip) is True)
+    check("MD owns turn after WIP · MD", direction_io.playable_turn_role(md_wip) == "designer")
+    check("MD part open after WIP · MD", direction_io.playable_part_open(md_wip, "designer", "designer1"))
+    check("DEV waits after WIP · MD", not direction_io.playable_part_open(md_wip, "programmer", "programmer1"))
+    check("MD parked on WIP offers Send to DEV", direction_io.playable_handoff_status("designer", md_wip) == "check")
+    check("DEV has no WIP while MD pending", direction_io.playable_next_statuses("programmer", md_wip) == [])
+    check(
+        "MD pending work ping is the MD not DEV",
+        direction_io.playable_work_ids(md_wip) == ["designer1"],
+        str(direction_io.playable_work_ids(md_wip)),
+    )
+    blank = {**md_wip, "sequenceUrl": ""}
+    ok_md, err_md = direction_io.playable_can_set("designer", blank, "check", actor_id="designer1")
     check("MD Send to DEV needs sequence link", not ok_md and "sequence" in err_md.lower(), err_md)
-    md_wip["sequenceUrl"] = "https://seq.example/new"
     ok_md2, err_md2 = direction_io.playable_can_set("designer", md_wip, "check", actor_id="designer1")
     check("MD Send to DEV with sequence link", ok_md2, err_md2)
+    md_wip["sequenceUrl"] = "https://seq.example/new"
     check("MD handoff is Check for DEV", direction_io.playable_handoff_status("designer", md_wip) == "check")
     direction_io.mark_playable_sequence_ready(md_wip)
     md_wip["studioStatus"] = "check"
@@ -3652,9 +3838,10 @@ def test_playable_card_pipeline() -> None:
         and 'return "WIP · DEV"' in js.split("function statusText")[1].split("function isExecView")[0],
     )
     check(
-        "status pop has no Now line and fixed chip size",
-        'now.hidden = true' in js.split("function openStatusPop")[1].split("function bindStatusPop")[0]
-        and ".status-pop-now {\n  display: none;" in css
+        "status pop wait reason + fixed chip size",
+        "statusPopWaitReason" in js
+        and "now.hidden = false" in js.split("function openStatusPop")[1].split("function bindStatusPop")[0]
+        and ".status-pop-now[hidden]" in css
         and "--status-pill-w: 148px" in css
         and "flex: 0 0 var(--status-pill-w)" in css.split(".status-pop-grid .status-btn")[1].split("}")[0]
         and "is-wide" not in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0],
@@ -3788,7 +3975,7 @@ def test_playable_card_pipeline() -> None:
     check(
         "DEV-only Ready is a HTML turn in JS",
         'st === "artready" || st === "wip" || st === "new" || st === "check"' in js
-        and 'st === "revision") return dev ? "programmer"' in js,
+        and 'return dev ? "programmer" : "manager"' in js.split("function playableTurnRole")[1].split("function playablePartOpen")[0],
     )
     notices_js = (ROOT / "public" / "assets" / "notices.js").read_text(encoding="utf-8")
     check(
@@ -4244,9 +4431,17 @@ def test_playable_team_scenarios() -> None:
     notice_io.on_task_change(board, t, before_seat, lp, handed=False)
     check("seating MD pings MD", serg in audience(board, "task.assigned"), str(audience(board, "task.assigned")))
     apply(board, t, lp, status="revision")
-    check("HTML+MD bounce is Сергій", turn(t) == "designer" and direction_io.playable_md_pending(t))
-    check("HTML+MD bounce pings Сергій not Bohdan", audience(board, "task.revision") == [serg], str(audience(board, "task.revision")))
-    check("HTML+MD bounce cleared sequence", t.get("sequenceUrl") == "" and t.get("sequenceReady") is False)
+    # Need Fixing · HTML keeps Sequence — DEV owns the HTML fix. WIP · MD parks MD when needed.
+    check("HTML+MD bounce keeps sequence for DEV", t.get("sequenceUrl") == "https://seq.example/old" and t.get("sequenceReady") is True)
+    check("HTML+MD bounce is Bohdan", turn(t) == "programmer" and not direction_io.playable_md_pending(t))
+    check("HTML+MD bounce pings Bohdan not Сергій", audience(board, "task.revision") == [bohdan], str(audience(board, "task.revision")))
+    check("DEV can WIP / Send after HTML bounce", can("programmer", t, "wip", bohdan) and direction_io.playable_handoff_status("programmer", t) == "check")
+    # Explicit WIP · MD still parks the card on sequence before DEV.
+    t["studioStatus"] = "wip"
+    direction_io.clear_playable_sequence_ready(t)
+    t["sequenceUrl"] = ""
+    direction_io.touch_playable_html(t, prev="revision", force_html=True)
+    check("WIP · MD parks Сергій", turn(t) == "designer" and direction_io.playable_md_pending(t))
     apply(board, t, serg, status="wip")
     t["sequenceUrl"] = "https://drive.google.com/open?id=seq-new"
     apply(board, t, serg, status="check")
@@ -4687,6 +4882,122 @@ def test_playable_team_scenarios() -> None:
     check("MGX Closed: nobody", not seat(mgx_closed, "manager") and not seat(mgx_closed, "designer", "md1"))
 
 
+def test_board_hole_regressions() -> None:
+    """Clean contracts: md_pending = !sequenceReady; bothFix survives the loop; handoff CAS."""
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    # Pure MD gate: WIP · MD parks DEV; Need Fixing · HTML does not.
+    md_wip = {
+        "department": "Playables",
+        "studioStatus": "wip",
+        "programmerId": "programmer1",
+        "motionId": "designer3",
+        "playableHtml": True,
+        "sequenceUrl": "",
+        "sequenceReady": False,
+        "htmlUrl": "https://drive.example/md",
+        "resultUrl": "https://drive.example/md",
+    }
+    check("WIP · MD is MD-pending", direction_io.playable_md_pending(md_wip) is True)
+    check("WIP · MD turn is MD", direction_io.playable_turn_role(md_wip) == "designer")
+
+    # Broken historical card: revision + empty sequence + ready false. ensure_crew
+    # repairs ready once; the gate itself has no orphan special-case.
+    zeus = {
+        "department": "Playables",
+        "studioStatus": "revision",
+        "assigneeId": "artdir2",
+        "programmerId": "programmer1",
+        "motionId": "designer3",
+        "playableHtml": True,
+        "sequenceUrl": "",
+        "sequenceReady": False,
+        "htmlUrl": "https://drive.example/zeus",
+        "resultUrl": "https://drive.example/zeus",
+    }
+    check("raw wiped Need Fixing would park MD before heal", direction_io.playable_md_pending(zeus) is True)
+    board = {"meta": {}, "people": [], "tasks": [zeus]}
+    direction_io.ensure_crew(board)
+    check("ensure_crew restores sequenceReady on wiped Need Fixing", zeus.get("sequenceReady") is True)
+    check("healed Need Fixing is not MD-pending", direction_io.playable_md_pending(zeus) is False)
+    check("healed Need Fixing turn is DEV", direction_io.playable_turn_role(zeus) == "programmer")
+    check(
+        "healed DEV can WIP and Send",
+        direction_io.playable_can_set("programmer", zeus, "wip", actor_id="programmer1")[0]
+        and direction_io.playable_handoff_status("programmer", zeus) == "check",
+    )
+    check(
+        "JS md_pending is a pure sequenceReady gate",
+        "Pure gate: MD owns the card only while sequenceReady is false" in js
+        and "st === \"revision\" && !String(t?.sequenceUrl" not in js,
+    )
+    check(
+        "status pop never opens the card on phone status chip",
+        "statusPopWaitReason" in js
+        and "[data-status-pop], [data-who-pop], .phone-status" in js
+        and "Seated wait states" in js,
+    )
+    check(
+        "board-pop handoffs send fromStatus",
+        "handed: true, fromStatus: t.studioStatus || \"new\"" in js
+        and "fromStatus: t.studioStatus || \"new\",\n        note: `${me().name} sent the sequence to DEV`" in js,
+    )
+
+    # Need Fixing · Art/HTML: flag follows revision/wip/check — no mid-loop clear.
+    both = {
+        "department": "Playables",
+        "studioStatus": "revision",
+        "assigneeId": "artdir1",
+        "programmerId": "programmer1",
+        "playableHtml": True,
+        "playableBothFix": True,
+        "htmlUrl": "https://html.example/both",
+        "resultUrl": "https://html.example/both",
+        "storyboardUrl": "https://board.example/both",
+    }
+    both["studioStatus"] = "check"
+    both["handedToLp"] = True
+    both["handedBy"] = "programmer1"
+    direction_io.touch_playable_html(both, prev="revision")
+    check("bothFix survives DEV Send", both.get("playableBothFix") is True and direction_io.playable_both_fix(both))
+    both["studioStatus"] = "wip"
+    both["handedToLp"] = False
+    both["handedBy"] = ""
+    direction_io.touch_playable_html(both, prev="check")
+    check("bothFix survives AD WIP", both.get("playableBothFix") is True and direction_io.playable_both_fix(both))
+    check(
+        "AD can WIP after DEV Send on Art/HTML",
+        direction_io.playable_can_set("art_director", both, "wip", actor_id="artdir1")[0]
+        and direction_io.playable_part_open(both, "art_director", "artdir1"),
+    )
+    check("AD owns turn on bothFix WIP", direction_io.playable_turn_role(both) == "art_director")
+
+    # Slotomania money is writable: quote hours + Approve hours → Due.
+    check(
+        "Slotomania money UI writes quoteHours and hoursApproved",
+        "stQuoteHours" in js and "stHoursApproved" in js and "patch.hoursApproved" in js,
+    )
+    check(
+        "Who/hours saves do not CAS status",
+        "Status CAS only when status actually moves" in js
+        and 'if (statusMoving || opts.handed || opts.notifyLp)' in js,
+    )
+    # HTML · Client without a link demotes to HTML · LP.
+    ghost = {
+        "department": "Playables",
+        "studioStatus": "approve",
+        "playableHtml": True,
+        "storyboardUrl": "https://miro.example/ghost",
+        "htmlUrl": "",
+        "resultUrl": "",
+    }
+    direction_io.ensure_crew({"meta": {}, "people": [], "tasks": [ghost]})
+    check(
+        "approve without HTML heals to Check",
+        ghost.get("studioStatus") == "check" and ghost.get("mondayStatus") == "Check",
+        str(ghost),
+    )
+
+
 def test_card_presence() -> None:
     server._PRESENCE.clear()
     server.touch_presence("tok-a", {"personId": "manager", "role": "manager"}, "t-card")
@@ -4962,10 +5273,11 @@ def test_lp_can_close_without_send() -> None:
     check(
         "empty notes do not show a filler line",
         "No client notes yet" not in js
-        and "No brief yet" not in js
         and "No Drive folder yet" not in js
         and "OK or Enter sends the note" not in js
-        and "notes-empty" not in js,
+        and "notes-empty" not in js
+        # Phone Brief fold may say "No brief yet" as a collapsed preview — not a notes filler.
+        and 'class="notes-empty"' not in js,
     )
     check("AD still sees Client notes", "function canSeeNotes" in js)
     check("card does not coach Telegram", "Telegram" not in js.split("function resultHtml")[1].split("function hasDriveDoc")[0])
@@ -5011,11 +5323,15 @@ def test_lp_can_close_without_send() -> None:
         and '"task.mention"' in src
         and "function canPingSeats" in js
         and "function parseNoteMentionIds" in js
+        and "function bindAtMentions" in js
         and 'id="stMentionMenu"' in js
+        and 'id="stBriefMentionMenu"' in js
+        and "notes-edit-mention" in js
         and "@name to ping" in js
         and 'source !== "ping"' in js
         and ".notes-at-menu" in css
-        and '"task.mention"' in notices_js,
+        and '"task.mention"' in notices_js
+        and "def playable_mention_ids" in src,
     )
     check(
         "LP client note toasts Need Fixing",

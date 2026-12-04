@@ -837,23 +837,28 @@ def drop_comment_from_drive(task: dict | None, comment: dict | None) -> str | No
         return str(e)
 
 
-def list_slotomania_invoices() -> list[dict]:
-    """Files in LLC Slotomania invoice folder (PDF / Word). Empty when Drive is off."""
+def _list_slotomania_money_files(
+    root_key: str,
+    *,
+    skip_substrings: tuple[str, ...] = (),
+    exts: tuple[str, ...] = (".pdf", ".docx", ".doc"),
+) -> list[dict]:
+    """Money files under a Slotomania LLC folder root. Empty when Drive is off."""
     token = drive_token()
     if not token:
         return []
     import drive_sync
 
-    parent = str((drive_sync.roots() or {}).get("slotomaniaInvoice") or "").strip()
+    parent = str((drive_sync.roots() or {}).get(root_key) or "").strip()
     if not parent:
         return []
     rows = []
     for row in _list_children(token, parent, page_size=200):
         name = str(row.get("name") or "").strip()
         low = name.lower()
-        if not (low.endswith(".pdf") or low.endswith(".docx") or low.endswith(".doc")):
+        if not any(low.endswith(ext) for ext in exts):
             continue
-        if "how to invoice" in low:
+        if any(bit in low for bit in skip_substrings):
             continue
         rows.append(
             {
@@ -865,6 +870,19 @@ def list_slotomania_invoices() -> list[dict]:
             }
         )
     return rows
+
+
+def list_slotomania_invoices() -> list[dict]:
+    """Files in LLC Slotomania invoice folder (PDF / Word). Empty when Drive is off."""
+    return _list_slotomania_money_files("slotomaniaInvoice", skip_substrings=("how to invoice",))
+
+
+def list_slotomania_quotes() -> list[dict]:
+    """Files in LLC/docs/_clients/SLOTOMANIA/quote (PDF / Excel). Empty when Drive is off."""
+    return _list_slotomania_money_files(
+        "slotomaniaQuote",
+        exts=(".pdf", ".docx", ".doc", ".xlsx", ".xls"),
+    )
 
 
 def ensure_invoice_month_folder(ym: str, direction: str = "mgx") -> dict:

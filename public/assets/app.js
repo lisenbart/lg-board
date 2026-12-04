@@ -1626,7 +1626,9 @@ function defaultNoteLoop(t) {
   return playableInHtml(t) ? "html" : "art";
 }
 function playableBothFix(t) {
-  return isPlayables(t) && playableStatusKey(t) === "revision" && Boolean(t?.playableBothFix);
+  if (!isPlayables(t) || !t?.playableBothFix) return false;
+  const st = playableStatusKey(t);
+  return ["revision", "wip", "check"].includes(st);
 }
 function showPlayableSequence(t) {
   if (!isPlayables(t)) return false;
@@ -2486,10 +2488,14 @@ function slotomaniaPayFromTasks(tasks, payroll, fx) {
   return { slPlayables: playables, slPay };
 }
 
+function hoursApprovedOf(t) {
+  const raw = t?.hoursApproved;
+  return raw === true || raw === 1 || raw === "1" || raw === "true" || raw === "yes";
+}
 function crewPayStatus(t) {
   if (!isSlotomania(t)) return "";
   if (t.crewPaid) return "paid";
-  if (t.hoursApproved === false) return "waiting";
+  if (!hoursApprovedOf(t)) return "waiting";
   return "due";
 }
 
@@ -3312,13 +3318,14 @@ function renderPhoneQueue() {
   }</div>`;
   $("board").querySelectorAll(".phone-card").forEach((el) => {
     el.addEventListener("click", (e) => {
-      if (e.target.closest("[data-status-pop], [data-who-pop]")) return;
+      // Status / who chips never open the card — even a dead status span.
+      if (e.target.closest("[data-status-pop], [data-who-pop], .phone-status")) return;
       closeNamePop();
       openTask(el.dataset.id);
     });
     el.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      if (e.target.closest("[data-status-pop], [data-who-pop]")) return;
+      if (e.target.closest("[data-status-pop], [data-who-pop], .phone-status")) return;
       e.preventDefault();
       closeNamePop();
       openTask(el.dataset.id);
@@ -3591,8 +3598,12 @@ function renderToolbar() {
     return;
   }
   if (isPhone() && state.view !== "report") {
-    $("toolbar").innerHTML = searchHtml();
+    $("toolbar").innerHTML = `
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${searchHtml()}
+    `;
     bindSearch();
+    $("btnCreateTask")?.addEventListener("click", openCreateTask);
     return;
   }
   if (state.view === "report") {
@@ -3960,6 +3971,20 @@ function showBoardMoneyCols() {
 function showBoardCrewPaidCol() {
   return showBoardMoneyCols();
 }
+function quoteCellHtml(t) {
+  if (!showBoardMoneyCols() || !isSlotomania(t)) {
+    return showBoardMoneyCols() ? `<span class="empty">—</span>` : "";
+  }
+  const on = quoteOnDrive(t) || Number(t.quoteHours) > 0;
+  const title = on
+    ? hrefOf(t.quoteUrl || "")
+      ? "Quote PDF on Drive"
+      : t.quoteNumber
+        ? `Quote ${t.quoteNumber}`
+        : "Quote sent"
+    : "No quote file in Drive · SLOTOMANIA/quote yet";
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">Quote</span>`;
+}
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
     return showBoardMoneyCols() ? `<span class="empty">—</span>` : "";
@@ -4077,6 +4102,122 @@ function parseNoteMentionIds(text, t) {
   }
   return found;
 }
+function mentionQueryAtCaret(el) {
+  const value = String(el?.value || "");
+  const caret = Number(el?.selectionStart ?? value.length);
+  const before = value.slice(0, caret);
+  const m = before.match(/(^|[\s([{])@([^\s@]*)$/);
+  if (!m) return null;
+  return { start: caret - m[2].length - 1, end: caret, query: m[2] };
+}
+/** One @ autocomplete for brief, new notes, and note edit — same seats, same keys. */
+function bindAtMentions({ input, menu, task, picked }) {
+  const pickedSet = picked instanceof Set ? picked : new Set();
+  const noop = { hide() {}, destroy() {}, picked: pickedSet };
+  if (!input || !menu || !isPlayables(task)) return noop;
+  let active = -1;
+  let matches = [];
+  let range = null;
+  const hide = () => {
+    menu.hidden = true;
+    menu.innerHTML = "";
+    active = -1;
+    matches = [];
+    range = null;
+  };
+  const paint = () => {
+    if (!matches.length) {
+      hide();
+      return;
+    }
+    menu.hidden = false;
+    menu.innerHTML = matches
+      .map(
+        (row, i) =>
+          `<button type="button" class="notes-at-option${i === active ? " is-on" : ""}" role="option" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.name)}" aria-selected="${i === active ? "true" : "false"}">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
+      )
+      .join("");
+    menu.querySelectorAll(".notes-at-option").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        insert(btn.dataset.id, btn.dataset.name);
+      });
+    });
+  };
+  const refresh = () => {
+    const at = mentionQueryAtCaret(input);
+    if (!at) {
+      hide();
+      return;
+    }
+    range = at;
+    const q = String(at.query || "").toLowerCase();
+    matches = noteMentionCandidates(task).filter((row) => {
+      const name = String(row.name || "").toLowerCase();
+      const seat = String(row.seat || "").toLowerCase();
+      return !q || name.includes(q) || seat.includes(q);
+    });
+    active = matches.length ? 0 : -1;
+    paint();
+  };
+  const insert = (id, name) => {
+    if (!id || !name) return;
+    const at = range || mentionQueryAtCaret(input);
+    if (!at) return;
+    const value = String(input.value || "");
+    input.value = `${value.slice(0, at.start)}@${name} ${value.slice(at.end)}`;
+    const caret = at.start + name.length + 2;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    pickedSet.add(id);
+    hide();
+    refreshCardActions();
+  };
+  const onInput = () => refresh();
+  const onKey = (e) => {
+    if (menu.hidden) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      active = (active + 1) % matches.length;
+      paint();
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      active = (active - 1 + matches.length) % matches.length;
+      paint();
+      return;
+    }
+    if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      const row = matches[active];
+      if (row) insert(row.id, row.name);
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+    }
+  };
+  const onBlur = () => setTimeout(hide, 120);
+  input.addEventListener("input", onInput);
+  input.addEventListener("keydown", onKey);
+  input.addEventListener("blur", onBlur);
+  return {
+    hide,
+    picked: pickedSet,
+    destroy() {
+      input.removeEventListener("input", onInput);
+      input.removeEventListener("keydown", onKey);
+      input.removeEventListener("blur", onBlur);
+      hide();
+    },
+  };
+}
 function linkifyNoteBody(text, t) {
   let html = linkifyBrief(text);
   const seats = playablePingSeats(t)
@@ -4100,11 +4241,15 @@ function attachChipHtml(inputId) {
           <input id="${escapeHtml(inputId)}" type="file" accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv,.rtf" multiple hidden />`;
 }
 function pinHtml(t) {
+  const phone = isPhone();
   const raw = String(t?.brief || "").trim();
   const body = canOps()
-    ? `<div class="pin-body"><textarea id="stBrief" class="pin-edit" rows="8">${escapeHtml(raw)}</textarea></div>`
+    ? `<div class="pin-body"><div class="notes-compose-editor">
+        <textarea id="stBrief" class="pin-edit" rows="${phone ? 4 : 8}" placeholder="Brief · @name to ping a seat">${escapeHtml(raw)}</textarea>
+        <div class="notes-at-menu" id="stBriefMentionMenu" hidden role="listbox" aria-label="Mention"></div>
+      </div></div>`
     : raw
-    ? `<div class="pin-body">${linkifyBrief(raw)}</div>`
+    ? `<div class="pin-body">${linkifyNoteBody(raw, t)}</div>`
     : "";
   const pack = packFolderButtons(t);
   const retry = canOps() && t.source === "portal" && !pack.task
@@ -4120,12 +4265,31 @@ function pinHtml(t) {
         </div>
       </div>`
     : "";
-  return `<article class="pin">
+  if (!phone) {
+    return `<article class="pin">
       <header class="pin-head">Brief</header>
       ${body}
       ${actions}
       ${files}
       ${composer}
+    </article>`;
+  }
+  const preview = raw
+    ? escapeHtml(raw.replace(/\s+/g, " ").slice(0, 110)) + (raw.length > 110 ? "…" : "")
+    : canOps()
+      ? "Tap to write brief"
+      : "No brief yet";
+  return `<article class="pin phone-fold is-folded" id="pinFold">
+      <button type="button" class="pin-head pin-fold-btn" id="pinFoldBtn" aria-expanded="false">
+        Brief<span class="pin-fold-cue">Show</span>
+      </button>
+      <p class="pin-preview">${preview}</p>
+      <div class="pin-fold-body">
+        ${body}
+        ${actions}
+        ${files}
+        ${composer}
+      </div>
     </article>`;
 }
 function isDriveVideo(v) {
@@ -4792,10 +4956,26 @@ function notesHtml(t) {
   const driveLink = folder
     ? `<a class="notes-drive" href="${escapeHtml(folder)}" target="_blank" rel="noreferrer">Open Comments</a>`
     : "";
-  return `<div class="notes${rows.length ? "" : " is-empty"}">
+  const phone = isPhone();
+  const foldEmpty = phone && !rows.length;
+  if (!foldEmpty) {
+    return `<div class="notes${rows.length ? "" : " is-empty"}">
       <header class="notes-head"><span>Client notes</span>${driveLink}</header>
       ${items}
       ${composer}
+    </div>`;
+  }
+  return `<div class="notes is-empty phone-fold is-folded" id="notesFold">
+      <div class="notes-head notes-fold-bar">
+        <button type="button" class="notes-fold-btn" id="notesFoldBtn" aria-expanded="false">
+          <span>Client notes</span><span class="pin-fold-cue">Show</span>
+        </button>
+        ${driveLink}
+      </div>
+      <div class="notes-fold-body">
+        ${items}
+        ${composer}
+      </div>
     </div>`;
 }
 function sourceHtml(t) {
@@ -5087,6 +5267,13 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
     if (st === "approve") return { tone: "ok", title: "Sent to client", body: "LP already sent the HTML. Nothing else on this card." };
     if (st === "artready") return { tone: "wait", title: "to DEV", body: "" };
     if (st === "done") return { tone: "wait", title: "Waiting for LP", body: "" };
+    if (playableBothFix(t) && !playableAdDelivered(t)) {
+      return {
+        tone: "fix",
+        title: "Need Fixing · Art/HTML",
+        body: "Art still needs a fix alongside HTML. Update the storyboard, then Send to LP.",
+      };
+    }
     if (html) return { tone: "wait", title: "Waiting for DEV / LP", body: "" };
     if (st === "clientart") return { tone: "wait", title: "Art · Client", body: "" };
     if (st === "check") {
@@ -6657,7 +6844,7 @@ function renderBoard() {
   const moneyCols = showBoardMoneyCols();
   const moneyCls = moneyCols ? " sl-money-cols" : "";
   const moneyHead = moneyCols
-    ? `<div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
+    ? `<div class="cell cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
     : "";
   const frozenHead =
     mode === "ops"
@@ -6987,7 +7174,7 @@ function rowHtml(t, mode, gap) {
   const moneyCols = showBoardMoneyCols();
   const moneyCls = moneyCols ? " sl-money-cols" : "";
   const moneyCells = moneyCols
-    ? `<div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
+    ? `<div class="cell cell-quote">${quoteCellHtml(t)}</div><div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
     : "";
   const frozen =
     mode === "ops"
@@ -7000,7 +7187,7 @@ function rowHtml(t, mode, gap) {
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
-  // Money markers live in Dead Line | Invoiced | Paid — not inside Status.
+  // Money markers live in Dead Line | Quote | Invoiced | Paid — not inside Status.
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
     <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
@@ -7106,6 +7293,8 @@ function playableSequenceReady(t) {
   return Boolean(t?.sequenceReady);
 }
 function playableMdPending(t) {
+  // Pure gate: MD owns the card only while sequenceReady is false.
+  // WIP · MD clears ready; Need Fixing · HTML must leave it true.
   if (!isPlayables(t) || !playableInHtml(t)) return false;
   if (!String(t?.motionId || "").trim()) return false;
   if (playableSequenceReady(t)) return false;
@@ -7134,6 +7323,9 @@ function playableTurnRole(t) {
   if (html) {
     if (playableMdPending(t)) return "designer";
     if (st === "done") return "manager";
+    if (playableBothFix(t) && ad && !playableAdDelivered(t) && ["revision", "wip", "check"].includes(st)) {
+      return "art_director";
+    }
     if (st === "revision") return dev ? "programmer" : "manager";
     if (st === "artready" || st === "wip" || st === "new" || st === "check") {
       if (playableDevDelivered(t)) return "manager";
@@ -7159,6 +7351,7 @@ function playablePartOpen(t, role, personId) {
   const actor = String(personId || "");
   if (role === "art_director") {
     if (playableAdId(t) !== actor) return false;
+    if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "wip", "check"].includes(st)) return true;
     if (playableInHtml(t) || ["approve", "clientart", "artready", "done"].includes(st)) return false;
     return ["new", "wip", "revision", "check"].includes(st);
   }
@@ -7238,7 +7431,9 @@ function playableNextStatuses(role, t) {
     return PLAY_OPS_STATUSES.slice();
   }
   if (role === "art_director") {
-    if (playableBothFix(t) && st === "revision") return ["wip"];
+    if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "check", "wip"].includes(st)) {
+      return st === "wip" ? [] : ["wip"];
+    }
     if (html || !hasAd) return [];
     if (st === "check" && !playableAdDelivered(t)) return ["wip"];
     return (
@@ -7345,8 +7540,42 @@ function statusPopChoices(t) {
   add(handoffStatus(t));
   return keys;
 }
+function statusPopWaitReason(t) {
+  if (!t || canOps()) return "";
+  if (!isPlayables(t)) return "";
+  const role = me().role;
+  const id = String(me().id || "");
+  if (role === "programmer" && String(t.programmerId || "") === id) {
+    if (playableMdPending(t)) {
+      const md = person(t.motionId);
+      return `Waiting for ${md ? displayName(md) : "MD"} — sequence, then Send to DEV`;
+    }
+    if (!playableInHtml(t)) return "Art is still in progress. HTML starts after LP taps to DEV.";
+    const st = playableStatusKey(t);
+    if (st === "done") return "Waiting for LP — Send · HTML or Need Fixing.";
+    if (st === "approve") return "Already with the client. LP sets Need Fixing if they bounce.";
+    if (st === "clientart") return "Art · Client — waiting on the client / LP.";
+    if (["closed", "paused", "cancelled"].includes(st)) return "Only LP / DL can leave this status.";
+  }
+  if (role === "art_director" && playableAdId(t) === id) {
+    if (playableInHtml(t) && !playableBothFix(t)) return "HTML loop — AD status is with LP / DEV.";
+    const st = playableStatusKey(t);
+    if (["approve", "clientart", "closed", "paused", "cancelled", "done", "artready"].includes(st)) {
+      return "Only LP / DL moves this status from here.";
+    }
+  }
+  if (role === "designer" && String(t.motionId || "") === id) {
+    if (playableMdPending(t)) return "";
+    const st = playableStatusKey(t);
+    // Only when MD was explicitly parked (WIP · MD) and then cleared — not every seated card.
+    if (playableInHtml(t) && st === "wip" && !playableSequenceReady(t) && String(t.sequenceUrl || "").trim()) {
+      return "Sequence already with DEV. LP taps WIP · MD if you must redo it.";
+    }
+  }
+  return "";
+}
 function canUseStatusPop(t) {
-  return statusPopChoices(t).length > 0;
+  return statusPopChoices(t).length > 0 || Boolean(statusPopWaitReason(t));
 }
 function statusActionLabel(t, key) {
   // Handoff action = Send to LP; board state after that = Sent to LP (never bare Done on Playtika).
@@ -7665,6 +7894,7 @@ async function pickStatusFromPop(t, key, opts) {
         studioStatus: key,
         sequenceUrl: seq,
         role: me().role,
+        fromStatus: t.studioStatus || "new",
         note: `${me().name} sent the sequence to DEV`,
       },
       { toast: "Sent to DEV" },
@@ -7711,7 +7941,7 @@ async function pickStatusFromPop(t, key, opts) {
   }
   if (isHand) {
     const toTl = handoffLabel(t) === "Send to TL";
-    const patch = { role: me().role, handed: true };
+    const patch = { role: me().role, handed: true, fromStatus: t.studioStatus || "new" };
     if (!handoffLeavesStatus(t, key)) patch.studioStatus = key;
     await updateTask(
       t.id,
@@ -7820,11 +8050,17 @@ function openStatusPop(t) {
   const grid = $("statusPopGrid");
   const now = $("statusPopNow");
   if (!bg || !grid) return;
-  if (now) {
-    now.hidden = true;
-    now.textContent = "";
-  }
   const keys = statusPopChoices(t);
+  const wait = statusPopWaitReason(t);
+  if (now) {
+    if (wait) {
+      now.hidden = false;
+      now.textContent = wait;
+    } else {
+      now.hidden = true;
+      now.textContent = "";
+    }
+  }
   grid.replaceChildren();
   const paint = (key, label, flags = {}) => {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
@@ -7866,6 +8102,11 @@ function openStatusPop(t) {
     keys.forEach((key) => paint(key, statusPopLabel(t, key)));
   }
   if (!grid.children.length) {
+    // Seated wait states: still open the sheet with the reason — never fall through to open card.
+    if (wait) {
+      bg.classList.add("show");
+      return;
+    }
     toast("No next step from this status");
     return;
   }
@@ -9743,7 +9984,9 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
           ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
         </div>
       </div>
-      <p class="ios-section-label">Drive</p>
+      <p class="ios-footnote">MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.</p>
+
+      <p class="ios-section-label">Google Drive</p>
       <div class="ios-group">
         ${cabinetFieldRow("Root", `<input class="cab-drive-root ios-input" value="${escapeHtml(row.driveRoot || "")}" placeholder="https://drive.google.com/…" />`)}
         ${cabinetFieldRow("Docs", `<input class="cab-drive-docs ios-input" value="${escapeHtml(row.driveDocs || "")}" />`)}
@@ -10375,14 +10618,20 @@ function playableRoleOptions(list, selected, taken, kind) {
     .join("");
   return `<option value="">— ${label}</option>${opts}`;
 }
+function quoteOnDrive(t) {
+  if (hrefOf(t?.quoteUrl || "")) return true;
+  const st = String(t?.quoteStatus || "").trim().toLowerCase();
+  return st === "sent" || st === "quoted" || st === "quote";
+}
 function moneyStatusOf(t) {
   if (!isSlotomania(t)) return "";
   const invoiced = String(t.invoiceStatus || "").toLowerCase();
   if (invoiced === "paid") return "paid";
   if (invoiced === "invoiced") return "invoiced";
   if (String(t.poNumber || "").trim()) return "has_po";
-  const quoted = Number(t.quoteHours) > 0 || String(t.quoteStatus || "").trim();
-  if (quoted && t.hoursApproved === false) return "quote_pending";
+  // Drive quote folder (or quote hours) → Quoted before Invoiced.
+  const quoted = Number(t.quoteHours) > 0 || quoteOnDrive(t) || String(t.quoteStatus || "").trim();
+  if (quoted && !hoursApprovedOf(t)) return "quoted";
   if (quoted) return "waiting_po";
   return "no_quote";
 }
@@ -10391,7 +10640,8 @@ function moneyLabelOf(t) {
   if (key === "has_po") return String(t.poNumber || "").trim() || "PO in";
   return {
     no_quote: "No quote",
-    quote_pending: "Quote sent · hours pending",
+    quoted: "Quoted",
+    quote_pending: "Quoted",
     waiting_po: "Waiting PO",
     invoiced: "Invoiced",
     paid: "Paid",
@@ -10406,9 +10656,11 @@ function moneyChipHtml(t) {
 }
 function slotomaniaMoneyHtml(t) {
   if (!isSlotomania(t) || !canOps()) return "";
+  const boardHours = Number(t.hours) || 0;
   const hours = Number(t.quoteHours) || 0;
   const amount = Number(t.quoteAmount) || hours * 40;
   const po = escapeHtml(t.poNumber || "");
+  const approved = hoursApprovedOf(t);
   const status = moneyLabelOf(t);
   const invUrl = hrefOf(t.invoiceUrl || "");
   const quoteUrl = hrefOf(t.quoteUrl || "");
@@ -10425,10 +10677,24 @@ function slotomaniaMoneyHtml(t) {
   ]
     .filter(Boolean)
     .join(" · ");
+  const amountHint = hours
+    ? `quoted ${hours} h × $40 = $${amount}`
+    : boardHours
+      ? `board ${boardHours} h — set quote hours, then Approve`
+      : "quote PDF in Drive lights Quoted; then set hours + Approve";
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
-      <p class="status-hint">${escapeHtml(status)}${hours ? ` · quoted ${hours} h × $40 = $${amount}` : " · quote hours come from the board / Excel"}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
+      <p class="status-hint">${escapeHtml(status)} · ${escapeHtml(amountHint)}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
+      <p class="status-hint">Flow: Quote (Drive folder) → Approve hours → PO → Invoiced. Name invoices like the quote file.</p>
       ${links ? `<p class="status-hint">${links}</p>` : ""}
+      <div class="field">
+        <label for="stQuoteHours">Quote hours</label>
+        <input id="stQuoteHours" type="number" min="0" step="0.1" inputmode="decimal" placeholder="${boardHours || "0"}" value="${hours || ""}" />
+      </div>
+      <label class="sl-approve">
+        <input id="stHoursApproved" type="checkbox" ${approved ? "checked" : ""} />
+        <span>Approve hours → Due for crew pay</span>
+      </label>
       <div class="field">
         <label for="stPoNumber">PO</label>
         <input id="stPoNumber" type="text" spellcheck="false" placeholder="PO12020151" value="${po}" />
@@ -11378,17 +11644,40 @@ function openTask(id) {
   const sourceBlock = sourceHtml(t);
   const resultBlock = resultHtml(t, performer, canPaste);
   const phone = isPhone();
-  const opsMain = [
+  const hoursBlock = play
+    ? playableHoursHtml(t, canEditPlayableCrew())
+    : pt
+      ? playtikaHoursHtml(t, canEditHelp() || mayAssign || canOps())
+      : helpSplitHtml(t, canEditHelp());
+  const moneyBlock = slotomaniaMoneyHtml(t);
+  const ioStack = sourceBlock || resultBlock ? `<div class="io-stack">${sourceBlock}${resultBlock}</div>` : "";
+  const assignStack = `${whoBlock}${hoursBlock}${moneyBlock}`;
+  // Phone: put the role's next control above Brief (paste for seats, assign for LP/TL).
+  const phonePasteFirst =
+    phone &&
+    Boolean(
+      canPaste ||
+        canPasteHtmlDraft(t) ||
+        canPasteSequence(t) ||
+        (performer && ioStack),
+    );
+  const phoneAssignFirst = phone && !phonePasteFirst && (canOps() || mayAssign);
+  const stickyOps = [
     canOps() && isPlaytika(t) && !isPlayables(t) && t.studioStatus === "preview"
       ? `<button type="button" class="btn primary" id="finalizeOne">Finalize · MD</button>`
       : "",
     canOps() && isSendable(t) ? `<button type="button" class="btn green" id="exportOne">Send this to client</button>` : "",
+  ]
+    .filter(Boolean)
+    .join("");
+  const bodyOps = [
     canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
     canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="closeOne">Mark Closed</button>` : "",
     canOps() && isDeletableTask(t) ? `<button type="button" class="btn danger" id="deleteTask">Delete</button>` : "",
   ]
     .filter(Boolean)
     .join("");
+  const opsMain = [stickyOps, bodyOps].filter(Boolean).join("");
   const handLabel = handoffLabel(t);
   const handReady =
     handLabel === "Send to DEV"
@@ -11426,23 +11715,17 @@ function openTask(id) {
       </div>
     </div>
     ${heroAssign}
+    ${phonePasteFirst ? ioStack : ""}
+    ${phoneAssignFirst ? assignStack : ""}
     ${pinHtml(t)}
     ${notesHtml(t)}
-    ${sourceBlock || resultBlock ? `<div class="io-stack">${sourceBlock}${resultBlock}</div>` : ""}
-    ${whoBlock}
-    ${
-      play
-        ? playableHoursHtml(t, canEditPlayableCrew())
-        : pt
-          ? playtikaHoursHtml(t, canEditHelp() || mayAssign || canOps())
-          : helpSplitHtml(t, canEditHelp())
-    }
-    ${slotomaniaMoneyHtml(t)}
+    ${phonePasteFirst ? "" : ioStack}
+    ${phoneAssignFirst ? "" : assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
-    ${phone ? (opsMain ? `<div class="card-ops-actions">${opsMain}</div>` : "") : ""}
+    ${phone ? (bodyOps ? `<div class="card-ops-actions">${bodyOps}</div>` : "") : ""}
     </div>
     <div class="drawer-actions">
-      ${phone ? "" : `<div class="drawer-actions-main">${opsMain}</div>`}
+      ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${opsMain}</div>`}
       <div class="drawer-actions-end">
         <span class="save-wait" id="saveWait" hidden></span>
         ${endActions}
@@ -11461,6 +11744,22 @@ function openTask(id) {
     grid.replaceChildren(...keepFiles, ...extra);
   }
   bindCardVideoButtons();
+  function bindPhoneFold(btnId, rootId) {
+    const btn = $(btnId);
+    const root = $(rootId);
+    if (!btn || !root) return;
+    btn.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const open = root.classList.contains("is-folded");
+      root.classList.toggle("is-folded", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      const cue = btn.querySelector(".pin-fold-cue");
+      if (cue) cue.textContent = open ? "Hide" : "Show";
+      if (open && rootId === "pinFold") $("stBrief")?.focus();
+    });
+  }
+  bindPhoneFold("pinFoldBtn", "pinFold");
+  bindPhoneFold("notesFoldBtn", "notesFold");
   const pendingShots = [];
   const MAX_COMMENT_FILE = 8 * 1024 * 1024;
   function cardFingerprint() {
@@ -11735,120 +12034,53 @@ function openTask(id) {
     if ($("sendNote")?.disabled) return;
     flushNote();
   });
-  const mentionMenu = $("stMentionMenu");
-  const mentionInput = $("stComment");
-  let mentionActive = -1;
-  let mentionMatches = [];
-  let mentionRange = null;
-  function hideMentionMenu() {
-    if (!mentionMenu) return;
-    mentionMenu.hidden = true;
-    mentionMenu.innerHTML = "";
-    mentionActive = -1;
-    mentionMatches = [];
-    mentionRange = null;
-  }
-  function mentionQueryAtCaret(el) {
-    const value = String(el?.value || "");
-    const caret = Number(el?.selectionStart ?? value.length);
-    const before = value.slice(0, caret);
-    const m = before.match(/(^|[\s([{])@([^\s@]*)$/);
-    if (!m) return null;
-    return { start: caret - m[2].length - 1, end: caret, query: m[2] };
-  }
-  function paintMentionMenu() {
-    if (!mentionMenu) return;
-    if (!mentionMatches.length) {
-      hideMentionMenu();
-      return;
-    }
-    mentionMenu.hidden = false;
-    mentionMenu.innerHTML = mentionMatches
-      .map(
-        (row, i) =>
-          `<button type="button" class="notes-at-option${i === mentionActive ? " is-on" : ""}" role="option" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.name)}" aria-selected="${i === mentionActive ? "true" : "false"}">${escapeHtml(row.seat)} · ${escapeHtml(row.name)}</button>`
-      )
-      .join("");
-    mentionMenu.querySelectorAll(".notes-at-option").forEach((btn) => {
-      btn.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        insertMention(btn.dataset.id, btn.dataset.name);
-      });
-    });
-  }
-  function refreshMentionMenu() {
-    if (!mentionInput) return;
-    const at = mentionQueryAtCaret(mentionInput);
-    if (!at) {
-      hideMentionMenu();
-      return;
-    }
-    mentionRange = at;
-    const q = String(at.query || "").toLowerCase();
-    mentionMatches = noteMentionCandidates(t).filter((row) => {
-      const name = String(row.name || "").toLowerCase();
-      const seat = String(row.seat || "").toLowerCase();
-      return !q || name.includes(q) || seat.includes(q);
-    });
-    mentionActive = mentionMatches.length ? 0 : -1;
-    paintMentionMenu();
-  }
-  function insertMention(id, name) {
-    if (!mentionInput || !id || !name) return;
-    const at = mentionRange || mentionQueryAtCaret(mentionInput);
-    if (!at) return;
-    const value = String(mentionInput.value || "");
-    const next = `${value.slice(0, at.start)}@${name} ${value.slice(at.end)}`;
-    mentionInput.value = next;
-    const caret = at.start + name.length + 2;
-    mentionInput.focus();
-    mentionInput.setSelectionRange(caret, caret);
-    mentionPicked.add(id);
-    hideMentionMenu();
-    refreshCardActions();
-  }
-  mentionInput?.addEventListener("input", () => {
-    refreshMentionMenu();
+  const noteMentions = bindAtMentions({
+    input: $("stComment"),
+    menu: $("stMentionMenu"),
+    task: t,
+    picked: mentionPicked,
   });
-  mentionInput?.addEventListener("keydown", (e) => {
-    if (!mentionMenu || mentionMenu.hidden) {
-      // Enter = new paragraph. ⌘/Ctrl+Enter sends (OK still works).
-      if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
-      e.preventDefault();
-      if (noteDraft()) flushNote();
-      return;
-    }
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      mentionActive = (mentionActive + 1) % mentionMatches.length;
-      paintMentionMenu();
-      return;
-    }
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      mentionActive = (mentionActive - 1 + mentionMatches.length) % mentionMatches.length;
-      paintMentionMenu();
-      return;
-    }
-    if (e.key === "Enter" || e.key === "Tab") {
-      e.preventDefault();
-      const row = mentionMatches[mentionActive];
-      if (row) insertMention(row.id, row.name);
-      return;
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      hideMentionMenu();
-    }
+  $("stComment")?.addEventListener("keydown", (e) => {
+    // Enter = new paragraph. ⌘/Ctrl+Enter sends when the @ menu is closed.
+    if (!$("stMentionMenu")?.hidden) return;
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    if (noteDraft()) flushNote();
   });
-  mentionInput?.addEventListener("blur", () => {
-    setTimeout(hideMentionMenu, 120);
+  const briefMentions = bindAtMentions({
+    input: $("stBrief"),
+    menu: $("stBriefMentionMenu"),
+    task: t,
+    picked: new Set(),
   });
   $("sendBrief")?.addEventListener("click", async () => {
     if ($("sendBrief")?.disabled || !briefDraft()) return;
     const brief = $("stBrief")?.value ?? "";
+    const prevIds = parseNoteMentionIds(t.brief, t);
+    const nextIds = [...new Set([...parseNoteMentionIds(brief, t), ...briefMentions.picked])];
+    const freshIds = nextIds.filter((id) => !prevIds.includes(id));
     const ok = await updateTask(t.id, { brief, role: me().role }, { quiet: true });
-    if (ok) toast("Brief saved");
+    if (!ok) return;
+    if (freshIds.length && isPlayables(t)) {
+      const ping = await api("/api/tasks/ping", {
+        id: t.id,
+        toIds: freshIds,
+        body: brief,
+        actorId: me().id,
+        role: me().role,
+      });
+      if (ping.error || !ping.state) {
+        toast(ping.error || "Brief saved · ping failed");
+        return;
+      }
+      applyState(ping.state, { render: false });
+      briefMentions.picked.clear();
+      toast("Brief saved · pinged");
+      openTask(t.id);
+      return;
+    }
+    briefMentions.picked.clear();
+    toast("Brief saved");
   });
   $("stCommentFiles")?.addEventListener("change", async (e) => {
     await addCommentFiles([...e.target.files]);
@@ -12279,15 +12511,34 @@ function openTask(id) {
     if (!box) return;
     const next = document.createElement("div");
     next.className = "notes-body";
-    next.innerHTML = linkifyBrief(row.body || "");
+    next.innerHTML = linkifyNoteBody(row.body || "", t);
     box.replaceWith(next);
     item.classList.remove("is-editing");
+    const meta = item.querySelector(".notes-meta");
+    if (meta) {
+      let ping = meta.querySelector(".notes-ping-to");
+      const ids = Array.isArray(row.notifyIds) ? row.notifyIds : [];
+      const label = ids.map((id) => `@${person(id)?.name || id}`).join(" ");
+      if (label) {
+        if (!ping) {
+          ping = document.createElement("span");
+          ping.className = "notes-ping-to";
+          const when = meta.querySelector("span:not(.notes-num):not(.notes-loop):not(.notes-ping-to)");
+          if (when) meta.insertBefore(ping, when);
+          else meta.appendChild(ping);
+        }
+        ping.textContent = label;
+      } else if (ping) {
+        ping.remove();
+      }
+    }
   }
-  async function saveNoteEdit(item, row, body) {
+  async function saveNoteEdit(item, row, body, toIds) {
     const out = await api("/api/tasks/comment", {
       id: t.id,
       editId: row.id,
       body,
+      toIds: toIds || [],
       actorId: me().id,
       role: me().role,
     });
@@ -12300,9 +12551,11 @@ function openTask(id) {
     if (fresh) Object.assign(t, fresh);
     const updated = clientComments(t).find((x) => x.id === row.id) || out.comment || { ...row, body };
     paintNoteBody(item, updated);
-    const when = item.querySelector(".notes-meta span");
+    const when = [...item.querySelectorAll(".notes-meta > span")].find(
+      (el) => !el.classList.contains("notes-num") && !el.classList.contains("notes-loop") && !el.classList.contains("notes-ping-to")
+    );
     if (when) when.textContent = `${commentWhen(updated.editedAt || updated.at)}${updated.editedAt ? " · edited" : ""}`;
-    toast("Note updated");
+    toast(Array.isArray(updated.notifyIds) && updated.notifyIds.length ? "Note updated · pinged" : "Note updated");
   }
   $("drawer")?.querySelectorAll(".notes-edit").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -12316,28 +12569,49 @@ function openTask(id) {
       if (!bodyEl) return;
       const box = document.createElement("div");
       box.className = "notes-edit-box";
-      box.innerHTML = `<textarea class="notes-edit-text" rows="3"></textarea>
+      box.innerHTML = `<div class="notes-compose-editor">
+          <textarea class="notes-edit-text" rows="3" placeholder="Edit note · @name to ping"></textarea>
+          <div class="notes-at-menu notes-edit-mention" hidden role="listbox" aria-label="Mention"></div>
+        </div>
         <div class="notes-compose-actions">
           <button type="button" class="btn ghost notes-edit-cancel">Cancel</button>
           <button type="button" class="btn primary notes-edit-ok">OK</button>
         </div>`;
       const area = box.querySelector(".notes-edit-text");
+      const menu = box.querySelector(".notes-edit-mention");
       area.value = row.body || "";
       bodyEl.replaceWith(box);
       item.classList.add("is-editing");
+      const editMentions = bindAtMentions({
+        input: area,
+        menu,
+        task: t,
+        picked: new Set(Array.isArray(row.notifyIds) ? row.notifyIds : []),
+      });
+      const finish = (nextRow) => {
+        editMentions.destroy();
+        paintNoteBody(item, nextRow || row);
+      };
+      const save = () => {
+        const body = area.value;
+        const toIds = [...new Set([...parseNoteMentionIds(body, t), ...editMentions.picked])];
+        editMentions.destroy();
+        saveNoteEdit(item, row, body, toIds);
+      };
       area.focus();
       area.setSelectionRange(area.value.length, area.value.length);
-      box.querySelector(".notes-edit-cancel")?.addEventListener("click", () => paintNoteBody(item, row));
-      box.querySelector(".notes-edit-ok")?.addEventListener("click", () => saveNoteEdit(item, row, area.value));
+      box.querySelector(".notes-edit-cancel")?.addEventListener("click", () => finish(row));
+      box.querySelector(".notes-edit-ok")?.addEventListener("click", save);
       area.addEventListener("keydown", (ev) => {
+        if (!menu.hidden) return;
         if (ev.key === "Escape") {
           ev.preventDefault();
-          paintNoteBody(item, row);
+          finish(row);
         }
         // Enter = new paragraph while editing. ⌘/Ctrl+Enter saves.
         if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) {
           ev.preventDefault();
-          saveNoteEdit(item, row, area.value);
+          save();
         }
       });
     });
@@ -12545,6 +12819,15 @@ function openTask(id) {
       toast(isPlayables(t) ? "HTML · Client is set only when you Send to client" : "Client is set only when you Send to client");
       return;
     }
+    if (
+      isPlayables(t) &&
+      studioStatus === "approve" &&
+      t.studioStatus !== "approve" &&
+      !hrefOf(htmlTyped || playableHtmlUrl({ ...t, htmlUrl: htmlTyped || t.htmlUrl, resultUrl }))
+    ) {
+      toast("Paste the HTML link before HTML · Client");
+      return;
+    }
     if (studioStatus === "closed" && t.studioStatus !== "closed" && !canOps()) {
       toast("Only LP can mark Closed");
       return;
@@ -12601,7 +12884,13 @@ function openTask(id) {
     }
     const mayAssign = isPlayables(t) ? canAssignPlayable() : canAssign();
     let assigneeId = mayAssign && $("stPerson") ? $("stPerson").value : isPlayables(t) ? playableAdId(t) : t.assigneeId;
-    const patch = { studioStatus, role: me().role, fromStatus: t.studioStatus || "new" };
+    // Status CAS only when status actually moves or a handoff fires — Who/hours/PO
+    // saves must not 409 against a parallel status change on the desk.
+    const statusMoving = String(studioStatus || "") !== String(t.studioStatus || "");
+    const patch = { studioStatus, role: me().role };
+    if (statusMoving || opts.handed || opts.notifyLp) {
+      patch.fromStatus = t.studioStatus || "new";
+    }
     if (opts.artBounce) patch.artBounce = true;
     if (opts.mdWip) {
       const motionId = mayAssign && $("stMotion") ? $("stMotion").value : t.motionId;
@@ -12763,6 +13052,19 @@ function openTask(id) {
     }
     if (canOps() && $("stPoNumber")) {
       patch.poNumber = String($("stPoNumber").value || "").trim();
+    }
+    if (canOps() && isSlotomania(t) && $("stQuoteHours")) {
+      const qh = parseShifts($("stQuoteHours").value);
+      if ($("stQuoteHours").value && qh === null) {
+        toast("Quote hours must be 0 or more");
+        return;
+      }
+      patch.quoteHours = qh == null ? 0 : qh;
+      patch.quoteAmount = roundHours(patch.quoteHours * 40);
+      if (patch.quoteHours > 0 && !String(t.quoteStatus || "").trim()) patch.quoteStatus = "sent";
+    }
+    if (canOps() && isSlotomania(t) && $("stHoursApproved")) {
+      patch.hoursApproved = Boolean($("stHoursApproved").checked);
     }
     if (studioStatus === "closed" || studioStatus === "cancelled") patch.urgent = false;
     const helpNote = patch.help

@@ -1449,6 +1449,7 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
 .frozen > .cell { min-width: 0; }
 .cols.ops .frozen, .row.ops .frozen { grid-template-columns: 40px 28px minmax(0, 1fr); }
 .cols.exec .frozen, .row.exec .frozen { grid-template-columns: 40px minmax(0, 1fr); }
+.cell-quote,
 .cell-invoiced,
 .cell-paid {
   display: flex;
@@ -1456,15 +1457,16 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
   justify-content: center;
   padding: 0 2px;
 }
+.cell-quote .inv-pay-chip,
 .cell-invoiced .inv-pay-chip,
 .cell-paid .crew-pay-chip { margin-left: 0; }
-/* Slotomania Finance/Ops: … Dead Line | Invoiced | Paid */
-.group.sheet.sl-money-cols { --meta-width: 636px; }
+/* Slotomania Finance/Ops: … Dead Line | Quote | Invoiced | Paid */
+.group.sheet.sl-money-cols { --meta-width: 692px; }
 .cols.ops.sl-money-cols .meta,
 .row.ops.sl-money-cols .meta,
 .cols.exec.sl-money-cols .meta,
 .row.exec.sl-money-cols .meta {
-  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px;
+  grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px 56px;
 }
 .due {
   position: relative;
@@ -2599,6 +2601,13 @@ body.col-resizing * { cursor: col-resize !important; }
   border-radius: 4px;
 }
 .notes-del:hover { background: #fde8ee; color: #9b2245; }
+.notes-edit-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.notes-edit-box .notes-compose-editor { position: relative; }
 .notes-edit-box textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -2610,6 +2619,7 @@ body.col-resizing * { cursor: col-resize !important; }
   resize: vertical;
   min-height: 72px;
 }
+.pin-body .notes-compose-editor { width: 100%; }
 .notes-body {
   font-size: 13px;
   line-height: 1.5;
@@ -3774,8 +3784,16 @@ a.pack-work:hover { background: #e2e4ec; }
   padding: 14px 14px 12px;
 }
 .status-pop-now {
-  display: none;
-  margin: 0;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: #f3f5fa;
+  border-radius: 10px;
+}
+.status-pop-now[hidden] {
+  display: none !important;
 }
 .status-pop-grid {
   display: flex;
@@ -3976,6 +3994,20 @@ a.pack-work:hover { background: #e2e4ec; }
 .fin-sl-note { display: block; max-width: 320px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .fin-dir-block .fin-sl-note { max-width: 52ch; margin: 0 0 10px; }
 .fin-rates .fin-tax-line { flex-direction: row; align-items: center; }
+.sl-money .sl-approve {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink, #1c1f26);
+  cursor: pointer;
+  user-select: none;
+}
+.sl-money .sl-approve input {
+  width: auto;
+  margin: 0;
+}
 .sl-money {
   border: 1.5px solid #d8cce8;
   border-radius: 10px;
@@ -4005,7 +4037,8 @@ a.pack-work:hover { background: #e2e4ec; }
   color: #5b4b8a;
 }
 .money-chip.no_quote { background: #eceef4; color: #676879; }
-.money-chip.quote_pending { background: #fde8ee; color: #9b2245; }
+.money-chip.quoted,
+.money-chip.quote_pending { background: #e7f0ff; color: #1a4f9c; }
 .money-chip.waiting_po { background: #fde8c8; color: #8a5a12; }
 .money-chip.has_po { background: #d8f3e3; color: #0f6b3c; }
 .money-chip.invoiced,
@@ -4101,7 +4134,8 @@ a.pack-work:hover { background: #e2e4ec; }
 .crew-pay-chip.unpaid,
 .inv-pay-chip.unpaid { background: #e4f5ea; color: #5f8f6f; }
 .crew-pay-chip.paid,
-.inv-pay-chip.invoiced { background: #1f9d55; color: #fff; }
+.inv-pay-chip.invoiced,
+.inv-pay-chip.quoted { background: #1f9d55; color: #fff; }
 .crew-pay-chip.waiting { background: #eceef4; color: #676879; }
 .sl-wait-note { font-size: 12px; color: var(--muted); max-width: 16ch; text-align: right; }
 .sl-copy-only { max-width: 280px; }
@@ -5234,7 +5268,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   .team-ios-group .team-save { grid-area: save; }
   .team-ios-group .team-del { grid-area: del; }
   .group.sheet { --meta-width: 524px; }
-  .group.sheet.sl-money-cols { --meta-width: 636px; }
+  .group.sheet.sl-money-cols { --meta-width: 692px; }
   .group.sheet.no-time { --meta-width: 420px; }
   .cols.ops .meta, .row.ops .meta,
   .cols.exec .meta, .row.exec .meta {
@@ -5242,7 +5276,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   .cols.ops.sl-money-cols .meta, .row.ops.sl-money-cols .meta,
   .cols.exec.sl-money-cols .meta, .row.exec.sl-money-cols .meta {
-    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px;
+    grid-template-columns: 104px var(--status-pill-w) 48px 48px 112px 56px 56px 56px 56px;
   }
   .group.sheet.no-time .cols.ops .meta,
   .group.sheet.no-time .row.ops .meta,
@@ -5331,6 +5365,71 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   html:not(.hours-host) .card-ops-actions .btn {
     flex: 1 1 calc(50% - 8px);
+    min-height: 44px;
+  }
+  html:not(.hours-host) .pin.phone-fold .pin-fold-btn,
+  html:not(.hours-host) .notes.phone-fold .notes-fold-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 0;
+    background: #eef1f7;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+  html:not(.hours-host) .notes.phone-fold .notes-fold-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f6f7fb;
+    border-bottom: 1.5px solid #d5d9e6;
+  }
+  html:not(.hours-host) .notes.phone-fold .notes-fold-btn {
+    flex: 1;
+    border-bottom: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+  html:not(.hours-host) .notes.phone-fold .notes-fold-bar .notes-drive {
+    margin-right: 12px;
+    flex: 0 0 auto;
+  }
+  html:not(.hours-host) .pin-fold-cue {
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  html:not(.hours-host) .pin-preview {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #5b6172;
+    display: none;
+  }
+  html:not(.hours-host) .pin.phone-fold.is-folded .pin-preview {
+    display: block;
+  }
+  html:not(.hours-host) .pin.phone-fold.is-folded .pin-fold-body,
+  html:not(.hours-host) .notes.phone-fold.is-folded .notes-fold-body {
+    display: none;
+  }
+  html:not(.hours-host) .pin.phone-fold:not(.is-folded) .pin-preview {
+    display: none;
+  }
+  html:not(.hours-host) .drawer-actions-main .btn {
     min-height: 44px;
   }
   html:not(.hours-host) .status-pop {
@@ -5464,7 +5563,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   html:not(.hours-host) .drawer-actions {
     flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
@@ -5472,6 +5571,13 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
     background: #fff;
     border-top: 1px solid #eceef5;
+  }
+  html:not(.hours-host) .drawer-actions-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  html:not(.hours-host) .drawer-actions-main .btn {
+    flex: 1 1 auto;
   }
   html:not(.hours-host) {
     --fs: 15px;
@@ -5601,8 +5707,17 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   html:not(.hours-host) .toolbar {
     padding: 8px 12px;
     gap: 8px;
+    flex-wrap: wrap;
   }
   html:not(.hours-host) .toolbar:empty { display: none; min-height: 0; padding: 0; }
+  html:not(.hours-host) .toolbar #btnCreateTask {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  html:not(.hours-host) .toolbar .search-wrap {
+    flex: 1 1 140px;
+  }
   html:not(.hours-host) .search {
     min-height: 44px;
     font-size: 16px;
