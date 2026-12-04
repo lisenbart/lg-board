@@ -679,9 +679,27 @@ def test_static_preview_pack_ships() -> None:
     check("preview pack marks preview mode", (pack.get("meta") or {}).get("preview") is True)
     check("preview pack has people", len(pack.get("people") or []) >= 1)
     check("preview pack has tasks", len(pack.get("tasks") or []) >= 1)
+    roles = {str(p.get("role") or "") for p in pack.get("people") or []}
+    clients = {
+        str(p.get("clientId") or p.get("name") or "").lower()
+        for p in pack.get("people") or []
+        if p.get("role") == "client"
+    }
+    check("preview has Playtika client", "playtika" in clients)
+    check("preview has art director", "art_director" in roles)
+    check("preview has programmer", "programmer" in roles)
+    scrub = json.dumps(pack.get("people") or [])
+    check("preview people hide bank secrets", "bankCard" not in scrub and "iban" not in scrub)
     app = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     check("boot opens static preview without API", "openStaticPreview" in app and "apiAlive()" in app)
     check("preview can switch seats", "switchPreviewSeat" in app and "previewSeatChoices" in app)
+
+
+def test_mirror_update_runs_constructor_sync() -> None:
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    chunk = src.split('if path == "/api/tasks/update":', 1)[1].split("if path ==", 1)[0]
+    check("mirror update syncs constructor", "constructor_io.sync_task" in chunk)
+    check("mirror sync gated", "board_env.mirror_on()" in chunk)
 
 
 def test_pins_are_not_shipped_in_source() -> None:
@@ -826,6 +844,7 @@ def main() -> int:
         test_mirror_login_door_is_gated,
         test_finance_desk_hop,
         test_static_preview_pack_ships,
+        test_mirror_update_runs_constructor_sync,
         test_pins_are_not_shipped_in_source,
         test_route_is_read_only,
         test_mirror_guard,

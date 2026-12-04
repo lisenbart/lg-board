@@ -40,10 +40,7 @@
       "color": "#FFD9A8",
       "payOrder": 1,
       "jobTitle": "Line Producer",
-      "rateUsd": 5,
-      "legalName": "Анастасія Верлинська",
-      "bankCard": "4874070053093694",
-      "iban": "UA173220010000026202314266322"
+      "rateUsd": 5
     },
     {
       "id": "teamlead",
@@ -53,11 +50,7 @@
       "payOrder": 2,
       "jobTitle": "Team Lead",
       "rateUsd": 15,
-      "legalName": "Анастасія Сиченко",
-      "phone": "+380 99 550 5455",
-      "email": "cat44cat22@gmail.com",
-      "bank": "Monobank",
-      "bankCard": "4441114424460887"
+      "email": "cat44cat22@gmail.com"
     },
     {
       "id": "designer2",
@@ -67,10 +60,6 @@
       "payOrder": 4,
       "jobTitle": "Motion design",
       "rateUsd": 15,
-      "legalName": "Терлецька Марія Максимівна",
-      "bank": "Monobank",
-      "iban": "UA683220010000026202353816766",
-      "taxId": "3781707605",
       "aliases": [
         "Маша",
         "Мария",
@@ -86,13 +75,7 @@
       "payOrder": 3,
       "jobTitle": "Motion design",
       "rateUsd": 15,
-      "legalName": "Лащенко Сергій Олексійович",
-      "phone": "+380 93 763 1347",
-      "email": "lashenko285@gmail.com",
-      "bank": "Monobank",
-      "bankCard": "4441111039612886",
-      "iban": "UA433220010000026202353175173",
-      "taxId": "3276811970"
+      "email": "lashenko285@gmail.com"
     },
     {
       "id": "designer4",
@@ -101,9 +84,7 @@
       "color": "#FF9EC8",
       "payOrder": 5,
       "jobTitle": "Motion design",
-      "rateUsd": 15,
-      "legalName": "Аліна Колесник",
-      "iban": "UA193220010000026205327095598"
+      "rateUsd": 15
     },
     {
       "id": "designer5",
@@ -112,10 +93,7 @@
       "color": "#FFB38A",
       "payOrder": 6,
       "jobTitle": "Motion design",
-      "rateUsd": 15,
-      "legalName": "Злотко Олексій",
-      "bankCard": "4323345037851582",
-      "iban": "UA943077700000026208713943056"
+      "rateUsd": 15
     },
     {
       "id": "client",
@@ -134,7 +112,74 @@
       "color": "#323338",
       "jobTitle": "Client",
       "clientId": "slotomania",
-      "directions": ["playables"]
+      "directions": [
+        "playables"
+      ]
+    },
+    {
+      "id": "client-playtika",
+      "name": "Playtika",
+      "role": "client",
+      "email": "playtika@lg-board",
+      "color": "#1d4ed8",
+      "jobTitle": "Client",
+      "directions": [
+        "mgx"
+      ],
+      "clientId": "playtika"
+    },
+    {
+      "id": "artdir1",
+      "name": "Анна",
+      "role": "art_director",
+      "color": "#C9A0DC",
+      "payOrder": 7,
+      "jobTitle": "Art Director",
+      "rateUsd": 15,
+      "directions": [
+        "playables"
+      ],
+      "aliases": [
+        "Anna",
+        "Анна Жук",
+        "Жук"
+      ]
+    },
+    {
+      "id": "artdir2",
+      "name": "Юля",
+      "role": "art_director",
+      "color": "#7ED4C2",
+      "payOrder": 8,
+      "jobTitle": "Art Director",
+      "rateUsd": 15,
+      "directions": [
+        "playables"
+      ],
+      "aliases": [
+        "Yulia",
+        "Yuliia",
+        "Юлия",
+        "Пахомова"
+      ]
+    },
+    {
+      "id": "programmer1",
+      "name": "Богдан",
+      "role": "programmer",
+      "color": "#8AA2FF",
+      "payOrder": 9,
+      "jobTitle": "Programmer",
+      "rateUsd": 15,
+      "directions": [
+        "playables"
+      ],
+      "aliases": [
+        "Bogdan",
+        "Bohdan",
+        "Lyopa",
+        "Льопа"
+      ]
     }
   ],
   "tasks": [

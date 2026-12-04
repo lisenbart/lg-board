@@ -737,7 +737,7 @@ function preferBusyPreviewBoard(pack) {
 }
 async function openStaticPreview() {
   try {
-    const res = await fetch("assets/preview-state.json?v=1", { cache: "no-store" });
+    const res = await fetch("assets/preview-state.json?v=2", { cache: "no-store" });
     if (!res.ok) throw new Error("preview pack missing");
     const pack = await res.json();
     state.previewMode = true;

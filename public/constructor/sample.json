@@ -3662,16 +3662,16 @@
             "who": [
               {
                 "personId": "artdir1",
-                "name": "",
-                "role": "",
+                "name": "Анна",
+                "role": "art_director",
                 "seat": "assignee",
-                "seatLabel": "Веде",
+                "seatLabel": "AD",
                 "hours": 10.0
               },
               {
                 "personId": "programmer1",
-                "name": "",
-                "role": "",
+                "name": "Богдан",
+                "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
                 "hours": 24.0
@@ -3709,16 +3709,16 @@
             "who": [
               {
                 "personId": "artdir1",
-                "name": "",
-                "role": "",
+                "name": "Анна",
+                "role": "art_director",
                 "seat": "assignee",
-                "seatLabel": "Веде",
+                "seatLabel": "AD",
                 "hours": 19.0
               },
               {
                 "personId": "programmer1",
-                "name": "",
-                "role": "",
+                "name": "Богдан",
+                "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
                 "hours": 20.0
@@ -3756,16 +3756,16 @@
             "who": [
               {
                 "personId": "artdir2",
-                "name": "",
-                "role": "",
+                "name": "Юля",
+                "role": "art_director",
                 "seat": "assignee",
-                "seatLabel": "Веде",
+                "seatLabel": "AD",
                 "hours": 10.0
               },
               {
                 "personId": "programmer1",
-                "name": "",
-                "role": "",
+                "name": "Богдан",
+                "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
                 "hours": 18.0
@@ -3803,16 +3803,16 @@
             "who": [
               {
                 "personId": "artdir2",
-                "name": "",
-                "role": "",
+                "name": "Юля",
+                "role": "art_director",
                 "seat": "assignee",
-                "seatLabel": "Веде",
+                "seatLabel": "AD",
                 "hours": 12.0
               },
               {
                 "personId": "programmer1",
-                "name": "",
-                "role": "",
+                "name": "Богдан",
+                "role": "programmer",
                 "seat": "dev",
                 "seatLabel": "DEV",
                 "hours": 20.0

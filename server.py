@@ -4417,6 +4417,13 @@ class Handler(SimpleHTTPRequestHandler):
                         "studioBuffer",
                     )
                 )
+                # Mirror only: walk the card through constructor fields before save,
+                # so desk writes start exercising the new construction without studio risk.
+                if board_env.mirror_on():
+                    try:
+                        constructor_io.sync_task(db, task)
+                    except Exception as exc:
+                        print(f"[mirror] constructor sync_task: {exc}", flush=True)
                 save_db(db)
                 sess = self._session()
                 self._json(
