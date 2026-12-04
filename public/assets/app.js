@@ -203,6 +203,9 @@ const state = {
   cabinetsScope: "client",
   cabinetList: null,
   cabinetsLoading: false,
+  cabinetsAddOpen: false,
+  cabinetsFocusId: "",
+  cabinetsAddDraft: { label: "", money: "month_end", mgx: true, play: false },
   cardDirty: null,
   commitCard: null,
   session: null,
@@ -9643,30 +9646,33 @@ function cabinetPayloadFromCard(card) {
 }
 
 function cabinetAddCardHtml() {
-  return `<article class="ios-cabinet cab-add-card" id="cabAddCard" hidden>
+  const draft = state.cabinetsAddDraft || { label: "", money: "month_end", mgx: true, play: false };
+  const money = draft.money || "month_end";
+  const open = Boolean(state.cabinetsAddOpen);
+  return `<article class="ios-cabinet cab-add-card" id="cabAddCard"${open ? "" : " hidden"}>
       <div class="ios-hero">
         <div class="ios-hero-icon" aria-hidden="true">+</div>
         <div class="ios-hero-text">
           <h3>New client</h3>
-          <p>Creates a client cabinet in the side menu</p>
+          <p>Creates a client cabinet in the side menu and a Team · Client seat</p>
         </div>
       </div>
       <p class="ios-section-label">Basics</p>
       <div class="ios-group">
-        ${cabinetFieldRow("Name", `<input class="cab-new-label ios-input" placeholder="Client name" autocomplete="off" />`)}
+        ${cabinetFieldRow("Name", `<input class="cab-new-label ios-input" value="${escapeHtml(draft.label || "")}" placeholder="Client name" autocomplete="off" />`)}
         ${cabinetFieldRow(
           "Billing",
           `<select class="cab-new-money ios-select">
-            <option value="month_end" selected>Month-end invoice</option>
-            <option value="prepaid_hours">Prepaid hours bank</option>
-            <option value="quote_po">Quote → PO → invoice</option>
+            <option value="month_end"${money === "month_end" ? " selected" : ""}>Month-end invoice</option>
+            <option value="prepaid_hours"${money === "prepaid_hours" ? " selected" : ""}>Prepaid hours bank</option>
+            <option value="quote_po"${money === "quote_po" ? " selected" : ""}>Quote → PO → invoice</option>
           </select>`
         )}
         ${cabinetFieldRow(
           "Boards",
           `<div class="ios-segment" role="group" aria-label="Boards for new client">
-            <label class="ios-seg is-on"><input type="checkbox" class="cab-new-mgx" checked /><span>MGX</span></label>
-            <label class="ios-seg"><input type="checkbox" class="cab-new-play" /><span>Playables</span></label>
+            <label class="ios-seg${draft.mgx !== false ? " is-on" : ""}"><input type="checkbox" class="cab-new-mgx"${draft.mgx !== false ? " checked" : ""} /><span>MGX</span></label>
+            <label class="ios-seg${draft.play ? " is-on" : ""}"><input type="checkbox" class="cab-new-play"${draft.play ? " checked" : ""} /><span>Playables</span></label>
           </div>`,
           { last: true }
         )}
@@ -9758,23 +9764,43 @@ function bindCabinetCards() {
   });
 }
 
+function captureCabinetAddDraft() {
+  const card = $("cabAddCard");
+  if (!card) return;
+  state.cabinetsAddDraft = {
+    label: String(card.querySelector(".cab-new-label")?.value || ""),
+    money: card.querySelector(".cab-new-money")?.value || "month_end",
+    mgx: Boolean(card.querySelector(".cab-new-mgx")?.checked),
+    play: Boolean(card.querySelector(".cab-new-play")?.checked),
+  };
+}
+
 function bindCabinetAddForm() {
   const card = $("cabAddCard");
   const syncNewDirs = () => {
     if (!card) return;
     card.querySelector(".cab-new-mgx")?.closest(".ios-seg")?.classList.toggle("is-on", Boolean(card.querySelector(".cab-new-mgx")?.checked));
     card.querySelector(".cab-new-play")?.closest(".ios-seg")?.classList.toggle("is-on", Boolean(card.querySelector(".cab-new-play")?.checked));
+    captureCabinetAddDraft();
   };
+  card?.querySelector(".cab-new-label")?.addEventListener("input", captureCabinetAddDraft);
+  card?.querySelector(".cab-new-money")?.addEventListener("change", captureCabinetAddDraft);
   card?.querySelectorAll(".cab-new-mgx, .cab-new-play").forEach((input) => {
     input.addEventListener("change", syncNewDirs);
   });
   $("cabAdd")?.addEventListener("click", () => {
-    if (!card) return;
+    state.cabinetsAddOpen = true;
+    if (!card) {
+      renderCabinets();
+      return;
+    }
     card.hidden = false;
     card.querySelector(".cab-new-label")?.focus();
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
   $("cabAddCancel")?.addEventListener("click", () => {
+    state.cabinetsAddOpen = false;
+    state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
     if (!card) return;
     card.hidden = true;
     const label = card.querySelector(".cab-new-label");
@@ -9782,6 +9808,7 @@ function bindCabinetAddForm() {
   });
   $("cabAddSave")?.addEventListener("click", async () => {
     if (!card) return;
+    captureCabinetAddDraft();
     const label = String(card.querySelector(".cab-new-label")?.value || "").trim();
     if (!label) {
       toast("Name cannot be empty");
@@ -9815,6 +9842,9 @@ function bindCabinetAddForm() {
       }
       if (out.state) applyState(out.state);
       state.cabinetList = out.cabinets || state.cabinetList;
+      state.cabinetsAddOpen = false;
+      state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
+      state.cabinetsFocusId = out.cabinet?.id || "";
       toast("Cabinet added");
       renderCabinets();
     } finally {
@@ -9869,6 +9899,13 @@ function renderCabinets() {
   bindStudioTabs();
   bindCabinetCards();
   bindCabinetAddForm();
+  if (state.cabinetsFocusId) {
+    const focus = $("board")?.querySelector(`.ios-cabinet[data-id="${CSS.escape(state.cabinetsFocusId)}"]`);
+    state.cabinetsFocusId = "";
+    focus?.scrollIntoView({ behavior: "smooth", block: "center" });
+    focus?.classList.add("is-flash");
+    setTimeout(() => focus?.classList.remove("is-flash"), 1600);
+  }
   $("cabRefresh")?.addEventListener("click", () => {
     state.cabinetList = null;
     renderCabinets();

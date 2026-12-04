@@ -515,6 +515,8 @@ def test_studio_clients_registry() -> None:
         {"label": "Nova Soft", "directions": ["mgx"], "money": "prepaid_hours", "rates": {"mgx": 30}},
     )
     check("DL can add a custom client cabinet", custom.get("id") and custom.get("money") == "prepaid_hours", str(custom))
+    seat = next((p for p in (cab_db.get("people") or []) if p.get("role") == "client" and p.get("clientId") == custom.get("id")), None)
+    check("New cabinet also gets a Team Client seat", bool(seat) and seat.get("name") == "Nova Soft", str(seat))
     excel_js = js.split("function renderExcelSheet")[1].split("function excelIngestNote")[0]
     check(
         "Excel tab has no quote money",
