@@ -126,9 +126,13 @@ def test_cabinets_and_orders() -> None:
         )
         check(
             "list has no orders yet",
-            listed["orders"] == [] and listed["places"] == [] and listed["conveyors"] == [] and listed["cabinet"] is None,
+            listed["orders"] == []
+            and listed["places"] == []
+            and listed["conveyors"] == []
+            and listed["fields"] == []
+            and listed["cabinet"] is None,
         )
-        check("reserved layers are named", listed["reserved"] == ["field", "update"])
+        check("reserved layers are named", listed["reserved"] == ["update"])
         check("pin is not in the cabinet model", not _has_key(listed, "pin"))
         sl = constructor_io.view(db, "slotomania", "2026-10")
         check("slotomania order is the same card", [o["id"] for o in sl["orders"]] == ["t-sl"])
@@ -166,6 +170,12 @@ def test_cabinets_and_orders() -> None:
         check("cabinet layers mark order projected", cab["layers"]["order"] == "projected")
         check("place is projected on the cabinet", cab["layers"]["place"] == "projected")
         check("conveyor is projected on the cabinet", cab["layers"]["conveyor"] == "projected")
+        check("field is projected on the cabinet", cab["layers"]["field"] == "projected")
+        check(
+            "cabinet declares hours, deadline, and who",
+            [f["key"] for f in sl["fields"]] == ["hours", "deadline", "who"]
+            and all(f["id"].startswith("slotomania:") for f in sl["fields"]),
+        )
         sl_col = next(c for c in sl["conveyors"] if c["id"] == "slotomania:playables:wip")
         check("WIP column holds the Slotomania card", sl_col["declared"] is True and sl_col["orders"] == 1 and order["conveyorId"] == sl_col["id"])
         check(
@@ -208,6 +218,92 @@ def test_cabinets_and_orders() -> None:
         )
         odd = next(p for p in sp["places"] if p["id"] == "superplay:mgx:ZZ")
         check("a line outside the cabinet still gets a shelf", odd["declared"] is False and odd["orders"] == 1)
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
+def test_fields() -> None:
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {},
+        "people": [
+            {"id": "ada", "name": "Ada", "role": "designer", "iban": "SECRET", "rateUsd": 40},
+            {"id": "dev", "name": "Bea", "role": "programmer", "bankCard": "4111"},
+            {"id": "mo", "name": "Mo", "role": "designer"},
+            {"id": "pal", "name": "Pal", "role": "designer", "taxId": "999"},
+        ],
+        "tasks": [
+            {
+                "id": "t-sl",
+                "name": "Snakes and Ladders",
+                "clientId": "slotomania",
+                "line": "SL",
+                "department": "Playables",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 32,
+                "deadline": "2026-10-20T18:00:00",
+                "assigneeId": "ada",
+                "assigneeHours": 8,
+                "programmerId": "dev",
+                "programmerHours": 12,
+                "motionId": "mo",
+                "motionHours": 4,
+                "help": [{"id": "pal", "hours": 2}, {"id": "ada", "hours": 9}],
+            },
+            {
+                "id": "t-mgx",
+                "name": "DD-KEEP-1",
+                "clientId": "superplay",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 9,
+                "deadline": "soon",
+                "assigneeId": "ada",
+                "help": [{"id": "pal", "hours": 3}],
+            },
+            {
+                "id": "t-empty",
+                "name": "DD-EMPTY",
+                "clientId": "superplay",
+                "department": "MGX",
+                "month": "2026-10",
+                "studioStatus": "new",
+                "hours": 1,
+            },
+        ],
+    }
+    try:
+        sl = constructor_io.view(db, "slotomania", "2026-10")
+        values = sl["orders"][0]["values"]
+        who = {row["personId"]: row for row in values["who"]}
+        check("hours field is the card hours", values["hours"] == 32)
+        check("deadline keeps the date", values["deadline"] == "2026-10-20", values["deadline"])
+        check(
+            "playable seats are lead, DEV, MD, help",
+            [row["seat"] for row in values["who"]] == ["assignee", "dev", "md", "help"],
+            str([row["seat"] for row in values["who"]]),
+        )
+        check("lead hours stay on the assignee field", who["ada"]["hours"] == 8 and who["ada"]["name"] == "Ada")
+        check("DEV and MD keep their hours", who["dev"]["hours"] == 12 and who["mo"]["hours"] == 4)
+        check("help is a separate seat", who["pal"]["seat"] == "help" and who["pal"]["hours"] == 2)
+        check("known role gets a Ukrainian label", who["dev"]["seatLabel"] == "DEV" and who["ada"]["seatLabel"] == "Дизайнер")
+        blob = json.dumps(sl)
+        for banned in ("iban", "rateUsd", "bankCard", "taxId", "SECRET", "4111"):
+            check(f"field view has no {banned}", banned not in blob)
+        sp = constructor_io.view(db, "superplay", "2026-10")
+        by_id = {row["id"]: row for row in sp["orders"]}
+        lead = by_id["t-mgx"]["values"]
+        check("bad deadline is blank", lead["deadline"] == "")
+        check(
+            "MGX lead hours are the card minus help",
+            lead["who"][0]["hours"] == 6 and lead["who"][1]["personId"] == "pal",
+            str(lead["who"]),
+        )
+        check("a card with nobody has an empty who list", by_id["t-empty"]["values"]["who"] == [])
+        check("field catalog is the same three keys", [f["key"] for f in sp["fields"]] == ["hours", "deadline", "who"])
+        check("fields do not write the task", db["tasks"][0]["deadline"] == "2026-10-20T18:00:00")
     finally:
         client_io._CABINETS = saved_cabs
 
@@ -284,6 +380,37 @@ def test_seed_orders_match_cards() -> None:
                 check("seed orders sit on a shelf", False, cid)
                 return
         check("seed orders sit on a shelf", True)
+        seated = 0
+        dated = 0
+        for task in db.get("tasks") or []:
+            if not isinstance(task, dict):
+                continue
+            if str(task.get("assigneeId") or task.get("programmerId") or task.get("motionId") or ""):
+                seated += 1
+            if str(task.get("deadline") or "")[:10].count("-") == 2:
+                dated += 1
+        got_seated = 0
+        got_dated = 0
+        for cid in client_io.visible_ids():
+            shown = constructor_io.view(db, cid)
+            keys = [f["key"] for f in shown["fields"]]
+            if keys != ["hours", "deadline", "who"]:
+                check("seed cabinet has the three fields", False, cid)
+                return
+            for order in shown["orders"]:
+                values = order.get("values") or {}
+                if not isinstance(values.get("who"), list):
+                    check("seed order has a who list", False, order["id"])
+                    return
+                if values["who"]:
+                    got_seated += 1
+                if values.get("deadline"):
+                    got_dated += 1
+                if any(row.get("iban") or row.get("rateUsd") for row in values["who"]):
+                    check("seed who rows stay free of payroll", False, order["id"])
+                    return
+        check("seed who matches cards that have a seat", got_seated == seated, f"{got_seated} vs {seated}")
+        check("seed deadlines match dated cards", got_dated == dated, f"{got_dated} vs {dated}")
         check("seed projection writes nothing", json.dumps(db.get("tasks")) == before)
     finally:
         client_io._CABINETS = saved_cabs
@@ -417,6 +544,7 @@ def main() -> int:
     for fn in (
         test_live_defaults,
         test_cabinets_and_orders,
+        test_fields,
         test_custom_cabinet,
         test_seed_orders_match_cards,
         test_sample_pack_hides_secrets,

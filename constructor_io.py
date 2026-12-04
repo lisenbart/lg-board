@@ -1,12 +1,13 @@
-"""Constructor read model. Cabinet, Order, Place, and Conveyor project the live desk.
+"""Constructor read model. Cabinet through Field project the live desk.
 
 Layers, in order: cabinet → order → place → conveyor → field → update.
-This slice builds cabinet, order, place, and conveyor. Field and update stay
+This slice builds cabinet, order, place, conveyor, and field. Update stays
 reserved so task cards and client cabinets are not rewritten.
 
 An order is the same card: order id == task id. A place is a line the card
 already sits on (DD, SGH, SL). A conveyor column is one status in that
-direction's pipeline. Nothing here writes db.json.
+direction's pipeline. A field is one value on that card: hours, deadline,
+and who sits. Nothing here writes db.json.
 """
 from __future__ import annotations
 
@@ -18,15 +19,36 @@ import direction_io
 
 # Ukrainian names on the track: Кабінет, Замовлення, Місця, Конвеєр, Поля, Оновлення.
 LAYERS = ("cabinet", "order", "place", "conveyor", "field", "update")
-BUILT = ("cabinet", "order", "place", "conveyor")
+BUILT = ("cabinet", "order", "place", "conveyor", "field")
 RESERVED = tuple(layer for layer in LAYERS if layer not in BUILT)
 LAYER_STATE = {
     "cabinet": "live",
     "order": "projected",
     "place": "projected",
     "conveyor": "projected",
-    "field": "reserved",
+    "field": "projected",
     "update": "reserved",
+}
+# The three columns every cabinet shows. Values stay on the order.
+FIELD_DEFS = (
+    ("hours", "Години", "number"),
+    ("deadline", "Термін", "date"),
+    ("who", "Хто сидить", "people"),
+)
+_ROLE_LABEL = {
+    "designer": "Дизайнер",
+    "teamlead": "Тімлід",
+    "art_director": "AD",
+    "programmer": "DEV",
+    "manager": "Менеджер",
+    "finance": "Фінанси",
+    "client": "Клієнт",
+}
+_SEAT_LABEL = {
+    "assignee": "Веде",
+    "dev": "DEV",
+    "md": "MD",
+    "help": "Ще",
 }
 MGX_FLOW = (
     "new",
@@ -39,15 +61,145 @@ MGX_FLOW = (
     "paused",
     "cancelled",
 )
-# Keys the clickable sample is allowed to show. Rates, pins, and Drive URLs stay off it.
-_SAMPLE_DROP = {"drive", "rates", "pin", "login", "aliases"}
+# Keys the clickable sample is allowed to show. Rates, pins, payroll, and Drive URLs stay off it.
+_SAMPLE_DROP = {
+    "drive",
+    "rates",
+    "pin",
+    "login",
+    "aliases",
+    "bank",
+    "bankCard",
+    "iban",
+    "taxId",
+    "rateUsd",
+    "legalName",
+    "phone",
+    "email",
+    "payOrder",
+}
 
 
 def _hours(task: dict) -> float:
+    return _num(task.get("hours"))
+
+
+def _num(value) -> float:
     try:
-        return round(float(task.get("hours") or 0), 2)
+        return round(float(value or 0), 2)
     except (TypeError, ValueError):
         return 0.0
+
+
+def _deadline(task: dict) -> str:
+    raw = str(task.get("deadline") or "").strip()
+    if len(raw) >= 10 and raw[4] == "-" and raw[7] == "-":
+        return raw[:10]
+    return ""
+
+
+def _people(db: dict) -> dict:
+    """id → name and role. Payroll and contact fields stay out of the model."""
+    out: dict[str, dict] = {}
+    for row in db.get("people") or []:
+        if not isinstance(row, dict):
+            continue
+        pid = str(row.get("id") or "").strip()
+        if not pid:
+            continue
+        out[pid] = {
+            "name": str(row.get("name") or "").strip(),
+            "role": str(row.get("role") or ""),
+        }
+    return out
+
+
+def project_fields(cabinet_id: str) -> list[dict]:
+    """Declared columns for one cabinet. Empty cards still have the columns."""
+    cid = str(cabinet_id or "")
+    return [
+        {
+            "kind": "field",
+            "id": f"{cid}:{key}",
+            "key": key,
+            "cabinetId": cid,
+            "label": label,
+            "type": kind,
+            "declared": True,
+        }
+        for key, label, kind in FIELD_DEFS
+    ]
+
+
+def _seat(slot: str, person_id: str, hours: float, people: dict) -> dict:
+    person = people.get(person_id) or {}
+    role = str(person.get("role") or "")
+    return {
+        "personId": person_id,
+        "name": str(person.get("name") or ""),
+        "role": role,
+        "seat": slot,
+        "seatLabel": _ROLE_LABEL.get(role) or _SEAT_LABEL.get(slot) or slot,
+        "hours": hours,
+    }
+
+
+def project_who(task: dict, people: dict | None = None) -> list[dict]:
+    """People already sitting on the card: lead, DEV, MD, then help."""
+    people = people or {}
+    seats: list[dict] = []
+    seen: set[str] = set()
+    help_rows: list[tuple[str, float]] = []
+    help_hours = 0.0
+    for row in task.get("help") or []:
+        if not isinstance(row, dict):
+            continue
+        pid = str(row.get("id") or "").strip()
+        if not pid:
+            continue
+        hours = _num(row.get("hours"))
+        help_hours += hours
+        help_rows.append((pid, hours))
+    for row in task.get("programmerHelp") or []:
+        if not isinstance(row, dict):
+            continue
+        pid = str(row.get("id") or "").strip()
+        if not pid:
+            continue
+        help_rows.append((pid, _num(row.get("hours"))))
+
+    def add(slot: str, person_id: str, hours: float) -> None:
+        person_id = str(person_id or "").strip()
+        if not person_id or person_id in seen:
+            return
+        seen.add(person_id)
+        seats.append(_seat(slot, person_id, hours, people))
+
+    assignee = str(task.get("assigneeId") or "").strip()
+    raw_assignee_hours = task.get("assigneeHours")
+    if raw_assignee_hours not in (None, ""):
+        assignee_hours = _num(raw_assignee_hours)
+    else:
+        assignee_hours = round(max(0.0, _hours(task) - help_hours), 2)
+    if assignee:
+        add("assignee", assignee, assignee_hours)
+    programmer = str(task.get("programmerId") or "").strip()
+    if programmer:
+        add("dev", programmer, _num(task.get("programmerHours")))
+    motion = str(task.get("motionId") or "").strip()
+    if motion:
+        add("md", motion, _num(task.get("motionHours")))
+    for pid, hours in help_rows:
+        add("help", pid, hours)
+    return seats
+
+
+def project_values(task: dict, people: dict | None = None) -> dict:
+    return {
+        "hours": _hours(task),
+        "deadline": _deadline(task),
+        "who": project_who(task, people),
+    }
 
 
 def project_cabinet(row: dict) -> dict:
@@ -108,7 +260,7 @@ def conveyor_flow(cabinet_id: str, direction: str) -> list[tuple[str, str]]:
     return [(str(key), str(labels.get(key) or key)) for key in keys]
 
 
-def project_order(task: dict, cabinet_id: str) -> dict:
+def project_order(task: dict, cabinet_id: str, people: dict | None = None) -> dict:
     """One card, read as an order."""
     status = str(task.get("studioStatus") or "new")
     direction = direction_io.of_task(task)
@@ -128,6 +280,7 @@ def project_order(task: dict, cabinet_id: str) -> dict:
         "statusLabel": direction_io.studio_status_label(task),
         "hours": _hours(task),
         "urgent": bool(task.get("urgent")),
+        "values": project_values(task, people),
     }
 
 
@@ -138,6 +291,7 @@ def project_orders(db: dict, cabinet_id: str, month: str = "") -> list[dict]:
     if want not in client_io.known_ids():
         return []
     want_month = str(month or "").strip()
+    people = _people(db)
     out: list[dict] = []
     for task in db.get("tasks") or []:
         if not isinstance(task, dict):
@@ -146,7 +300,7 @@ def project_orders(db: dict, cabinet_id: str, month: str = "") -> list[dict]:
             continue
         if want_month and str(task.get("month") or "") != want_month:
             continue
-        out.append(project_order(task, want))
+        out.append(project_order(task, want, people))
     out.sort(key=lambda row: (row["month"], row["name"].lower(), row["id"]))
     return out
 
@@ -287,6 +441,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
             "orders": [],
             "places": [],
             "conveyors": [],
+            "fields": [],
             "counts": _counts([]),
         }
     picked = next((row for row in rows if row["id"] == want), None)
@@ -300,6 +455,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
     orders = project_orders(db, want, month)
     places = project_places(picked, orders)
     conveyors = project_conveyor(picked, orders)
+    fields = project_fields(want)
     return {
         "ok": True,
         "track": "constructor",
@@ -312,6 +468,7 @@ def view(db: dict, cabinet_id: str = "", month: str = "") -> dict:
         "orders": orders,
         "places": places,
         "conveyors": conveyors,
+        "fields": fields,
         "counts": _counts(orders),
     }
 

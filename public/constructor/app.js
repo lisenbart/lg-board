@@ -17,6 +17,20 @@ const MONTHS = [
   "листопад",
   "грудень",
 ];
+const MONTHS_OF = [
+  "січня",
+  "лютого",
+  "березня",
+  "квітня",
+  "травня",
+  "червня",
+  "липня",
+  "серпня",
+  "вересня",
+  "жовтня",
+  "листопада",
+  "грудня",
+];
 const ACCENT = {
   new: "#ff793d",
   wip: "#4c8bf5",
@@ -44,6 +58,8 @@ const shade = document.getElementById("shade");
 const drawer = document.getElementById("drawer");
 const cardName = document.getElementById("cardName");
 const cardFacts = document.getElementById("cardFacts");
+const whoTitle = document.getElementById("whoTitle");
+const cardSeats = document.getElementById("cardSeats");
 const cardNote = document.getElementById("cardNote");
 
 let pack = null;
@@ -58,6 +74,30 @@ function monthLabel(ym) {
   if (!parts[0] || !(index >= 0 && index < 12)) return ym || "без місяця";
   const name = MONTHS[index];
   return name.charAt(0).toUpperCase() + name.slice(1) + " " + parts[0];
+}
+
+function dateLabel(iso) {
+  const parts = String(iso || "").split("-");
+  const index = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  if (!parts[0] || !(index >= 0 && index < 12) || !day) return iso ? String(iso) : "—";
+  return day + " " + MONTHS_OF[index] + " " + parts[0];
+}
+
+function valuesOf(order) {
+  return (order && order.values) || {};
+}
+
+function seatTitle(seat) {
+  return seat.name || seat.seatLabel || "Без імені";
+}
+
+function whoSummary(order) {
+  const seats = valuesOf(order).who || [];
+  if (!seats.length) return "";
+  const first = seatTitle(seats[0]);
+  if (seats.length === 1) return first;
+  return first + " +" + (seats.length - 1);
 }
 
 function setState(text) {
@@ -84,15 +124,34 @@ function closeCard() {
 }
 
 function openCard(order, cabinet) {
+  const values = valuesOf(order);
   cardName.textContent = order.name || "Без назви";
   cardFacts.replaceChildren();
   fact("Кабінет", cabinet.label || cabinet.id);
   fact("Напрямок", order.direction === "playables" ? "Playables" : "MGX");
   fact("Місце", order.line || "—");
   fact("Статус", order.statusLabel || order.status || "—");
-  fact("Години", String(order.hours ?? 0));
+  fact("Години", String(values.hours ?? order.hours ?? 0));
+  fact("Термін", dateLabel(values.deadline));
   fact("Місяць", monthLabel(order.month));
   if (order.urgent) fact("Позначка", "Терміново");
+  const seats = values.who || [];
+  whoTitle.textContent = "Хто сидить";
+  cardSeats.replaceChildren();
+  if (!seats.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "Ніхто не призначений";
+    cardSeats.append(empty);
+  }
+  for (const seat of seats) {
+    const li = document.createElement("li");
+    const name = document.createElement("b");
+    name.textContent = seat.name || "Немає в списку людей";
+    const meta = document.createElement("span");
+    meta.textContent = (seat.seatLabel || seat.seat || "Місце") + " · " + (seat.hours ?? 0) + " год";
+    li.append(name, meta);
+    cardSeats.append(li);
+  }
   cardNote.textContent = pack.sample
     ? "Це зразок. Кнопка нічого не записує в живий борд."
     : "Картка відкрита для перегляду. Ця сторінка нічого не записує.";
@@ -244,6 +303,13 @@ function renderFilters(board) {
     row.append(chip);
   }
   filtersEl.append(row);
+  const fields = board.fields || [];
+  if (fields.length) {
+    const strip = document.createElement("p");
+    strip.className = "fieldstrip";
+    strip.textContent = "Поля: " + fields.map((field) => field.label).join(" · ");
+    filtersEl.append(strip);
+  }
 }
 
 function renderBoard(board) {
@@ -288,11 +354,21 @@ function renderBoard(board) {
       btn.type = "button";
       btn.className = "card";
       btn.style.setProperty("--accent", ACCENT[order.status] || "#676879");
+      const values = valuesOf(order);
       const name = document.createElement("strong");
       name.textContent = order.name || "Без назви";
       const meta = document.createElement("span");
-      meta.textContent = (order.line || "—") + " · " + (order.hours ?? 0) + " год";
+      const bits = [(order.line || "—") + " · " + (values.hours ?? order.hours ?? 0) + " год"];
+      if (values.deadline) bits.push(dateLabel(values.deadline));
+      meta.textContent = bits.join(" · ");
       btn.append(name, meta);
+      const who = whoSummary(order);
+      if (who) {
+        const sitting = document.createElement("span");
+        sitting.className = "who";
+        sitting.textContent = who;
+        btn.append(sitting);
+      }
       if (order.urgent) {
         const flag = document.createElement("span");
         flag.className = "urgent";
@@ -307,10 +383,12 @@ function renderBoard(board) {
   }
   const firstWithCard = boardEl.querySelector(".card");
   const column = firstWithCard && firstWithCard.closest(".column");
-  if (column) {
-    const delta = column.getBoundingClientRect().left - boardEl.getBoundingClientRect().left;
-    boardEl.scrollLeft += delta - 8;
+  if (!column) {
+    boardEl.scrollLeft = 0;
+    return;
   }
+  const delta = column.getBoundingClientRect().left - boardEl.getBoundingClientRect().left;
+  boardEl.scrollLeft += delta - 8;
 }
 
 async function render() {

@@ -14,10 +14,10 @@
     "cabinet",
     "order",
     "place",
-    "conveyor"
+    "conveyor",
+    "field"
   ],
   "reserved": [
-    "field",
     "update"
   ],
   "cabinetIds": [
@@ -59,7 +59,7 @@
         "order": "projected",
         "place": "projected",
         "conveyor": "projected",
-        "field": "reserved",
+        "field": "projected",
         "update": "reserved"
       }
     },
@@ -88,7 +88,7 @@
         "order": "projected",
         "place": "projected",
         "conveyor": "projected",
-        "field": "reserved",
+        "field": "projected",
         "update": "reserved"
       }
     },
@@ -116,7 +116,7 @@
         "order": "projected",
         "place": "projected",
         "conveyor": "projected",
-        "field": "reserved",
+        "field": "projected",
         "update": "reserved"
       }
     }
@@ -137,10 +137,10 @@
         "cabinet",
         "order",
         "place",
-        "conveyor"
+        "conveyor",
+        "field"
       ],
       "reserved": [
-        "field",
         "update"
       ],
       "cabinetIds": [
@@ -182,7 +182,7 @@
             "order": "projected",
             "place": "projected",
             "conveyor": "projected",
-            "field": "reserved",
+            "field": "projected",
             "update": "reserved"
           }
         }
@@ -220,7 +220,7 @@
           "order": "projected",
           "place": "projected",
           "conveyor": "projected",
-          "field": "reserved",
+          "field": "projected",
           "update": "reserved"
         }
       },
@@ -239,7 +239,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-15",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -255,7 +269,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-28",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -271,7 +299,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -287,7 +329,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 4.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 4.5,
+            "deadline": "2026-09-02",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 4.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -303,7 +359,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-02",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -319,7 +389,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 13.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 13.5,
+            "deadline": "2026-09-12",
+            "who": [
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 13.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -335,7 +419,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 13.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 13.5,
+            "deadline": "2026-09-12",
+            "who": [
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 13.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -351,7 +449,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 13.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 13.5,
+            "deadline": "2026-09-07",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 13.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -367,7 +479,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 7.2,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 7.2,
+            "deadline": "2026-09-07",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 7.2
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -383,7 +509,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 13.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 13.5,
+            "deadline": "2026-09-12",
+            "who": [
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 13.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -399,7 +539,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 4.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 4.5,
+            "deadline": "2026-08-25",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 4.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -415,7 +569,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-03",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -431,7 +599,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 4.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 4.5,
+            "deadline": "2026-08-25",
+            "who": [
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 4.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -447,7 +629,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-02",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -463,7 +659,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 4.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 4.5,
+            "deadline": "2026-08-25",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 4.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -479,7 +689,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-03",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -495,7 +719,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 4.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 4.5,
+            "deadline": "2026-08-25",
+            "who": [
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 4.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -511,7 +749,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 13.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 13.5,
+            "deadline": "2026-09-12",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 13.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -527,7 +779,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 9.0,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 9.0,
+            "deadline": "2026-08-28",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 9.0
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -543,7 +809,29 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 13.5,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 13.5,
+            "deadline": "2026-09-12",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 13.0
+              },
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "help",
+                "seatLabel": "Дизайнер",
+                "hours": 0.5
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -559,7 +847,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-07",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -575,7 +877,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-08-28",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -591,7 +907,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -607,7 +937,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -623,7 +967,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -639,7 +997,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-30",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -655,7 +1027,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -671,7 +1057,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -687,7 +1087,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-30",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -703,7 +1117,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-08-28",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -719,7 +1147,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-08-28",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -735,7 +1177,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -751,7 +1207,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -767,7 +1237,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-29",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -783,7 +1267,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-30",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -799,7 +1297,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-09-30",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -815,7 +1327,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-08-28",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -831,7 +1357,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-08-28",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -847,7 +1387,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -863,7 +1417,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -879,7 +1447,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -895,7 +1477,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -911,7 +1507,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -927,7 +1537,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer5",
+                "name": "Олекса",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -943,7 +1567,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -959,7 +1597,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -975,7 +1627,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -991,7 +1657,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "2026-10-07",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1007,7 +1687,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 7.2,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 7.2,
+            "deadline": "2026-10-13",
+            "who": [
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 7.2
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1023,7 +1717,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1039,7 +1747,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1055,7 +1777,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1071,7 +1807,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1087,7 +1837,21 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1103,7 +1867,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1119,7 +1897,29 @@
           "status": "wip",
           "statusLabel": "WIP · MD",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 1.7
+              },
+              {
+                "personId": "designer4",
+                "name": "Аліна",
+                "role": "designer",
+                "seat": "help",
+                "seatLabel": "Дизайнер",
+                "hours": 1.0
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1135,7 +1935,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1151,7 +1965,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1167,7 +1995,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "teamlead",
+                "name": "Настя",
+                "role": "teamlead",
+                "seat": "assignee",
+                "seatLabel": "Тімлід",
+                "hours": 2.7
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1183,7 +2025,21 @@
           "status": "closed",
           "statusLabel": "Closed",
           "hours": 2.7,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 2.7,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "designer2",
+                "name": "Марія",
+                "role": "designer",
+                "seat": "assignee",
+                "seatLabel": "Дизайнер",
+                "hours": 2.7
+              }
+            ]
+          }
         }
       ],
       "places": [
@@ -1450,6 +2306,35 @@
           "orders": 0
         }
       ],
+      "fields": [
+        {
+          "kind": "field",
+          "id": "superplay:hours",
+          "key": "hours",
+          "cabinetId": "superplay",
+          "label": "Години",
+          "type": "number",
+          "declared": true
+        },
+        {
+          "kind": "field",
+          "id": "superplay:deadline",
+          "key": "deadline",
+          "cabinetId": "superplay",
+          "label": "Термін",
+          "type": "date",
+          "declared": true
+        },
+        {
+          "kind": "field",
+          "id": "superplay:who",
+          "key": "who",
+          "cabinetId": "superplay",
+          "label": "Хто сидить",
+          "type": "people",
+          "declared": true
+        }
+      ],
       "counts": {
         "orders": 60,
         "byStatus": {
@@ -1480,10 +2365,10 @@
         "cabinet",
         "order",
         "place",
-        "conveyor"
+        "conveyor",
+        "field"
       ],
       "reserved": [
-        "field",
         "update"
       ],
       "cabinetIds": [
@@ -1517,7 +2402,7 @@
             "order": "projected",
             "place": "projected",
             "conveyor": "projected",
-            "field": "reserved",
+            "field": "projected",
             "update": "reserved"
           }
         }
@@ -1547,7 +2432,7 @@
           "order": "projected",
           "place": "projected",
           "conveyor": "projected",
-          "field": "reserved",
+          "field": "projected",
           "update": "reserved"
         }
       },
@@ -1676,6 +2561,35 @@
           "orders": 0
         }
       ],
+      "fields": [
+        {
+          "kind": "field",
+          "id": "playtika:hours",
+          "key": "hours",
+          "cabinetId": "playtika",
+          "label": "Години",
+          "type": "number",
+          "declared": true
+        },
+        {
+          "kind": "field",
+          "id": "playtika:deadline",
+          "key": "deadline",
+          "cabinetId": "playtika",
+          "label": "Термін",
+          "type": "date",
+          "declared": true
+        },
+        {
+          "kind": "field",
+          "id": "playtika:who",
+          "key": "who",
+          "cabinetId": "playtika",
+          "label": "Хто сидить",
+          "type": "people",
+          "declared": true
+        }
+      ],
       "counts": {
         "orders": 0,
         "byStatus": {},
@@ -1698,10 +2612,10 @@
         "cabinet",
         "order",
         "place",
-        "conveyor"
+        "conveyor",
+        "field"
       ],
       "reserved": [
-        "field",
         "update"
       ],
       "cabinetIds": [
@@ -1734,7 +2648,7 @@
             "order": "projected",
             "place": "projected",
             "conveyor": "projected",
-            "field": "reserved",
+            "field": "projected",
             "update": "reserved"
           }
         }
@@ -1763,7 +2677,7 @@
           "order": "projected",
           "place": "projected",
           "conveyor": "projected",
-          "field": "reserved",
+          "field": "projected",
           "update": "reserved"
         }
       },
@@ -1782,7 +2696,37 @@
           "status": "wip",
           "statusLabel": "WIP · Art",
           "hours": 44.0,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 44.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "",
+                "role": "",
+                "seat": "assignee",
+                "seatLabel": "Веде",
+                "hours": 10.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "",
+                "role": "",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 24.0
+              },
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "md",
+                "seatLabel": "Дизайнер",
+                "hours": 10.0
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1798,7 +2742,37 @@
           "status": "new",
           "statusLabel": "Ready to Start",
           "hours": 44.0,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 44.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir1",
+                "name": "",
+                "role": "",
+                "seat": "assignee",
+                "seatLabel": "Веде",
+                "hours": 19.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "",
+                "role": "",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 20.0
+              },
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "md",
+                "seatLabel": "Дизайнер",
+                "hours": 5.0
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1814,7 +2788,37 @@
           "status": "wip",
           "statusLabel": "WIP · Art",
           "hours": 43.0,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 43.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir2",
+                "name": "",
+                "role": "",
+                "seat": "assignee",
+                "seatLabel": "Веде",
+                "hours": 10.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "",
+                "role": "",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 18.0
+              },
+              {
+                "personId": "designer3",
+                "name": "Сергій",
+                "role": "designer",
+                "seat": "md",
+                "seatLabel": "Дизайнер",
+                "hours": 15.0
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -1830,7 +2834,29 @@
           "status": "wip",
           "statusLabel": "WIP · Art",
           "hours": 32.0,
-          "urgent": false
+          "urgent": false,
+          "values": {
+            "hours": 32.0,
+            "deadline": "",
+            "who": [
+              {
+                "personId": "artdir2",
+                "name": "",
+                "role": "",
+                "seat": "assignee",
+                "seatLabel": "Веде",
+                "hours": 12.0
+              },
+              {
+                "personId": "programmer1",
+                "name": "",
+                "role": "",
+                "seat": "dev",
+                "seatLabel": "DEV",
+                "hours": 20.0
+              }
+            ]
+          }
         }
       ],
       "places": [
@@ -1955,6 +2981,35 @@
           "label": "Cancelled",
           "declared": true,
           "orders": 0
+        }
+      ],
+      "fields": [
+        {
+          "kind": "field",
+          "id": "slotomania:hours",
+          "key": "hours",
+          "cabinetId": "slotomania",
+          "label": "Години",
+          "type": "number",
+          "declared": true
+        },
+        {
+          "kind": "field",
+          "id": "slotomania:deadline",
+          "key": "deadline",
+          "cabinetId": "slotomania",
+          "label": "Термін",
+          "type": "date",
+          "declared": true
+        },
+        {
+          "kind": "field",
+          "id": "slotomania:who",
+          "key": "who",
+          "cabinetId": "slotomania",
+          "label": "Хто сидить",
+          "type": "people",
+          "declared": true
         }
       ],
       "counts": {
