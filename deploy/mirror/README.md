@@ -17,7 +17,8 @@
 1. Зібрати й перевірити модель на цій гілці (готово для читання + roundtrip на картку).
 2. Підняти **дзеркало** з **тим самим UI**, що й живий борд (`/` — не лабораторія).
 3. Тонкими кроками ганяти `sync_task` / записи через конструктор лише на дзеркалі.
-   На дзеркалі `/api/tasks/update` уже викликає `constructor_io.sync_task` перед `save_db`.
+   На дзеркалі `_mirror_sync_task` викликає `constructor_io.sync_task` перед `save_db`
+   на create / update / comment / move-month / parse-email / export-monday.
 4. Коли сценарії зелені — перенос у `studio`. Люди не мають помітити зміну вигляду.
 
 Локально (той самий UI, копія seed, Drive read-only):

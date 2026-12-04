@@ -102,6 +102,21 @@ def _link_live_briefs(db: dict) -> bool:
     return bool(n)
 
 
+def _mirror_sync_task(db: dict, task: dict | None) -> None:
+    """On the mirror desk only, walk one card through constructor fields before save."""
+    if not board_env.mirror_on() or not isinstance(task, dict):
+        return
+    try:
+        constructor_io.sync_task(db, task)
+    except Exception as exc:
+        print(f"[mirror] constructor sync_task: {exc}", flush=True)
+
+
+def _mirror_sync_tasks(db: dict, tasks) -> None:
+    for task in tasks or []:
+        _mirror_sync_task(db, task)
+
+
 def _empty_db() -> dict:
     try:
         db = json.loads(SEED_PATH.read_text(encoding="utf-8"))
@@ -3495,6 +3510,7 @@ class Handler(SimpleHTTPRequestHandler):
                 db.setdefault("events", []).insert(
                     0, {"at": utc_now(), "text": f"Created task {name}"}
                 )
+                _mirror_sync_task(db, task)
                 save_db(db)
                 self._json(
                     200,
@@ -3591,6 +3607,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not moved:
                     self._json(200, {"ok": True, "moved": 0, "state": db})
                     return
+                _mirror_sync_tasks(db, moved)
                 save_db(db)
                 self._json(
                     200,
@@ -3708,6 +3725,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Shift list: {added} new, {updated} hours updated",
                     },
                 )
+                _mirror_sync_tasks(db, packs)
                 save_db(db)
                 specs = [
                     {
@@ -3741,6 +3759,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 ids = set(data.get("ids") or [])
                 exported = []
+                sent_tasks = []
                 actor_id = data.get("actorId") or ""
                 for task in db["tasks"]:
                     if task["id"] not in ids or not is_sendable(task):
@@ -3778,6 +3797,7 @@ class Handler(SimpleHTTPRequestHandler):
                         }
                     )
                     notice_io.on_task_change(db, task, before, actor_id)
+                    sent_tasks.append(task)
                     exported.append(
                         {
                             "name": task["name"],
@@ -3802,6 +3822,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Sent {len(exported)} tasks to client",
                     },
                 )
+                _mirror_sync_tasks(db, sent_tasks)
                 save_db(db)
                 self._json(200, {"exported": exported, "state": db})
                 return
@@ -4417,13 +4438,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "studioBuffer",
                     )
                 )
-                # Mirror only: walk the card through constructor fields before save,
-                # so desk writes start exercising the new construction without studio risk.
-                if board_env.mirror_on():
-                    try:
-                        constructor_io.sync_task(db, task)
-                    except Exception as exc:
-                        print(f"[mirror] constructor sync_task: {exc}", flush=True)
+                _mirror_sync_task(db, task)
                 save_db(db)
                 sess = self._session()
                 self._json(
@@ -4486,6 +4501,7 @@ class Handler(SimpleHTTPRequestHandler):
                         notice_io.on_task_change(
                             db, task, before, str(data.get("actorId") or "")
                         )
+                    _mirror_sync_task(db, task)
                     save_db(db)
                     out = {"task": task, "state": db}
                     if drive_err:
@@ -4511,6 +4527,7 @@ class Handler(SimpleHTTPRequestHandler):
                     drive_err = push_comment_to_drive(task, found)
                     if drive_err:
                         print(f"[drive] comment edit {found.get('id')}: {drive_err}", flush=True)
+                    _mirror_sync_task(db, task)
                     save_db(db)
                     out = {"comment": found, "task": task, "state": db}
                     if drive_err:
@@ -4619,6 +4636,7 @@ class Handler(SimpleHTTPRequestHandler):
                         },
                         audience_ids=mention_ids,
                     )
+                _mirror_sync_task(db, task)
                 save_db(db)
                 out = {"comment": comment, "task": task, "state": db}
                 if drive_err:

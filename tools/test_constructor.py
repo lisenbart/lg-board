@@ -697,11 +697,30 @@ def test_static_preview_pack_ships() -> None:
     check("yellow preview banner removed from UI path", "preview-banner" not in (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8"))
 
 
-def test_mirror_update_runs_constructor_sync() -> None:
+def test_mirror_writes_run_constructor_sync() -> None:
     src = (ROOT / "server.py").read_text(encoding="utf-8")
-    chunk = src.split('if path == "/api/tasks/update":', 1)[1].split("if path ==", 1)[0]
-    check("mirror update syncs constructor", "constructor_io.sync_task" in chunk)
-    check("mirror sync gated", "board_env.mirror_on()" in chunk)
+    helper = src.split("def _mirror_sync_task(", 1)
+    check("mirror sync helper exists", len(helper) > 1)
+    helper_body = helper[1].split("def ", 1)[0] if len(helper) > 1 else ""
+    check("helper calls constructor sync", "constructor_io.sync_task(db, task)" in helper_body)
+    check("helper gated on mirror", "board_env.mirror_on()" in helper_body)
+    for route, label in (
+        ("/api/tasks/update", "update"),
+        ("/api/tasks/create", "create"),
+        ("/api/tasks/comment", "comment"),
+        ("/api/tasks/move-month", "move-month"),
+        ("/api/parse-email", "parse-email"),
+        ("/api/export-monday", "export-monday"),
+    ):
+        marker = f'if path == "{route}":'
+        parts = src.split(marker, 1)
+        check(f"mirror {label} route present", len(parts) > 1)
+        chunk = parts[1].split("if path ==", 1)[0] if len(parts) > 1 else ""
+        check(
+            f"mirror {label} syncs via helper",
+            "_mirror_sync_task" in chunk or "_mirror_sync_tasks" in chunk,
+            chunk[-160:] if chunk else "empty chunk",
+        )
 
 
 def test_pins_are_not_shipped_in_source() -> None:
@@ -846,7 +865,7 @@ def main() -> int:
         test_mirror_login_door_is_gated,
         test_finance_desk_hop,
         test_static_preview_pack_ships,
-        test_mirror_update_runs_constructor_sync,
+        test_mirror_writes_run_constructor_sync,
         test_pins_are_not_shipped_in_source,
         test_route_is_read_only,
         test_mirror_guard,
