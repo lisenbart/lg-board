@@ -231,6 +231,34 @@ const state = {
 };
 const $ = (id) => document.getElementById(id);
 
+// Live sync / render() often rebuilds chrome mid-gesture. Two defenses used together:
+// 1) setHtmlIfChanged — skip no-op innerHTML so nodes stay under the finger
+// 2) pointerup on a stable ancestor — even if a child is replaced, the release still hits
+function setHtmlIfChanged(el, html, fingerKey = "htmlFinger") {
+  if (!el) return false;
+  if (el.dataset[fingerKey] === html) return false;
+  el.innerHTML = html;
+  el.dataset[fingerKey] = html;
+  return true;
+}
+function primaryPointerUp(ev) {
+  return !ev || ev.button == null || ev.button === 0;
+}
+function hitFromPointer(ev, root, selector) {
+  if (!root || !ev) return null;
+  const under = document.elementFromPoint(ev.clientX, ev.clientY);
+  const el = under?.closest?.(selector);
+  if (!el || !root.contains(el)) return null;
+  return el;
+}
+let chromePointerLockUntil = 0;
+function claimChromePointer() {
+  const now = Date.now();
+  if (now < chromePointerLockUntil) return false;
+  chromePointerLockUntil = now + 350;
+  return true;
+}
+
 function isLocalHost() {
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
 }
@@ -3210,7 +3238,10 @@ function renderBoardsNav() {
   const studio = $("studioNav");
   if (!root) return;
   if (isClient() || isHoursPage()) {
-    root.innerHTML = "";
+    if (root.innerHTML) {
+      root.innerHTML = "";
+      delete root.dataset.htmlFinger;
+    }
     if (studio) studio.hidden = true;
     return;
   }
@@ -3222,7 +3253,7 @@ function renderBoardsNav() {
     state.view !== "team" &&
     state.view !== "report" &&
     state.view !== "cabinets";
-  root.innerHTML = liveClients()
+  const html = liveClients()
     .filter(canSeeClient)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
@@ -3259,6 +3290,7 @@ function renderBoardsNav() {
       </div>`;
     })
     .join("");
+  setHtmlIfChanged(root, html);
   if (studio) {
     studio.hidden = !isFinance();
     $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
@@ -3580,49 +3612,24 @@ function renderPhoneBar() {
     items.push({ view: "report", label: "Hours" });
     items.push({ view: "close", label: "Finance" });
   }
-  bar.innerHTML = items
-    .map((item) => {
-      const on =
-        item.view === "inbox"
-          ? state.view === "inbox"
-          : item.view === "board"
-            ? state.view !== "close" && state.view !== "report" && state.view !== "team" && state.view !== "inbox"
-            : state.view === item.view;
-      const count =
-        item.count > 0
-          ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
-          : "";
-      return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}">${escapeHtml(item.label)}${count}</button>`;
-    })
-    .join("");
-  bar.querySelectorAll("[data-phone-view]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const view = el.dataset.phoneView;
-      setNavOpen(false);
-      if (view === "inbox") {
-        setInboxOpen(false);
-        state.view = "inbox";
-        render();
-        return;
-      }
-      setInboxOpen(false);
-      if (view === "board") {
-        state.view = "board";
-        render();
-        return;
-      }
-      if (view === "close") {
-        state.view = "close";
-        render();
-        return;
-      }
-      if (view === "report") {
-        state.hoursClient = activeClientId();
-        state.view = "report";
-        render();
-      }
-    });
-  });
+  setHtmlIfChanged(
+    bar,
+    items
+      .map((item) => {
+        const on =
+          item.view === "inbox"
+            ? state.view === "inbox"
+            : item.view === "board"
+              ? state.view !== "close" && state.view !== "report" && state.view !== "team" && state.view !== "inbox"
+              : state.view === item.view;
+        const count =
+          item.count > 0
+            ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
+            : "";
+        return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}">${escapeHtml(item.label)}${count}</button>`;
+      })
+      .join("")
+  );
 }
 
 function renderChrome() {
@@ -3687,81 +3694,30 @@ function renderChrome() {
   }
   if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets"].includes(state.view)) state.view = "board";
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
+  const views = $("views");
   if (tabs.length <= 1) {
-    $("views").innerHTML = "";
-    $("views").hidden = true;
-  } else {
-    $("views").hidden = false;
-    $("views").innerHTML = tabs
-      .map(
-        (t) =>
-          `<button type="button" class="view-tab ${state.view === t.id ? "active" : ""}" data-view="${t.id}" role="tab" aria-selected="${state.view === t.id ? "true" : "false"}">${t.label}</button>`
-      )
-      .join("");
-    $("views").querySelectorAll(".view-tab").forEach((el) => {
-      el.addEventListener("click", () => {
-        state.view = el.dataset.view;
-        render();
-      });
-    });
+    if (views) {
+      if (views.innerHTML) {
+        views.innerHTML = "";
+        delete views.dataset.htmlFinger;
+      }
+      views.hidden = true;
+    }
+  } else if (views) {
+    views.hidden = false;
+    setHtmlIfChanged(
+      views,
+      tabs
+        .map(
+          (t) =>
+            `<button type="button" class="view-tab ${state.view === t.id ? "active" : ""}" data-view="${t.id}" role="tab" aria-selected="${state.view === t.id ? "true" : "false"}">${t.label}</button>`
+        )
+        .join("")
+    );
   }
 }
 
-function renderToolbar() {
-  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
-    $("toolbar").innerHTML = "";
-    return;
-  }
-  if (isPhone() && state.view !== "report") {
-    $("toolbar").innerHTML = `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
-      ${searchHtml()}
-    `;
-    bindSearch();
-    $("btnCreateTask")?.addEventListener("click", openCreateTask);
-    return;
-  }
-  if (state.view === "report") {
-    $("toolbar").innerHTML = searchHtml();
-    bindSearch();
-    return;
-  }
-  if (state.view === "excel") {
-    const sl = activeClientId() === "slotomania";
-    const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
-    $("toolbar").innerHTML = `
-      ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
-      ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
-      ${searchHtml()}
-    `;
-    bindSearch();
-    bindDriveButtons();
-    return;
-  }
-  if (canOps()) {
-    for (const id of [...state.selected]) {
-      const t = state.db.tasks.find((x) => x.id === id);
-      if (!isSendable(t)) state.selected.delete(id);
-    }
-  }
-  const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
-  const drive = liveMonthDriveUrl();
-  if (isExecView()) {
-    $("toolbar").innerHTML = `
-      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
-      ${searchHtml()}
-    `;
-  } else {
-    $("toolbar").innerHTML = `
-      ${isFinance() ? driveStrip() : ""}
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
-      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
-      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
-      <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
-      ${searchHtml()}
-      <button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>
-    `;
-  }
+function bindToolbarActions() {
   bindSearch();
   $("btnCreateTask")?.addEventListener("click", openCreateTask);
   $("btnEmail")?.addEventListener("click", () => {
@@ -3778,6 +3734,63 @@ function renderToolbar() {
   $("btnExport")?.addEventListener("click", exportMonday);
   $("btnClientLink")?.addEventListener("click", copyClientPage);
   bindDriveButtons();
+}
+function renderToolbar() {
+  const bar = $("toolbar");
+  if (!bar) return;
+  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
+    if (bar.innerHTML) {
+      bar.innerHTML = "";
+      delete bar.dataset.htmlFinger;
+    }
+    return;
+  }
+  if (isPhone() && state.view !== "report") {
+    const html = `
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${searchHtml()}
+    `;
+    if (setHtmlIfChanged(bar, html)) bindToolbarActions();
+    return;
+  }
+  if (state.view === "report") {
+    if (setHtmlIfChanged(bar, searchHtml())) bindToolbarActions();
+    return;
+  }
+  if (state.view === "excel") {
+    const sl = activeClientId() === "slotomania";
+    const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
+    const html = `
+      ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
+      ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
+      ${searchHtml()}
+    `;
+    if (setHtmlIfChanged(bar, html)) bindToolbarActions();
+    return;
+  }
+  if (canOps()) {
+    for (const id of [...state.selected]) {
+      const t = state.db.tasks.find((x) => x.id === id);
+      if (!isSendable(t)) state.selected.delete(id);
+    }
+  }
+  const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
+  const drive = liveMonthDriveUrl();
+  const html = isExecView()
+    ? `
+      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      ${searchHtml()}
+    `
+    : `
+      ${isFinance() ? driveStrip() : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
+      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
+      ${searchHtml()}
+      <button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>
+    `;
+  if (setHtmlIfChanged(bar, html)) bindToolbarActions();
 }
 async function copyClientPage() {
   const label = clientMeta(activeClientId()).label;
@@ -14360,16 +14373,61 @@ async function signOutNow(fromBtn) {
   }
 }
 $("signOut").addEventListener("click", () => signOutNow($("signOut")));
-$("boardsNav")?.addEventListener("click", (e) => {
-  openClientNav(e.target.closest("button[data-nav]"));
+// pointerup + elementFromPoint: survives live-sync replacing the pressed node
+// before mouseup (click never fires on a detached button).
+$("boardsNav")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  const btn = hitFromPointer(e, $("boardsNav"), "button[data-nav]");
+  if (!btn || !claimChromePointer()) return;
+  openClientNav(btn);
 });
-$("navTeam")?.addEventListener("click", () => {
-  if (!isFinance()) return;
+$("views")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  const tab = hitFromPointer(e, $("views"), ".view-tab[data-view]");
+  if (!tab || !claimChromePointer()) return;
+  const next = tab.dataset.view;
+  if (!next || state.view === next) return;
+  state.view = next;
+  render();
+});
+$("phoneBar")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  const btn = hitFromPointer(e, $("phoneBar"), "[data-phone-view]");
+  if (!btn || !claimChromePointer()) return;
+  const view = btn.dataset.phoneView;
+  setNavOpen(false);
+  if (view === "inbox") {
+    setInboxOpen(false);
+    state.view = "inbox";
+    render();
+    return;
+  }
+  setInboxOpen(false);
+  if (view === "board") {
+    state.view = "board";
+    render();
+    return;
+  }
+  if (view === "close") {
+    state.view = "close";
+    render();
+    return;
+  }
+  if (view === "report") {
+    state.hoursClient = activeClientId();
+    state.view = "report";
+    render();
+  }
+});
+$("navTeam")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openStudioTeam()) render();
 });
-$("navCabinets")?.addEventListener("click", () => {
-  if (!isFinance()) return;
+$("navCabinets")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openStudioClientsHub()) render();
 });
