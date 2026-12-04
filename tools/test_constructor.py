@@ -957,6 +957,11 @@ def test_pins_are_not_shipped_in_source() -> None:
     for pin in ("3245", "1726", "4429", "3500", "3535", "4182"):
         check(f"auth_io does not embed {pin}", pin not in auth)
         check(f"client_io does not embed {pin}", pin not in client)
+    portal = (ROOT / "tools" / "test_portal.py").read_text(encoding="utf-8")
+    check(
+        "portal tests load TL PIN from secrets",
+        '"pin": _desk_pins()["tl"]' in portal and '"pin": "2026"' not in portal,
+    )
     import auth_io
 
     auth_io.clear_login_fails("test-throttle")

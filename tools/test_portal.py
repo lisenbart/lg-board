@@ -6003,7 +6003,7 @@ def test_http(base: str) -> str | None:
         str(payload),
     )
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": "2026"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": _desk_pins()["tl"]})
     check(
         "TL PIN on LP door is rejected",
         code == 403 and "cannot open" in str(payload.get("error") or ""),
@@ -6629,7 +6629,7 @@ def test_http(base: str) -> str | None:
         )
         code, payload, headers = _http(
             f"{base}/api/login",
-            {"door": "studio", "role": "teamlead", "pin": "2026"},
+            {"door": "studio", "role": "teamlead", "pin": _desk_pins()["tl"]},
         )
         tl_cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
         tl_sess = payload.get("session") or {}
