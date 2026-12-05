@@ -14,6 +14,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+import board_env
 import finance_io
 import mirror_io
 
@@ -419,8 +420,14 @@ def download_file(token: str, file_id: str) -> bytes:
     )
 
 
+def _refuse_mirror_write() -> None:
+    if board_env.drive_mutation("PATCH"):
+        raise DriveSyncError("mirror/canary is Drive read-only")
+
+
 def upload_media(file_id: str, blob: bytes, mime: str) -> dict:
     """Overwrite an existing Drive file by id (same files pull() downloads)."""
+    _refuse_mirror_write()
     token = access_token()
     if not token:
         raise DriveSyncError("Drive is not connected on this server")
@@ -518,6 +525,8 @@ def push_workbooks(*, excel: bool = True, calculator: bool = False) -> dict:
     import excel_io
     import playables_io
 
+    if board_env.mirror_on():
+        return {"ok": False, "skipped": True, "reason": "mirror/canary is Drive read-only"}
     if not connected():
         return {"ok": False, "skipped": True, "reason": "Drive is not connected"}
     cfg = roots()
@@ -557,6 +566,7 @@ def board_backup_folder_id() -> str:
 
 
 def _trash_drive_file(token: str, file_id: str) -> None:
+    _refuse_mirror_write()
     fid = str(file_id or "").strip()
     if not token or not fid:
         return
@@ -621,6 +631,8 @@ def push_board_backup(
     """
     import drive_io
 
+    if board_env.mirror_on():
+        return {"ok": False, "skipped": True, "reason": "mirror/canary is Drive read-only"}
     if not connected():
         return {"ok": False, "skipped": True, "reason": "Drive is not connected"}
     folder = board_backup_folder_id()

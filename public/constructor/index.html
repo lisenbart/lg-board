@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Конструктор</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-logo" src="logo.png" alt="Lisenbart Games Animation" />
+      </div>
+      <div class="side-scroll">
+        <div class="nav-label">Boards</div>
+        <nav id="cabinets" class="boards-nav" aria-label="Кабінети"></nav>
+        <div class="nav-label">Constructor</div>
+        <button type="button" class="new-cab" id="newCabinet">+ Новий кабінет</button>
+      </div>
+      <p class="side-note" id="note">Завантаження…</p>
+    </aside>
+    <section class="main">
+      <header class="topbar">
+        <h1 class="board-title" id="boardTitle">Конструктор</h1>
+        <span class="dir-pill" id="dirPill" hidden></span>
+        <span class="sample-pill" id="modePill">Зразок</span>
+        <div class="month-switch">
+          <button type="button" class="month-btn" id="monthPrev" aria-label="Попередній місяць">‹</button>
+          <strong id="monthLabel">—</strong>
+          <button type="button" class="month-btn" id="monthNext" aria-label="Наступний місяць">›</button>
+        </div>
+      </header>
+      <div class="toolbar" id="filters"></div>
+      <div class="state" id="state" hidden></div>
+      <div class="board" id="board"></div>
+    </section>
+  </div>
+
+  <div class="drawer-bg" id="shade" hidden>
+    <aside class="drawer" id="drawer" aria-label="Картка">
+      <div class="drawer-head">
+        <h2 id="cardName"></h2>
+        <button type="button" class="drawer-x" id="closeCard" aria-label="Закрити">×</button>
+      </div>
+      <div class="drawer-body">
+        <p class="card-meta" id="cardMeta"></p>
+        <dl id="cardFacts"></dl>
+        <form class="form-body draft-edit" id="draftEdit" hidden>
+          <div id="editFields"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary">Зберегти</button>
+            <button type="button" class="btn danger" id="deleteCard">Видалити</button>
+          </div>
+        </form>
+        <h3 class="who-title">Who</h3>
+        <ul class="seats" id="cardSeats"></ul>
+        <h3 class="who-title">Updates</h3>
+        <ul class="updates" id="cardUpdates"></ul>
+        <p class="drawer-note" id="cardNote"></p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="drawer-bg" id="formShade" hidden>
+    <aside class="drawer form-drawer" id="formDrawer" aria-label="Форма">
+      <div class="drawer-head">
+        <h2 id="formTitle">Новий кабінет</h2>
+        <button type="button" class="drawer-x" id="closeForm" aria-label="Закрити">×</button>
+      </div>
+      <form class="drawer-body form-body" id="draftForm">
+        <div id="formFields"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn primary" id="formSubmit">Зберегти</button>
+          <button type="button" class="btn" id="formCancel">Скасувати</button>
+        </div>
+        <p class="drawer-note" id="formNote">Чернетка лишається в цьому браузері. Живий борд не змінюється.</p>
+      </form>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

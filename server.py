@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import re
 import secrets
@@ -16,7 +17,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import auth_io
+import board_env
 import client_io
+import constructor_io
 import deploy_io
 import direction_io
 import drive_io
@@ -32,10 +35,10 @@ import push_io
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 DATA = ROOT / "data"
-DB_PATH = DATA / "db.json"
+DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
-PORT = 43141
-BUILD = "2026-12-05a"
+PORT = board_env.port()
+BUILD = "2026-12-05e"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -98,6 +101,31 @@ def _link_live_briefs(db: dict) -> bool:
         return False
     _BRIEFS_SYNCED = True
     return bool(n)
+
+
+def _constructor_sync_task(db: dict, task: dict | None) -> None:
+    """Walk one card through constructor fields before save (mirror, or live canary)."""
+    if not board_env.constructor_writes() or not isinstance(task, dict):
+        return
+    try:
+        constructor_io.sync_task(db, task)
+    except Exception as exc:
+        print(f"[constructor] sync_task: {exc}", flush=True)
+
+
+def _constructor_sync_tasks(db: dict, tasks) -> None:
+    for task in tasks or []:
+        _constructor_sync_task(db, task)
+
+
+def _constructor_sync_cabinet(db: dict, cabinet_id: str) -> None:
+    """Resync every order in a cabinet after lines/directions change."""
+    if not board_env.constructor_writes():
+        return
+    try:
+        constructor_io.sync_cabinet_orders(db, cabinet_id)
+    except Exception as exc:
+        print(f"[constructor] sync_cabinet_orders: {exc}", flush=True)
 
 
 def _empty_db() -> dict:
@@ -414,7 +442,7 @@ def latest_backup() -> dict:
 
 def combat_status() -> dict:
     pdf = finance_io.pdf_engine()
-    return {
+    pack = {
         "ok": True,
         "build": BUILD,
         "drive": drive_sync.connected(),
@@ -432,6 +460,12 @@ def combat_status() -> dict:
         "excelWatch": dict(_EXCEL_WATCH),
         "push": push_io.ready(),
     }
+    if board_env.mirror_on():
+        pack["mirror"] = True
+    if board_env.canary_on():
+        pack["canary"] = True
+    pack["constructorWrites"] = bool(board_env.constructor_writes())
+    return pack
 
 
 def _push_notice(notice) -> None:
@@ -1965,15 +1999,46 @@ class Handler(SimpleHTTPRequestHandler):
         return auth_io.session_of(self._token())
 
     def _peer_ip(self) -> str:
-        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-        if forwarded:
-            return forwarded
-        return str((self.client_address or ("",))[0] or "")
+        """IP for login lockout.
+
+        Always start from the TCP peer. Proxy headers are only read when that
+        peer is loopback (nginx on the same host), where X-Real-IP is set to
+        $remote_addr and the real client is also the last X-Forwarded-For hop.
+        Direct callers cannot reset lockout by spoofing X-Real-IP / XFF.
+        """
+
+        def ok(raw: str) -> str:
+            text = str(raw or "").strip()
+            if not text or len(text) > 45 or " " in text or "/" in text:
+                return ""
+            try:
+                return str(ipaddress.ip_address(text.split("%", 1)[0]))
+            except ValueError:
+                return ""
+
+        sock = ok((self.client_address or ("",))[0] or "") or "unknown"
+        try:
+            peer = ipaddress.ip_address(sock) if sock != "unknown" else None
+        except ValueError:
+            peer = None
+        if not (peer and peer.is_loopback):
+            return sock
+        real = ok(self.headers.get("X-Real-IP") or "")
+        if real:
+            return real
+        # Never trust the first X-Forwarded-For hop — only the last (nginx append).
+        parts = [p.strip() for p in str(self.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+        for cand in reversed(parts):
+            hit = ok(cand)
+            if hit:
+                return hit
+        return sock
 
     def _bind_actor(self, data: dict, sess: dict) -> dict:
+        """Overwrite body identity with the signed-in session. Body role is ignored."""
         data = dict(data or {})
-        data["role"] = sess.get("role") or ""
-        data["actorId"] = sess.get("personId") or data.get("actorId") or ""
+        data["role"] = str(sess.get("role") or "")
+        data["actorId"] = str(sess.get("personId") or sess.get("seatId") or "")
         return data
 
     def _read_json(self) -> dict:
@@ -2063,6 +2128,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path in {"/playtica", "/playtica/"}:
             self._redirect("/playtika")
             return
+        if path in {"/constructor", "/constructor/"}:
+            self.path = "/constructor/index.html"
+            return SimpleHTTPRequestHandler.do_GET(self)
         if path in {"/superplay", "/superplay/", "/playtika", "/playtika/", "/slotomania", "/slotomania/"}:
             self.path = "/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
@@ -2320,6 +2388,29 @@ class Handler(SimpleHTTPRequestHandler):
                 client_io.load_cabinets(db)
             self._json(200, {"ok": True, "cabinets": client_io.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
             return
+        if path == "/api/constructor/sample":
+            # Committed seed only. No PIN, no live db.json, no Drive URLs.
+            self._json(200, constructor_io.sample_pack())
+            return
+        if path == "/api/constructor":
+            # Read model only. Does not save the board.
+            if not sess:
+                self._json(401, {"error": "sign in"})
+                return
+            if not studio:
+                self._json(403, {"error": "studio only"})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            cabinet = str((qs.get("cabinet") or [""])[0] or "").strip()
+            month = str((qs.get("month") or [""])[0] or "").strip()
+            if month and not re.fullmatch(r"\d{4}-\d{2}", month):
+                self._json(400, {"error": "month is YYYY-MM"})
+                return
+            with LOCK:
+                db = peek_db()
+            shown = constructor_io.view(db, cabinet, month)
+            self._json(200 if shown.get("ok") else 404, shown)
+            return
         if path == "/api/nbu":
             if not finance:
                 self._json(401, {"error": "sign in"})
@@ -2552,20 +2643,39 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/login":
             pin = str(data.get("pin") or "")
             door = str(data.get("door") or "")
-            if door == "client":
+            peer = self._peer_ip()
+            blocked = auth_io.login_blocked(peer)
+            if blocked:
+                self._json(429, {"error": blocked})
+                return
+            # Mirror desk: track-branch UI check only. Still requires a studio PIN —
+            # never a PIN-less door, even when LG_BOARD_MIRROR=1.
+            if door == "mirror":
+                if not board_env.mirror_on():
+                    self._json(403, {"error": "mirror login only on the mirror desk"})
+                    return
+                if not auth_io.pin_unlocks(pin):
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "wrong login or PIN"})
+                    return
+            elif door == "client":
                 got = auth_io.resolve_client_login(str(data.get("email") or ""), pin)
                 if got.get("error"):
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": got["error"]})
                     return
             elif door == "studio":
                 role = str(data.get("role") or "").strip()
                 if role and role not in auth_io.STUDIO_ROLE_IDS:
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
                 if not auth_io.pin_unlocks(pin):
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
             else:
+                auth_io.note_login_fail(peer)
                 self._json(403, {"error": "wrong login or PIN"})
                 return
             with LOCK:
@@ -2573,7 +2683,20 @@ class Handler(SimpleHTTPRequestHandler):
                 people = db.get("people") or []
                 email = auth_io.resolve_email(data.get("email") or "")
                 seat = None
-                if door == "client":
+                if door == "mirror":
+                    person = next((p for p in people if p.get("role") == "manager"), None)
+                    if not person:
+                        person = next((p for p in people if p.get("role") in auth_io.STUDIO_ROLE_IDS), None)
+                    if not person:
+                        self._json(400, {"error": "no seat for this login"})
+                        return
+                    email = auth_io.email_for_person(person)
+                    seat = {
+                        "id": person.get("id"),
+                        "name": person.get("name") or "Mirror",
+                        "role": person.get("role") or "manager",
+                    }
+                elif door == "client":
                     cid = got.get("clientId") or client_io.SUPERPLAY
                     email = client_io.email_of(cid)
                     person = next(
@@ -2598,10 +2721,12 @@ class Handler(SimpleHTTPRequestHandler):
                         people, pin, str(data.get("role") or ""), data.get("seatId")
                     )
                     if got.get("error"):
+                        auth_io.note_login_fail(peer)
                         code = 403 if "PIN" in str(got.get("error") or "") else 400
                         self._json(code, {"error": got["error"]})
                         return
                     if got.get("needSeat"):
+                        auth_io.clear_login_fails(peer)
                         self._json(
                             200,
                             {"ok": True, "needSeat": True, "seats": got.get("seats") or []},
@@ -2618,6 +2743,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "role": person.get("role") or "",
                     }
                 else:
+                    auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
                 if seat is None:
@@ -2638,6 +2764,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "session": sess,
                     "state": auth_io.view_state(db, sess),
                 }
+            auth_io.clear_login_fails(peer)
             self._json(200, payload, cookie=cookie)
             return
         if path == "/api/logout":
@@ -2650,7 +2777,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(401, {"error": "sign in"})
             return
         if path == "/api/seat":
-            self._json(403, {"error": "sign out and pick your name again"})
+            # DL desk-hop: switch studio seat without PIN. Everyone else still re-signs.
+            if not auth_io.finance_can_hop(sess):
+                self._json(403, {"error": "sign out and pick your name again"})
+                return
+            seat_id = str(data.get("seatId") or "")
+            with LOCK:
+                db = peek_db()
+                people = db.get("people") or []
+                nxt, err = auth_io.hop_seat(self._token(), people, seat_id)
+                if err or not nxt:
+                    self._json(403, {"error": err or "cannot switch seat"})
+                    return
+                payload = {
+                    "ok": True,
+                    "session": nxt,
+                    "state": auth_io.view_state(db, nxt),
+                }
+            self._json(200, payload)
             return
         if auth_io.is_client_session(sess):
             self._json(403, {"error": "client cannot edit"})
@@ -2775,7 +2919,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/drive/ensure":
-            if data.get("role") not in OPS_ROLES:
+            if sess.get("role") not in OPS_ROLES:
                 self._json(403, {"error": "only DL or LP can create Drive folders"})
                 return
             with LOCK:
@@ -2805,7 +2949,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {**out, "state": db, "task": task})
             return
         if path == "/api/drive/repair-playtika-sgh":
-            if data.get("role") not in OPS_ROLES:
+            if sess.get("role") not in OPS_ROLES:
                 self._json(403, {"error": "only DL or LP can repair Drive folders"})
                 return
             with LOCK:
@@ -2816,7 +2960,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
             return
         if path == "/api/drive/repair-client-homes":
-            if data.get("role") not in OPS_ROLES:
+            if sess.get("role") not in OPS_ROLES:
                 self._json(403, {"error": "only DL or LP can repair Drive folders"})
                 return
             with LOCK:
@@ -2827,7 +2971,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200 if out.get("ok") else 409, {**out, "state": peek_db()})
             return
         if path == "/api/tasks/video/start":
-            if data.get("role") not in COMMENT_ROLES:
+            if sess.get("role") not in COMMENT_ROLES:
                 self._json(403, {"error": "only LP, DL or TL can add a file"})
                 return
             kind, mime = guess_card_file(str(data.get("name") or ""), str(data.get("mime") or ""))
@@ -2945,7 +3089,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/tasks/video/finish":
-            if data.get("role") not in COMMENT_ROLES:
+            if sess.get("role") not in COMMENT_ROLES:
                 self._json(403, {"error": "only LP, DL or TL can add a file"})
                 return
             pending = take_video_pending(str(data.get("uploadId") or ""))
@@ -3010,7 +3154,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "video": row, "task": task, "state": db})
             return
         if path == "/api/tasks/video/delete":
-            if data.get("role") not in COMMENT_ROLES:
+            if sess.get("role") not in COMMENT_ROLES:
                 self._json(403, {"error": "only LP, DL or TL can remove a file"})
                 return
             drive_id = ""
@@ -3059,6 +3203,12 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Excel import {month}: {stats['updated']} updated, {stats['added']} new",
                     },
                 )
+                month_tasks = [
+                    t
+                    for t in (db.get("tasks") or [])
+                    if isinstance(t, dict) and str(t.get("month") or "") == str(month)
+                ]
+                _constructor_sync_tasks(db, month_tasks)
                 save_db(db)
             self._json(200, {**stats, "state": db})
             return
@@ -3080,7 +3230,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/finance/crew-paid":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can stamp crew pay"})
                 return
             ids = list(data.get("ids") or [])
@@ -3110,7 +3260,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "updated": n, "paid": paid, "state": db, "snapshot": snap})
             return
         if path == "/api/finance/employee-paid":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can stamp employee pay"})
                 return
             person_id = str(data.get("personId") or data.get("person") or data.get("id") or "").strip()
@@ -3135,7 +3285,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "updated": n, "paid": paid, "state": db, "snapshot": snap})
             return
         if path == "/api/finance/save":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can write the calculator"})
                 return
             with LOCK:
@@ -3161,21 +3311,22 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/clients/cabinets/save":
-            if (data.get("role") or sess.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only DL Finance can edit Client cabinets"})
                 return
             with LOCK:
                 db = peek_db()
                 try:
-                    row = client_io.save_cabinet(db, data)
+                    row = constructor_io.save_cabinet(db, data)
                 except Exception as e:
                     self._json(400, {"error": str(e)})
                     return
+                _constructor_sync_cabinet(db, str(row.get("id") or ""))
                 save_db(db)
             self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
         if path == "/api/clients/cabinets/archive":
-            if (data.get("role") or sess.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only DL Finance can archive Client cabinets"})
                 return
             cid = str(data.get("id") or "").strip().lower()
@@ -3185,12 +3336,17 @@ class Handler(SimpleHTTPRequestHandler):
             archived = data.get("archived") not in (False, 0, "0", "false", "no")
             with LOCK:
                 db = peek_db()
-                row = client_io.set_cabinet_archived(db, cid, archived)
+                try:
+                    row = constructor_io.archive_cabinet(db, cid, archived)
+                except Exception as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                _constructor_sync_cabinet(db, cid)
                 save_db(db)
             self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
             return
         if path == "/api/finance/invoice/reveal":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can open the invoice folder"})
                 return
             month = data.get("month") or peek_db().get("meta", {}).get("month") or "2026-10"
@@ -3215,7 +3371,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/finance/invoice":
-            if (data.get("role") or "") != "finance":
+            if sess.get("role") != "finance":
                 self._json(403, {"error": "only finance can make invoices"})
                 return
             line = str(data.get("line") or "BOTH").upper().replace(" ", "")
@@ -3355,7 +3511,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": True, "drive": drive_sync.status()})
                 return
             if path == "/api/tasks/create":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only DL or LP can create a task"})
                     return
                 name = " ".join(str(data.get("name") or "").split())
@@ -3448,6 +3604,7 @@ class Handler(SimpleHTTPRequestHandler):
                 db.setdefault("events", []).insert(
                     0, {"at": utc_now(), "text": f"Created task {name}"}
                 )
+                _constructor_sync_task(db, task)
                 save_db(db)
                 self._json(
                     200,
@@ -3464,7 +3621,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _spawn(_sync_files_bg, ym, True)
                 return
             if path in {"/api/tasks/delete", "/api/tasks/delete-many"}:
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only DL or LP can delete a task"})
                     return
                 if path == "/api/tasks/delete-many":
@@ -3498,7 +3655,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_trash_then_excel, snapshot, ym)
                 return
             if path == "/api/tasks/move-month":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only DL or LP can move a task to another month"})
                     return
                 new_ym = str(data.get("month") or "").strip()
@@ -3544,6 +3701,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not moved:
                     self._json(200, {"ok": True, "moved": 0, "state": db})
                     return
+                _constructor_sync_tasks(db, moved)
                 save_db(db)
                 self._json(
                     200,
@@ -3558,7 +3716,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_move_month_then_excel, snapshots, new_ym)
                 return
             if path == "/api/parse-email":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only Line Producer can parse shift email"})
                     return
                 rows = parse_email(data.get("text") or "")
@@ -3661,6 +3819,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Shift list: {added} new, {updated} hours updated",
                     },
                 )
+                _constructor_sync_tasks(db, packs)
                 save_db(db)
                 specs = [
                     {
@@ -3689,11 +3848,12 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_email_files)
                 return
             if path == "/api/export-monday":
-                if data.get("role") not in OPS_ROLES:
+                if sess.get("role") not in OPS_ROLES:
                     self._json(403, {"error": "only Line Producer can send to the client"})
                     return
                 ids = set(data.get("ids") or [])
                 exported = []
+                sent_tasks = []
                 actor_id = data.get("actorId") or ""
                 for task in db["tasks"]:
                     if task["id"] not in ids or not is_sendable(task):
@@ -3731,6 +3891,7 @@ class Handler(SimpleHTTPRequestHandler):
                         }
                     )
                     notice_io.on_task_change(db, task, before, actor_id)
+                    sent_tasks.append(task)
                     exported.append(
                         {
                             "name": task["name"],
@@ -3755,6 +3916,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "text": f"Sent {len(exported)} tasks to client",
                     },
                 )
+                _constructor_sync_tasks(db, sent_tasks)
                 save_db(db)
                 self._json(200, {"exported": exported, "state": db})
                 return
@@ -3777,7 +3939,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "sequenceReady": task.get("sequenceReady"),
                 }
                 nxt = data.get("studioStatus")
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 actor = str(data.get("actorId") or "")
                 playable = direction_io.is_playables(task)
                 # Reject stale status writes before mutating — a slow Close / old tab
@@ -4223,22 +4385,19 @@ class Handler(SimpleHTTPRequestHandler):
                     if key in data:
                         task[key] = data[key]
                 # Lengths + first assign often land in one save — roll lead hours AFTER assigneeId.
-                # Only when length rows exist. Empty lengthHours [] means "plain total hours"
-                # (LP typed 13 with no +length) — never wipe assigneeHours to 0.
+                # Empty lengthHours: [] means "no breakdown, keep typed total" — never sum([]) → 0.
                 if (
                     not playable
                     and client_io.is_playtika(task)
-                    and pending_length_rows  # non-empty only; [] must keep assigneeHours
-                    and str(task.get("assigneeId") or "").strip()
+                    and excel_io.apply_length_roll_to_lead(task, pending_length_rows)
                 ):
-                    task["assigneeHours"] = excel_io.length_rows_total(pending_length_rows)
                     data.pop("assigneeHours", None)
                 elif (
                     not playable
                     and client_io.is_playtika(task)
                     and pending_length_rows is None
                     and "assigneeId" in data
-                    and excel_io.normalize_length_rows(task.get("lengthHours") or [])
+                    and excel_io.length_rows_override_total(task.get("lengthHours") or [])
                     and str(task.get("assigneeId") or "").strip()
                 ):
                     # Assignee changed while lengths already on the card — keep lead = sum(lengths).
@@ -4410,6 +4569,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "studioBuffer",
                     )
                 )
+                _constructor_sync_task(db, task)
                 save_db(db)
                 sess = self._session()
                 self._json(
@@ -4434,7 +4594,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _spawn(_sync_files_bg, task.get("month"), money)
                 return
             if path == "/api/tasks/comment":
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 if role not in COMMENT_ROLES:
                     self._json(403, {"error": "only LP or TL can add client notes"})
                     return
@@ -4472,6 +4632,7 @@ class Handler(SimpleHTTPRequestHandler):
                         notice_io.on_task_change(
                             db, task, before, str(data.get("actorId") or "")
                         )
+                    _constructor_sync_task(db, task)
                     save_db(db)
                     out = {"task": task, "state": db}
                     if drive_err:
@@ -4508,6 +4669,7 @@ class Handler(SimpleHTTPRequestHandler):
                     drive_err = push_comment_to_drive(task, found)
                     if drive_err:
                         print(f"[drive] comment edit {found.get('id')}: {drive_err}", flush=True)
+                    _constructor_sync_task(db, task)
                     fresh_mentions = [pid for pid in mention_ids if pid not in prev_mentions]
                     if fresh_mentions:
                         preview = " ".join(text.split())[:140]
@@ -4620,6 +4782,7 @@ class Handler(SimpleHTTPRequestHandler):
                         },
                         audience_ids=mention_ids,
                     )
+                _constructor_sync_task(db, task)
                 save_db(db)
                 out = {"comment": comment, "task": task, "state": db}
                 if drive_err:
@@ -4627,7 +4790,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, out)
                 return
             if path == "/api/tasks/ping":
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 if role not in PING_ROLES:
                     self._json(403, {"error": "studio seats only"})
                     return
@@ -4672,7 +4835,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": True, "comment": comment, "task": task, "state": db})
                 return
             if path == "/api/meta/update":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can edit rates"})
                     return
                 meta = db.setdefault("meta", {})
@@ -4714,7 +4877,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                 return
             if path == "/api/playtika/bank":
-                role = data.get("role") or ""
+                role = str(sess.get("role") or "")
                 if role not in {"finance", "manager"}:
                     self._json(403, {"error": "only LP or finance can edit the Playtika hour bank"})
                     return
@@ -4753,7 +4916,7 @@ class Handler(SimpleHTTPRequestHandler):
                 )
                 return
             if path == "/api/people/update":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can edit the team"})
                     return
                 items = data.get("people")
@@ -4845,10 +5008,16 @@ class Handler(SimpleHTTPRequestHandler):
                 _spawn(_sync_files_bg, db.get("meta", {}).get("month"), True)
                 return
             if path == "/api/people/add":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can add people"})
                     return
                 job = data.get("job") or "designer"
+                if job == "client":
+                    self._json(
+                        400,
+                        {"error": "client logins belong in Studio · Clients, not Team"},
+                    )
+                    return
                 labels = {
                     "designer": "Designer",
                     "teamlead": "Team lead",
@@ -4904,7 +5073,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _spawn(_sync_files_bg, db.get("meta", {}).get("month"), True)
                 return
             if path == "/api/people/delete":
-                if (data.get("role") or "") != "finance":
+                if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can delete people"})
                     return
                 pid = data.get("id")
@@ -4920,10 +5089,11 @@ class Handler(SimpleHTTPRequestHandler):
                 ) <= 1:
                     self._json(400, {"error": "keep at least one finance login"})
                     return
-                if person.get("role") == "client" and sum(
-                    1 for p in db["people"] if p.get("role") == "client"
-                ) <= 1:
-                    self._json(400, {"error": "keep the SuperPlay hours login"})
+                if person.get("role") == "client":
+                    self._json(
+                        400,
+                        {"error": "client logins belong in Studio · Clients, not Team"},
+                    )
                     return
                 held = [t for t in db["tasks"] if t.get("assigneeId") == pid]
                 if held and "reassignTo" not in data:
@@ -4977,6 +5147,8 @@ class Handler(SimpleHTTPRequestHandler):
                         notice_io.on_task_change(db, task, before, actor_id)
                 db["people"] = [p for p in db["people"] if p["id"] != pid]
                 auth_io.drop_person_pin(pid)
+                # Adaptive seats: clear any leftover references through constructor.
+                _constructor_sync_tasks(db, db.get("tasks") or [])
                 save_db(db)
                 self._json(200, {"deleted": pid, "reassigned": len(held), "state": auth_io.attach_pins(db)})
                 _spawn(_sync_files_bg, db.get("meta", {}).get("month"), True)
@@ -5048,6 +5220,10 @@ def _repair_playtika_sgh_bg() -> None:
 
 
 def main() -> None:
+    global PORT, DB_PATH
+    board_env.assert_mirror_isolated()
+    PORT = board_env.port()
+    DB_PATH = board_env.db_path()
     db = load_db()
     play_stats = _refresh_playables(db)
     ym = str((db.get("meta") or {}).get("month") or "2026-10")
@@ -5056,13 +5232,19 @@ def main() -> None:
         save_db(db)
     auth_io.ensure_pins()
     start_excel_watch()
-    if missing_packs:
-        _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
-    _spawn(_repair_playtika_sgh_bg)
+    if board_env.mirror_on():
+        print("[mirror] Drive writes off; skip pack fill and Playtika repair", flush=True)
+    else:
+        if missing_packs:
+            _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))
+        _spawn(_repair_playtika_sgh_bg)
     ThreadingHTTPServer.allow_reuse_address = True
-    httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    host = board_env.bind_host()
+    httpd = ThreadingHTTPServer((host, PORT), Handler)
     httpd.daemon_threads = True
     httpd.timeout = 45
+    if board_env.mirror_on():
+        print(f"constructor mirror {host}:{PORT} db={DB_PATH}", flush=True)
     print(f"LG Board http://127.0.0.1:{PORT}", flush=True)
     print("SuperPlay http://127.0.0.1:%s/superplay" % PORT, flush=True)
     print("Playtika http://127.0.0.1:%s/playtika" % PORT, flush=True)

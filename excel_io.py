@@ -415,6 +415,35 @@ def length_rows_total(rows) -> float:
     return round(sum(float(row.get("hours") or 0) for row in normalize_length_rows(rows)), 1)
 
 
+def length_rows_override_total(rows) -> bool:
+    """True only when length breakdown has real rows.
+
+    Contract (Playtika Who · hours):
+    - non-empty length rows → person total = sum(lengths), typed total is derived
+    - empty list / missing rows → typed total (assigneeHours) is source of truth
+
+    Never treat ``[]`` like "present data" via ``is not None`` — that wiped LP totals.
+    """
+    return bool(normalize_length_rows(rows))
+
+
+def apply_length_roll_to_lead(task: dict, pending_length_rows) -> bool:
+    """Roll lead assigneeHours from length rows when they are non-empty.
+
+    ``pending_length_rows`` is None when the payload omitted lengthHours.
+    An empty list means clear the breakdown and keep the typed total.
+    Returns True when lead hours were overwritten from lengths.
+    """
+    if pending_length_rows is None:
+        return False
+    if not length_rows_override_total(pending_length_rows):
+        return False
+    if not str(task.get("assigneeId") or "").strip():
+        return False
+    task["assigneeHours"] = length_rows_total(pending_length_rows)
+    return True
+
+
 def person_hours_from_lengths(hours_value, length_rows) -> float:
     """If the performer has length breakdown, that sum is their hours."""
     lengths = normalize_length_rows(length_rows)
@@ -463,8 +492,12 @@ def client_hours(task: dict, shift_hours: float = 9) -> float:
     # no separate Client field.
     if client_io.is_playtika(task) and not direction_io.is_playables(task):
         people = playtika_people_hours(task)
-        if people > 0 or task.get("assigneeHours") is not None or task.get("lengthHours") or any(
-            (row or {}).get("lengthHours") for row in (task.get("help") or [])
+        # Presence = real rows / explicit assigneeHours, not truthy junk like [{ }].
+        if (
+            people > 0
+            or task.get("assigneeHours") is not None
+            or length_rows_override_total(task.get("lengthHours"))
+            or any(length_rows_override_total((row or {}).get("lengthHours")) for row in (task.get("help") or []))
         ):
             return people
         # Legacy cards that only stored task.hours before Who · hours.

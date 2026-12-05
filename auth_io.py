@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import re
 import secrets
 import socket
 import threading
+import time
 from datetime import datetime, timezone
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -23,6 +25,14 @@ VISITS_PATH = SECRETS / "superplay_visits.json"
 MAX_VISITS = 400
 MAX_PLACE_ENRICH = 12
 _VISITS_LOCK = threading.Lock()
+# Login throttle: short PINs need a lockout so guessing is not free.
+LOGIN_WINDOW_SEC = 300
+LOGIN_MAX_FAILS = 8
+LOGIN_LOCKOUT_SEC = 300
+_LOGIN_FAILS: dict[str, list[float]] = {}
+_LOGIN_LOCK = threading.Lock()
+# Optional deploy overlay (Cursor / CI). Never ship working PINs in source.
+PINS_ENV = "BOARD_PINS_JSON"
 _IP_PLACE_CACHE: dict[str, dict] = {}
 _HOST_SKIP = {
     "dynamic",
@@ -166,18 +176,6 @@ def door_allows(door: str, email: str) -> bool:
         return email in STUDIO_ACCOUNTS
     return email in LOCK_ROLE
 
-DEFAULT_PINS = {
-    "finance": "3245",
-    "manager": "1726",
-    "teamlead": "2026",
-    "designer": "4429",
-    "art_director": "4429",
-    "programmer": "4429",
-    "client": "3500",
-    CLIENT_EMAIL: "3500",
-    PLAYTIKA_EMAIL: "3535",
-    SLOTOMANIA_EMAIL: "4182",
-}
 ROLE_PIN_KEYS = {
     "finance": "finance",
     "manager": "manager",
@@ -302,36 +300,91 @@ def _save_json(path: Path, payload) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def ensure_pins() -> dict:
-    raw = _load_json(PINS_PATH, {})
+def _normalize_pins_dict(raw) -> dict:
     if not isinstance(raw, dict):
         raw = {}
     people = raw.get("people") if isinstance(raw.get("people"), dict) else {}
     pins = {
         str(k).strip().lower(): str(v).strip()
         for k, v in raw.items()
-        if k and k != "people" and not isinstance(v, (dict, list))
+        if k and k != "people" and not isinstance(v, (dict, list)) and str(v).strip()
     }
-    changed = False
-    if str(pins.get("teamlead") or "").strip() == "5514":
-        pins["teamlead"] = "2026"
-        changed = True
-    for key, pin in DEFAULT_PINS.items():
-        if not str(pins.get(key) or "").strip():
-            pins[key] = pin
-            changed = True
     people_out = {
         str(k).strip(): str(v).strip()
         for k, v in people.items()
         if str(k).strip() and str(v).strip()
     }
-    if changed or not pins:
-        payload = dict(pins)
-        if people_out:
-            payload["people"] = people_out
-        _save_json(PINS_PATH, payload)
     pins["people"] = people_out
     return pins
+
+
+def _pins_from_env() -> dict:
+    raw = str(os.environ.get(PINS_ENV) or "").strip()
+    if not raw:
+        return {"people": {}}
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return {"people": {}}
+    return _normalize_pins_dict(data)
+
+
+def ensure_pins() -> dict:
+    """Load PINs from data/secrets/pins.json and optional BOARD_PINS_JSON.
+
+    BOARD_PINS_JSON wins when set (deploy / published-app overlay). Never invents
+    or ships default credentials. A fresh tree with no secret file and no env
+    overlay simply has no working PINs until an operator sets them.
+    """
+    pins = _normalize_pins_dict(_load_json(PINS_PATH, {}))
+    env = _pins_from_env()
+    people = dict(pins.get("people") or {})
+    for key, pin in env.items():
+        if key == "people":
+            continue
+        if pin:
+            pins[key] = pin
+    for pid, pin in (env.get("people") or {}).items():
+        if pid and pin:
+            people[pid] = pin
+    pins["people"] = people
+    return pins
+
+
+def write_pins(pins: dict) -> None:
+    """Persist a full pins payload (deploy bootstrap / tests)."""
+    _save_pins(_normalize_pins_dict(pins))
+
+
+def login_blocked(ip: str) -> str:
+    """Return a lockout message when this IP must wait, else empty."""
+    key = str(ip or "").strip() or "unknown"
+    now = time.monotonic()
+    with _LOGIN_LOCK:
+        hits = [t for t in _LOGIN_FAILS.get(key, []) if now - t < max(LOGIN_WINDOW_SEC, LOGIN_LOCKOUT_SEC)]
+        _LOGIN_FAILS[key] = hits
+        if len(hits) < LOGIN_MAX_FAILS:
+            return ""
+        oldest = hits[-LOGIN_MAX_FAILS]
+        wait = int(LOGIN_LOCKOUT_SEC - (now - oldest)) + 1
+        if wait <= 0:
+            return ""
+        return f"too many attempts — wait {wait}s"
+
+
+def note_login_fail(ip: str) -> None:
+    key = str(ip or "").strip() or "unknown"
+    now = time.monotonic()
+    with _LOGIN_LOCK:
+        hits = [t for t in _LOGIN_FAILS.get(key, []) if now - t < max(LOGIN_WINDOW_SEC, LOGIN_LOCKOUT_SEC)]
+        hits.append(now)
+        _LOGIN_FAILS[key] = hits[-40:]
+
+
+def clear_login_fails(ip: str) -> None:
+    key = str(ip or "").strip() or "unknown"
+    with _LOGIN_LOCK:
+        _LOGIN_FAILS.pop(key, None)
 
 
 def _save_pins(pins: dict) -> None:
@@ -735,6 +788,57 @@ def switch_seat(token: str, people: list[dict], seat_id: str) -> dict | None:
     rows[token] = cur
     _save_sessions(rows)
     return cur
+
+
+def finance_can_hop(sess: dict | None) -> bool:
+    """DL may sit any studio seat without PIN (desk hop)."""
+    if not sess:
+        return False
+    if str(sess.get("homeRole") or "") == "finance":
+        return True
+    if str(sess.get("role") or "") == "finance":
+        return True
+    email = str(sess.get("email") or "").strip().lower()
+    return LOCK_ROLE.get(email) == "finance"
+
+
+def hop_seat(token: str, people: list[dict], seat_id: str) -> tuple[dict | None, str]:
+    """Finance desk-hop into another studio person. Clients are refused."""
+    row = session_of(token)
+    if not row:
+        return None, "sign in"
+    if not finance_can_hop(row):
+        return None, "finance only"
+    person = person_by_id(people, seat_id)
+    if not person:
+        return None, "no seat"
+    role = str(person.get("role") or "")
+    if role == "client" or role not in STUDIO_ROLE_IDS:
+        return None, "studio seats only"
+    rows = _sessions()
+    cur = dict(rows.get(token) or row)
+    if str(cur.get("role") or "") == "finance" and not cur.get("homeSeatId"):
+        cur["homeRole"] = "finance"
+        cur["homeSeatId"] = str(cur.get("seatId") or cur.get("personId") or "")
+    elif not cur.get("homeRole"):
+        cur["homeRole"] = "finance"
+        home = next((p for p in people or [] if p.get("role") == "finance"), None)
+        if home:
+            cur["homeSeatId"] = str(home.get("id") or "")
+    cur.update(
+        {
+            "seatId": person.get("id"),
+            "role": role,
+            "personId": person.get("id"),
+            "at": utc_now(),
+        }
+    )
+    # Keep the DL mailbox so hop permission survives across seats.
+    if not cur.get("email"):
+        cur["email"] = row.get("email")
+    rows[token] = cur
+    _save_sessions(rows)
+    return cur, ""
 
 
 def cookie_header(token: str, *, clear: bool = False, secure: bool = False) -> str:

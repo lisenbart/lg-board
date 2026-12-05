@@ -17,7 +17,6 @@ EMAILS = {
     SLOTOMANIA: "slotomania@lg-board",
 }
 PATHS = {SUPERPLAY: "/superplay", PLAYTIKA: "/playtika", SLOTOMANIA: "/slotomania"}
-DEFAULT_PINS = {SUPERPLAY: "3500", PLAYTIKA: "3535", SLOTOMANIA: "4182"}
 RATE_USD = {SUPERPLAY: 40.0, PLAYTIKA: 35.0, SLOTOMANIA: 40.0}
 
 # One record per client. Mirror id/directions in public/assets/app.js CLIENTS.
@@ -490,6 +489,69 @@ def cabinet_list() -> list[dict]:
     return rows
 
 
+def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | None = None) -> dict | None:
+    """Keep a portal login row for every client cabinet (PIN / hours door).
+
+    Not a Team person — Studio · Team is crew only; client logins are edited
+    under Studio · Clients.
+    """
+    want = str(cid or "").strip().lower()
+    if not want:
+        return None
+    people = db.setdefault("people", [])
+    name = str(label or "").strip() or want
+    dirs = [str(d).strip().lower() for d in (directions or []) if str(d).strip().lower() in {"mgx", "playables"}]
+    if not dirs:
+        dirs = ["mgx"]
+    for person in people:
+        if not isinstance(person, dict) or person.get("role") != "client":
+            continue
+        if str(person.get("clientId") or "").strip().lower() != want:
+            continue
+        if name and person.get("name") != name:
+            person["name"] = name
+        if dirs:
+            person["directions"] = dirs
+        return person
+    pid = "client" if want == SUPERPLAY else f"client-{want}"
+    existing = {str(p.get("id") or "") for p in people if isinstance(p, dict)}
+    if pid in existing:
+        n = 2
+        while f"{pid}-{n}" in existing:
+            n += 1
+        pid = f"{pid}-{n}"
+    person = {
+        "id": pid,
+        "name": name,
+        "role": "client",
+        "email": f"{want}@lg-board",
+        "color": "#7c3aed",
+        "jobTitle": "Client",
+        "directions": dirs,
+        "rates": {},
+        "clientId": want,
+    }
+    people.append(person)
+    return person
+
+
+def _cabinet_label_owner(display_name: str, *, skip_id: str = "") -> str:
+    """Return an existing cabinet id that already uses this display name."""
+    want = str(display_name or "").strip().lower()
+    if not want:
+        return ""
+    skip = str(skip_id or "").strip().lower()
+    for cid in known_ids():
+        if cid == skip:
+            continue
+        if (_CABINETS.get(cid) or {}).get("archived"):
+            continue
+        name = str(label(cid) or LABELS.get(cid) or cid).strip().lower()
+        if name == want:
+            return cid
+    return ""
+
+
 def save_cabinet(db: dict, payload: dict | None) -> dict:
     """Create/update one client cabinet. Finance-only caller."""
     data = dict(payload or {})
@@ -503,6 +565,12 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
     else:
         cid = _slug_client_id(label or raw_id)
         if not cid or cid in known_ids():
+            # Creating "Slotomania" again must not mint slotomania2 with the same name.
+            owner = _cabinet_label_owner(label)
+            if owner:
+                raise ValueError(
+                    f'"{label or owner}" already exists — open that cabinet instead of adding another'
+                )
             n = 2
             base = cid or "client"
             while f"{base}{n}" in known_ids():
@@ -510,8 +578,19 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
             cid = f"{base}{n}"
     meta = db.setdefault("meta", {})
     cabinets = dict(meta.get("clientCabinets") or {})
+    creating = cid not in cabinets
+    if creating and label:
+        owner = _cabinet_label_owner(label, skip_id=cid)
+        if owner:
+            raise ValueError(
+                f'"{label}" already exists — open that cabinet instead of adding another'
+            )
     row = dict(cabinets.get(cid) or {})
     if label:
+        # Renaming onto another cabinet's name is the same circus as duplicates.
+        owner = _cabinet_label_owner(label, skip_id=cid)
+        if owner:
+            raise ValueError(f'"{label}" is already used by another client')
         row["label"] = label
     money = str(data.get("money") or row.get("money") or "month_end").strip()
     if money in MONEY_KINDS:
@@ -564,6 +643,13 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
             meta["clientRateUsd"] = float(rates_now["mgx"])
         if "playables" in rates_now:
             meta["playableClientRateUsd"] = float(rates_now["playables"])
+    if creating or not bool(row.get("archived")):
+        ensure_client_seat(
+            db,
+            cid,
+            label=str(row.get("label") or label or cid),
+            directions=list(row.get("directions") or []),
+        )
     return next(r for r in cabinet_list() if r["id"] == cid)
 
 
@@ -672,11 +758,12 @@ def path_of(client_id: str) -> str:
 
 
 def pin_default(client_id: str) -> str:
+    """Cabinet overlay PIN only. Role/client desk PINs live in secrets, not source."""
     cid = norm(client_id)
     cab = _CABINETS.get(cid) or {}
     if cab.get("pin"):
         return str(cab.get("pin"))
-    return DEFAULT_PINS.get(cid, "")
+    return ""
 
 
 def norm(client_id: str) -> str:

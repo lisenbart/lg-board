@@ -39,6 +39,7 @@ const JOB_BADGE = {
   programmer: { code: "DEV", title: "Programmer" },
   client: { code: "SP", title: "Client" },
 };
+// Studio crew only — client logins live in Studio · Clients (cabinets), not Team.
 const TEAM_JOBS = [
   { id: "designer", label: "Motion design" },
   { id: "art_director", label: "Art Director" },
@@ -199,8 +200,13 @@ const state = {
   teamPins: {},
   teamGroupFilter: "all",
   cabinetsScope: "client",
+  cabinetsStatusFilter: "active",
   cabinetList: null,
   cabinetsLoading: false,
+  cabinetsAddOpen: false,
+  cabinetsFocusId: "",
+  cabinetsExpanded: {},
+  cabinetsAddDraft: { label: "", money: "month_end", mgx: true, play: false },
   cardDirty: null,
   commitCard: null,
   session: null,
@@ -221,11 +227,47 @@ const state = {
   searchFocus: false,
   searchCaret: 0,
   direction: localStorage.getItem("lg-direction") || "playables",
+  previewMode: false,
 };
 const $ = (id) => document.getElementById(id);
 
+// Live sync / render() often rebuilds chrome mid-gesture. Two defenses used together:
+// 1) setHtmlIfChanged — skip no-op innerHTML so nodes stay under the finger
+// 2) pointerup on a stable ancestor — even if a child is replaced, the release still hits
+function setHtmlIfChanged(el, html, fingerKey = "htmlFinger") {
+  if (!el) return false;
+  if (el.dataset[fingerKey] === html) return false;
+  el.innerHTML = html;
+  el.dataset[fingerKey] = html;
+  return true;
+}
+function primaryPointerUp(ev) {
+  return !ev || ev.button == null || ev.button === 0;
+}
+function hitFromPointer(ev, root, selector) {
+  if (!root || !ev) return null;
+  const under = document.elementFromPoint(ev.clientX, ev.clientY);
+  const el = under?.closest?.(selector);
+  if (!el || !root.contains(el)) return null;
+  return el;
+}
+let chromePointerLockUntil = 0;
+function claimChromePointer() {
+  const now = Date.now();
+  if (now < chromePointerLockUntil) return false;
+  chromePointerLockUntil = now + 350;
+  return true;
+}
+
 function isLocalHost() {
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+}
+function isCursorAppHost() {
+  const host = String(location.hostname || "");
+  return host.endsWith(".apps.grok.bot") || host.endsWith(".grok.bot");
+}
+function apiAlive() {
+  return window.__lgStudioApi === true;
 }
 function isHoursPage() {
   return (
@@ -365,15 +407,18 @@ function canSeeClient(c) {
 }
 function boardHeading() {
   const c = clientMeta(activeClientId());
-  if (state.view === "team") return "Team names";
+  if (state.view === "team") return "Studio · Team";
   if (state.view === "cabinets") {
-    return state.cabinetsScope === "all" ? "All cabinets" : `${c.label} Cabinet`;
+    return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
   }
   if (state.view === "close") return `${c.label} Finance`;
-  if (state.view === "report") return c.label;
+  if (state.view === "report") return `${c.label} Hours`;
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
-  return `${c.label.toUpperCase()} ${dir}`;
+  // Phone hides the MGX/Playables pill — keep direction in the title there.
+  // Desktop already has the pill, so the title is just the client name (avoids "Playabl…").
+  if (isPhone()) return `${c.label} · ${dir}`;
+  return c.label;
 }
 function pathClientId() {
   if (/\/slotomania\/?$/.test(location.pathname)) return "slotomania";
@@ -522,6 +567,9 @@ function applySession(session) {
     role: seat.role,
     clientId,
   };
+  if (session?.homeRole) state.session.homeRole = session.homeRole;
+  if (session?.homeSeatId) state.session.homeSeatId = session.homeSeatId;
+  if (session?.preview) state.session.preview = true;
   writeSession(state.session);
   return true;
 }
@@ -530,10 +578,450 @@ function enterStudio() {
   $("loginGate").hidden = true;
   document.title = isHoursPage()
     ? `${clientMeta(activeClientId()).label} — Lisenbart Board`
-    : "Lisenbart Board";
-  startLiveSync();
-  unlockNoticeSound();
-  startPush();
+    : state.previewMode
+      ? "Lisenbart Board · Preview"
+      : "Lisenbart Board";
+  if (!state.previewMode) {
+    startLiveSync();
+    unlockNoticeSound();
+    startPush();
+  }
+  paintDeskHop();
+}
+function canDeskHop() {
+  if (state.previewMode) return true;
+  if (String(state.session?.homeRole || "") === "finance") return true;
+  return isFinance();
+}
+const DESK_HOP_ROLES = ["finance", "manager", "teamlead", "designer", "art_director", "programmer"];
+const deskHopMemory = Object.create(null);
+/** "" | "roles" | role id when picking a person under that role */
+let deskHopMenuRole = "";
+let deskHopOutsideBound = false;
+let deskHopOutsideTimer = 0;
+const DESK_HOP_ROLES_MENU = "roles";
+function shortPersonName(name) {
+  const raw = String(name || "").trim();
+  if (!raw) return "Seat";
+  return raw.split(/\s+/)[0];
+}
+function previewSeatRoles() {
+  const people = (state.db?.people || []).filter((p) => p && DESK_HOP_ROLES.includes(p.role));
+  const out = [];
+  for (const role of DESK_HOP_ROLES) {
+    const rows = people.filter((p) => p.role === role);
+    if (!rows.length) continue;
+    const door = STUDIO_ROLES.find((r) => r.role === role);
+    out.push({
+      role,
+      label: door?.label || JOB_BADGE[role]?.code || role,
+      blurb: door?.blurb || ROLE_LABEL[role] || role,
+      people: rows,
+    });
+  }
+  return out;
+}
+/** @deprecated kept for older tests — first seat per role */
+function previewSeatChoices() {
+  return previewSeatRoles().map((row) => {
+    const person = row.people[0];
+    return {
+      id: person.id,
+      role: row.role,
+      label: row.label,
+      title: `${row.blurb}${person.name ? ` · ${person.name}` : ""}`,
+      name: person.name || "",
+    };
+  });
+}
+function rememberDeskHopSeat(person) {
+  if (!person?.id || !person.role) return;
+  deskHopMemory[person.role] = person.id;
+  try {
+    sessionStorage.setItem(`lg-desk-hop:${person.role}`, person.id);
+  } catch (_) {
+    /* ignore */
+  }
+}
+function forgetDeskHopSeat(role, personId) {
+  if (role && deskHopMemory[role] === personId) delete deskHopMemory[role];
+  if (!role) {
+    for (const key of Object.keys(deskHopMemory)) {
+      if (deskHopMemory[key] === personId) delete deskHopMemory[key];
+    }
+  }
+  try {
+    if (role) {
+      if (sessionStorage.getItem(`lg-desk-hop:${role}`) === personId) {
+        sessionStorage.removeItem(`lg-desk-hop:${role}`);
+      }
+    } else {
+      for (const key of DESK_HOP_ROLES) {
+        if (sessionStorage.getItem(`lg-desk-hop:${key}`) === personId) {
+          sessionStorage.removeItem(`lg-desk-hop:${key}`);
+        }
+      }
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
+function pruneDeskHopMemory(people) {
+  const live = new Set((people || []).map((p) => p.id));
+  for (const role of Object.keys(deskHopMemory)) {
+    if (!live.has(deskHopMemory[role])) delete deskHopMemory[role];
+  }
+  try {
+    for (const role of DESK_HOP_ROLES) {
+      const want = sessionStorage.getItem(`lg-desk-hop:${role}`) || "";
+      if (want && !live.has(want)) sessionStorage.removeItem(`lg-desk-hop:${role}`);
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
+function recalledDeskHopSeat(role, people) {
+  let want = deskHopMemory[role] || "";
+  if (!want) {
+    try {
+      want = sessionStorage.getItem(`lg-desk-hop:${role}`) || "";
+    } catch (_) {
+      want = "";
+    }
+  }
+  const hit = people.find((p) => p.id === want);
+  if (hit) return hit;
+  if (want) forgetDeskHopSeat(role, want);
+  return people[0] || null;
+}
+function deskHopHomeSeat(people) {
+  const list = people || state.db?.people || [];
+  const homeId = state.session?.homeSeatId || "";
+  const home =
+    list.find((p) => p.id === homeId) ||
+    list.find((p) => p.role === "finance") ||
+    list.find((p) => DESK_HOP_ROLES.includes(p.role));
+  return home || null;
+}
+let deskHopRepairing = false;
+/** If the hopped seat/role vanished from people, fall back home (DL). */
+async function repairDeskHopSeat() {
+  if (deskHopRepairing || !canDeskHop()) return false;
+  const people = state.db?.people || [];
+  pruneDeskHopMemory(people);
+  const curId = state.session?.seatId || state.roleId || "";
+  if (!curId) return false;
+  const cur = people.find((p) => p.id === curId);
+  if (cur && DESK_HOP_ROLES.includes(cur.role)) return false;
+  forgetDeskHopSeat(cur?.role || "", curId);
+  if (deskHopMenuRole && !people.some((p) => p.role === deskHopMenuRole)) {
+    closeDeskHopMenu();
+  }
+  const home = deskHopHomeSeat(people);
+  if (!home?.id || home.id === curId) {
+    closeDeskHopMenu();
+    return false;
+  }
+  deskHopRepairing = true;
+  try {
+    await switchPreviewSeat(home.id);
+  } finally {
+    deskHopRepairing = false;
+  }
+  return true;
+}
+function deskHopMenuEl() {
+  const hop = $("deskHop");
+  if (!hop) return null;
+  let menu = $("deskHopMenu");
+  if (!menu) {
+    menu = document.createElement("div");
+    menu.id = "deskHopMenu";
+    menu.className = "desk-hop-menu";
+    menu.setAttribute("role", "menu");
+    // pointerup + delegation survives live-sync re-fills of the menu items.
+    menu.addEventListener("pointerup", onDeskHopMenuPointerUp);
+    hop.appendChild(menu);
+  }
+  return menu;
+}
+function onDeskHopMenuPointerUp(ev) {
+  if (ev.button != null && ev.button !== 0) return;
+  const item = ev.target.closest?.(".desk-hop-menu-item");
+  const menu = $("deskHopMenu");
+  if (!item || !menu || !menu.contains(item) || menu.hidden) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (item.dataset.deskHopBack) {
+    openDeskHopRolesMenu();
+    return;
+  }
+  if (item.dataset.role) {
+    switchPreviewRole(item.dataset.role);
+    return;
+  }
+  if (item.dataset.seat) {
+    const seatId = item.dataset.seat;
+    closeDeskHopMenu();
+    if (seatId) switchPreviewSeat(seatId);
+  }
+}
+function syncDeskHopTrigger() {
+  const trigger = $("deskHopTrigger");
+  if (!trigger) return;
+  const open = Boolean(deskHopMenuRole);
+  trigger.classList.toggle("is-open", open);
+  trigger.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function unbindDeskHopOutside() {
+  if (deskHopOutsideTimer) {
+    clearTimeout(deskHopOutsideTimer);
+    deskHopOutsideTimer = 0;
+  }
+  if (!deskHopOutsideBound) return;
+  document.removeEventListener("pointerdown", onDeskHopOutside, true);
+  document.removeEventListener("keydown", onDeskHopKey, true);
+  deskHopOutsideBound = false;
+}
+function closeDeskHopMenu() {
+  deskHopMenuRole = "";
+  const menu = $("deskHopMenu");
+  if (menu) {
+    menu.hidden = true;
+    menu.innerHTML = "";
+    delete menu.dataset.deskHopFinger;
+  }
+  syncDeskHopTrigger();
+  unbindDeskHopOutside();
+}
+function onDeskHopOutside(e) {
+  const hop = $("deskHop");
+  if (!hop || hop.contains(e.target)) return;
+  closeDeskHopMenu();
+}
+function onDeskHopKey(e) {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  if (deskHopMenuRole && deskHopMenuRole !== DESK_HOP_ROLES_MENU) {
+    openDeskHopRolesMenu();
+    return;
+  }
+  closeDeskHopMenu();
+}
+function bindDeskHopOutside() {
+  // Defer so the opening pointerdown/click cannot immediately count as "outside".
+  if (deskHopOutsideBound || deskHopOutsideTimer) return;
+  deskHopOutsideTimer = window.setTimeout(() => {
+    deskHopOutsideTimer = 0;
+    if (!deskHopMenuRole || deskHopOutsideBound) return;
+    document.addEventListener("pointerdown", onDeskHopOutside, true);
+    document.addEventListener("keydown", onDeskHopKey, true);
+    deskHopOutsideBound = true;
+  }, 0);
+}
+function onDeskHopRootClick(ev) {
+  const trigger = ev.target.closest?.("#deskHopTrigger");
+  if (!trigger || !$("deskHop")?.contains(trigger)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (deskHopMenuRole === DESK_HOP_ROLES_MENU) {
+    closeDeskHopMenu();
+    return;
+  }
+  openDeskHopRolesMenu();
+}
+function ensureDeskHopRootBound(hop) {
+  if (!hop || hop.dataset.deskHopBound === "1") return;
+  hop.dataset.deskHopBound = "1";
+  hop.addEventListener("click", onDeskHopRootClick);
+}
+function placeDeskHopMenu() {
+  const hop = $("deskHop");
+  const menu = $("deskHopMenu");
+  if (!hop || !menu || menu.hidden) return;
+  menu.style.left = "auto";
+  menu.style.right = "0";
+}
+function fillDeskHopMenu(html) {
+  const menu = deskHopMenuEl();
+  if (!menu) return null;
+  menu.hidden = false;
+  menu.innerHTML = html;
+  placeDeskHopMenu();
+  syncDeskHopTrigger();
+  bindDeskHopOutside();
+  return menu;
+}
+function openDeskHopRolesMenu() {
+  const roles = previewSeatRoles();
+  if (!roles.length) {
+    closeDeskHopMenu();
+    return;
+  }
+  const cur = state.session?.seatId || state.roleId || "";
+  const curPerson = (state.db?.people || []).find((p) => p.id === cur);
+  const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
+  deskHopMenuRole = DESK_HOP_ROLES_MENU;
+  const html = roles
+    .map((row) => {
+      const on = row.role === curRole;
+      const multi = row.people.length > 1;
+      const who = multi
+        ? `${row.people.length} seats`
+        : shortPersonName(row.people[0]?.name || "");
+      const sub = row.blurb ? `${row.blurb}${who ? ` · ${who}` : ""}` : who;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(row.label)}</strong><small>${escapeHtml(sub)}</small></span></button>`;
+    })
+    .join("");
+  const menu = deskHopMenuEl();
+  if (menu && menu.dataset.deskHopFinger === `roles:${html}`) {
+    menu.hidden = false;
+    placeDeskHopMenu();
+    syncDeskHopTrigger();
+    bindDeskHopOutside();
+    return;
+  }
+  fillDeskHopMenu(html);
+  if (menu) menu.dataset.deskHopFinger = `roles:${html}`;
+}
+function openDeskHopMenu(role) {
+  const hop = $("deskHop");
+  const row = previewSeatRoles().find((r) => r.role === role);
+  if (!hop || !row || row.people.length < 2) {
+    closeDeskHopMenu();
+    return;
+  }
+  const cur = state.session?.seatId || state.roleId || "";
+  const marked = row.people.some((p) => p.id === cur) ? cur : "";
+  deskHopMenuRole = role;
+  const back = `<button type="button" class="desk-hop-menu-item desk-hop-menu-back" role="menuitem" data-desk-hop-back="1"><span class="desk-hop-menu-check" aria-hidden="true">‹</span><span class="desk-hop-menu-copy"><strong>Roles</strong><small>${escapeHtml(row.blurb || row.label)}</small></span></button>`;
+  const seats = row.people
+    .map((p) => {
+      const on = p.id === marked;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong><small>${escapeHtml(row.blurb || row.label)}</small></span></button>`;
+    })
+    .join("");
+  const html = back + seats;
+  const menu = deskHopMenuEl();
+  if (menu && menu.dataset.deskHopFinger === `seats:${role}:${html}`) {
+    menu.hidden = false;
+    placeDeskHopMenu();
+    syncDeskHopTrigger();
+    bindDeskHopOutside();
+    return;
+  }
+  fillDeskHopMenu(html);
+  if (menu) menu.dataset.deskHopFinger = `seats:${role}:${html}`;
+}
+async function switchPreviewSeat(personId) {
+  if (!canDeskHop()) return;
+  const person = (state.db?.people || []).find((p) => p.id === personId);
+  if (!person?.id) return;
+  if ((state.session?.seatId || state.roleId || "") === person.id) {
+    closeDeskHopMenu();
+    paintDeskHop();
+    return;
+  }
+  if (state.previewMode || !apiAlive()) {
+    const base = {
+      email: state.session?.email || person.email || "preview@lg-board",
+      seatId: person.id,
+      personId: person.id,
+      role: person.role || "",
+      clientId: "",
+      homeRole: "finance",
+      homeSeatId: state.session?.homeSeatId || state.db?.people?.find((p) => p.role === "finance")?.id || "",
+      preview: true,
+    };
+    if (!applySession(base)) return;
+  } else {
+    const out = await api("/api/seat", { seatId: person.id });
+    if (!out || out.error) {
+      toast(out?.error || "cannot switch seat");
+      return;
+    }
+    if (out.state) applyState(out.state, { render: false });
+    if (!applySession(out.session || { ...state.session, seatId: person.id, personId: person.id, role: person.role })) {
+      toast("cannot switch seat");
+      return;
+    }
+  }
+  rememberDeskHopSeat(person);
+  closeDeskHopMenu();
+  if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
+    if (!isFinance()) state.view = "board";
+  }
+  paintDeskHop();
+  render();
+}
+async function switchPreviewRole(role) {
+  const row = previewSeatRoles().find((r) => r.role === role);
+  if (!row?.people?.length) return;
+  if (row.people.length > 1) {
+    openDeskHopMenu(role);
+    return;
+  }
+  closeDeskHopMenu();
+  const pick = recalledDeskHopSeat(role, row.people);
+  if (pick) await switchPreviewSeat(pick.id);
+}
+function paintDeskHop() {
+  const hop = $("deskHop");
+  const preview = $("whoPreview");
+  if (preview) {
+    preview.hidden = !state.previewMode;
+  }
+  if (!hop) return;
+  if (!canDeskHop()) {
+    closeDeskHopMenu();
+    hop.hidden = true;
+    hop.replaceChildren();
+    delete hop.dataset.deskHopBound;
+    $("previewBanner")?.remove();
+    return;
+  }
+  // Drop the old bolted-on yellow strip if a prior build left it.
+  $("previewBanner")?.remove();
+  pruneDeskHopMemory(state.db?.people || []);
+  const roles = previewSeatRoles();
+  if (deskHopMenuRole && deskHopMenuRole !== DESK_HOP_ROLES_MENU) {
+    const openRow = roles.find((row) => row.role === deskHopMenuRole);
+    if (!openRow || openRow.people.length < 2) closeDeskHopMenu();
+  }
+  const cur = state.session?.seatId || state.roleId || "";
+  const curPerson = (state.db?.people || []).find((p) => p.id === cur);
+  const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
+  const curRow = roles.find((row) => row.role === curRole) || roles[0];
+  const label = curRow?.label || "Seat";
+  const title = curRow
+    ? curRow.people.length > 1
+      ? `${curRow.blurb || curRow.label} · ${shortPersonName(curPerson?.name || "")}`
+      : `${curRow.blurb || curRow.label}${curPerson?.name ? ` · ${curPerson.name}` : ""}`
+    : "Switch seat";
+  hop.hidden = false;
+  ensureDeskHopRootBound(hop);
+  // Never hop.innerHTML=… here — live sync re-renders often and was destroying the
+  // button/menu between mousedown and mouseup (felt like 5–10 dead clicks).
+  let trigger = hop.querySelector("#deskHopTrigger");
+  if (!trigger) {
+    trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.id = "deskHopTrigger";
+    trigger.className = "desk-hop-trigger is-multi";
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-label", "Switch seat");
+    trigger.innerHTML = `<span class="desk-hop-trigger-label"></span>`;
+    hop.insertBefore(trigger, hop.firstChild);
+  }
+  const lab = trigger.querySelector(".desk-hop-trigger-label");
+  if (lab && lab.textContent !== label) lab.textContent = label;
+  if (trigger.getAttribute("title") !== title) trigger.title = title;
+  syncDeskHopTrigger();
+  // Keep an open menu in sync, but fingerprints skip no-op innerHTML churn.
+  if (deskHopMenuRole === DESK_HOP_ROLES_MENU) openDeskHopRolesMenu();
+  else if (deskHopMenuRole && roles.some((row) => row.role === deskHopMenuRole && row.people.length > 1)) {
+    openDeskHopMenu(deskHopMenuRole);
+  }
 }
 function openLoginGate() {
   document.documentElement.classList.remove("in-app");
@@ -545,6 +1033,15 @@ function openLoginGate() {
     out.hidden = true;
     delete out.dataset.signingOut;
   }
+  closeDeskHopMenu();
+  const hop = $("deskHop");
+  if (hop) {
+    hop.hidden = true;
+    hop.innerHTML = "";
+  }
+  const preview = $("whoPreview");
+  if (preview) preview.hidden = true;
+  $("previewBanner")?.remove();
 }
 function showHome() {
   state.loginDoor = null;
@@ -564,10 +1061,94 @@ function showHome() {
       <button type="button" class="home-door is-studio" id="doorStudio">
         <strong>Studio</strong>
       </button>
+      <button type="button" class="home-door is-studio" id="doorMirror" hidden>
+        <strong>Mirror desk</strong>
+        <span>Track branch — studio PIN</span>
+      </button>
     </div>
   `;
   $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
   $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
+  fetch("/api/version", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((pack) => {
+      if (pack && pack.mirror && $("doorMirror")) {
+        $("doorMirror").hidden = false;
+        $("loginAccounts")?.querySelector(".home-doors")?.classList.add("has-3");
+      }
+    })
+    .catch(() => {});
+}
+function preferBusyPreviewBoard(pack) {
+  // Call after applyState so clientOf/directionOf/taskMonth see state.db.
+  const counts = {};
+  for (const task of pack.tasks || state.db?.tasks || []) {
+    if (String(task.status || "") === "cancelled") continue;
+    const cid = clientOf(task) || "superplay";
+    const dir = directionOf(task) || "mgx";
+    const ym = taskMonth(task) || String(task.month || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(ym)) continue;
+    const key = `${cid}|${dir}|${ym}`;
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  let best = "";
+  let n = 0;
+  for (const [key, count] of Object.entries(counts)) {
+    if (count > n) {
+      n = count;
+      best = key;
+    }
+  }
+  if (!best) return;
+  const [cid, dir, ym] = best.split("|");
+  state.boardClient = cid;
+  state.direction = dir;
+  state.month = ym;
+  try {
+    localStorage.setItem(CLIENT_KEY, cid);
+    localStorage.setItem(DIR_KEY, dir);
+    localStorage.setItem(MONTH_KEY, ym);
+  } catch (_) {}
+}
+async function openStaticPreview() {
+  try {
+    const res = await fetch("assets/preview-state.json?v=4", { cache: "no-store" });
+    if (!res.ok) throw new Error("preview pack missing");
+    const pack = await res.json();
+    state.previewMode = true;
+    document.documentElement.classList.add("preview-host");
+    applyState(pack, { render: false });
+    const people = pack.people || [];
+    // Open as DL first — that's the seat Dmytro needs to check Finance / Hours.
+    const person =
+      people.find((p) => p.role === "finance") ||
+      people.find((p) => p.role === "manager") ||
+      people[0];
+    if (!person?.id) throw new Error("no preview seat");
+    preferBusyPreviewBoard(pack);
+    if (!state.month) {
+      state.month = calendarMonth();
+      adoptPreferredMonth(knownClientId(state.boardClient));
+    }
+    if (
+      !applySession({
+        email: person.email || "preview@lg-board",
+        seatId: person.id,
+        personId: person.id,
+        role: person.role || "manager",
+        clientId: "",
+        preview: true,
+      })
+    ) {
+      throw new Error("preview session failed");
+    }
+    enterStudio();
+    render();
+  } catch (err) {
+    console.warn("static preview failed", err);
+    showNeedServer();
+  }
 }
 function loginBackHome() {
   if (isHoursPage()) {
@@ -685,6 +1266,28 @@ function showDoorForm(door, error) {
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
   $("loginLead").hidden = false;
+  if (door === "mirror") {
+    $("loginTitle").textContent = "Mirror desk";
+    $("loginLead").textContent = "Studio PIN required — same as the live desk.";
+    document.title = "Mirror desk";
+    $("loginAccounts").innerHTML = `
+    <form id="loginForm" class="login-form">
+      <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
+      <label class="login-pin-lab" for="loginPin">PIN</label>
+      <input id="loginPin" class="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" />
+      ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
+      <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
+    </form>
+  `;
+    $("loginBack")?.addEventListener("click", loginBackHome);
+    $("loginForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitDoorLogin();
+    });
+    bindLoginGo();
+    $("loginPin")?.focus();
+    return;
+  }
   const pageClient = pathClientId();
   $("loginTitle").textContent = "Sign in";
   $("loginLead").textContent = pageClient
@@ -1290,14 +1893,20 @@ function playtikaPeopleHours(t) {
 }
 function hoursOf(t) {
   // Playtika: billed = Who · hours (each MD may break their hours into lengths).
+  // Match excel_io.client_hours: explicit people / assigneeHours win over stale task.hours,
+  // including intentional 0h — never prefer a leftover billed total after a wipe.
   if (isPlaytika(t) && !isPlayables(t)) {
     const people = playtikaPeopleHours(t);
-    if (people > 0) return people;
+    if (
+      people > 0 ||
+      (t.assigneeHours != null && t.assigneeHours !== "") ||
+      normalizeLengthRows(t.lengthHours).length ||
+      lengthHoursEntries(t).length
+    ) {
+      return people;
+    }
     const stored = Number(t.hours) || 0;
     if (stored > 0) return roundHours(stored);
-    if ((t.assigneeHours != null && t.assigneeHours !== "") || lengthHoursEntries(t).length) {
-      return lengthHoursTotal(t) || 0;
-    }
   }
   return Number(t.hours) || hoursFromShifts(t.shifts || 0) || 0;
 }
@@ -1354,7 +1963,7 @@ function hoursOwned(t) {
   if (isPlayables(t)) return roundHours(t?.assigneeHours);
   // Playtika stores lead hours explicitly (like Playables AD), else MGX remainder.
   if (isPlaytika(t) && t?.assigneeHours != null && t.assigneeHours !== "") {
-    return roundHours(t.assigneeHours);
+    return personHoursFromLengths(t.assigneeHours, t.lengthHours);
   }
   return Math.max(0, Math.round((hoursOf(t) - helpHoursTotal(t)) * 10) / 10);
 }
@@ -2285,7 +2894,12 @@ function setIdleEnabled(el, on) {
 function pinLooksReady(pin, door) {
   const got = String(pin || "").trim();
   if (door === "client") return got.length >= 4;
+  if (door === "mirror" || door === "studio") return /^\d{4,8}$/.test(got);
   return /^\d{4,8}$/.test(got);
+}
+
+function clearLoginErr() {
+  $("loginAccounts")?.querySelector(".login-err")?.remove();
 }
 
 function bindLoginGo() {
@@ -2298,10 +2912,14 @@ function bindLoginGo() {
       state.loginDoor !== "client" || Boolean(pathClientId()) || String(email?.value || "").trim();
     setIdleEnabled(go, pinOk && emailOk);
   };
-  pin?.addEventListener("input", sync);
-  pin?.addEventListener("change", sync);
-  email?.addEventListener("input", sync);
-  email?.addEventListener("change", sync);
+  const onEdit = () => {
+    clearLoginErr();
+    sync();
+  };
+  pin?.addEventListener("input", onEdit);
+  pin?.addEventListener("change", onEdit);
+  email?.addEventListener("input", onEdit);
+  email?.addEventListener("change", onEdit);
   sync();
   setTimeout(sync, 80);
 }
@@ -2316,6 +2934,13 @@ function refreshEmailGo() {
 }
 
 async function api(path, payload, opts = {}) {
+  if (state.previewMode) {
+    if (payload) return { error: "preview only — open the live desk to save" };
+    if (path === "/api/me") {
+      return { session: state.session, state: state.db };
+    }
+    return { error: "preview only" };
+  }
   const ctrl = new AbortController();
   const ms = opts.timeout || (payload ? 12000 : 8000);
   const timer = setTimeout(() => ctrl.abort(), ms);
@@ -2534,6 +3159,9 @@ function renderWho() {
     hint.textContent = client ? "" : badge.title || "";
     hint.className = `who-role who-role-${(badge.code || "").toLowerCase()}`;
   }
+  paintDeskHop();
+  // People/roles can change under a hopped seat (team edit, refresh).
+  if (canDeskHop()) repairDeskHopSeat();
 }
 
 function renderMonth() {
@@ -2616,7 +3244,10 @@ function renderBoardsNav() {
   const studio = $("studioNav");
   if (!root) return;
   if (isClient() || isHoursPage()) {
-    root.innerHTML = "";
+    if (root.innerHTML) {
+      root.innerHTML = "";
+      delete root.dataset.htmlFinger;
+    }
     if (studio) studio.hidden = true;
     return;
   }
@@ -2628,7 +3259,7 @@ function renderBoardsNav() {
     state.view !== "team" &&
     state.view !== "report" &&
     state.view !== "cabinets";
-  root.innerHTML = liveClients()
+  const html = liveClients()
     .filter(canSeeClient)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
@@ -2665,6 +3296,7 @@ function renderBoardsNav() {
       </div>`;
     })
     .join("");
+  setHtmlIfChanged(root, html);
   if (studio) {
     studio.hidden = !isFinance();
     $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
@@ -2986,49 +3618,24 @@ function renderPhoneBar() {
     items.push({ view: "report", label: "Hours" });
     items.push({ view: "close", label: "Finance" });
   }
-  bar.innerHTML = items
-    .map((item) => {
-      const on =
-        item.view === "inbox"
-          ? state.view === "inbox"
-          : item.view === "board"
-            ? state.view !== "close" && state.view !== "report" && state.view !== "team" && state.view !== "inbox"
-            : state.view === item.view;
-      const count =
-        item.count > 0
-          ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
-          : "";
-      return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}">${escapeHtml(item.label)}${count}</button>`;
-    })
-    .join("");
-  bar.querySelectorAll("[data-phone-view]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const view = el.dataset.phoneView;
-      setNavOpen(false);
-      if (view === "inbox") {
-        setInboxOpen(false);
-        state.view = "inbox";
-        render();
-        return;
-      }
-      setInboxOpen(false);
-      if (view === "board") {
-        state.view = "board";
-        render();
-        return;
-      }
-      if (view === "close") {
-        state.view = "close";
-        render();
-        return;
-      }
-      if (view === "report") {
-        state.hoursClient = activeClientId();
-        state.view = "report";
-        render();
-      }
-    });
-  });
+  setHtmlIfChanged(
+    bar,
+    items
+      .map((item) => {
+        const on =
+          item.view === "inbox"
+            ? state.view === "inbox"
+            : item.view === "board"
+              ? state.view !== "close" && state.view !== "report" && state.view !== "team" && state.view !== "inbox"
+              : state.view === item.view;
+        const count =
+          item.count > 0
+            ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
+            : "";
+        return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}">${escapeHtml(item.label)}${count}</button>`;
+      })
+      .join("")
+  );
 }
 
 function renderChrome() {
@@ -3093,81 +3700,30 @@ function renderChrome() {
   }
   if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets"].includes(state.view)) state.view = "board";
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
+  const views = $("views");
   if (tabs.length <= 1) {
-    $("views").innerHTML = "";
-    $("views").hidden = true;
-  } else {
-    $("views").hidden = false;
-    $("views").innerHTML = tabs
-      .map(
-        (t) =>
-          `<button type="button" class="view-tab ${state.view === t.id ? "active" : ""}" data-view="${t.id}" role="tab" aria-selected="${state.view === t.id ? "true" : "false"}">${t.label}</button>`
-      )
-      .join("");
-    $("views").querySelectorAll(".view-tab").forEach((el) => {
-      el.addEventListener("click", () => {
-        state.view = el.dataset.view;
-        render();
-      });
-    });
+    if (views) {
+      if (views.innerHTML) {
+        views.innerHTML = "";
+        delete views.dataset.htmlFinger;
+      }
+      views.hidden = true;
+    }
+  } else if (views) {
+    views.hidden = false;
+    setHtmlIfChanged(
+      views,
+      tabs
+        .map(
+          (t) =>
+            `<button type="button" class="view-tab ${state.view === t.id ? "active" : ""}" data-view="${t.id}" role="tab" aria-selected="${state.view === t.id ? "true" : "false"}">${t.label}</button>`
+        )
+        .join("")
+    );
   }
 }
 
-function renderToolbar() {
-  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
-    $("toolbar").innerHTML = "";
-    return;
-  }
-  if (isPhone() && state.view !== "report") {
-    $("toolbar").innerHTML = `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
-      ${searchHtml()}
-    `;
-    bindSearch();
-    $("btnCreateTask")?.addEventListener("click", openCreateTask);
-    return;
-  }
-  if (state.view === "report") {
-    $("toolbar").innerHTML = searchHtml();
-    bindSearch();
-    return;
-  }
-  if (state.view === "excel") {
-    const sl = activeClientId() === "slotomania";
-    const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
-    $("toolbar").innerHTML = `
-      ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
-      ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
-      ${searchHtml()}
-    `;
-    bindSearch();
-    bindDriveButtons();
-    return;
-  }
-  if (canOps()) {
-    for (const id of [...state.selected]) {
-      const t = state.db.tasks.find((x) => x.id === id);
-      if (!isSendable(t)) state.selected.delete(id);
-    }
-  }
-  const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
-  const drive = liveMonthDriveUrl();
-  if (isExecView()) {
-    $("toolbar").innerHTML = `
-      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
-      ${searchHtml()}
-    `;
-  } else {
-    $("toolbar").innerHTML = `
-      ${isFinance() ? driveStrip() : ""}
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
-      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
-      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
-      <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
-      ${searchHtml()}
-      <button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>
-    `;
-  }
+function bindToolbarActions() {
   bindSearch();
   $("btnCreateTask")?.addEventListener("click", openCreateTask);
   $("btnEmail")?.addEventListener("click", () => {
@@ -3184,6 +3740,63 @@ function renderToolbar() {
   $("btnExport")?.addEventListener("click", exportMonday);
   $("btnClientLink")?.addEventListener("click", copyClientPage);
   bindDriveButtons();
+}
+function renderToolbar() {
+  const bar = $("toolbar");
+  if (!bar) return;
+  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
+    if (bar.innerHTML) {
+      bar.innerHTML = "";
+      delete bar.dataset.htmlFinger;
+    }
+    return;
+  }
+  if (isPhone() && state.view !== "report") {
+    const html = `
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${searchHtml()}
+    `;
+    if (setHtmlIfChanged(bar, html)) bindToolbarActions();
+    return;
+  }
+  if (state.view === "report") {
+    if (setHtmlIfChanged(bar, searchHtml())) bindToolbarActions();
+    return;
+  }
+  if (state.view === "excel") {
+    const sl = activeClientId() === "slotomania";
+    const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
+    const html = `
+      ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
+      ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
+      ${searchHtml()}
+    `;
+    if (setHtmlIfChanged(bar, html)) bindToolbarActions();
+    return;
+  }
+  if (canOps()) {
+    for (const id of [...state.selected]) {
+      const t = state.db.tasks.find((x) => x.id === id);
+      if (!isSendable(t)) state.selected.delete(id);
+    }
+  }
+  const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
+  const drive = liveMonthDriveUrl();
+  const html = isExecView()
+    ? `
+      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      ${searchHtml()}
+    `
+    : `
+      ${isFinance() ? driveStrip() : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
+      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
+      ${searchHtml()}
+      <button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>
+    `;
+  if (setHtmlIfChanged(bar, html)) bindToolbarActions();
 }
 async function copyClientPage() {
   const label = clientMeta(activeClientId()).label;
@@ -7303,11 +7916,15 @@ function placeWhoPop(anchor) {
   const r = anchor.getBoundingClientRect();
   const w = pop.offsetWidth;
   const h = pop.offsetHeight;
-  let left = r.left;
-  let top = r.bottom + 6;
+  const gap = 6;
+  // Sit to the LEFT of Who (vertically centered). The pop is pointer-events:none
+  // so even if it overlaps cells it never steals clicks from other rows.
+  let left = r.left - w - gap;
+  let top = r.top + (r.height - h) / 2;
+  if (left < 8) left = Math.min(r.right + gap, window.innerWidth - w - 8);
   if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
-  if (left < 8) left = 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  if (top < 8) top = 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;
 }
@@ -7331,13 +7948,13 @@ function bindWhoPop(root) {
       whoPopTimer = setTimeout(() => {
         const t = taskOf();
         if (t) openWhoPop(t, el, false);
-      }, 80);
+      }, 220);
     });
     el.addEventListener("mouseleave", (e) => {
       if (whoPopPinned) return;
       if (e.relatedTarget && $("whoPop")?.contains(e.relatedTarget)) return;
       clearTimeout(whoPopTimer);
-      whoPopTimer = setTimeout(closeWhoPop, 140);
+      whoPopTimer = setTimeout(closeWhoPop, 80);
     });
     el.addEventListener("click", (e) => {
       e.preventDefault();
@@ -9167,14 +9784,12 @@ function displayName(p) {
 
 function crewJobSelect(p) {
   if (p.role !== "designer" && p.role !== "teamlead") {
-    return `<span class="job-mark">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(jobMeta(p).title)}</span></span>`;
+    return `<span class="team-role-static">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(jobMeta(p).title)}</span></span>`;
   }
-  return `<span class="job-mark">${jobBadgeHtml(p)}
-    <select class="team-job" aria-label="Role">
+  return `<select class="team-job ios-select" aria-label="Role">
       <option value="designer" ${p.role === "designer" ? "selected" : ""}>Motion design</option>
       <option value="teamlead" ${p.role === "teamlead" ? "selected" : ""}>Team Lead</option>
-    </select>
-  </span>`;
+    </select>`;
 }
 
 function teamPinValue(p) {
@@ -9249,6 +9864,231 @@ function moneyKindLabel(kind) {
   return "Month-end invoice";
 }
 
+function moneyKindShort(kind) {
+  if (kind === "prepaid_hours") return "Prepaid";
+  if (kind === "quote_po") return "Quote/PO";
+  return "Month-end";
+}
+
+function cabinetSeedDefaults(id) {
+  if (id === "playtika") {
+    return { money: "prepaid_hours", rates: { mgx: 35 }, lines: { mgx: ["SGH", "JPT"] } };
+  }
+  if (id === "slotomania") {
+    return { money: "quote_po", rates: { playables: 40 }, lines: { playables: ["SL"] } };
+  }
+  return {
+    money: "month_end",
+    rates: { mgx: 35, playables: 40 },
+    lines: { mgx: ["DX", "DD"], playables: ["DX", "DD", "DS", "DM"] },
+  };
+}
+
+function localCabinetList() {
+  const cabinets = state.db?.meta?.clientCabinets || {};
+  const rows = [];
+  const seen = new Set();
+  for (const seed of CLIENTS) {
+    const cab = cabinets[seed.id] || {};
+    const defs = cabinetSeedDefaults(seed.id);
+    const dirs = Array.isArray(cab.directions) && cab.directions.length
+      ? cab.directions.map((d) => (typeof d === "string" ? d : d?.id)).filter(Boolean)
+      : (seed.directions || []).map((d) => d.id || d);
+    seen.add(seed.id);
+    rows.push({
+      id: seed.id,
+      label: cab.label || seed.label,
+      archived: Boolean(cab.archived),
+      builtin: true,
+      money: cab.money || seed.money || defs.money,
+      directions: dirs,
+      rates: { ...defs.rates, ...(cab.rates || {}) },
+      lines: { ...defs.lines, ...(cab.lines || {}) },
+      driveRoot: cab.driveRoot || seed.driveRoot || "",
+      driveDocs: cab.driveDocs || seed.driveDocs || "",
+      driveCalc: cab.driveCalc || seed.driveCalc || "",
+      login: cab.login || seed.label || seed.id,
+      pin: cab.pin || "",
+      excelKind: cab.excelKind || "hours",
+      aliases: cab.aliases || [],
+    });
+  }
+  for (const [id, cab] of Object.entries(cabinets)) {
+    if (seen.has(id) || !cab) continue;
+    const dirs = (cab.directions || ["mgx"]).map((d) => String(d || "").toLowerCase()).filter(Boolean);
+    rows.push({
+      id,
+      label: cab.label || id,
+      archived: Boolean(cab.archived),
+      builtin: false,
+      money: cab.money || "month_end",
+      directions: dirs,
+      rates: cab.rates || {},
+      lines: cab.lines || {},
+      driveRoot: cab.driveRoot || "",
+      driveDocs: cab.driveDocs || "",
+      driveCalc: cab.driveCalc || "",
+      login: cab.login || cab.label || id,
+      pin: cab.pin || "",
+      excelKind: cab.excelKind || "hours",
+      aliases: cab.aliases || [],
+    });
+  }
+  return rows;
+}
+
+function loadCabinetList() {
+  if (Array.isArray(state.cabinetList) && state.cabinetList.length) {
+    return Promise.resolve(state.cabinetList);
+  }
+  if (state.previewMode || !apiAlive()) {
+    state.cabinetList = localCabinetList();
+    state.cabinetsLoading = false;
+    return Promise.resolve(state.cabinetList);
+  }
+  if (state.cabinetsLoading) return Promise.resolve(state.cabinetList || []);
+  state.cabinetsLoading = true;
+  return fetch("/api/clients/cabinets", { credentials: "same-origin" })
+    .then((r) => r.json())
+    .then((out) => {
+      state.cabinetsLoading = false;
+      if (out.error) {
+        state.cabinetList = localCabinetList();
+        toast(out.error);
+        return state.cabinetList;
+      }
+      state.cabinetList = out.cabinets || localCabinetList();
+      return state.cabinetList;
+    })
+    .catch(() => {
+      state.cabinetsLoading = false;
+      state.cabinetList = localCabinetList();
+      return state.cabinetList;
+    });
+}
+
+function previewCabinetWrite(payload, { archived } = {}) {
+  const meta = (state.db.meta = state.db.meta || {});
+  const cabinets = (meta.clientCabinets = { ...(meta.clientCabinets || {}) });
+  let cid = String(payload?.id || "").trim().toLowerCase();
+  const label = String(payload?.label || "").trim();
+  if (!cid) {
+    const labelKey = label.toLowerCase();
+    const clash = [...CLIENTS, ...Object.values(cabinets)].find((c) => {
+      if (!c || c.archived) return false;
+      const id = String(c.id || "").toLowerCase();
+      const name = String(c.label || "").trim().toLowerCase();
+      return name === labelKey || id === labelKey.replace(/[^a-z0-9]+/g, "");
+    });
+    if (clash) {
+      return { error: `"${label || clash.label}" already exists — open that cabinet instead of adding another` };
+    }
+    cid = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "")
+      .slice(0, 24) || "client";
+    if (cabinets[cid] || CLIENTS.some((c) => c.id === cid)) {
+      let n = 2;
+      while (cabinets[`${cid}${n}`] || CLIENTS.some((c) => c.id === `${cid}${n}`)) n += 1;
+      cid = `${cid}${n}`;
+    }
+  }
+  const prev = { ...(cabinets[cid] || {}) };
+  const next = {
+    ...prev,
+    id: cid,
+    label: label || prev.label || cid,
+    login: payload?.login != null ? String(payload.login) : prev.login || label || cid,
+    pin: payload?.pin != null ? String(payload.pin) : prev.pin || "",
+    money: payload?.money || prev.money || "month_end",
+    directions: Array.isArray(payload?.directions) ? payload.directions : prev.directions || ["mgx"],
+    rates: payload?.rates || prev.rates || {},
+    lines: payload?.lines || prev.lines || {},
+    driveRoot: payload?.driveRoot != null ? String(payload.driveRoot) : prev.driveRoot || "",
+    driveDocs: payload?.driveDocs != null ? String(payload.driveDocs) : prev.driveDocs || "",
+    driveCalc: payload?.driveCalc != null ? String(payload.driveCalc) : prev.driveCalc || "",
+  };
+  if (archived != null) next.archived = Boolean(archived);
+  cabinets[cid] = next;
+  if (!next.archived) {
+    const people = (state.db.people = state.db.people || []);
+    let seat = people.find((p) => p?.role === "client" && String(p.clientId || "") === cid);
+    if (!seat) {
+      seat = {
+        id: cid === "superplay" ? "client" : `client-${cid}`,
+        name: next.label,
+        role: "client",
+        clientId: cid,
+        color: "#7c3aed",
+        jobTitle: "Client",
+        directions: next.directions,
+        rates: {},
+      };
+      people.push(seat);
+    } else {
+      seat.name = next.label;
+      seat.directions = next.directions;
+    }
+  }
+  state.cabinetList = localCabinetList();
+  return { ok: true, cabinet: state.cabinetList.find((r) => r.id === cid), cabinets: state.cabinetList, state: state.db };
+}
+
+function studioTab() {
+  if (state.view === "team") return "team";
+  // Only the Clients hub (all cabinets) owns the Clients tab. A single-client
+  // cabinet drill-down keeps the switcher but leaves both tabs off.
+  if (state.view === "cabinets" && state.cabinetsScope === "all") return "clients";
+  return "";
+}
+
+function studioTabsHtml() {
+  const tab = studioTab();
+  return `<div class="ios-segment studio-tabs" role="tablist" aria-label="Studio">
+      <button type="button" class="ios-seg${tab === "clients" ? " is-on" : ""}" data-studio-tab="clients" role="tab" aria-selected="${tab === "clients"}"><span>Clients</span></button>
+      <button type="button" class="ios-seg${tab === "team" ? " is-on" : ""}" data-studio-tab="team" role="tab" aria-selected="${tab === "team"}"><span>Team</span></button>
+    </div>`;
+}
+
+function openStudioClientsHub() {
+  if (state.view === "cabinets" && state.cabinetsScope === "all") return false;
+  state.view = "cabinets";
+  state.cabinetsScope = "all";
+  // Keep a warm list when we already have one — avoids an empty flash.
+  if (!Array.isArray(state.cabinetList) || !state.cabinetList.length) {
+    state.cabinetList = null;
+  }
+  return true;
+}
+
+function openStudioTeam() {
+  if (state.view === "team") return false;
+  state.view = "team";
+  return true;
+}
+
+function bindStudioTabs() {
+  $("board")?.querySelectorAll("[data-studio-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.studioTab;
+      const changed = next === "team" ? openStudioTeam() : openStudioClientsHub();
+      if (changed) render();
+    });
+  });
+}
+
+function studioPageHtml({ actions = "", body = "" }) {
+  return `<section class="ios-page studio-page">
+      <header class="ios-page-header studio-head">
+        <div class="studio-head-row">
+          ${studioTabsHtml()}
+          <div class="ios-page-actions">${actions}</div>
+        </div>
+      </header>
+      <div class="ios-stack">${body}</div>
+    </section>`;
+}
+
 function cabinetFieldRow(label, controlHtml, { last = false } = {}) {
   return `<div class="ios-row${last ? " is-last" : ""}">
       <span class="ios-row-label">${escapeHtml(label)}</span>
@@ -9256,7 +10096,7 @@ function cabinetFieldRow(label, controlHtml, { last = false } = {}) {
     </div>`;
 }
 
-function cabinetCardHtml(row, { compact = false } = {}) {
+function cabinetCardHtml(row, { collapsed = false } = {}) {
   const dirs = row.directions || [];
   const rates = row.rates || {};
   const lines = row.lines || {};
@@ -9265,23 +10105,15 @@ function cabinetCardHtml(row, { compact = false } = {}) {
   const status = row.archived ? "Archived" : row.builtin ? "Active" : "Custom";
   const statusClass = row.archived ? "is-archived" : row.builtin ? "is-active" : "is-custom";
   const letter = escapeHtml((row.label || row.id || "?").slice(0, 1).toUpperCase());
-  return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}" data-id="${escapeHtml(row.id)}">
-      <div class="ios-hero">
-        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
-        <div class="ios-hero-text">
-          <h3>${escapeHtml(row.label || row.id)}</h3>
-          <p>${escapeHtml(row.id)}${compact ? "" : " · client cabinet"}</p>
-        </div>
-        <span class="ios-status ${statusClass}">${escapeHtml(status)}</span>
-      </div>
-
+  const boardBits = dirs.map((d) => (d === "playables" ? "Playables" : "MGX")).join(", ") || "—";
+  const summary = `${moneyKindShort(row.money)} · ${boardBits}`;
+  const inner = `
       <p class="ios-section-label">Identity</p>
       <div class="ios-group">
         ${cabinetFieldRow("Name", `<input class="cab-label ios-input" value="${escapeHtml(row.label || "")}" autocomplete="off" />`)}
         ${cabinetFieldRow("Login", `<input class="cab-login ios-input" value="${escapeHtml(row.login || row.label || "")}" autocomplete="off" />`)}
         ${cabinetFieldRow("PIN", `<input class="cab-pin ios-input" value="${escapeHtml(row.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" />`, { last: true })}
       </div>
-
       <p class="ios-section-label">Billing</p>
       <div class="ios-group">
         ${cabinetFieldRow(
@@ -9294,8 +10126,6 @@ function cabinetCardHtml(row, { compact = false } = {}) {
           { last: true }
         )}
       </div>
-      <p class="ios-footnote">${escapeHtml(moneyKindLabel(row.money))}.</p>
-
       <p class="ios-section-label">Boards</p>
       <div class="ios-group">
         ${cabinetFieldRow(
@@ -9322,12 +10152,21 @@ function cabinetCardHtml(row, { compact = false } = {}) {
         ${cabinetFieldRow("Docs", `<input class="cab-drive-docs ios-input" value="${escapeHtml(row.driveDocs || "")}" />`)}
         ${cabinetFieldRow("CALC", `<input class="cab-drive-calc ios-input" value="${escapeHtml(row.driveCalc || "")}" />`, { last: true })}
       </div>
-
-      <p class="ios-footnote">Only DL Finance can see and change this. Changes stay inside this client cabinet.</p>
       <div class="ios-actions">
-        <button type="button" class="ios-btn ios-btn-primary cab-save">Save</button>
+        <button type="button" class="ios-btn ios-btn-primary cab-save" disabled>Save</button>
         <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
-      </div>
+      </div>`;
+  return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}${collapsed ? " is-collapsed" : ""}" data-id="${escapeHtml(row.id)}">
+      <button type="button" class="ios-hero cab-toggle" aria-expanded="${collapsed ? "false" : "true"}">
+        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
+        <div class="ios-hero-text">
+          <h3>${escapeHtml(row.label || row.id)}</h3>
+          <p>${escapeHtml(summary)}</p>
+        </div>
+        <span class="ios-status ${statusClass}">${escapeHtml(status)}</span>
+        <span class="cab-chev" aria-hidden="true"></span>
+      </button>
+      <div class="cab-body"${collapsed ? " hidden" : ""}>${inner}</div>
     </article>`;
 }
 
@@ -9367,60 +10206,71 @@ function cabinetPayloadFromCard(card) {
   };
 }
 
-function renderCabinets() {
-  if (!isFinance()) {
-    state.view = "board";
-    render();
-    return;
-  }
-  const scopeAll = state.cabinetsScope === "all";
-  const cid = activeClientId();
-  const rows = state.cabinetList || [];
-  if (!state.cabinetsLoading && !rows.length) {
-    state.cabinetsLoading = true;
-    fetch("/api/clients/cabinets", { credentials: "same-origin" })
-      .then((r) => r.json())
-      .then((out) => {
-        state.cabinetsLoading = false;
-        if (out.error) {
-          toast(out.error);
-          state.view = "board";
-          render();
-          return;
-        }
-        state.cabinetList = out.cabinets || [];
-        if (state.view === "cabinets") renderCabinets();
-      })
-      .catch(() => {
-        state.cabinetsLoading = false;
-        toast("Could not load Client cabinets");
-      });
-  }
-  const visible = scopeAll ? rows : rows.filter((row) => row.id === cid);
-  const title = scopeAll ? "All cabinets" : `${clientMeta(cid).label} Cabinet`;
-  const lead = scopeAll
-    ? "Studio overview · add, archive, or edit every client. Day-to-day: click the client name in the sidebar to open that cabinet."
-    : "Click the client name in the sidebar to open this cabinet. Rates, lines, billing, and Drive links stay here.";
-  const body = visible.length
-    ? visible.map((row) => cabinetCardHtml(row, { compact: !scopeAll })).join("")
-    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : scopeAll ? "No cabinets yet." : "This client has no cabinet yet."}</div>`;
-  $("board").innerHTML = `
-    <section class="ios-page">
-      <header class="ios-page-header">
-        <div>
-          <p class="ios-eyebrow">DL Finance</p>
-          <h2>${escapeHtml(title)}</h2>
-          <p class="ios-lead">${escapeHtml(lead)}</p>
+function cabinetCardFingerprint(card) {
+  const p = cabinetPayloadFromCard(card);
+  return JSON.stringify({
+    label: p.label,
+    login: p.login,
+    pin: p.pin,
+    money: p.money,
+    directions: p.directions,
+    rates: p.rates,
+    lines: p.lines,
+    driveRoot: p.driveRoot,
+    driveDocs: p.driveDocs,
+    driveCalc: p.driveCalc,
+  });
+}
+
+function refreshCabinetSave(card) {
+  if (!card) return;
+  const btn = card.querySelector(".cab-save");
+  if (!btn) return;
+  const base = card.dataset.cabBase || "";
+  setIdleEnabled(btn, cabinetCardFingerprint(card) !== base);
+}
+
+function cabinetAddCardHtml() {
+  const draft = state.cabinetsAddDraft || { label: "", money: "month_end", mgx: true, play: false };
+  const money = draft.money || "month_end";
+  const open = Boolean(state.cabinetsAddOpen);
+  return `<article class="ios-cabinet cab-add-card" id="cabAddCard"${open ? "" : " hidden"}>
+      <div class="ios-hero">
+        <div class="ios-hero-icon" aria-hidden="true">+</div>
+        <div class="ios-hero-text">
+          <h3>New client</h3>
+          <p>Creates a client cabinet in the side menu (login + PIN live here, not in Team)</p>
         </div>
-        <div class="ios-page-actions">
-          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add client</button>` : ""}
-          <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
-          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All cabinets</button>`}
-        </div>
-      </header>
-      <div class="ios-stack">${body}</div>
-    </section>`;
-  $("board").querySelectorAll(".ios-cabinet").forEach((card) => {
+      </div>
+      <p class="ios-section-label">Basics</p>
+      <div class="ios-group">
+        ${cabinetFieldRow("Name", `<input class="cab-new-label ios-input" value="${escapeHtml(draft.label || "")}" placeholder="Client name" autocomplete="off" />`)}
+        ${cabinetFieldRow(
+          "Billing",
+          `<select class="cab-new-money ios-select">
+            <option value="month_end"${money === "month_end" ? " selected" : ""}>Month-end invoice</option>
+            <option value="prepaid_hours"${money === "prepaid_hours" ? " selected" : ""}>Prepaid hours bank</option>
+            <option value="quote_po"${money === "quote_po" ? " selected" : ""}>Quote → PO → invoice</option>
+          </select>`
+        )}
+        ${cabinetFieldRow(
+          "Boards",
+          `<div class="ios-segment" role="group" aria-label="Boards for new client">
+            <label class="ios-seg${draft.mgx !== false ? " is-on" : ""}"><input type="checkbox" class="cab-new-mgx"${draft.mgx !== false ? " checked" : ""} /><span>MGX</span></label>
+            <label class="ios-seg${draft.play ? " is-on" : ""}"><input type="checkbox" class="cab-new-play"${draft.play ? " checked" : ""} /><span>Playables</span></label>
+          </div>`,
+          { last: true }
+        )}
+      </div>
+      <div class="ios-actions">
+        <button type="button" class="ios-btn ios-btn-primary" id="cabAddSave">Create</button>
+        <button type="button" class="ios-btn ios-btn-secondary" id="cabAddCancel">Cancel</button>
+      </div>
+    </article>`;
+}
+
+function bindCabinetCards() {
+  $("board").querySelectorAll(".ios-cabinet:not(.cab-add-card)").forEach((card) => {
     const syncDirs = () => {
       const mgxOn = Boolean(card.querySelector(".cab-dir-mgx")?.checked);
       const playOn = Boolean(card.querySelector(".cab-dir-play")?.checked);
@@ -9439,48 +10289,34 @@ function renderCabinets() {
       if (lastRow) lastRow.classList.add("is-last");
     };
     syncDirs();
+    card.dataset.cabBase = cabinetCardFingerprint(card);
+    refreshCabinetSave(card);
+    const markDirty = () => {
+      syncDirs();
+      refreshCabinetSave(card);
+    };
     card.querySelectorAll(".cab-dir-mgx, .cab-dir-play").forEach((input) => {
-      input.addEventListener("change", syncDirs);
+      input.addEventListener("change", markDirty);
     });
-  });
-  $("cabRefresh")?.addEventListener("click", () => {
-    state.cabinetList = null;
-    renderCabinets();
-  });
-  $("cabOpenAll")?.addEventListener("click", () => {
-    state.cabinetsScope = "all";
-    state.cabinetList = null;
-    renderCabinets();
-  });
-  $("cabAdd")?.addEventListener("click", async () => {
-    const label = window.prompt("New client name");
-    if (!label || !String(label).trim()) return;
-    const go = $("cabAdd");
-    setBusy(go, true, "Adding…");
-    try {
-      const out = await api("/api/clients/cabinets/save", {
-        label: String(label).trim(),
-        directions: ["mgx"],
-        money: "month_end",
-        rates: { mgx: 35 },
-        role: "finance",
-      });
-      if (out.error) {
-        toast(out.error);
-        return;
-      }
-      if (out.state) applyState(out.state);
-      state.cabinetList = out.cabinets || state.cabinetList;
-      toast("Cabinet added");
-      renderCabinets();
-    } finally {
-      setBusy(go, false);
-    }
+    card.querySelectorAll(".cab-body input, .cab-body select").forEach((el) => {
+      el.addEventListener("input", () => refreshCabinetSave(card));
+      el.addEventListener("change", markDirty);
+    });
+    card.querySelector(".cab-toggle")?.addEventListener("click", () => {
+      const id = card.dataset.id;
+      const open = card.classList.contains("is-collapsed");
+      if (open) state.cabinetsExpanded[id] = true;
+      else delete state.cabinetsExpanded[id];
+      card.classList.toggle("is-collapsed", !open);
+      const body = card.querySelector(".cab-body");
+      if (body) body.hidden = !open;
+      card.querySelector(".cab-toggle")?.setAttribute("aria-expanded", open ? "true" : "false");
+    });
   });
   $("board").querySelectorAll(".cab-save").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const card = btn.closest(".ios-cabinet");
-      if (!card) return;
+      if (!card || btn.disabled) return;
       const payload = cabinetPayloadFromCard(card);
       if (!payload.label) {
         toast("Name cannot be empty");
@@ -9492,14 +10328,16 @@ function renderCabinets() {
       }
       setBusy(btn, true, "Saving…");
       try {
-        const out = await api("/api/clients/cabinets/save", payload);
+        const out = state.previewMode
+          ? previewCabinetWrite(payload)
+          : await api("/api/clients/cabinets/save", payload);
         if (out.error) {
           toast(out.error);
           return;
         }
-        if (out.state) applyState(out.state);
+        if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
-        toast("Saved");
+        toast(state.previewMode ? "Saved in preview" : "Saved");
         renderCabinets();
       } finally {
         setBusy(btn, false);
@@ -9513,16 +10351,18 @@ function renderCabinets() {
       const archived = !card.classList.contains("is-archived");
       setBusy(btn, true, archived ? "Archiving…" : "Restoring…");
       try {
-        const out = await api("/api/clients/cabinets/archive", {
-          id: card.dataset.id,
-          archived,
-          role: "finance",
-        });
+        const out = state.previewMode
+          ? previewCabinetWrite({ id: card.dataset.id, label: card.querySelector(".cab-label")?.value || card.dataset.id }, { archived })
+          : await api("/api/clients/cabinets/archive", {
+              id: card.dataset.id,
+              archived,
+              role: "finance",
+            });
         if (out.error) {
           toast(out.error);
           return;
         }
-        if (out.state) applyState(out.state);
+        if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
         toast(archived ? "Archived" : "Restored");
         renderCabinets();
@@ -9533,14 +10373,176 @@ function renderCabinets() {
   });
 }
 
-function teamPersonRowHtml(p) {
-  return `<div class="team-row" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}">
-      <span class="person">${avatarHtml(p)}${escapeHtml(displayName(p))}</span>
+function captureCabinetAddDraft() {
+  const card = $("cabAddCard");
+  if (!card) return;
+  state.cabinetsAddDraft = {
+    label: String(card.querySelector(".cab-new-label")?.value || ""),
+    money: card.querySelector(".cab-new-money")?.value || "month_end",
+    mgx: Boolean(card.querySelector(".cab-new-mgx")?.checked),
+    play: Boolean(card.querySelector(".cab-new-play")?.checked),
+  };
+}
+
+function bindCabinetAddForm() {
+  const card = $("cabAddCard");
+  const syncNewDirs = () => {
+    if (!card) return;
+    card.querySelector(".cab-new-mgx")?.closest(".ios-seg")?.classList.toggle("is-on", Boolean(card.querySelector(".cab-new-mgx")?.checked));
+    card.querySelector(".cab-new-play")?.closest(".ios-seg")?.classList.toggle("is-on", Boolean(card.querySelector(".cab-new-play")?.checked));
+    captureCabinetAddDraft();
+  };
+  card?.querySelector(".cab-new-label")?.addEventListener("input", captureCabinetAddDraft);
+  card?.querySelector(".cab-new-money")?.addEventListener("change", captureCabinetAddDraft);
+  card?.querySelectorAll(".cab-new-mgx, .cab-new-play").forEach((input) => {
+    input.addEventListener("change", syncNewDirs);
+  });
+  $("cabAdd")?.addEventListener("click", () => {
+    state.cabinetsAddOpen = true;
+    if (!card) {
+      renderCabinets();
+      return;
+    }
+    card.hidden = false;
+    card.querySelector(".cab-new-label")?.focus();
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  $("cabAddCancel")?.addEventListener("click", () => {
+    state.cabinetsAddOpen = false;
+    state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
+    if (!card) return;
+    card.hidden = true;
+    const label = card.querySelector(".cab-new-label");
+    if (label) label.value = "";
+  });
+  $("cabAddSave")?.addEventListener("click", async () => {
+    if (!card) return;
+    captureCabinetAddDraft();
+    const label = String(card.querySelector(".cab-new-label")?.value || "").trim();
+    if (!label) {
+      toast("Name cannot be empty");
+      card.querySelector(".cab-new-label")?.focus();
+      return;
+    }
+    const directions = [];
+    if (card.querySelector(".cab-new-mgx")?.checked) directions.push("mgx");
+    if (card.querySelector(".cab-new-play")?.checked) directions.push("playables");
+    if (!directions.length) {
+      toast("Pick MGX and/or Playables");
+      return;
+    }
+    const money = card.querySelector(".cab-new-money")?.value || "month_end";
+    const rates = {};
+    if (directions.includes("mgx")) rates.mgx = 35;
+    if (directions.includes("playables")) rates.playables = 40;
+    const go = $("cabAddSave");
+    setBusy(go, true, "Creating…");
+    try {
+      const payload = { label, directions, money, rates, role: "finance" };
+      const out = state.previewMode ? previewCabinetWrite(payload) : await api("/api/clients/cabinets/save", payload);
+      if (out.error) {
+        toast(out.error);
+        return;
+      }
+      if (out.state && !state.previewMode) applyState(out.state);
+      state.cabinetList = out.cabinets || state.cabinetList;
+      state.cabinetsAddOpen = false;
+      state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
+      state.cabinetsFocusId = out.cabinet?.id || "";
+      if (state.cabinetsFocusId) state.cabinetsExpanded[state.cabinetsFocusId] = true;
+      toast(state.previewMode ? "Cabinet added in preview" : "Cabinet added");
+      renderCabinets();
+    } finally {
+      setBusy(go, false);
+    }
+  });
+}
+
+function paintCabinetsView() {
+  if (!isFinance() || state.view !== "cabinets") return;
+  const scopeAll = state.cabinetsScope === "all";
+  const cid = activeClientId();
+  const rows = state.cabinetList || [];
+  const scoped = scopeAll ? rows : rows.filter((row) => row.id === cid);
+  const status = state.cabinetsStatusFilter || "active";
+  const visible = scoped.filter((row) => {
+    if (status === "active") return !row.archived;
+    if (status === "archived") return Boolean(row.archived);
+    return true;
+  });
+  const nActive = scoped.filter((row) => !row.archived).length;
+  const nArchived = scoped.filter((row) => row.archived).length;
+  const list = visible.length
+    ? visible
+        .map((row) =>
+          cabinetCardHtml(row, {
+            collapsed: scopeAll ? !state.cabinetsExpanded[row.id] : false,
+          })
+        )
+        .join("")
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
+  const filters = scopeAll
+    ? `<div class="team-filters cab-filters" role="toolbar" aria-label="Filter cabinets">
+        <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>
+        <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>
+        <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
+      </div>`
+    : "";
+  const body = `${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
+  const actions = `
+          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
+          <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
+          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
+  $("board").innerHTML = studioPageHtml({ actions, body });
+  bindStudioTabs();
+  $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
+      paintCabinetsView();
+    });
+  });
+  bindCabinetCards();
+  bindCabinetAddForm();
+  if (state.cabinetsFocusId) {
+    const focus = $("board")?.querySelector(`.ios-cabinet[data-id="${CSS.escape(state.cabinetsFocusId)}"]`);
+    state.cabinetsFocusId = "";
+    focus?.scrollIntoView({ behavior: "smooth", block: "start" });
+    focus?.classList.add("is-flash");
+    setTimeout(() => focus?.classList.remove("is-flash"), 1600);
+  }
+  $("cabRefresh")?.addEventListener("click", () => {
+    state.cabinetList = null;
+    renderCabinets();
+  });
+  $("cabOpenAll")?.addEventListener("click", () => {
+    state.cabinetsScope = "all";
+    state.cabinetList = null;
+    renderCabinets();
+  });
+}
+
+function renderCabinets() {
+  if (!isFinance()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  const had = Array.isArray(state.cabinetList) && state.cabinetList.length;
+  paintCabinetsView();
+  if (had) return;
+  loadCabinetList().then(() => {
+    if (state.view === "cabinets") paintCabinetsView();
+  });
+}
+
+function teamPersonRowHtml(p, { last = false } = {}) {
+  return `<div class="team-row${last ? " is-last" : ""}" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}">
+      <div class="team-avatar" aria-hidden="true">${avatarHtml(p)}</div>
+      <input class="team-name ios-input" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
       ${crewJobSelect(p)}
-      <input class="team-name" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
-      <input class="team-pin" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
-      <button class="btn primary team-save" type="button" disabled>Save</button>
-      <button class="btn ghost team-del" type="button">Delete</button>
+      <input class="team-pin ios-input" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
+      <button class="ios-btn ios-btn-primary team-save" type="button" disabled>Save</button>
+      <button class="ios-btn ios-btn-secondary team-del" type="button">Delete</button>
     </div>`;
 }
 
@@ -9555,36 +10557,39 @@ function teamGroupSectionsHtml(people) {
   for (const rows of byRole.values()) {
     rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
   }
-  const groups = TEAM_GROUPS.filter((g) => (filter === "all" ? byRole.has(g.id) : g.id === filter));
+  const groups = TEAM_GROUPS.filter((g) => filter === "all" || g.id === filter);
   const orphanRoles = [...byRole.keys()].filter((role) => !TEAM_GROUPS.some((g) => g.id === role));
+  const blocks = groups
+    .map((g) => {
+      const rows = byRole.get(g.id) || [];
+      const body = rows.length
+        ? rows.map((p, i) => teamPersonRowHtml(p, { last: i === rows.length - 1 })).join("")
+        : `<div class="ios-row is-last team-empty"><span class="ios-row-label">Empty</span><div class="ios-row-control"><span class="team-empty-hint">No one here yet — add below.</span></div></div>`;
+      return `<div data-role="${escapeHtml(g.id)}">
+        <p class="ios-section-label">${escapeHtml(g.label)} · ${rows.length}</p>
+        <div class="ios-group team-ios-group">${body}</div>
+      </div>`;
+    })
+    .join("");
   const orphanBlocks =
     filter === "all"
       ? orphanRoles
           .map((role) => {
             const rows = byRole.get(role) || [];
             if (!rows.length) return "";
-            return `<section class="team-group" data-role="${escapeHtml(role)}">
-        <h3 class="team-group-h">${escapeHtml(ROLE_LABEL[role] || role)} <span>${rows.length}</span></h3>
-        ${rows.map(teamPersonRowHtml).join("")}
-      </section>`;
+            return `<div data-role="${escapeHtml(role)}">
+        <p class="ios-section-label">${escapeHtml(ROLE_LABEL[role] || role)} · ${rows.length}</p>
+        <div class="ios-group team-ios-group">${rows.map((p, i) => teamPersonRowHtml(p, { last: i === rows.length - 1 })).join("")}</div>
+      </div>`;
           })
           .join("")
       : "";
-  if (!groups.length && !orphanBlocks) {
-    return `<p class="team-hint">No people in this group.</p>`;
-  }
-  return (
-    groups
-      .map((g) => {
-        const rows = byRole.get(g.id) || [];
-        if (!rows.length) return "";
-        return `<section class="team-group" data-role="${escapeHtml(g.id)}">
-        <h3 class="team-group-h">${escapeHtml(g.label)} <span>${rows.length}</span></h3>
-        ${rows.map(teamPersonRowHtml).join("")}
-      </section>`;
-      })
-      .join("") + orphanBlocks
-  );
+  return blocks + orphanBlocks;
+}
+
+function studioPeople() {
+  // Team = studio crew. Client portal logins are edited under Studio · Clients.
+  return (state.db.people || []).filter((p) => p && p.role !== "client");
 }
 
 function renderTeam() {
@@ -9593,7 +10598,7 @@ function renderTeam() {
     render();
     return;
   }
-  const people = [...(state.db.people || [])];
+  const people = [...studioPeople()];
   const filter = state.teamGroupFilter || "all";
   const chips = [
     `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
@@ -9602,18 +10607,23 @@ function renderTeam() {
       return `<button type="button" class="team-chip${filter === g.id ? " is-on" : ""}" data-team-group="${escapeHtml(g.id)}">${escapeHtml(g.label)}${n ? ` · ${n}` : ""}</button>`;
     }),
   ].join("");
-  $("board").innerHTML = `
-    <section class="group team-page">
-      <h2>Team names</h2>
-      <p class="team-hint">Grouped by seat. Filter a role to focus, or keep All to scan the whole studio. Name and PIN save together. PIN is 4–8 digits. Keep at least one Team Lead.</p>
+  const body = `
       <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
       ${teamGroupSectionsHtml(people)}
-      <div class="team-add">
-        <select id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-        <button class="btn" type="button" id="addPerson">Add person</button>
-        <button class="btn primary" type="button" id="saveAllNames" disabled>Save all names</button>
+      <p class="ios-section-label">Add person</p>
+      <div class="ios-group">
+        <div class="ios-row is-last team-add-row">
+          <span class="ios-row-label">Seat</span>
+          <div class="ios-row-control team-add-controls">
+            <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+            <button class="ios-btn ios-btn-secondary" type="button" id="addPerson">Add</button>
+            <button class="ios-btn ios-btn-primary" type="button" id="saveAllNames" disabled>Save all</button>
+          </div>
+        </div>
       </div>
-    </section>`;
+      `;
+  $("board").innerHTML = studioPageHtml({ body });
+  bindStudioTabs();
   $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
       captureTeamDrafts();
@@ -9709,8 +10719,8 @@ function openDeletePerson(id) {
     toast("You cannot delete the person you are logged in as");
     return;
   }
-  if (p.role === "client" && (state.db.people || []).filter((x) => x.role === "client").length <= 1) {
-    toast("Keep the SuperPlay hours login");
+  if (p.role === "client") {
+    toast("Client logins are in Studio · Clients — not Team");
     return;
   }
   const held = assignedTo(id);
@@ -10344,8 +11354,8 @@ function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, 
   // Keep literal 0 visible — `total || ""` made a saved 0h look unsaved.
   const hoursVal = personId ? String(total) : "";
   const hoursAttrs = fromLengths
-    ? `value="${hoursVal}" readonly title="Sum of this MD's lengths"`
-    : `value="${hoursVal}" ${personId ? "" : "disabled"}`;
+    ? `value="${hoursVal}" readonly title="Sum of this MD's lengths — clear +length rows to type a total"`
+    : `value="${hoursVal}" ${personId ? "" : "disabled"} title="${personId ? "Person total hours (no length breakdown)" : ""}"`;
   if (!editable) {
     return `<div class="pt-person" data-kind="${kind}">
         <div class="play-seat-row">
@@ -10437,6 +11447,8 @@ function readPlaytikaLeadHours() {
   return roundHours(String($("stAssigneeHours")?.value || "").replace(",", "."));
 }
 function syncPersonHoursFromLengths(personEl) {
+  // Two modes for one MD: typed total OR length breakdown (never both as writers).
+  // Clearing all +length rows unlocks the typed total again.
   if (!personEl) return { lengths: [], total: 0, fromLengths: false };
   const lengths = readLengthRowsFrom(personEl.querySelector(".pt-lengths"));
   const hoursEl = personEl.querySelector(".pt-person-hours");
@@ -10447,12 +11459,12 @@ function syncPersonHoursFromLengths(personEl) {
     if (fromLengths) {
       hoursEl.readOnly = true;
       hoursEl.disabled = !who;
-      hoursEl.title = "Sum of this MD's lengths";
+      hoursEl.title = "Sum of this MD's lengths — clear +length rows to type a total";
       hoursEl.value = who && total ? String(total) : "";
     } else {
       hoursEl.readOnly = false;
       hoursEl.disabled = !who;
-      hoursEl.title = "";
+      hoursEl.title = who ? "Person total hours (no length breakdown)" : "";
       if (!who) hoursEl.value = "";
     }
   }
@@ -10555,6 +11567,8 @@ function bindPlaytikaCrew(t) {
   paint();
 }
 function readHelpFromCard(assigneeId) {
+  // Playtika: .pt-person[data-kind=help]. MGX/SuperPlay: plain .help-row + .help-hours.
+  // Reading only Playtika nodes sent help:[] and wiped MGX splits on every Save.
   const help = [];
   const seen = new Set();
   $("helpRows")?.querySelectorAll('.pt-person[data-kind="help"]').forEach((row) => {
@@ -10568,6 +11582,14 @@ function readHelpFromCard(assigneeId) {
     const item = { id, hours };
     if (synced.lengths.length) item.lengthHours = synced.lengths;
     help.push(item);
+  });
+  $("helpRows")?.querySelectorAll(".help-row").forEach((row) => {
+    if (row.matches?.('.pt-person[data-kind="help"]') || row.classList.contains("pt-person")) return;
+    const id = row.querySelector(".help-person")?.value || "";
+    const hours = roundHours(String(row.querySelector(".help-hours")?.value || "").replace(",", "."));
+    if (!id || id === assigneeId || hours <= 0 || seen.has(id)) return;
+    seen.add(id);
+    help.push({ id, hours });
   });
   return help;
 }
@@ -13153,6 +14175,7 @@ async function liveSyncLoop() {
 
 function startLiveSync() {
   if (liveSyncOn) return;
+  if (state.previewMode || !apiAlive()) return;
   if (!isStudioHost()) return;
   liveSyncOn = true;
   liveSyncLoop();
@@ -13330,7 +14353,7 @@ $("whoPop")?.addEventListener("mouseenter", () => {
 $("whoPop")?.addEventListener("mouseleave", () => {
   if (whoPopPinned) return;
   clearTimeout(whoPopTimer);
-  whoPopTimer = setTimeout(closeWhoPop, 140);
+  whoPopTimer = setTimeout(closeWhoPop, 80);
 });
 window.addEventListener("scroll", closeWhoPop, true);
 window.addEventListener("resize", closeWhoPop);
@@ -13368,22 +14391,63 @@ async function signOutNow(fromBtn) {
   }
 }
 $("signOut").addEventListener("click", () => signOutNow($("signOut")));
-$("boardsNav")?.addEventListener("click", (e) => {
-  openClientNav(e.target.closest("button[data-nav]"));
+// pointerup + elementFromPoint: survives live-sync replacing the pressed node
+// before mouseup (click never fires on a detached button).
+$("boardsNav")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  const btn = hitFromPointer(e, $("boardsNav"), "button[data-nav]");
+  if (!btn || !claimChromePointer()) return;
+  openClientNav(btn);
 });
-$("navTeam")?.addEventListener("click", () => {
-  if (!isFinance()) return;
-  setNavOpen(false);
-  state.view = "team";
+$("views")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  const tab = hitFromPointer(e, $("views"), ".view-tab[data-view]");
+  if (!tab || !claimChromePointer()) return;
+  const next = tab.dataset.view;
+  if (!next || state.view === next) return;
+  state.view = next;
   render();
 });
-$("navCabinets")?.addEventListener("click", () => {
-  if (!isFinance()) return;
+$("phoneBar")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  const btn = hitFromPointer(e, $("phoneBar"), "[data-phone-view]");
+  if (!btn || !claimChromePointer()) return;
+  const view = btn.dataset.phoneView;
   setNavOpen(false);
-  state.view = "cabinets";
-  state.cabinetsScope = "all";
-  state.cabinetList = null;
-  render();
+  if (view === "inbox") {
+    setInboxOpen(false);
+    state.view = "inbox";
+    render();
+    return;
+  }
+  setInboxOpen(false);
+  if (view === "board") {
+    state.view = "board";
+    render();
+    return;
+  }
+  if (view === "close") {
+    state.view = "close";
+    render();
+    return;
+  }
+  if (view === "report") {
+    state.hoursClient = activeClientId();
+    state.view = "report";
+    render();
+  }
+});
+$("navTeam")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openStudioTeam()) render();
+});
+$("navCabinets")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openStudioClientsHub()) render();
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
@@ -13530,8 +14594,23 @@ $("drawerBg").addEventListener("click", (e) => {
   if (e.target === $("drawerBg")) closeDrawer();
 });
 $("statusPopClose")?.addEventListener("click", closeStatusPop);
-$("statusPopBg")?.addEventListener("click", (e) => {
-  if (e.target === $("statusPopBg")) closeStatusPop();
+// Outside click closes the status sheet AND activates whatever was under the dimmer
+// (sidebar, another status chip, etc.) so the first click is not "eaten".
+$("statusPopBg")?.addEventListener("pointerdown", (e) => {
+  if (e.target !== $("statusPopBg")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const x = e.clientX;
+  const y = e.clientY;
+  closeStatusPop();
+  requestAnimationFrame(() => {
+    const under = document.elementFromPoint(x, y);
+    if (!under || $("statusPopBg")?.contains(under)) return;
+    const hit = under.closest(
+      "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .ios-seg, .team-chip, .month-btn, .desk-hop-trigger, .desk-hop-menu-item"
+    );
+    if (hit && !hit.disabled) hit.click();
+  });
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
@@ -13564,15 +14643,30 @@ document.addEventListener("keydown", (e) => {
 
 probeStudioApi()
   .then(async () => {
-    if (!isStudioHost()) {
-      showNeedServer();
+    // Published Cursor host serves static files only — no Python /api.
+    // Open the baked preview board immediately so you can just look.
+    if (!apiAlive()) {
+      await openStaticPreview();
       return;
     }
     const meOut = await api("/api/me");
     if (!meOut || meOut.error || !meOut.session) {
+      try {
+        const verRes = await fetch("/api/version", { cache: "no-store" });
+        const ver = verRes.ok ? await verRes.json() : null;
+        if (ver && ver.mirror) {
+          await openMirrorDesk();
+          return;
+        }
+      } catch (_) {}
+      if (isCursorAppHost()) {
+        await openStaticPreview();
+        return;
+      }
       showLogin();
       return;
     }
+    state.previewMode = false;
     applyState(meOut.state, { render: false });
     state.month = calendarMonth();
     adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
@@ -13593,7 +14687,4 @@ probeStudioApi()
     const tid = pendingTaskId();
     if (tid) openTask(tid);
   })
-  .catch(() => {
-    if (isStudioHost()) showLogin();
-    else showNeedServer();
-  });
+  .catch(() => openStaticPreview());

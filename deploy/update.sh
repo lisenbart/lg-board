@@ -114,11 +114,18 @@ PY
 "$PY" -m pip install -q -r "$ROOT/requirements.txt" || true
 
 ensure_pdf
+# Keep the live unit in sync with the repo copy (constructor writes flag, etc.).
+if [[ -f "$ROOT/deploy/lg-board.service" ]]; then
+  sudo cp "$ROOT/deploy/lg-board.service" /etc/systemd/system/lg-board.service
+  sudo systemctl daemon-reload
+fi
 sudo systemctl restart lg-board
 ok=""
+ver=""
 for _ in $(seq 1 20); do
   if out="$(curl -fsS --max-time 2 http://127.0.0.1:43141/api/version 2>/dev/null)"; then
     printf '%s\n' "$out"
+    ver="$out"
     ok=1
     break
   fi
@@ -129,6 +136,12 @@ if [[ -z "$ok" ]]; then
   sudo systemctl --no-pager --full status lg-board >&2 || true
   sudo journalctl -u lg-board -n 40 --no-pager >&2 || true
   exit 1
+fi
+# Live desk should report constructorWrites after this unit ships the flag.
+if printf '%s' "$ver" | grep -q '"constructorWrites"[[:space:]]*:[[:space:]]*true'; then
+  echo "[update] constructor thin-transfer ON (LG_BOARD_CONSTRUCTOR_WRITES)"
+else
+  echo "[update] WARN: constructorWrites is not true — check lg-board.service Environment" >&2
 fi
 echo
 echo "Hard-refresh the browser (Cmd+Shift+R)."

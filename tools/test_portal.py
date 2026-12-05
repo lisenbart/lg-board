@@ -37,6 +37,51 @@ PASS = 0
 FAIL = 0
 ERRORS: list[str] = []
 
+_PIN_CACHE: dict | None = None
+
+
+def _desk_pins() -> dict:
+    """Live/local PINs from secrets — never hardcode working credentials in this file."""
+    global _PIN_CACHE
+    if _PIN_CACHE is not None:
+        return _PIN_CACHE
+    p = auth_io.ensure_pins()
+    people = p.get("people") or {}
+    _PIN_CACHE = {
+        "dl": str(p.get("finance") or ""),
+        "lp": str(p.get("manager") or ""),
+        "tl": str(p.get("teamlead") or ""),
+        "team": str(p.get("designer") or p.get("art_director") or p.get("programmer") or ""),
+        "sp": str(p.get("superplay@lg-board") or p.get("client") or ""),
+        "pt": str(p.get("playtika@lg-board") or ""),
+        "sl": str(p.get("slotomania@lg-board") or ""),
+        "people": people,
+    }
+    return _PIN_CACHE
+
+
+def _install_desk_pins(dest: Path) -> dict:
+    """Copy current desk PINs into an isolated pins.json for unit tests."""
+    pins = _desk_pins()
+    payload = {
+        "finance": pins["dl"],
+        "manager": pins["lp"],
+        "teamlead": pins["tl"],
+        "designer": pins["team"],
+        "art_director": pins["team"],
+        "programmer": pins["team"],
+        "client": pins["sp"],
+        "superplay@lg-board": pins["sp"],
+        "playtika@lg-board": pins["pt"] or pins["sp"],
+        "slotomania@lg-board": pins["sl"] or pins["sp"],
+    }
+    if pins["people"]:
+        payload["people"] = dict(pins["people"])
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(__import__("json").dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return pins
+
+
 
 def check(name: str, ok: bool, detail: str = "") -> None:
     global PASS, FAIL
@@ -407,7 +452,7 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Client cabinets UI is DL Finance only",
-        "navCabinets" in js and "function renderCabinets" in js and "Only DL Finance can see and change this" in js,
+        "navCabinets" in js and "function renderCabinets" in js and "localCabinetList" in js and "previewCabinetWrite" in js,
     )
     check(
         "Cabinet opens from client name in the sidebar",
@@ -452,8 +497,23 @@ def test_studio_clients_registry() -> None:
         "Team page groups people by role with filters",
         "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
+    check(
+        "Team rows use a fixed grid without badge/name overlap",
+        "team-role-static" in js
+        and 'class="team-job ios-select"' in js
+        and "grid-template-columns: 36px minmax(140px, 1.5fr)" in css,
+    )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
-    check("Studio keeps All cabinets overview", 'id="navCabinets"' in html and "All cabinets" in html)
+    check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
+    check(
+        "Studio hub switches Clients and Team",
+        "studioTabsHtml" in js
+        and 'data-studio-tab="clients"' in js
+        and 'data-studio-tab="team"' in js
+        and "cabinetAddCardHtml" in js
+        and "openStudioClientsHub" in js
+        and "cabinetsScope === \"all\") return \"clients\"" in js,
+    )
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)
     saved = client_io.save_cabinet(cab_db, {"id": "playtika", "rates": {"mgx": 35}, "label": "Playtika"})
@@ -466,6 +526,27 @@ def test_studio_clients_registry() -> None:
         {"label": "Nova Soft", "directions": ["mgx"], "money": "prepaid_hours", "rates": {"mgx": 30}},
     )
     check("DL can add a custom client cabinet", custom.get("id") and custom.get("money") == "prepaid_hours", str(custom))
+    seat = next((p for p in (cab_db.get("people") or []) if p.get("role") == "client" and p.get("clientId") == custom.get("id")), None)
+    check(
+        "New cabinet gets a portal login seat (not a Team person)",
+        bool(seat) and seat.get("name") == "Nova Soft" and seat.get("role") == "client",
+        str(seat),
+    )
+    check(
+        "Team UI has no Client group",
+        '{ id: "client", label: "Client" }' not in js.split("const TEAM_GROUPS")[1].split("];")[0]
+        and '{ id: "client", label: "Client" }' not in js.split("const TEAM_JOBS")[1].split("];")[0],
+    )
+    check(
+        "Team lists hide client portal seats",
+        'p.role !== "client"' in js.split("function studioPeople")[1].split("function renderTeam")[0],
+    )
+    dup = None
+    try:
+        client_io.save_cabinet(cab_db, {"label": "Nova Soft", "directions": ["mgx"]})
+    except ValueError as err:
+        dup = str(err)
+    check("Duplicate client label is refused", bool(dup) and "already exists" in dup, str(dup))
     excel_js = js.split("function renderExcelSheet")[1].split("function excelIngestNote")[0]
     check(
         "Excel tab has no quote money",
@@ -540,18 +621,18 @@ def test_client_login_names() -> None:
         orig = auth_io.PINS_PATH
         auth_io.PINS_PATH = Path(raw) / "pins.json"
         try:
-            auth_io.ensure_pins()
+            _install_desk_pins(auth_io.PINS_PATH)
             check(
-                "typed name SuperPlay + 3500",
-                auth_io.resolve_client_login("SuperPlay", "3500").get("clientId") == "superplay",
+                "typed name SuperPlay + desk PIN",
+                auth_io.resolve_client_login("SuperPlay", _desk_pins()["sp"]).get("clientId") == "superplay",
             )
             check(
-                "typed name Slotomania + 4182",
-                auth_io.resolve_client_login("слотоманія", "4182").get("clientId") == "slotomania",
+                "typed name Slotomania + desk PIN",
+                auth_io.resolve_client_login("слотоманія", _desk_pins()["sl"]).get("clientId") == "slotomania",
             )
-            check("Olena-test is 403", "error" in auth_io.resolve_client_login("Olena-test", "3500"))
-            check("cross PIN SuperPlay+4182 fails", "error" in auth_io.resolve_client_login("SuperPlay", "4182"))
-            check("cross PIN Slotomania+3500 fails", "error" in auth_io.resolve_client_login("Slotomania", "3500"))
+            check("Olena-test is 403", "error" in auth_io.resolve_client_login("Olena-test", _desk_pins()["sp"]))
+            check("cross PIN SuperPlay+Slotomania fails", "error" in auth_io.resolve_client_login("SuperPlay", _desk_pins()["sl"]))
+            check("cross PIN Slotomania+SuperPlay fails", "error" in auth_io.resolve_client_login("Slotomania", _desk_pins()["sp"]))
         finally:
             auth_io.PINS_PATH = orig
 
@@ -1394,21 +1475,21 @@ def test_web_push() -> None:
 def test_pin_opens() -> None:
     check(
         "DL PIN opens every studio seat",
-        set(auth_io.pin_owner_roles("3245"))
+        set(auth_io.pin_owner_roles(_desk_pins()["dl"]))
         == {"finance", "manager", "teamlead", "designer", "art_director", "programmer"},
     )
     check(
         "LP PIN opens LP and below",
-        set(auth_io.pin_owner_roles("1726"))
+        set(auth_io.pin_owner_roles(_desk_pins()["lp"]))
         == {"manager", "teamlead", "designer", "art_director", "programmer"},
     )
     check(
         "TL PIN opens TL and performers",
-        set(auth_io.pin_owner_roles("2026")) == {"teamlead", "designer", "art_director", "programmer"},
+        set(auth_io.pin_owner_roles(_desk_pins()["tl"])) == {"teamlead", "designer", "art_director", "programmer"},
     )
     check(
         "team PIN opens MD AD DEV",
-        set(auth_io.pin_owner_roles("4429")) == {"designer", "art_director", "programmer"},
+        set(auth_io.pin_owner_roles(_desk_pins()["team"])) == {"designer", "art_director", "programmer"},
     )
     check("bad PIN opens nothing", auth_io.pin_owner_roles("0000") == ())
     check(
@@ -1424,40 +1505,40 @@ def test_pin_opens() -> None:
         {"id": "md2", "name": "S", "role": "designer", "payOrder": 3},
         {"id": "ad", "name": "Y", "role": "art_director"},
     ]
-    dl_md = auth_io.resolve_studio_login(people, "3245", "designer")
+    dl_md = auth_io.resolve_studio_login(people, _desk_pins()["dl"], "designer")
     check(
         "DL PIN on MD door asks which designer",
         dl_md.get("needSeat") is True and [s.get("id") for s in dl_md.get("seats") or []] == ["md", "md2"],
         str(dl_md),
     )
-    dl_pick = auth_io.resolve_studio_login(people, "3245", "designer", "md2")
+    dl_pick = auth_io.resolve_studio_login(people, _desk_pins()["dl"], "designer", "md2")
     check("DL PIN sits the MD you picked", (dl_pick.get("person") or {}).get("id") == "md2", str(dl_pick))
-    dl_lp = auth_io.resolve_studio_login(people, "3245", "manager")
+    dl_lp = auth_io.resolve_studio_login(people, _desk_pins()["dl"], "manager")
     check("DL PIN on LP door sits LP", (dl_lp.get("person") or {}).get("id") == "lp", str(dl_lp))
-    lp_dl = auth_io.resolve_studio_login(people, "1726", "finance")
+    lp_dl = auth_io.resolve_studio_login(people, _desk_pins()["lp"], "finance")
     check("LP PIN cannot open DL", "cannot open" in str(lp_dl.get("error") or ""), str(lp_dl))
-    lp_md = auth_io.resolve_studio_login(people, "1726", "designer")
+    lp_md = auth_io.resolve_studio_login(people, _desk_pins()["lp"], "designer")
     check(
         "LP PIN on MD door asks which designer",
         lp_md.get("needSeat") is True and [s.get("id") for s in lp_md.get("seats") or []] == ["md", "md2"],
         str(lp_md),
     )
-    lp_tl = auth_io.resolve_studio_login(people, "1726", "teamlead")
+    lp_tl = auth_io.resolve_studio_login(people, _desk_pins()["lp"], "teamlead")
     check("LP PIN on TL door sits TL", (lp_tl.get("person") or {}).get("id") == "tl", str(lp_tl))
-    tl_lp = auth_io.resolve_studio_login(people, "2026", "manager")
+    tl_lp = auth_io.resolve_studio_login(people, _desk_pins()["tl"], "manager")
     check("TL PIN cannot open LP", "cannot open" in str(tl_lp.get("error") or ""), str(tl_lp))
-    tl_ad = auth_io.resolve_studio_login(people, "2026", "art_director")
+    tl_ad = auth_io.resolve_studio_login(people, _desk_pins()["tl"], "art_director")
     check("TL PIN on AD door sits AD", (tl_ad.get("person") or {}).get("id") == "ad", str(tl_ad))
-    team_md = auth_io.resolve_studio_login(people, "4429", "designer")
+    team_md = auth_io.resolve_studio_login(people, _desk_pins()["team"], "designer")
     team_ids = [s.get("id") for s in (team_md.get("seats") or [])]
     check(
         "team PIN on MD asks which designer",
         team_md.get("needSeat") is True and team_ids == ["md", "md2"],
         str(team_md),
     )
-    team_ad = auth_io.resolve_studio_login(people, "4429", "art_director")
+    team_ad = auth_io.resolve_studio_login(people, _desk_pins()["team"], "art_director")
     check("team PIN on AD sits the only AD", (team_ad.get("person") or {}).get("id") == "ad", str(team_ad))
-    team_dl = auth_io.resolve_studio_login(people, "4429", "finance")
+    team_dl = auth_io.resolve_studio_login(people, _desk_pins()["team"], "finance")
     check("team PIN cannot open DL", "cannot open" in str(team_dl.get("error") or ""), str(team_dl))
 
 
@@ -1466,16 +1547,17 @@ def test_person_pins() -> None:
         orig = auth_io.PINS_PATH
         auth_io.PINS_PATH = Path(raw) / "pins.json"
         try:
+            _install_desk_pins(auth_io.PINS_PATH)
             people = [
                 {"id": "dl", "name": "D", "role": "finance"},
                 {"id": "ad", "name": "Anna", "role": "art_director"},
                 {"id": "ad2", "name": "Yulia", "role": "art_director"},
             ]
-            check("role PIN fills the Team row", auth_io.effective_pin(people[1]) == "4429")
+            check("role PIN fills the Team row", auth_io.effective_pin(people[1]) == _desk_pins()["team"])
             err = auth_io.set_person_pin(people, "ad", "8811")
             check("personal PIN saves", err == "", err)
             check("Anna PIN is personal", auth_io.effective_pin(people[1]) == "8811")
-            check("Yulia still has the team PIN", auth_io.effective_pin(people[2]) == "4429")
+            check("Yulia still has the team PIN", auth_io.effective_pin(people[2]) == _desk_pins()["team"])
             check(
                 "letters are not a PIN",
                 auth_io.set_person_pin(people, "ad", "12ab") == "PIN must be 4–8 digits",
@@ -1486,13 +1568,13 @@ def test_person_pins() -> None:
             check("AD PIN cannot open DL", "cannot open" in str(blocked.get("error") or ""), str(blocked))
             mgx = auth_io.resolve_studio_login(people, "8811", "designer")
             check("personal AD PIN cannot open MD", "cannot open" in str(mgx.get("error") or ""), str(mgx))
-            team = auth_io.resolve_studio_login(people, "4429", "art_director")
+            team = auth_io.resolve_studio_login(people, _desk_pins()["team"], "art_director")
             check(
                 "old team PIN sits only the AD who did not change",
                 (team.get("person") or {}).get("id") == "ad2" and not team.get("needSeat"),
                 str(team),
             )
-            old_anna = auth_io.resolve_studio_login(people, "4429", "art_director", "ad")
+            old_anna = auth_io.resolve_studio_login(people, _desk_pins()["team"], "art_director", "ad")
             check(
                 "old PIN cannot sit a person who changed it",
                 "wrong" in str(old_anna.get("error") or "").lower() or (old_anna.get("person") or {}).get("id") != "ad",
@@ -1500,7 +1582,7 @@ def test_person_pins() -> None:
             )
             auth_io.set_person_pin(people, "ad", "4430")
             auth_io.set_person_pin(people, "ad2", "4430")
-            gone = auth_io.resolve_studio_login(people, "4429", "art_director")
+            gone = auth_io.resolve_studio_login(people, _desk_pins()["team"], "art_director")
             gone_err = str(gone.get("error") or "")
             check(
                 "old team PIN is dead once every AD changed",
@@ -1523,16 +1605,16 @@ def test_person_pins() -> None:
             db = {"meta": {}, "people": people, "tasks": []}
             fin = auth_io.view_state(db, {"role": "finance", "email": "dmytro@lisenbart.games"})
             pins = {p.get("id"): p.get("pin") for p in fin.get("people") or []}
-            check("finance Team sees PINs", pins.get("ad") == "8811" and pins.get("ad2") == "4429", str(pins))
+            check("finance Team sees PINs", pins.get("ad") == "8811" and pins.get("ad2") == _desk_pins()["team"], str(pins))
             lp = auth_io.view_state(db, {"role": "art_director", "email": "lisenbart.games@gmail.com"})
             check("PIN is not on performer state", "pin" not in ((lp.get("people") or [{}])[0]), str(lp.get("people")))
         finally:
             auth_io.PINS_PATH = orig
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
-    check("Team row has a PIN box", 'class="team-pin"' in js and 'placeholder="PIN"' in js)
+    check("Team row has a PIN box", 'class="team-pin ios-input"' in js and 'placeholder="PIN"' in js)
     check("PIN saves with the name", "payload.pin" in js and "PIN must be 4–8 digits" in js)
-    check("PIN box sits next to Name", "7.5rem" in css and ".team-pin" in css)
+    check("PIN box sits next to Name", "max-width: 88px" in css and ".team-ios-group .team-pin" in css)
     check("Team Save waits for edits", "refreshTeamSaves" in js and "teamRowDirty" in js)
     check("card Save waits for edits", "refreshCardSave" in js and "cardFingerprint" in js)
     check("card Save turns ready when dirty", 'classList.toggle("is-ready"' in js)
@@ -2699,6 +2781,8 @@ def test_playables_desk() -> None:
             and 'id="stHours"' not in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0]
             and "playtikaPersonBlockHtml(" in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
         )
+        server_src = (ROOT / "server.py").read_text(encoding="utf-8")
+        excel_src = (ROOT / "excel_io.py").read_text(encoding="utf-8")
         check(
             "Playtika Length · hours rows under each MD",
             "function playtikaPersonBlockHtml" in js
@@ -2706,10 +2790,74 @@ def test_playables_desk() -> None:
             and "pt-length-add" in js
             and "Add MD" in js
             and "Billed = sum of everyone" in js
-            and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "Lead MD hours = sum of that MD's length rows" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
-            and "pending_length_rows" in (ROOT / "server.py").read_text(encoding="utf-8"),
+            and "lengthHours" in server_src
+            and "apply_length_roll_to_lead" in server_src
+            and "def person_hours_from_lengths" in excel_src
+            and "def length_rows_override_total" in excel_src
+            and "pending_length_rows" in server_src
+            and "pending_length_rows is not None\n                    and str(task.get(\"assigneeId\")" not in server_src,
+        )
+        # Regression: empty lengthHours: [] must NOT wipe typed assigneeHours (Closed SGH card).
+        empty_roll = {
+            "clientId": "playtika",
+            "name": "13143544985",
+            "line": "SGH",
+            "studioStatus": "closed",
+            "assigneeId": "designer3",
+            "assigneeHours": 13,
+            "lengthHours": [],
+            "hours": 0,
+        }
+        check(
+            "empty lengthHours does not override typed total",
+            excel_io.length_rows_override_total([]) is False
+            and excel_io.person_hours_from_lengths(13, []) == 13.0
+            and excel_io.apply_length_roll_to_lead(empty_roll, []) is False
+            and empty_roll["assigneeHours"] == 13,
+            str(empty_roll.get("assigneeHours")),
+        )
+        check(
+            "empty lengthHours keeps billed people hours",
+            excel_io.client_hours(empty_roll) == 13.0,
+            str(excel_io.client_hours(empty_roll)),
+        )
+        nonempty = dict(empty_roll)
+        nonempty["assigneeHours"] = 99
+        check(
+            "non-empty lengths still override typed total",
+            excel_io.apply_length_roll_to_lead(
+                nonempty, [{"sec": 30, "hours": 4}, {"sec": 15, "hours": 9}]
+            )
+            is True
+            and nonempty["assigneeHours"] == 13.0,
+            str(nonempty.get("assigneeHours")),
+        )
+        check(
+            "omitted lengths leave typed total alone",
+            excel_io.apply_length_roll_to_lead(empty_roll, None) is False
+            and empty_roll["assigneeHours"] == 13,
+        )
+        check(
+            "UI unlocks typed total when lengths cleared",
+            "clear +length rows to type a total" in js
+            and "Person total hours (no length breakdown)" in js,
+        )
+        check(
+            "MGX help rows are read (not only Playtika .pt-person)",
+            'querySelectorAll(".help-row")' in js.split("function readHelpFromCard")[1].split("function readLengthHoursFromCard")[0]
+            and "wiped MGX splits" in js,
+        )
+        junk = {
+            "clientId": "playtika",
+            "assigneeId": "designer3",
+            "assigneeHours": None,
+            "lengthHours": [{"sec": 0, "hours": 0}],
+            "hours": 13,
+        }
+        check(
+            "junk lengthHours does not force people-mode 0 over task.hours",
+            excel_io.client_hours(junk) == 13.0,
+            str(excel_io.client_hours(junk)),
         )
         length_task = {
             "clientId": "playtika",
@@ -6273,21 +6421,21 @@ def test_http(base: str) -> str | None:
     code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "finance", "pin": "0000"})
     check("wrong PIN is 403", code == 403, str(payload))
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "finance", "pin": "1726"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "finance", "pin": _desk_pins()["lp"]})
     check(
         "LP PIN on DL door is rejected",
         code == 403 and "cannot open" in str(payload.get("error") or ""),
         str(payload),
     )
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": "2026"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": _desk_pins()["tl"]})
     check(
         "TL PIN on LP door is rejected",
         code == 403 and "cannot open" in str(payload.get("error") or ""),
         str(payload),
     )
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "designer", "pin": "1726"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "designer", "pin": _desk_pins()["lp"]})
     team_roles = {s.get("role") for s in (payload.get("seats") or [])}
     check(
         "LP PIN on MD door sits MD",
@@ -6295,7 +6443,7 @@ def test_http(base: str) -> str | None:
         str(payload.get("seats") or payload),
     )
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "designer", "pin": "3245"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "designer", "pin": _desk_pins()["dl"]})
     team_roles = {s.get("role") for s in (payload.get("seats") or [])}
     check(
         "DL PIN on MD door sits MD",
@@ -6303,7 +6451,7 @@ def test_http(base: str) -> str | None:
         str(payload.get("seats") or payload),
     )
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": "3245"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": _desk_pins()["dl"]})
     sess = payload.get("session") or {}
     check(
         "DL PIN on LP door sits LP",
@@ -6311,7 +6459,7 @@ def test_http(base: str) -> str | None:
         str(payload.get("error") or sess),
     )
 
-    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "designer", "pin": "4429"})
+    code, payload, _ = _http(f"{base}/api/login", {"door": "studio", "role": "designer", "pin": _desk_pins()["team"]})
     team_roles = {s.get("role") for s in (payload.get("seats") or [])}
     check(
         "team PIN on MD asks which designer",
@@ -6327,7 +6475,7 @@ def test_http(base: str) -> str | None:
 
     code, payload, headers = _http(
         f"{base}/api/login",
-        {"door": "studio", "role": "finance", "pin": "3245"},
+        {"door": "studio", "role": "finance", "pin": _desk_pins()["dl"]},
     )
     cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
     sess = payload.get("session") or {}
@@ -6386,7 +6534,7 @@ def test_http(base: str) -> str | None:
         code, payload, _ = _http(f"{base}/api/presence", {"id": ""}, cookie=ck)
         check("DL presence clears the card", code == 200 and tid not in ((payload or {}).get("presence") or {}), str(payload))
 
-    code, payload, headers = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": "1726"})
+    code, payload, headers = _http(f"{base}/api/login", {"door": "studio", "role": "manager", "pin": _desk_pins()["lp"]})
     lp_cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
     lp_sess = payload.get("session") or {}
     check(
@@ -6504,13 +6652,13 @@ def test_http(base: str) -> str | None:
         )
         code, payload, headers = _http(
             f"{base}/api/login",
-            {"door": "studio", "role": "designer", "pin": "1726"},
+            {"door": "studio", "role": "designer", "pin": _desk_pins()["lp"]},
         )
         if payload.get("needSeat"):
             seat_id = ((payload.get("seats") or [{}])[0] or {}).get("id")
             code, payload, headers = _http(
                 f"{base}/api/login",
-                {"door": "studio", "role": "designer", "pin": "1726", "seatId": seat_id},
+                {"door": "studio", "role": "designer", "pin": _desk_pins()["lp"], "seatId": seat_id},
             )
         md_sess = payload.get("session") or {}
         md_cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
@@ -6794,7 +6942,7 @@ def test_http(base: str) -> str | None:
         )
         code, payload, headers = _http(
             f"{base}/api/login",
-            {"door": "studio", "role": "programmer", "pin": "4429", "seatId": "programmer1"},
+            {"door": "studio", "role": "programmer", "pin": _desk_pins()["team"], "seatId": "programmer1"},
         )
         dev_sess = payload.get("session") or {}
         dev_cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
@@ -6969,7 +7117,7 @@ def test_http(base: str) -> str | None:
         )
         code, payload, headers = _http(
             f"{base}/api/login",
-            {"door": "studio", "role": "teamlead", "pin": "2026"},
+            {"door": "studio", "role": "teamlead", "pin": _desk_pins()["tl"]},
         )
         tl_cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
         tl_sess = payload.get("session") or {}
@@ -7081,7 +7229,7 @@ def test_http(base: str) -> str | None:
         )
         code, payload, headers = _http(
             f"{base}/api/login",
-            {"door": "studio", "role": "designer", "pin": "4429", "seatId": "designer3"},
+            {"door": "studio", "role": "designer", "pin": _desk_pins()["team"], "seatId": "designer3"},
         )
         md_ck = (headers.get("Set-Cookie") or "").split(";", 1)[0] if headers.get("Set-Cookie") else ""
         md_sess = (payload or {}).get("session") or {}
@@ -7439,7 +7587,7 @@ def test_http(base: str) -> str | None:
 
     code, payload, _ = _http(
         f"{base}/api/login",
-        {"door": "client", "email": "Olena-test", "pin": "3500"},
+        {"door": "client", "email": "Olena-test", "pin": _desk_pins()["sp"]},
     )
     check(
         "client Login rejects a person name",
@@ -7448,25 +7596,25 @@ def test_http(base: str) -> str | None:
     )
     code, payload, _ = _http(
         f"{base}/api/login",
-        {"door": "client", "email": "Slotomania", "pin": "3500"},
+        {"door": "client", "email": "Slotomania", "pin": _desk_pins()["sp"]},
     )
     check("Slotomania does not open with SuperPlay PIN", code == 403, str(payload))
     code, payload, _ = _http(
         f"{base}/api/login",
-        {"door": "client", "email": "SuperPlay", "pin": "4182"},
+        {"door": "client", "email": "SuperPlay", "pin": _desk_pins()["sl"]},
     )
     check("SuperPlay does not open with Slotomania PIN", code == 403, str(payload))
 
     code, payload, headers = _http(
         f"{base}/api/login",
-        {"door": "client", "email": "SuperPlay", "pin": "3500"},
+        {"door": "client", "email": "SuperPlay", "pin": _desk_pins()["sp"]},
     )
     sp_cookie = headers.get("Set-Cookie") if hasattr(headers, "get") else None
     sp_sess = payload.get("session") or {}
     sp_state = payload.get("state") or {}
     sp_tasks = sp_state.get("tasks") or []
     check(
-        "SuperPlay login needs SuperPlay + PIN 3500",
+        "SuperPlay login needs SuperPlay + desk PIN",
         code == 200
         and sp_sess.get("role") == "client"
         and sp_sess.get("clientId") == "superplay"
@@ -7482,12 +7630,12 @@ def test_http(base: str) -> str | None:
 
     code, payload, sl_headers = _http(
         f"{base}/api/login",
-        {"door": "client", "email": "слотоманія", "pin": "4182"},
+        {"door": "client", "email": "слотоманія", "pin": _desk_pins()["sl"]},
     )
     sl_sess = payload.get("session") or {}
     sl_tasks = ((payload or {}).get("state") or {}).get("tasks") or []
     check(
-        "Slotomania login needs Slotomania + PIN 4182",
+        "Slotomania login needs Slotomania + desk PIN",
         code == 200 and sl_sess.get("clientId") == "slotomania" and sl_sess.get("role") == "client",
         str(payload.get("error") or sl_sess),
     )
@@ -7737,7 +7885,7 @@ def test_http(base: str) -> str | None:
             )
             code, old_login, _ = _http(
                 f"{base}/api/login",
-                {"door": "studio", "role": "art_director", "pin": "4429"},
+                {"door": "studio", "role": "art_director", "pin": _desk_pins()["team"]},
             )
             old_sess = old_login.get("session") or {}
             old_seats = [s.get("id") for s in (old_login.get("seats") or [])]

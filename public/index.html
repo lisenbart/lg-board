@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/board.css?v=286" />
+  <link rel="stylesheet" href="assets/board.css?v=305" />
   <script>
     (function () {
       const host = location.hostname;
@@ -53,8 +53,8 @@
         <nav id="boardsNav" class="boards-nav" aria-label="Client boards"></nav>
         <div id="studioNav" class="nav-studio" hidden>
           <div class="nav-label">Studio</div>
-          <button type="button" class="nav-item" id="navTeam">Team names</button>
-          <button type="button" class="nav-item" id="navCabinets">All cabinets</button>
+          <button type="button" class="nav-item" id="navCabinets">Clients</button>
+          <button type="button" class="nav-item" id="navTeam">Team</button>
         </div>
       </div>
       <div class="side-foot" id="sideFoot"></div>
@@ -110,13 +110,17 @@
               </div>
             </div>
             <div class="who" id="whoBox">
-              <div class="who-tools">
-                <select id="who"></select>
-                <button type="button" class="btn ghost" id="signOut" hidden>Sign out</button>
-              </div>
-              <div class="who-id">
-                <strong id="whoMail"></strong>
-                <span class="who-role" id="roleHint"></span>
+              <div class="who-rail">
+                <div class="who-id">
+                  <strong id="whoMail"></strong>
+                  <span class="who-role" id="roleHint"></span>
+                  <span class="who-preview" id="whoPreview" hidden>Preview</span>
+                </div>
+                <div class="desk-hop" id="deskHop" hidden aria-label="Switch seat"></div>
+                <div class="who-tools">
+                  <select id="who" hidden></select>
+                  <button type="button" class="btn ghost" id="signOut" hidden>Sign out</button>
+                </div>
               </div>
             </div>
           </div>
@@ -241,6 +245,6 @@
 
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=17"></script>
-  <script src="assets/app.js?v=428"></script>
+  <script src="assets/app.js?v=456"></script>
 </body>
 </html>

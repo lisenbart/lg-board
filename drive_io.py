@@ -11,6 +11,8 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
+import board_env
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 CACHE_PATH = DATA / "drive_cache.json"
@@ -223,7 +225,13 @@ def _drop_conn(host: str) -> None:
         pass
 
 
+def _refuse_mirror_write(method: str) -> None:
+    if board_env.drive_mutation(method):
+        raise DriveError("mirror/canary is Drive read-only")
+
+
 def _http(host: str, method: str, path: str, headers: dict, body: bytes | None = None) -> tuple[int, str]:
+    _refuse_mirror_write(method)
     last_err: Exception | None = None
     for _ in range(2):
         try:
@@ -478,6 +486,7 @@ _PDF_MIME = "application/pdf"
 
 
 def _http_upload(method: str, path: str, headers: dict, body: bytes) -> tuple[int, str]:
+    _refuse_mirror_write(method)
     conn = http.client.HTTPSConnection(DRIVE_HOST, timeout=90)
     try:
         conn.request(method, path, body=body, headers=headers)
@@ -543,6 +552,7 @@ def card_file_meta(file_id: str) -> dict:
 
 
 def _start_resumable(token: str, parent_id: str, name: str, mime: str, size: int) -> str:
+    _refuse_mirror_write("POST")
     meta = json.dumps({"name": name, "parents": [parent_id]}).encode("utf-8")
     path = (
         "/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true"
@@ -578,6 +588,7 @@ def _start_resumable(token: str, parent_id: str, name: str, mime: str, size: int
 
 
 def _put_resumable_chunk(session_url: str, token: str, blob: bytes, start: int, total: int) -> tuple[int, str]:
+    _refuse_mirror_write("PUT")
     parsed = urllib.parse.urlparse(session_url)
     end = start + len(blob) - 1
     headers = {
