@@ -28,21 +28,19 @@
    `python3 tools/run_canary_scenarios.py` (Playtika Who·hours, MGX help, Playables
    seats, excel→sync). Канарейка зелена на цій лінії.
 5. Гілка `cursor/cabinet-constructor-9612` і `main` зведені для дзеркала / published
-   mirror. Обережний go-live на `studio`: спочатку **лише код** (fast-forward з `main`),
-   без `LG_BOARD_CONSTRUCTOR_WRITES` у юніті `lg-board` — thin-transfer на живому лишається
-   вимкненим. Прапорець у systemd — окремий другий крок після спокійного дня на новій
-   збірці. Локальне дзеркало: `python3 tools/run_mirror_scenarios.py`.
+   mirror. Живий `studio` уже на цій лінії. Thin-transfer на проді вмикається через
+   `deploy/lg-board.service` → `LG_BOARD_CONSTRUCTOR_WRITES=1`; `deploy/update.sh`
+   копіює юніт на кожному деплої. Drive на живому лишається read+write. Локальне
+   дзеркало: `python3 tools/run_mirror_scenarios.py`.
 
-### Обережний go-live (studio)
+### Go-live thin-transfer (studio)
 
-1. `studio` fast-forward до `main` (thin-transfer у коді є, але `constructor_writes()` на
-   живому = false, доки немає `LG_BOARD_CONSTRUCTOR_WRITES=1`).
-2. Auto-deploy підхоплює `studio` → VPS `~/lg-board` (webhook / `ssh board-update`).
-3. Перевірити `GET /api/version` на живому: **немає** `"constructorWrites": true`
-   (або явно false). UI/фікси годин уже з нової лінії.
-4. Лише після спокійної зміни: додати в `lg-board.service`
-   `Environment=LG_BOARD_CONSTRUCTOR_WRITES=1` і `daemon-reload` + restart **лише**
-   `lg-board` — не чіпати mirror unit.
+1. У репо: `Environment=LG_BOARD_CONSTRUCTOR_WRITES=1` у `deploy/lg-board.service`.
+2. Пуш у `studio` → auto-deploy (`update.sh` копіює юніт, `daemon-reload`, restart
+   лише `lg-board`).
+3. Перевірити `GET /api/version` на живому: `"constructorWrites": true`.
+4. Відкат: прибрати рядок з юніта в репо (або на VPS), знову deploy / `daemon-reload`
+   + restart `lg-board`. Mirror unit не чіпати.
 
 Освіжити тестовий стіл з живої бази (призначення як на проді).
 

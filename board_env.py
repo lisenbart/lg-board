@@ -1,6 +1,7 @@
 """Process env for the live desk vs the constructor mirror.
 
-The live systemd unit sets none of these. Defaults stay port 43141 and data/db.json.
+Live desk: port 43141, data/db.json. deploy/lg-board.service sets
+LG_BOARD_CONSTRUCTOR_WRITES=1 so thin-transfer is on; Drive stays read+write.
 The mirror is a second tree (~/lg-board-mirror), a second port, and a copied db.
 """
 from __future__ import annotations
@@ -27,9 +28,10 @@ def canary_on() -> bool:
 def constructor_writes() -> bool:
     """True when desk saves should walk cards through constructor_io.sync_task.
 
-    Always on the mirror and the canary desk. On a normal live unit, set
-    LG_BOARD_CONSTRUCTOR_WRITES=1 — default stays off so studio is unchanged
-    until that flag is flipped on purpose after a green canary.
+    Always on the mirror and the canary desk. On the live VPS unit,
+    deploy/lg-board.service sets LG_BOARD_CONSTRUCTOR_WRITES=1 (update.sh
+    copies that unit on each deploy). Without the env var, process default
+    stays off — useful for local runs that are not canary/mirror.
     """
     if mirror_on() or canary_on():
         return True
@@ -37,7 +39,7 @@ def constructor_writes() -> bool:
 
 
 def live_constructor_writes() -> bool:
-    """Explicit opt-in for the real studio process only (never canary/mirror)."""
+    """Live studio opt-in via LG_BOARD_CONSTRUCTOR_WRITES (never canary/mirror)."""
     if mirror_on() or canary_on():
         return False
     return os.environ.get("LG_BOARD_CONSTRUCTOR_WRITES", "").strip().lower() in _ON

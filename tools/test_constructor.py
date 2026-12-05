@@ -1115,6 +1115,14 @@ def test_constructor_writes_gate() -> None:
         os.environ["LG_BOARD_CONSTRUCTOR_WRITES"] = "1"
         check("live canary flag enables writes", board_env.constructor_writes() is True)
         check("live_constructor_writes helper follows flag", board_env.live_constructor_writes() is True)
+        check(
+            "live+flag keeps Drive writable",
+            board_env.drive_mutation("POST") is False and board_env.port() == board_env.LIVE_PORT,
+        )
+        unit = (ROOT / "deploy" / "lg-board.service").read_text(encoding="utf-8")
+        upd = (ROOT / "deploy" / "update.sh").read_text(encoding="utf-8")
+        check("live unit ships constructor writes flag", "LG_BOARD_CONSTRUCTOR_WRITES=1" in unit)
+        check("update.sh installs lg-board.service", "lg-board.service" in upd and "daemon-reload" in upd)
         os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
         os.environ.pop("LG_BOARD_PORT", None)
         os.environ["LG_BOARD_CANARY"] = "1"

@@ -5,7 +5,7 @@
 | | Живий борд | Дзеркало | Канарейка |
 | --- | --- | --- | --- |
 | Прапор | — | `LG_BOARD_MIRROR=1` | `LG_BOARD_CANARY=1` |
-| Записи через конструктор | вимкнено (або ручний `LG_BOARD_CONSTRUCTOR_WRITES=1` на VPS) | завжди | завжди |
+| Записи через конструктор | `LG_BOARD_CONSTRUCTOR_WRITES=1` у `lg-board.service` | завжди | завжди |
 | Порт локально | 43141 | 43151 | **43161** |
 | База | `data/db.json` / VPS | `data/mirror-desk/` | `data/canary-desk/` |
 | Drive | live | read-only | read-only |
@@ -36,8 +36,6 @@ python3 tools/run_canary_scenarios.py
 
 - Не деплоїть на `board.lisenbart.games` сама по собі
 - Не ставить прапорець у systemd `lg-board`
-- Merge в `studio` може вже бути (код), але **без** `LG_BOARD_CONSTRUCTOR_WRITES`
-  thin-transfer на живому не крутиться
-
-Увімкнути записи через конструктор на живому VPS — окремий крок: лише прапорець у
-юніті `lg-board` після спокійного дня на новій збірці. Див. `deploy/mirror/README.md`.
+- На живому VPS thin-transfer вмикає `deploy/lg-board.service`
+  (`LG_BOARD_CONSTRUCTOR_WRITES=1`); `update.sh` ставить юніт на кожному деплої.
+  Див. `deploy/mirror/README.md`.
