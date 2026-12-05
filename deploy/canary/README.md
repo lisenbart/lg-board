@@ -30,9 +30,16 @@ bash deploy/canary/run-local.sh
 
 ### Телефон через Cloudflare tunnel
 
-`run-local.sh` піднімає canary + `cloudflared` і друкує `https://….trycloudflare.com`.
-На телефоні відкривай **корінь** тунелю (`/`), не `/Team`. Після `git pull` на Mac
-перезапусти `run-local.sh` і зроби hard refresh на телефоні (Safari: тримай Reload).
+1. `bash deploy/canary/run-local.sh` → `http://127.0.0.1:43161/`
+2. В іншому терміналі:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:43161
+```
+
+3. На телефоні відкривай **корінь** надрукованого `https://….trycloudflare.com`
+   (не `/Team`). Після `git pull` на Mac перезапусти canary + tunnel і зроби
+   hard refresh у Safari (тримай Reload).
 
 Тунельний хост вважається studio-host: борд не повинен показувати
 «Open https://board.lisenbart.games» — якщо таке знову з’явилось, на Mac лежить
