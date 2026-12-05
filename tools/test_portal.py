@@ -508,15 +508,23 @@ def test_studio_clients_registry() -> None:
     import board_env
 
     check(
-        "Phone board v2 is a first-class list (live default on), not a sheet patch",
+        "Phone board v2 stays opt-in; live uses the proven phone-queue",
         "PHONE BOARD" in css
         and ".phone-board-card" in css
         and "function phoneBoardCardHtml" in js
         and "function phoneBoardOn" in js
         and 'pack["phoneBoard"]' in (ROOT / "server.py").read_text(encoding="utf-8")
         and "def phone_board" in (ROOT / "board_env.py").read_text(encoding="utf-8")
-        and board_env.phone_board() is True
+        and board_env.phone_board() is False
         and board_env.phone_board.__doc__ is not None,
+    )
+    drawer_order = js.split("${pinHtml(t)}")
+    check(
+        "phone card keeps Brief above storyboard/result (no paste-first hoist)",
+        "phonePasteFirst" not in js
+        and len(drawer_order) >= 2
+        and "${ioStack}" in drawer_order[1]
+        and "${phonePasteFirst" not in js,
     )
     import owner_auth_io
 

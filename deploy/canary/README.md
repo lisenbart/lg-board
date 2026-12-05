@@ -24,8 +24,9 @@ bash deploy/canary/run-local.sh
 ```
 
 Відкрити `http://127.0.0.1:43161/` — звичайний логін Studio (не Mirror door).
-`GET /api/version` має `"canary": true`, `"constructorWrites": true` і
-`"phoneBoard": true` (той самий вертикальний phone-list, що й на живому studio).
+`GET /api/version` має `"canary": true`, `"constructorWrites": true`.
+`phoneBoard` на живому studio вимкнений (повна ширина `phone-queue`); на canary
+увімкнути альтернативні картки: `LG_BOARD_PHONE_BOARD=1`.
 
 ### Телефон через Cloudflare tunnel
 

@@ -289,7 +289,7 @@ function isPhone() {
   return window.matchMedia("(max-width: 980px)").matches && !isHoursPage() && !isClient();
 }
 function phoneBoardOn() {
-  // Live + canary advertise phoneBoard on /api/version (opt out via LG_BOARD_PHONE_BOARD=0).
+  // Opt-in via /api/version (LG_BOARD_PHONE_BOARD=1). Live default is the old phone-queue.
   return Boolean(state.features?.phoneBoard);
 }
 function adoptVersionFeatures(pack) {
@@ -12097,16 +12097,8 @@ function openTask(id) {
   const moneyBlock = slotomaniaMoneyHtml(t);
   const ioStack = sourceBlock || resultBlock ? `<div class="io-stack">${sourceBlock}${resultBlock}</div>` : "";
   const assignStack = `${whoBlock}${hoursBlock}${moneyBlock}`;
-  // Phone: put the role's next control above Brief (paste for seats, assign for LP/TL).
-  const phonePasteFirst =
-    phone &&
-    Boolean(
-      canPaste ||
-        canPasteHtmlDraft(t) ||
-        canPasteSequence(t) ||
-        (performer && ioStack),
-    );
-  const phoneAssignFirst = phone && !phonePasteFirst && (canOps() || mayAssign);
+  // Brief always stays above storyboard/result. Phone may still hoist Who/hours for ops.
+  const phoneAssignFirst = phone && (canOps() || mayAssign);
   const stickyOps = [
     canOps() && isPlaytika(t) && !isPlayables(t) && t.studioStatus === "preview"
       ? `<button type="button" class="btn primary" id="finalizeOne">Finalize · MD</button>`
@@ -12160,11 +12152,10 @@ function openTask(id) {
       </div>
     </div>
     ${heroAssign}
-    ${phonePasteFirst ? ioStack : ""}
     ${phoneAssignFirst ? assignStack : ""}
     ${pinHtml(t)}
     ${notesHtml(t)}
-    ${phonePasteFirst ? "" : ioStack}
+    ${ioStack}
     ${phoneAssignFirst ? "" : assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
     ${phone ? (bodyOps ? `<div class="card-ops-actions">${bodyOps}</div>` : "") : ""}
