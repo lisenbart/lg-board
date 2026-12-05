@@ -111,6 +111,19 @@
   --ios-radius: 12px;
   --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
 
+  /*
+   * MOTION STYLE TABLE — single source (Monday Vibe-style productive motion).
+   * Overlay enter/exit, press feedback, and toast use these tokens via feel.js.
+   * New UI inherits by using .btn / .pill / .status-btn / .drawer-bg / .modal-bg /
+   * .toast / [data-feel]. Do not hardcode durations at call sites.
+   */
+  --motion-press: 90ms;
+  --motion-productive: 160ms;
+  --motion-expressive: 220ms;
+  --motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-emphasize: cubic-bezier(0.2, 0, 0, 1.15);
+
   font-family: Figtree, "Segoe UI", "Helvetica Neue", sans-serif;
 }
 
@@ -508,6 +521,8 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   border: 0; border-radius: 4px; padding: 6px 10px; cursor: pointer;
   background: #f0f1f5; color: var(--ink); font-weight: 400; font-size: 13px;
   text-decoration: none; display: inline-flex; align-items: center;
+  touch-action: manipulation;
+  transition: filter var(--motion-press) var(--motion-ease-out);
 }
 .btn[hidden] { display: none !important; }
 .btn:hover { filter: brightness(0.97); }
@@ -2141,6 +2156,18 @@ body.col-resizing * { cursor: col-resize !important; }
   display: none; justify-content: flex-end; z-index: 20;
 }
 .drawer-bg.show { display: flex; }
+.drawer-bg.show.feel-in {
+  animation: feel-scrim-in var(--motion-productive) var(--motion-ease-out) both;
+}
+.drawer-bg.show.feel-in .drawer {
+  animation: feel-drawer-in var(--motion-expressive) var(--motion-ease-emphasize) both;
+}
+.drawer-bg.feel-out {
+  animation: feel-scrim-out var(--motion-productive) var(--motion-ease-in) both;
+}
+.drawer-bg.feel-out .drawer {
+  animation: feel-drawer-out var(--motion-productive) var(--motion-ease-in) both;
+}
 .drawer {
   width: min(520px, 100%); background: #fff; height: 100%; overflow: hidden;
   box-shadow: var(--shadow); padding: 12px 14px 12px;
@@ -3766,6 +3793,12 @@ a.pack-work:hover { background: #e2e4ec; }
   display: none; align-items: center; justify-content: center; z-index: 30; padding: 16px;
 }
 .modal-bg.show { display: flex; }
+.modal-bg.show {
+  animation: feel-scrim-in var(--motion-productive) var(--motion-ease-out) both;
+}
+.modal-bg.show .modal {
+  animation: feel-pop-in var(--motion-expressive) var(--motion-ease-emphasize) both;
+}
 .modal {
   background: #fff; width: min(640px, 100%); border-radius: 10px; padding: 16px;
   box-shadow: var(--shadow);
@@ -3774,6 +3807,18 @@ a.pack-work:hover { background: #e2e4ec; }
 .modal textarea { width: 100%; min-height: 220px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 13px; font-weight: 400; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .status-pop-bg { z-index: 32; }
+.status-pop-bg.show {
+  animation: feel-scrim-in var(--motion-productive) var(--motion-ease-out) both;
+}
+.status-pop-bg.show .status-pop {
+  animation: feel-pop-in var(--motion-expressive) var(--motion-ease-emphasize) both;
+}
+.status-pop-bg.feel-out {
+  animation: feel-scrim-out var(--motion-productive) var(--motion-ease-in) both;
+}
+.status-pop-bg.feel-out .status-pop {
+  animation: feel-pop-out var(--motion-productive) var(--motion-ease-in) both;
+}
 .status-pop {
   width: min(400px, 100%);
   padding: 14px 14px 12px;
@@ -3829,6 +3874,85 @@ a.pack-work:hover { background: #e2e4ec; }
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
 }
 .toast.show { display: block; }
+.toast.show.feel-in {
+  animation: feel-toast-in var(--motion-expressive) var(--motion-ease-emphasize) both;
+}
+.toast.feel-out {
+  animation: feel-toast-out var(--motion-productive) var(--motion-ease-in) both;
+}
+
+/* Feel press — coarse pointers only; new controls inherit via shared selectors / [data-feel]. */
+@media (hover: none), (pointer: coarse) {
+  .btn:active:not(:disabled),
+  button.pill:active,
+  button.notice-chip:active,
+  .status-btn:active,
+  .status-pop-btn:active,
+  .nav-item:active,
+  button.nav-group-h:active,
+  .view-tab:active,
+  .phone-menu-btn:active,
+  .drawer-x:active,
+  .toast-x:active,
+  .login-go:active,
+  .team-chip:active,
+  .ios-segment button:active,
+  [data-feel]:active {
+    filter: brightness(0.92);
+  }
+}
+
+@keyframes feel-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes feel-scrim-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes feel-drawer-in {
+  from { transform: translateX(18px); opacity: 0.72; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes feel-drawer-out {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(14px); opacity: 0.5; }
+}
+@keyframes feel-pop-in {
+  from { transform: translateY(8px) scale(0.94); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes feel-pop-out {
+  from { transform: translateY(0) scale(1); opacity: 1; }
+  to { transform: translateY(6px) scale(0.96); opacity: 0; }
+}
+@keyframes feel-toast-in {
+  from { transform: translate(-50%, -46%) scale(0.94); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+@keyframes feel-toast-out {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  to { transform: translate(-50%, -46%) scale(0.96); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-bg.show.feel-in,
+  .drawer-bg.show.feel-in .drawer,
+  .drawer-bg.feel-out,
+  .drawer-bg.feel-out .drawer,
+  .modal-bg.show,
+  .modal-bg.show .modal,
+  .status-pop-bg.show,
+  .status-pop-bg.show .status-pop,
+  .status-pop-bg.feel-out,
+  .status-pop-bg.feel-out .status-pop,
+  .toast.show.feel-in,
+  .toast.feel-out {
+    animation: none !important;
+  }
+  .btn { transition: none; }
+}
+
 .toast-x {
   position: absolute;
   top: 0;

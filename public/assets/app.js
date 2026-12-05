@@ -2851,18 +2851,35 @@ function crew() {
   );
 }
 
-function toast(msg, ms) {
+function toast(msg, msOrOpts) {
   const el = $("toast");
   if (!el) return;
+  const opts =
+    msOrOpts && typeof msOrOpts === "object" && !Array.isArray(msOrOpts)
+      ? msOrOpts
+      : { ms: msOrOpts };
+  const feelKind =
+    opts.feel ||
+    (/could not|cannot|failed|fail\b|error|must |needs |paste |only /i.test(String(msg || ""))
+      ? "err"
+      : "ok");
   el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-x" aria-label="Close">×</button>`;
-  el.classList.add("show");
-  const hide = () => el.classList.remove("show");
+  if (window.Feel) {
+    Feel.notify(feelKind);
+    Feel.open(el, false);
+  } else {
+    el.classList.add("show");
+  }
+  const hide = () => {
+    if (window.Feel) Feel.close(el, false);
+    else el.classList.remove("show");
+  };
   el.querySelector(".toast-x")?.addEventListener("click", (e) => {
     e.stopPropagation();
     hide();
   });
   clearTimeout(el._hide);
-  el._hide = setTimeout(hide, ms || (isPhone() ? 5200 : 3200));
+  el._hide = setTimeout(hide, opts.ms || (isPhone() ? 5200 : 3200));
 }
 
 function setBusy(el, on, label) {
@@ -7971,7 +7988,10 @@ function bindWhoPop(root) {
 }
 
 function closeStatusPop() {
-  $("statusPopBg")?.classList.remove("show");
+  const bg = $("statusPopBg");
+  if (!bg) return;
+  if (window.Feel) Feel.close(bg, false);
+  else bg.classList.remove("show");
 }
 function handoffLeavesStatus(t, key) {
   if (!key || key === "notify") return true;
@@ -7979,6 +7999,7 @@ function handoffLeavesStatus(t, key) {
   return key === cur;
 }
 async function pickStatusFromPop(t, key, opts) {
+  if (window.Feel) Feel.select();
   closeStatusPop();
   if (key === SEND_CLIENT || key === SEND_PREVIEW) {
     if (!canOps()) {
@@ -8242,13 +8263,15 @@ function openStatusPop(t) {
   if (!grid.children.length) {
     // Seated wait states: still open the sheet with the reason — never fall through to open card.
     if (wait) {
-      bg.classList.add("show");
+      if (window.Feel) Feel.open(bg);
+      else bg.classList.add("show");
       return;
     }
     toast("No next step from this status");
     return;
   }
-  bg.classList.add("show");
+  if (window.Feel) Feel.open(bg);
+  else bg.classList.add("show");
 }
 function bindStatusPop(root) {
   (root || document).querySelectorAll("[data-status-pop]").forEach((el) => {
@@ -12967,7 +12990,8 @@ function openTask(id) {
     });
   });
   syncDoneOption();
-  $("drawerBg").classList.add("show");
+  if (window.Feel) Feel.open($("drawerBg"));
+  else $("drawerBg").classList.add("show");
   document.documentElement.classList.add("card-open");
   syncDrawerKeyboard();
   $("stHours")?.addEventListener("input", () => {
@@ -13524,7 +13548,9 @@ async function closeDrawer(opts = {}) {
       if (!ok) return false;
     }
   }
-  $("drawerBg").classList.remove("show");
+  const drawerBg = $("drawerBg");
+  if (window.Feel) await Feel.close(drawerBg);
+  else drawerBg?.classList.remove("show");
   document.documentElement.classList.remove("card-open");
   clearDrawerKeyboardInset();
   stopCardPresence();
@@ -13992,11 +14018,7 @@ async function startPush() {
         const id = e.data?.taskId;
         if (type === "push-notice") {
           playNoticeSound();
-          try {
-            navigator.vibrate?.([70, 40, 90]);
-          } catch {
-            /* iPhone has no vibrate from Safari */
-          }
+          if (window.Feel) Feel.notify("notice");
           return;
         }
         if (type === "open-task" && id && state.db) openTask(id);
@@ -14022,12 +14044,7 @@ function pendingTaskId() {
 }
 function pingNewNotice() {
   playNoticeSound();
-  try {
-    if (navigator.vibrate) navigator.vibrate([70, 40, 90]);
-  } catch {
-    /* iPhone ignores vibrate from Safari */
-  }
-  toast("New on the board");
+  toast("New on the board", { feel: "notice" });
 }
 function playNoticeSound(opts = {}) {
   if (!opts.preview && (!soundPrefs.on || soundPrefs.volume <= 0)) return;

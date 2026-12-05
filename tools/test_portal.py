@@ -484,6 +484,27 @@ def test_studio_clients_registry() -> None:
         and "html.hours-host {" in css
         and "font-family: var(--ios-font);" in css.split("html.hours-host {")[1].split("}")[0],
     )
+    feel_js = (ROOT / "public" / "assets" / "feel.js").read_text(encoding="utf-8")
+    index_html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+    check(
+        "Board feel is one motion+haptic layer (no call-site patches)",
+        "MOTION STYLE TABLE" in css
+        and "--motion-productive:" in css
+        and "--motion-expressive:" in css
+        and "prefers-reduced-motion: reduce" in css
+        and "feel-drawer-in" in css
+        and "feel-pop-in" in css
+        and "root.Feel" in feel_js
+        and "navigator.vibrate" in feel_js
+        and "PRESS_SEL" in feel_js
+        and "[data-feel]" in feel_js
+        and 'assets/feel.js' in index_html
+        and "Feel.open" in js
+        and "Feel.close" in js
+        and "Feel.notify" in js
+        and "Feel.select" in js
+        and "navigator.vibrate" not in js,
+    )
     check(
         "Client desk Excel and login door use Apple Settings tokens",
         "html.hours-host .xl-table {" in css
