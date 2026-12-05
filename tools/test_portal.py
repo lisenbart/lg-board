@@ -508,11 +508,14 @@ def test_studio_clients_registry() -> None:
     import board_env
 
     check(
-        "Phone board v2 stays opt-in; live uses the proven phone-queue",
+        "Phone queue is hard-wired; phoneBoard v2 code stays unused on live",
         "PHONE BOARD" in css
         and ".phone-board-card" in css
         and "function phoneBoardCardHtml" in js
         and "function phoneBoardOn" in js
+        and "return false;" in js.split("function phoneBoardOn")[1].split("function adoptVersionFeatures")[0]
+        and "tasks.map(phoneCardHtml)" in js
+        and "phoneBoardCardHtml" not in js.split("function renderPhoneQueue")[1].split("function unreadNoticeCount")[0]
         and 'pack["phoneBoard"]' in (ROOT / "server.py").read_text(encoding="utf-8")
         and "def phone_board" in (ROOT / "board_env.py").read_text(encoding="utf-8")
         and board_env.phone_board() is False
@@ -520,11 +523,12 @@ def test_studio_clients_registry() -> None:
     )
     drawer_order = js.split("${pinHtml(t)}")
     check(
-        "phone card keeps Brief above storyboard/result (no paste-first hoist)",
+        "task card keeps Brief above storyboard/result with no phone hoists",
         "phonePasteFirst" not in js
+        and "phoneAssignFirst" not in js
         and len(drawer_order) >= 2
         and "${ioStack}" in drawer_order[1]
-        and "${phonePasteFirst" not in js,
+        and "${assignStack}" in drawer_order[1],
     )
     import owner_auth_io
 

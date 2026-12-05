@@ -289,8 +289,9 @@ function isPhone() {
   return window.matchMedia("(max-width: 980px)").matches && !isHoursPage() && !isClient();
 }
 function phoneBoardOn() {
-  // Opt-in via /api/version (LG_BOARD_PHONE_BOARD=1). Live default is the old phone-queue.
-  return Boolean(state.features?.phoneBoard);
+  // Hard off on the client — live must keep the proven full-width phone-queue.
+  // Server flag stays for canary experiments only; do not trust it to flip the list.
+  return false;
 }
 function adoptVersionFeatures(pack) {
   if (!pack || typeof pack !== "object") return;
@@ -3647,14 +3648,11 @@ function renderPhoneQueue() {
       ? `Nothing assigned in ${monthLabel(state.month)}`
       : `No projects in ${monthLabel(state.month)}`
   }</p>`;
-  const v2 = phoneBoardOn();
-  const listCls = v2 ? "phone-board" : "phone-queue";
-  const cardFn = v2 ? phoneBoardCardHtml : phoneCardHtml;
-  const cardSel = v2 ? ".phone-board-card" : ".phone-card";
-  $("board").innerHTML = `${dirs}<div class="${listCls}">${
-    tasks.length ? tasks.map(cardFn).join("") : empty
+  // Always the proven full-width phone-queue — never phone-board cards on live.
+  $("board").innerHTML = `${dirs}<div class="phone-queue">${
+    tasks.length ? tasks.map(phoneCardHtml).join("") : empty
   }</div>`;
-  $("board").querySelectorAll(cardSel).forEach((el) => {
+  $("board").querySelectorAll(".phone-card").forEach((el) => {
     el.addEventListener("click", (e) => {
       // Status / who chips never open the card — even a dead status span.
       if (e.target.closest("[data-status-pop], [data-who-pop], .phone-status")) return;
@@ -12097,8 +12095,7 @@ function openTask(id) {
   const moneyBlock = slotomaniaMoneyHtml(t);
   const ioStack = sourceBlock || resultBlock ? `<div class="io-stack">${sourceBlock}${resultBlock}</div>` : "";
   const assignStack = `${whoBlock}${hoursBlock}${moneyBlock}`;
-  // Brief always stays above storyboard/result. Phone may still hoist Who/hours for ops.
-  const phoneAssignFirst = phone && (canOps() || mayAssign);
+  // Brief first (then notes, then storyboard/result, then Who/hours). No phone hoists.
   const stickyOps = [
     canOps() && isPlaytika(t) && !isPlayables(t) && t.studioStatus === "preview"
       ? `<button type="button" class="btn primary" id="finalizeOne">Finalize · MD</button>`
@@ -12152,11 +12149,10 @@ function openTask(id) {
       </div>
     </div>
     ${heroAssign}
-    ${phoneAssignFirst ? assignStack : ""}
     ${pinHtml(t)}
     ${notesHtml(t)}
     ${ioStack}
-    ${phoneAssignFirst ? "" : assignStack}
+    ${assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
     ${phone ? (bodyOps ? `<div class="card-ops-actions">${bodyOps}</div>` : "") : ""}
     </div>
