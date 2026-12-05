@@ -263,6 +263,15 @@ function claimChromePointer() {
 function isLocalHost() {
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
 }
+function isTunnelHost() {
+  const host = String(location.hostname || "");
+  return (
+    host.endsWith(".trycloudflare.com") ||
+    host.endsWith(".ngrok-free.app") ||
+    host.endsWith(".ngrok.io") ||
+    host.endsWith(".loca.lt")
+  );
+}
 function isCursorAppHost() {
   const host = String(location.hostname || "");
   return host.endsWith(".apps.grok.bot") || host.endsWith(".grok.bot");
@@ -513,20 +522,37 @@ function studioAccounts() {
 function isStudioHost() {
   return (
     isLocalHost() ||
+    isTunnelHost() ||
     document.documentElement.classList.contains("studio-host") ||
     window.__lgStudioApi === true
   );
 }
+function markStudioApi(pack) {
+  document.documentElement.classList.add("studio-host");
+  window.__lgStudioApi = true;
+  if (pack && typeof pack === "object") adoptVersionFeatures(pack);
+}
 function probeStudioApi() {
-  return fetch("/health", { cache: "no-store" })
+  // Prefer /api/version (carries phoneBoard + mirror flags). /health is a short fallback.
+  return fetch("/api/version", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       if (j && j.ok) {
-        document.documentElement.classList.add("studio-host");
-        window.__lgStudioApi = true;
+        markStudioApi(j);
+        return true;
       }
+      return false;
     })
-    .catch(() => {});
+    .catch(() => false)
+    .then((ok) => {
+      if (ok || window.__lgStudioApi) return;
+      return fetch("/health", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j && j.ok) markStudioApi(j);
+        })
+        .catch(() => {});
+    });
 }
 function readSession() {
   try {
@@ -14839,7 +14865,12 @@ probeStudioApi()
   .then(async () => {
     // Published Cursor host serves static files only — no Python /api.
     // Open the baked preview board immediately so you can just look.
+    // Tunnel / local canary must NEVER fall into the "open board.lisenbart.games" dead end.
     if (!apiAlive()) {
+      if (isTunnelHost() || isLocalHost()) {
+        showLogin();
+        return;
+      }
       await openStaticPreview();
       return;
     }
@@ -14882,4 +14913,10 @@ probeStudioApi()
     const tid = pendingTaskId();
     if (tid) openTask(tid);
   })
-  .catch(() => openStaticPreview());
+  .catch(() => {
+    if (isTunnelHost() || isLocalHost()) {
+      showLogin();
+      return;
+    }
+    return openStaticPreview();
+  });

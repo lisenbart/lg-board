@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/board.css?v=308" />
+  <link rel="stylesheet" href="assets/board.css?v=309" />
   <script>
     (function () {
       const host = location.hostname;
@@ -25,6 +25,10 @@
         host === "localhost" ||
         host === "127.0.0.1" ||
         host === "board.lisenbart.games" ||
+        host.endsWith(".trycloudflare.com") ||
+        host.endsWith(".ngrok-free.app") ||
+        host.endsWith(".ngrok.io") ||
+        host.endsWith(".loca.lt") ||
         /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
       ) {
         document.documentElement.classList.add("studio-host");
@@ -246,6 +250,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=17"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=459"></script>
+  <script src="assets/app.js?v=460"></script>
 </body>
 </html>

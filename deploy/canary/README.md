@@ -28,6 +28,16 @@ bash deploy/canary/run-local.sh
 `"phoneBoard": true` (новий вертикальний phone-list; живий studio лишається на
 старому `.phone-card`, доки не промоутимо).
 
+### Телефон через Cloudflare tunnel
+
+`run-local.sh` піднімає canary + `cloudflared` і друкує `https://….trycloudflare.com`.
+На телефоні відкривай **корінь** тунелю (`/`), не `/Team`. Після `git pull` на Mac
+перезапусти `run-local.sh` і зроби hard refresh на телефоні (Safari: тримай Reload).
+
+Тунельний хост вважається studio-host: борд не повинен показувати
+«Open https://board.lisenbart.games» — якщо таке знову з’явилось, на Mac лежить
+старий `app.js` (без pull / без рестарту).
+
 Сценарії (той самий стіл, PIN з `data/secrets/pins.json`):
 
 ```bash
