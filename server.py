@@ -35,7 +35,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "db.json"
 SEED_PATH = DATA / "seed.json"
 PORT = 43141
-BUILD = "2026-12-04a"
+BUILD = "2026-12-05a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4223,10 +4223,12 @@ class Handler(SimpleHTTPRequestHandler):
                     if key in data:
                         task[key] = data[key]
                 # Lengths + first assign often land in one save — roll lead hours AFTER assigneeId.
+                # Only when length rows exist. Empty lengthHours [] means "plain total hours"
+                # (LP typed 13 with no +length) — never wipe assigneeHours to 0.
                 if (
                     not playable
                     and client_io.is_playtika(task)
-                    and pending_length_rows is not None
+                    and pending_length_rows  # non-empty only; [] must keep assigneeHours
                     and str(task.get("assigneeId") or "").strip()
                 ):
                     task["assigneeHours"] = excel_io.length_rows_total(pending_length_rows)
