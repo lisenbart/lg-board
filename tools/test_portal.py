@@ -505,6 +505,18 @@ def test_studio_clients_registry() -> None:
         and "Feel.select" in js
         and "navigator.vibrate" not in js,
     )
+    import board_env
+
+    check(
+        "Phone board v2 is a gated first-class list (canary/mirror), not a sheet patch",
+        "PHONE BOARD" in css
+        and ".phone-board-card" in css
+        and "function phoneBoardCardHtml" in js
+        and "function phoneBoardOn" in js
+        and 'pack["phoneBoard"]' in (ROOT / "server.py").read_text(encoding="utf-8")
+        and "def phone_board" in (ROOT / "board_env.py").read_text(encoding="utf-8")
+        and board_env.phone_board.__doc__ is not None,
+    )
     import owner_auth_io
 
     owner_auth_io.clear_password()

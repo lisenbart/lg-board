@@ -210,6 +210,7 @@ const state = {
   cardDirty: null,
   commitCard: null,
   session: null,
+  features: { phoneBoard: false },
   finTab: "client",
   nbu: null,
   invoiceFolder: null,
@@ -277,6 +278,17 @@ function isHoursPage() {
 }
 function isPhone() {
   return window.matchMedia("(max-width: 980px)").matches && !isHoursPage() && !isClient();
+}
+function phoneBoardOn() {
+  // Canary/mirror advertise phoneBoard on /api/version. Live stays false until promoted.
+  return Boolean(state.features?.phoneBoard);
+}
+function adoptVersionFeatures(pack) {
+  if (!pack || typeof pack !== "object") return;
+  state.features = {
+    ...state.features,
+    phoneBoard: Boolean(pack.phoneBoard),
+  };
 }
 function navOpen() {
   return document.documentElement.classList.contains("nav-open");
@@ -1073,6 +1085,7 @@ function showHome() {
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
+      adoptVersionFeatures(pack);
       if (pack && pack.mirror && $("doorMirror")) {
         $("doorMirror").hidden = false;
         $("loginAccounts")?.querySelector(".home-doors")?.classList.add("has-3");
@@ -1196,6 +1209,7 @@ let ownerAuthMeta = { gate: false, password: false, google: false, minPasswordLe
 async function loadOwnerAuthMeta() {
   try {
     const v = await fetch("/api/version", { credentials: "same-origin" }).then((r) => r.json());
+    adoptVersionFeatures(v);
     if (v?.ownerAuth && typeof v.ownerAuth === "object") ownerAuthMeta = v.ownerAuth;
   } catch (_) {
     /* offline / first paint */
@@ -3524,6 +3538,44 @@ function phoneCardHtml(t) {
   </div>`;
 }
 
+function phoneBoardCardHtml(t) {
+  // First-class phone desk card (canary/mirror). Not a squeezed sheet row.
+  const spec = statusMark(t);
+  const due = deadlineMark(t);
+  const hours = phoneHoursLine(t);
+  const flag = urgentMark(t);
+  const cue = clientCue(t);
+  const line = taskLine(t) || t.line || "";
+  const job = cardJob(t);
+  const next = job?.title ? String(job.title) : "";
+  const pillCls = statusPillClass(t);
+  const chip = canUseStatusPop(t)
+    ? `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`
+    : `<span class="pill ${pillCls} phone-status" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
+  const dueCls = due.cls && due.cls !== "none" ? ` is-due-${escapeHtml(due.cls)}` : "";
+  const bits = [
+    line ? `<span class="phone-board-line pill line-${escapeHtml(line)}">${escapeHtml(line)}</span>` : "",
+    due.label && due.label !== "—"
+      ? `<span class="phone-board-due${dueCls}" title="${escapeHtml(due.title)}">${escapeHtml(due.label)}</span>`
+      : "",
+    hours ? `<span class="phone-board-hours">${escapeHtml(hours)}</span>` : "",
+    cue ? `<span class="phone-board-cue">Note</span>` : "",
+  ].filter(Boolean);
+  return `<article class="phone-board-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
+    <header class="phone-board-head">
+      <div class="phone-board-title">
+        ${flag}<span class="phone-board-name">${escapeHtml(t.name)}</span>
+      </div>
+      ${chip}
+    </header>
+    <div class="phone-board-row">
+      ${phoneWhoCell(t)}
+      <div class="phone-board-bits">${bits.join("")}</div>
+    </div>
+    ${next ? `<p class="phone-board-next">${escapeHtml(next)}</p>` : ""}
+  </article>`;
+}
+
 function noticeBoardOpts() {
   return {
     clientId: activeClientId(),
@@ -3569,10 +3621,14 @@ function renderPhoneQueue() {
       ? `Nothing assigned in ${monthLabel(state.month)}`
       : `No projects in ${monthLabel(state.month)}`
   }</p>`;
-  $("board").innerHTML = `${dirs}<div class="phone-queue">${
-    tasks.length ? tasks.map(phoneCardHtml).join("") : empty
+  const v2 = phoneBoardOn();
+  const listCls = v2 ? "phone-board" : "phone-queue";
+  const cardFn = v2 ? phoneBoardCardHtml : phoneCardHtml;
+  const cardSel = v2 ? ".phone-board-card" : ".phone-card";
+  $("board").innerHTML = `${dirs}<div class="${listCls}">${
+    tasks.length ? tasks.map(cardFn).join("") : empty
   }</div>`;
-  $("board").querySelectorAll(".phone-card").forEach((el) => {
+  $("board").querySelectorAll(cardSel).forEach((el) => {
     el.addEventListener("click", (e) => {
       // Status / who chips never open the card — even a dead status span.
       if (e.target.closest("[data-status-pop], [data-who-pop], .phone-status")) return;
@@ -14792,6 +14848,7 @@ probeStudioApi()
       try {
         const verRes = await fetch("/api/version", { cache: "no-store" });
         const ver = verRes.ok ? await verRes.json() : null;
+        adoptVersionFeatures(ver);
         if (ver && ver.mirror) {
           await openMirrorDesk();
           return;

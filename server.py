@@ -467,6 +467,7 @@ def combat_status() -> dict:
         pack["canary"] = True
     pack["constructorWrites"] = bool(board_env.constructor_writes())
     pack["ownerAuth"] = owner_auth_io.status()
+    pack["phoneBoard"] = bool(board_env.phone_board())
     return pack
 
 
