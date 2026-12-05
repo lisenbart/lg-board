@@ -1893,14 +1893,20 @@ function playtikaPeopleHours(t) {
 }
 function hoursOf(t) {
   // Playtika: billed = Who · hours (each MD may break their hours into lengths).
+  // Match excel_io.client_hours: explicit people / assigneeHours win over stale task.hours,
+  // including intentional 0h — never prefer a leftover billed total after a wipe.
   if (isPlaytika(t) && !isPlayables(t)) {
     const people = playtikaPeopleHours(t);
-    if (people > 0) return people;
+    if (
+      people > 0 ||
+      (t.assigneeHours != null && t.assigneeHours !== "") ||
+      normalizeLengthRows(t.lengthHours).length ||
+      lengthHoursEntries(t).length
+    ) {
+      return people;
+    }
     const stored = Number(t.hours) || 0;
     if (stored > 0) return roundHours(stored);
-    if ((t.assigneeHours != null && t.assigneeHours !== "") || lengthHoursEntries(t).length) {
-      return lengthHoursTotal(t) || 0;
-    }
   }
   return Number(t.hours) || hoursFromShifts(t.shifts || 0) || 0;
 }
@@ -1957,7 +1963,7 @@ function hoursOwned(t) {
   if (isPlayables(t)) return roundHours(t?.assigneeHours);
   // Playtika stores lead hours explicitly (like Playables AD), else MGX remainder.
   if (isPlaytika(t) && t?.assigneeHours != null && t.assigneeHours !== "") {
-    return roundHours(t.assigneeHours);
+    return personHoursFromLengths(t.assigneeHours, t.lengthHours);
   }
   return Math.max(0, Math.round((hoursOf(t) - helpHoursTotal(t)) * 10) / 10);
 }
@@ -11561,6 +11567,8 @@ function bindPlaytikaCrew(t) {
   paint();
 }
 function readHelpFromCard(assigneeId) {
+  // Playtika: .pt-person[data-kind=help]. MGX/SuperPlay: plain .help-row + .help-hours.
+  // Reading only Playtika nodes sent help:[] and wiped MGX splits on every Save.
   const help = [];
   const seen = new Set();
   $("helpRows")?.querySelectorAll('.pt-person[data-kind="help"]').forEach((row) => {
@@ -11574,6 +11582,14 @@ function readHelpFromCard(assigneeId) {
     const item = { id, hours };
     if (synced.lengths.length) item.lengthHours = synced.lengths;
     help.push(item);
+  });
+  $("helpRows")?.querySelectorAll(".help-row").forEach((row) => {
+    if (row.matches?.('.pt-person[data-kind="help"]') || row.classList.contains("pt-person")) return;
+    const id = row.querySelector(".help-person")?.value || "";
+    const hours = roundHours(String(row.querySelector(".help-hours")?.value || "").replace(",", "."));
+    if (!id || id === assigneeId || hours <= 0 || seen.has(id)) return;
+    seen.add(id);
+    help.push({ id, hours });
   });
   return help;
 }

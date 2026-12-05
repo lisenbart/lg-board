@@ -492,8 +492,12 @@ def client_hours(task: dict, shift_hours: float = 9) -> float:
     # no separate Client field.
     if client_io.is_playtika(task) and not direction_io.is_playables(task):
         people = playtika_people_hours(task)
-        if people > 0 or task.get("assigneeHours") is not None or task.get("lengthHours") or any(
-            (row or {}).get("lengthHours") for row in (task.get("help") or [])
+        # Presence = real rows / explicit assigneeHours, not truthy junk like [{ }].
+        if (
+            people > 0
+            or task.get("assigneeHours") is not None
+            or length_rows_override_total(task.get("lengthHours"))
+            or any(length_rows_override_total((row or {}).get("lengthHours")) for row in (task.get("help") or []))
         ):
             return people
         # Legacy cards that only stored task.hours before Who · hours.

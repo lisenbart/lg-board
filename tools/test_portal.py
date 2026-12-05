@@ -2867,6 +2867,23 @@ def test_playables_desk() -> None:
             "clear +length rows to type a total" in js
             and "Person total hours (no length breakdown)" in js,
         )
+        check(
+            "MGX help rows are read (not only Playtika .pt-person)",
+            'querySelectorAll(".help-row")' in js.split("function readHelpFromCard")[1].split("function readLengthHoursFromCard")[0]
+            and "wiped MGX splits" in js,
+        )
+        junk = {
+            "clientId": "playtika",
+            "assigneeId": "designer3",
+            "assigneeHours": None,
+            "lengthHours": [{"sec": 0, "hours": 0}],
+            "hours": 13,
+        }
+        check(
+            "junk lengthHours does not force people-mode 0 over task.hours",
+            excel_io.client_hours(junk) == 13.0,
+            str(excel_io.client_hours(junk)),
+        )
         length_task = {
             "clientId": "playtika",
             "name": "13143544985",

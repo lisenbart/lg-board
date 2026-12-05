@@ -458,6 +458,94 @@ def test_custom_cabinet() -> None:
         client_io._CABINETS = saved_cabs
 
 
+def test_sync_preserves_length_hours_and_dev_help() -> None:
+    """Constructor thin transfer must not strip Playtika lengths or fold DEV help into MD help."""
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {},
+        "people": [
+            {"id": "designer2", "name": "Lead", "role": "designer"},
+            {"id": "designer3", "name": "Help", "role": "designer"},
+            {"id": "dev1", "name": "Dev", "role": "programmer"},
+            {"id": "dev2", "name": "DevHelp", "role": "programmer"},
+        ],
+        "tasks": [
+            {
+                "id": "t-pt-len",
+                "name": "13143544985",
+                "clientId": "playtika",
+                "department": "MGX",
+                "line": "SGH",
+                "month": "2026-10",
+                "studioStatus": "closed",
+                "hours": 13,
+                "assigneeId": "designer2",
+                "assigneeHours": 8,
+                "lengthHours": [{"sec": 30, "hours": 8}],
+                "help": [{"id": "designer3", "hours": 5, "lengthHours": [{"sec": 15, "hours": 5}]}],
+                "programmerHelp": [],
+                "activity": [],
+            },
+            {
+                "id": "t-play-help",
+                "name": "Snakes",
+                "clientId": "slotomania",
+                "department": "Playables",
+                "line": "SL",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 17,
+                "assigneeId": "designer2",
+                "assigneeHours": 5,
+                "programmerId": "dev1",
+                "programmerHours": 8,
+                "help": [{"id": "designer3", "hours": 2}],
+                "programmerHelp": [{"id": "dev2", "hours": 2}],
+                "activity": [],
+            },
+        ],
+    }
+    try:
+        pt = db["tasks"][0]
+        constructor_io.sync_task(db, pt)
+        check(
+            "sync keeps lead lengthHours",
+            (pt.get("lengthHours") or [{}])[0].get("sec") == 30 and pt.get("assigneeHours") == 8,
+            str({k: pt.get(k) for k in ("assigneeHours", "lengthHours")}),
+        )
+        help_row = (pt.get("help") or [{}])[0]
+        check(
+            "sync keeps help lengthHours",
+            help_row.get("id") == "designer3"
+            and help_row.get("hours") == 5
+            and (help_row.get("lengthHours") or [{}])[0].get("sec") == 15,
+            str(help_row),
+        )
+        play = db["tasks"][1]
+        who = {
+            row["personId"]: row
+            for row in constructor_io.project_who(play, constructor_io._people(db))
+        }
+        check(
+            "DEV help is its own seat, not folded into help",
+            who.get("dev2", {}).get("seat") == "devHelp" and who.get("designer3", {}).get("seat") == "help",
+            str(who),
+        )
+        constructor_io.sync_task(db, play)
+        check(
+            "sync keeps programmerHelp separate",
+            play.get("programmerHelp") == [{"id": "dev2", "hours": 2}]
+            and play.get("help") == [{"id": "designer3", "hours": 2}],
+            str({"help": play.get("help"), "programmerHelp": play.get("programmerHelp")}),
+        )
+        check(
+            "sync does not double-count DEV help into card help",
+            not any(str(r.get("id")) == "dev2" for r in play.get("help") or []),
+        )
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
 def test_sync_task_matches_roundtrip() -> None:
     saved_cabs = client_io._CABINETS
     db = {
@@ -1177,6 +1265,7 @@ def main() -> int:
         test_fields,
         test_model_adaptivity,
         test_blueprints,
+        test_sync_preserves_length_hours_and_dev_help,
         test_sync_task_matches_roundtrip,
         test_order_roundtrip_keeps_live_card,
         test_custom_cabinet,

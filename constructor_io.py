@@ -63,6 +63,7 @@ _SEAT_LABEL = {
     "dev": "DEV",
     "md": "MD",
     "help": "Ще",
+    "devHelp": "DEV ще",
 }
 MGX_FLOW = (
     "new",
@@ -175,11 +176,17 @@ def project_fields(cabinet_id: str) -> list[dict]:
     ]
 
 
-def _seat(slot: str, person_id: str, hours: float, people: dict) -> dict:
+def _seat(
+    slot: str,
+    person_id: str,
+    hours: float,
+    people: dict,
+    length_hours: list | None = None,
+) -> dict:
     person = people.get(person_id) or {}
     missing = person_id not in people
     role = str(person.get("role") or "")
-    return {
+    out = {
         "personId": person_id,
         "name": str(person.get("name") or ""),
         "role": role,
@@ -188,14 +195,24 @@ def _seat(slot: str, person_id: str, hours: float, people: dict) -> dict:
         "hours": hours,
         "missing": missing,
     }
+    # Only attach real length rows — empty [] is omit so sync does not clear typed totals.
+    if length_hours:
+        out["lengthHours"] = list(length_hours)
+    return out
 
 
 def project_who(task: dict, people: dict | None = None) -> list[dict]:
-    """People already sitting on the card: lead, DEV, MD, then help."""
+    """People already sitting on the card: lead, DEV, MD, help, then DEV help.
+
+    Length breakdown rides on the seat when present. programmerHelp stays its own
+    seat (devHelp) so sync does not fold DEV helpers into MD help or double-count.
+    """
+    import excel_io
+
     people = people or {}
     seats: list[dict] = []
     seen: set[str] = set()
-    help_rows: list[tuple[str, float]] = []
+    help_rows: list[tuple[str, float, list]] = []
     help_hours = 0.0
     for row in task.get("help") or []:
         if not isinstance(row, dict):
@@ -203,40 +220,47 @@ def project_who(task: dict, people: dict | None = None) -> list[dict]:
         pid = str(row.get("id") or "").strip()
         if not pid:
             continue
-        hours = _num(row.get("hours"))
+        lengths = excel_io.normalize_length_rows(row.get("lengthHours"))
+        hours = excel_io.person_hours_from_lengths(row.get("hours"), lengths)
         help_hours += hours
-        help_rows.append((pid, hours))
+        help_rows.append((pid, hours, lengths))
+    dev_help_rows: list[tuple[str, float]] = []
     for row in task.get("programmerHelp") or []:
         if not isinstance(row, dict):
             continue
         pid = str(row.get("id") or "").strip()
         if not pid:
             continue
-        help_rows.append((pid, _num(row.get("hours"))))
+        dev_help_rows.append((pid, _num(row.get("hours"))))
 
-    def add(slot: str, person_id: str, hours: float) -> None:
+    def add(slot: str, person_id: str, hours: float, length_hours: list | None = None) -> None:
         person_id = str(person_id or "").strip()
         if not person_id or person_id in seen:
             return
         seen.add(person_id)
-        seats.append(_seat(slot, person_id, hours, people))
+        seats.append(_seat(slot, person_id, hours, people, length_hours))
 
     assignee = str(task.get("assigneeId") or "").strip()
+    lead_lengths = excel_io.normalize_length_rows(task.get("lengthHours"))
     raw_assignee_hours = task.get("assigneeHours")
     if raw_assignee_hours not in (None, ""):
-        assignee_hours = _num(raw_assignee_hours)
+        assignee_hours = excel_io.person_hours_from_lengths(raw_assignee_hours, lead_lengths)
     else:
         assignee_hours = round(max(0.0, _hours(task) - help_hours), 2)
+        if lead_lengths:
+            assignee_hours = excel_io.length_rows_total(lead_lengths)
     if assignee:
-        add("assignee", assignee, assignee_hours)
+        add("assignee", assignee, assignee_hours, lead_lengths or None)
     programmer = str(task.get("programmerId") or "").strip()
     if programmer:
         add("dev", programmer, _num(task.get("programmerHours")))
     motion = str(task.get("motionId") or "").strip()
     if motion:
         add("md", motion, _num(task.get("motionHours")))
-    for pid, hours in help_rows:
-        add("help", pid, hours)
+    for pid, hours, lengths in help_rows:
+        add("help", pid, hours, lengths or None)
+    for pid, hours in dev_help_rows:
+        add("devHelp", pid, hours)
     return seats
 
 
@@ -596,7 +620,13 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
 
     Adaptive seats: `who` is the source of truth. Missing assignee/dev/md rows
     clear those task fields so a removed person does not stick on the card.
+
+    Length rows and programmerHelp ride on seats. Absent lengthHours on a seat
+    leaves the live breakdown alone (empty [] means clear). DEV helpers stay on
+    programmerHelp via seat=devHelp — never folded into help.
     """
+    import excel_io
+
     if not isinstance(task, dict) or not isinstance(order, dict):
         raise ValueError("task and order required")
     if str(task.get("id") or "") and str(order.get("id") or "") and str(task.get("id")) != str(order.get("id")):
@@ -623,10 +653,16 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
     if lead is not None:
         task["assigneeId"] = str(lead.get("personId") or "")
         task["assigneeHours"] = _num(lead.get("hours"))
+        if "lengthHours" in lead:
+            lengths = excel_io.normalize_length_rows(lead.get("lengthHours"))
+            task["lengthHours"] = lengths
+            if lengths:
+                task["assigneeHours"] = excel_io.length_rows_total(lengths)
     else:
         task["assigneeId"] = ""
         task["assigneeHours"] = 0
     help_rows = []
+    prog_help = []
     has_dev = False
     has_md = False
     for row in who:
@@ -646,8 +682,32 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
             task["motionId"] = pid
             task["motionHours"] = _num(row.get("hours"))
             continue
-        help_rows.append({"id": pid, "hours": _num(row.get("hours"))})
+        if seat == "devHelp":
+            prog_help.append({"id": pid, "hours": _num(row.get("hours"))})
+            continue
+        item = {"id": pid, "hours": _num(row.get("hours"))}
+        if "lengthHours" in row:
+            lengths = excel_io.normalize_length_rows(row.get("lengthHours"))
+            if lengths:
+                item["lengthHours"] = lengths
+                item["hours"] = excel_io.length_rows_total(lengths)
+        elif isinstance(task.get("help"), list):
+            # Seat omitted lengths — keep live help breakdown for this person.
+            prev = next(
+                (
+                    h
+                    for h in task.get("help") or []
+                    if isinstance(h, dict) and str(h.get("id") or "") == pid
+                ),
+                None,
+            )
+            prev_lengths = excel_io.normalize_length_rows((prev or {}).get("lengthHours"))
+            if prev_lengths:
+                item["lengthHours"] = prev_lengths
+                item["hours"] = excel_io.length_rows_total(prev_lengths)
+        help_rows.append(item)
     task["help"] = help_rows
+    task["programmerHelp"] = prog_help
     if not has_dev:
         task["programmerId"] = ""
         task["programmerHours"] = 0
