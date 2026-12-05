@@ -11923,7 +11923,7 @@ function openTask(id) {
       }
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${t.hours || 0} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${hoursOf(t)} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">

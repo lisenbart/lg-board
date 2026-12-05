@@ -5686,7 +5686,51 @@ def test_playtika_zero_hours_assign() -> None:
     check(
         "Playtika lengths roll into lead hours after assigneeId",
         "Lengths + first assign often land in one save" in src
-        and "pending_length_rows" in src,
+        and "pending_length_rows" in src
+        and "non-empty only; [] must keep assigneeHours" in src,
+    )
+    # Closed card: LP types plain 13h with no +length. Client always sends lengthHours: [].
+    # Empty list must NOT roll assigneeHours to 0 (was: pending_length_rows is not None).
+    plain = {
+        "id": "t-pt-13",
+        "name": "13143544985",
+        "clientId": "playtika",
+        "line": "SGH",
+        "department": "MGX",
+        "studioStatus": "closed",
+        "assigneeId": "designer3",
+        "assigneeHours": 0,
+        "lengthHours": [],
+        "hours": 0,
+        "help": [],
+    }
+    pending = excel_io.normalize_length_rows([])
+    plain["lengthHours"] = pending
+    plain["assigneeHours"] = 13.0
+    if pending:  # mirror server: only roll when rows exist
+        plain["assigneeHours"] = excel_io.length_rows_total(pending)
+    plain["hours"] = excel_io.client_hours(plain)
+    check(
+        "Playtika plain 13h survives empty lengthHours []",
+        abs(float(plain.get("assigneeHours") or 0) - 13) < 0.05
+        and abs(float(plain.get("hours") or 0) - 13) < 0.05
+        and plain.get("lengthHours") == [],
+        str(plain),
+    )
+    with_len = {
+        "clientId": "playtika",
+        "assigneeId": "designer3",
+        "assigneeHours": 99,
+        "lengthHours": [{"sec": 30, "hours": 8}, {"sec": 15, "hours": 5}],
+        "help": [],
+    }
+    rows = excel_io.normalize_length_rows(with_len["lengthHours"])
+    if rows:
+        with_len["assigneeHours"] = excel_io.length_rows_total(rows)
+    check(
+        "Playtika lengths still override typed total when present",
+        abs(float(with_len["assigneeHours"]) - 13) < 0.05,
+        str(with_len),
     )
     check(
         "Playtika MD from Finalize can only WIP on server",
@@ -6539,6 +6583,69 @@ def test_http(base: str) -> str | None:
             code == 200 and play_id.startswith("t-") and created.get("studioStatus") == "new",
             str(payload.get("error") or created),
         )
+        # Closed Playtika Who · hours: Save sends lengthHours: [] with the typed total.
+        # Empty lengths must keep 13h (used to roll assigneeHours → 0).
+        pt_hours_id = "t-pt-closed-13h"
+        with server.LOCK:
+            db = server.load_db()
+            db["tasks"] = [t for t in (db.get("tasks") or []) if t.get("id") != pt_hours_id]
+            db.setdefault("tasks", []).insert(
+                0,
+                {
+                    "id": pt_hours_id,
+                    "name": "13143544985-test",
+                    "line": "SGH",
+                    "department": "MGX",
+                    "clientId": "playtika",
+                    "month": "2026-11",
+                    "studioStatus": "closed",
+                    "mondayStatus": "Closed",
+                    "assigneeId": "",
+                    "assigneeHours": 0,
+                    "lengthHours": [],
+                    "hours": 0,
+                    "shifts": 0,
+                    "help": [],
+                    "source": "portal",
+                },
+            )
+            server.save_db(db)
+        code, payload, _ = _http(
+            f"{base}/api/tasks/update",
+            {
+                "id": pt_hours_id,
+                "role": "manager",
+                "actorId": "manager",
+                "studioStatus": "closed",
+                "assigneeId": "designer3",
+                "assigneeHours": 13,
+                "lengthHours": [],
+                "help": [],
+            },
+            cookie=lp_ck,
+        )
+        pt_saved = (payload or {}).get("task") or {}
+        check(
+            "LP sets 13h on Closed Playtika with empty lengthHours",
+            code == 200
+            and pt_saved.get("assigneeId") == "designer3"
+            and abs(float(pt_saved.get("assigneeHours") or 0) - 13) < 0.05
+            and abs(float(pt_saved.get("hours") or 0) - 13) < 0.05
+            and not (pt_saved.get("lengthHours") or []),
+            str(
+                payload.get("error")
+                if isinstance(payload, dict)
+                else payload
+                or {
+                    k: pt_saved.get(k)
+                    for k in ("assigneeId", "assigneeHours", "hours", "lengthHours", "studioStatus")
+                }
+            ),
+        )
+        with server.LOCK:
+            db = server.load_db()
+            db["tasks"] = [t for t in (db.get("tasks") or []) if t.get("id") != pt_hours_id]
+            server.save_db(db)
         tiny = (
             "data:image/png;base64,"
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
