@@ -728,17 +728,23 @@ def pick_seat(email: str, people: list[dict], seat_id: str | None) -> dict | Non
     return seats[0]
 
 
-def create_session(email: str, seat: dict) -> str:
+def create_session(email: str, seat: dict, *, owner_auth: bool = False) -> str:
     token = secrets.token_urlsafe(32)
     rows = _sessions()
     email = str(email).strip().lower()
+    role = str(seat.get("role") or "")
     row = {
         "email": email,
         "seatId": seat.get("id"),
-        "role": seat.get("role"),
+        "role": role,
         "personId": seat.get("id"),
         "at": utc_now(),
     }
+    if role == "finance":
+        row["homeRole"] = "finance"
+        row["homeSeatId"] = str(seat.get("id") or "")
+    if owner_auth:
+        row["ownerAuth"] = True
     cid = client_io.of_email(email)
     if cid:
         row["clientId"] = cid

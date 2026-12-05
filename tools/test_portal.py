@@ -505,6 +505,34 @@ def test_studio_clients_registry() -> None:
         and "Feel.select" in js
         and "navigator.vibrate" not in js,
     )
+    import owner_auth_io
+
+    owner_auth_io.clear_password()
+    check("DL owner gate is off until a password is set", owner_auth_io.owner_gate_on() is False)
+    check(
+        "short PIN-like owner password is refused",
+        owner_auth_io.set_password("1234") != "",
+    )
+    check(
+        "owner password sets and verifies",
+        owner_auth_io.set_password("cabinet-lock-99") == ""
+        and owner_auth_io.password_configured()
+        and owner_auth_io.password_unlocks("cabinet-lock-99")
+        and not owner_auth_io.password_unlocks("wrong-password-99"),
+    )
+    check("DL owner gate turns on after password", owner_auth_io.owner_gate_on() is True)
+    owner_auth_io.clear_password()
+    server_py = (ROOT / "server.py").read_text(encoding="utf-8")
+    check(
+        "DL owner auth is a shared layer (password + Google)",
+        "owner_auth_io" in server_py
+        and "/api/owner/password" in server_py
+        and "/api/owner/google/start" in server_py
+        and "ownerAuth" in server_py
+        and "loginOwnerPassword" in js
+        and "submitOwnerPasswordSet" in js
+        and "DL lock" in js,
+    )
     check(
         "Client desk Excel and login door use Apple Settings tokens",
         "html.hours-host .xl-table {" in css

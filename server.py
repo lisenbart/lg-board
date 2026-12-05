@@ -28,6 +28,7 @@ import excel_io
 import finance_io
 import mirror_io
 import notice_io
+import owner_auth_io
 import playables_io
 import playtika_bank
 import push_io
@@ -38,7 +39,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-05e"
+BUILD = "2026-12-05f"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -465,6 +466,7 @@ def combat_status() -> dict:
     if board_env.canary_on():
         pack["canary"] = True
     pack["constructorWrites"] = bool(board_env.constructor_writes())
+    pack["ownerAuth"] = owner_auth_io.status()
     return pack
 
 
@@ -1975,10 +1977,12 @@ class Handler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
 
-    def _redirect(self, location: str) -> None:
+    def _redirect(self, location: str, cookie: str | None = None) -> None:
         self.send_response(302)
         self.send_header("Location", location)
         self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
 
     def _public_origin(self) -> str:
@@ -2169,6 +2173,52 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(400, {"error": str(e)})
                 return
             self._redirect("/?drive=connected")
+            return
+        if path == "/api/owner/google/start":
+            if not owner_auth_io.google_login_ready():
+                self._json(
+                    409,
+                    {
+                        "error": "Google DL login needs google_client.json and an allowlisted email",
+                        "ownerAuth": owner_auth_io.status(),
+                    },
+                )
+                return
+            redirect = self._public_origin() + "/api/owner/google/callback"
+            try:
+                self._redirect(owner_auth_io.begin_google_oauth(redirect))
+            except Exception as e:
+                self._json(409, {"error": str(e)})
+            return
+        if path == "/api/owner/google/callback":
+            qs = parse_qs(urlparse(self.path).query)
+            if (qs.get("error") or [""])[0]:
+                self._redirect("/?door=studio&owner=denied")
+                return
+            got = owner_auth_io.finish_google_oauth(
+                (qs.get("code") or [""])[0],
+                (qs.get("state") or [""])[0],
+            )
+            if got.get("error"):
+                self._redirect("/?door=studio&owner=error")
+                return
+            with LOCK:
+                db = peek_db()
+                people = db.get("people") or []
+                matches = auth_io.people_for_roles(people, ("finance",))
+                if not matches:
+                    self._redirect("/?door=studio&owner=noseat")
+                    return
+                person = matches[0]
+                email = str(got.get("email") or auth_io.email_for_person(person))
+                seat = {
+                    "id": person.get("id"),
+                    "name": person.get("name") or "",
+                    "role": "finance",
+                }
+                token = auth_io.create_session(email, seat, owner_auth=True)
+            cookie = auth_io.cookie_header(token, secure=self._cookie_secure())
+            self._redirect("/", cookie=cookie)
             return
         if path == "/api/me":
             sess = self._session()
@@ -2648,6 +2698,7 @@ class Handler(SimpleHTTPRequestHandler):
             if blocked:
                 self._json(429, {"error": blocked})
                 return
+            owner_ok = False
             # Mirror desk: track-branch UI check only. Still requires a studio PIN —
             # never a PIN-less door, even when LG_BOARD_MIRROR=1.
             if door == "mirror":
@@ -2670,7 +2721,23 @@ class Handler(SimpleHTTPRequestHandler):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
-                if not auth_io.pin_unlocks(pin):
+                # DL / finance: when owner gate is on, password (or Google callback)
+                # opens the seat — crew PIN alone must not unlock accounting.
+                if role == "finance" and owner_auth_io.owner_gate_on():
+                    password = str(data.get("password") or "")
+                    if password and owner_auth_io.password_unlocks(password):
+                        owner_ok = True
+                    else:
+                        auth_io.note_login_fail(peer)
+                        if owner_auth_io.password_configured():
+                            self._json(403, {"error": "wrong password"})
+                        else:
+                            self._json(
+                                403,
+                                {"error": "use Continue with Google for DL, or set a DL password"},
+                            )
+                        return
+                elif not auth_io.pin_unlocks(pin):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
@@ -2717,24 +2784,41 @@ class Handler(SimpleHTTPRequestHandler):
                         "role": "client",
                     }
                 elif door == "studio":
-                    got = auth_io.resolve_studio_login(
-                        people, pin, str(data.get("role") or ""), data.get("seatId")
-                    )
-                    if got.get("error"):
-                        auth_io.note_login_fail(peer)
-                        code = 403 if "PIN" in str(got.get("error") or "") else 400
-                        self._json(code, {"error": got["error"]})
-                        return
-                    if got.get("needSeat"):
-                        auth_io.clear_login_fails(peer)
-                        self._json(
-                            200,
-                            {"ok": True, "needSeat": True, "seats": got.get("seats") or []},
+                    role = str(data.get("role") or "").strip()
+                    if owner_ok and role == "finance":
+                        matches = auth_io.people_for_roles(people, ("finance",))
+                        if not matches:
+                            self._json(400, {"error": "no seat for this login"})
+                            return
+                        person = matches[0]
+                    else:
+                        got = auth_io.resolve_studio_login(
+                            people, pin, role, data.get("seatId")
                         )
-                        return
-                    person = got.get("person") or {}
+                        if got.get("error"):
+                            auth_io.note_login_fail(peer)
+                            code = 403 if "PIN" in str(got.get("error") or "") else 400
+                            self._json(code, {"error": got["error"]})
+                            return
+                        if got.get("needSeat"):
+                            auth_io.clear_login_fails(peer)
+                            self._json(
+                                200,
+                                {"ok": True, "needSeat": True, "seats": got.get("seats") or []},
+                            )
+                            return
+                        person = got.get("person") or {}
                     if not person.get("id"):
                         self._json(400, {"error": "no seat for this login"})
+                        return
+                    # Belt: never land a finance seat via crew PIN when owner gate is on.
+                    if (
+                        str(person.get("role") or "") == "finance"
+                        and owner_auth_io.owner_gate_on()
+                        and not owner_ok
+                    ):
+                        auth_io.note_login_fail(peer)
+                        self._json(403, {"error": "DL needs password or Google"})
                         return
                     email = auth_io.email_for_person(person)
                     seat = {
@@ -2749,7 +2833,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if seat is None:
                     self._json(400, {"error": "no seat for this login"})
                     return
-                token = auth_io.create_session(email, seat)
+                token = auth_io.create_session(email, seat, owner_auth=bool(owner_ok))
                 sess = auth_io.session_of(token)
                 if str(seat.get("role") or "") == "client":
                     auth_io.record_client_visit(
@@ -2771,6 +2855,26 @@ class Handler(SimpleHTTPRequestHandler):
             drop_presence(self._token())
             auth_io.drop_session(self._token())
             self._json(200, {"ok": True}, cookie=auth_io.cookie_header("", clear=True, secure=self._cookie_secure()))
+            return
+        if path == "/api/owner/password":
+            # Set / rotate DL password. First set: finance PIN session is enough.
+            # After the gate is on, only an owner-auth session may rotate it.
+            sess = self._session()
+            is_dl = bool(sess) and (
+                str(sess.get("role") or "") == "finance"
+                or str(sess.get("homeRole") or "") == "finance"
+            )
+            if not is_dl:
+                self._json(403, {"error": "sign in as DL first"})
+                return
+            if owner_auth_io.owner_gate_on() and not sess.get("ownerAuth"):
+                self._json(403, {"error": "open DL with password or Google before changing it"})
+                return
+            err = owner_auth_io.set_password(str(data.get("password") or ""))
+            if err:
+                self._json(400, {"error": err})
+                return
+            self._json(200, {"ok": True, "ownerAuth": owner_auth_io.status()})
             return
         sess = self._session()
         if not sess:

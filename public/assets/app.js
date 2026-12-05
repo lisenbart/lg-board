@@ -1191,6 +1191,18 @@ function showStudioRoster(error) {
   document.title = "Studio — Lisenbart Board";
   paintStudioSeats(STUDIO_ROLES, error);
 }
+let ownerAuthMeta = { gate: false, password: false, google: false, minPasswordLen: 10 };
+
+async function loadOwnerAuthMeta() {
+  try {
+    const v = await fetch("/api/version", { credentials: "same-origin" }).then((r) => r.json());
+    if (v?.ownerAuth && typeof v.ownerAuth === "object") ownerAuthMeta = v.ownerAuth;
+  } catch (_) {
+    /* offline / first paint */
+  }
+  return ownerAuthMeta;
+}
+
 function showStudioPin(role, error) {
   state.loginDoor = "studio";
   state.loginRole = role;
@@ -1199,24 +1211,54 @@ function showStudioPin(role, error) {
   $("loginTitle").hidden = false;
   $("loginLead").hidden = false;
   $("loginTitle").textContent = role.label || "Studio";
-  $("loginLead").hidden = !role.blurb;
-  $("loginLead").textContent = role.blurb || "";
-  $("loginAccounts").innerHTML = `
+  const isDl = role.role === "finance";
+  const paint = (meta) => {
+    const gate = Boolean(isDl && meta?.gate);
+    const wantPassword = Boolean(gate && meta?.password);
+    const wantGoogle = Boolean(isDl && meta?.google);
+    $("loginLead").hidden = false;
+    $("loginLead").textContent = gate
+      ? wantPassword
+        ? "DL password — not the desk PIN"
+        : "Continue with Google for DL"
+      : role.blurb || "";
+    const passwordField = wantPassword
+      ? `<label class="login-pin-lab" for="loginOwnerPassword">Password</label>
+      <input id="loginOwnerPassword" class="login-pin" type="password" autocomplete="current-password" />`
+      : "";
+    const pinField = gate
+      ? ""
+      : `<label class="login-pin-lab" for="loginPin">PIN</label>
+      <input id="loginPin" class="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" />`;
+    const googleBtn = wantGoogle
+      ? `<a class="btn ghost login-google" id="loginGoogle" href="/api/owner/google/start">Continue with Google</a>`
+      : "";
+    $("loginAccounts").innerHTML = `
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
-      <label class="login-pin-lab" for="loginPin">PIN</label>
-      <input id="loginPin" class="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" />
+      ${passwordField}
+      ${pinField}
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
-      <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
+      ${wantPassword || !gate ? `<button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>` : ""}
+      ${googleBtn}
     </form>
   `;
-  $("loginBack")?.addEventListener("click", () => showStudioRoster());
-  $("loginForm")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    submitDoorLogin();
-  });
-  bindLoginGo();
-  $("loginPin")?.focus();
+    $("loginBack")?.addEventListener("click", () => showStudioRoster());
+    $("loginForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitDoorLogin();
+    });
+    bindLoginGo();
+    (wantPassword ? $("loginOwnerPassword") : $("loginPin"))?.focus();
+  };
+  if (isDl) {
+    $("loginLead").textContent = "Checking DL lock…";
+    $("loginAccounts").innerHTML = `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>`;
+    $("loginBack")?.addEventListener("click", () => showStudioRoster());
+    loadOwnerAuthMeta().then(paint);
+  } else {
+    paint(ownerAuthMeta);
+  }
 }
 function showSeatPicker(seats) {
   openLoginGate();
@@ -1321,6 +1363,7 @@ async function submitDoorLogin(seatId) {
   if (!seatId && $("loginGo")?.disabled) return;
   const pin = $("loginPin") ? $("loginPin").value : state.loginPin || "";
   if (pin) state.loginPin = pin;
+  const ownerPassword = $("loginOwnerPassword")?.value || "";
   const pageClient = pathClientId();
   const email = $("loginEmail")
     ? $("loginEmail").value
@@ -1333,6 +1376,7 @@ async function submitDoorLogin(seatId) {
     door,
     email: state.loginEmail,
     pin: state.loginPin,
+    password: ownerPassword || undefined,
     role,
     seatId: seatId || undefined,
   });
@@ -1371,6 +1415,7 @@ async function submitDoorLogin(seatId) {
   }
   enterStudio();
   render();
+  maybeOfferOwnerPassword();
 }
 function showLogin() {
   if (isHoursPage()) {
@@ -2915,15 +2960,27 @@ function pinLooksReady(pin, door) {
   return /^\d{4,8}$/.test(got);
 }
 
+function ownerPasswordLooksReady(password) {
+  const got = String(password || "");
+  const min = Number(ownerAuthMeta.minPasswordLen) || 10;
+  return got.length >= min;
+}
+
 function clearLoginErr() {
   $("loginAccounts")?.querySelector(".login-err")?.remove();
 }
 
 function bindLoginGo() {
   const pin = $("loginPin");
+  const ownerPassword = $("loginOwnerPassword");
   const email = $("loginEmail");
   const go = $("loginGo");
   const sync = () => {
+    if (!go) return;
+    if (ownerPassword) {
+      setIdleEnabled(go, ownerPasswordLooksReady(ownerPassword.value));
+      return;
+    }
     const pinOk = pinLooksReady(pin?.value, state.loginDoor);
     const emailOk =
       state.loginDoor !== "client" || Boolean(pathClientId()) || String(email?.value || "").trim();
@@ -2935,10 +2992,39 @@ function bindLoginGo() {
   };
   pin?.addEventListener("input", onEdit);
   pin?.addEventListener("change", onEdit);
+  ownerPassword?.addEventListener("input", onEdit);
+  ownerPassword?.addEventListener("change", onEdit);
   email?.addEventListener("input", onEdit);
   email?.addEventListener("change", onEdit);
   sync();
   setTimeout(sync, 80);
+}
+
+async function maybeOfferOwnerPassword() {
+  if (!canDeskHop() && String(state.session?.role || "") !== "finance") return;
+  if (String(state.session?.homeRole || state.session?.role || "") !== "finance") return;
+  await loadOwnerAuthMeta();
+  if (ownerAuthMeta.password) return;
+  toast("Protect DL: set a password under Studio · Clients", 6000);
+}
+
+async function submitOwnerPasswordSet() {
+  const password = String($("ownerPasswordNew")?.value || "");
+  const again = String($("ownerPasswordAgain")?.value || "");
+  if (password !== again) {
+    toast("Passwords do not match", { feel: "err" });
+    return;
+  }
+  const out = await api("/api/owner/password", { password });
+  if (out.error) {
+    toast(out.error, { feel: "err" });
+    return;
+  }
+  ownerAuthMeta = out.ownerAuth || { ...ownerAuthMeta, password: true, gate: true };
+  if ($("ownerPasswordNew")) $("ownerPasswordNew").value = "";
+  if ($("ownerPasswordAgain")) $("ownerPasswordAgain").value = "";
+  toast("DL password saved — PIN alone no longer opens DL");
+  render();
 }
 
 function refreshCreateGo() {
@@ -10511,13 +10597,48 @@ function paintCabinetsView() {
         <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
       </div>`
     : "";
-  const body = `${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
+  const minLen = Number(ownerAuthMeta.minPasswordLen) || 10;
+  const ownerLock = scopeAll
+    ? `<div class="ios-group owner-lock" id="ownerLock">
+        <div class="ios-row">
+          <div class="ios-row-label">
+            <strong>DL lock</strong>
+            <span class="ios-secondary">${
+              ownerAuthMeta.password
+                ? "Password on — desk PIN alone cannot open DL"
+                : ownerAuthMeta.google
+                  ? "Google ready — set a password too so you are not stuck on one device"
+                  : `PIN is too short for accounting — set a password (≥ ${minLen} chars)`
+            }</span>
+          </div>
+        </div>
+        <div class="ios-row owner-lock-fields">
+          <input id="ownerPasswordNew" class="ios-input" type="password" autocomplete="new-password" placeholder="New DL password" />
+          <input id="ownerPasswordAgain" class="ios-input" type="password" autocomplete="new-password" placeholder="Repeat password" />
+          <button type="button" class="ios-btn ios-btn-primary" id="ownerPasswordSave">${ownerAuthMeta.password ? "Change" : "Set password"}</button>
+        </div>
+      </div>`
+    : "";
+  const body = `${ownerLock}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
   const actions = `
           ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
           <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
           ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
   $("board").innerHTML = studioPageHtml({ actions, body });
   bindStudioTabs();
+  loadOwnerAuthMeta().then((meta) => {
+    if (state.view !== "cabinets") return;
+    const hint = $("ownerLock")?.querySelector(".ios-secondary");
+    if (!hint) return;
+    hint.textContent = meta.password
+      ? "Password on — desk PIN alone cannot open DL"
+      : meta.google
+        ? "Google ready — set a password too so you are not stuck on one device"
+        : `PIN is too short for accounting — set a password (≥ ${Number(meta.minPasswordLen) || 10} chars)`;
+    const save = $("ownerPasswordSave");
+    if (save) save.textContent = meta.password ? "Change" : "Set password";
+  });
+  $("ownerPasswordSave")?.addEventListener("click", () => submitOwnerPasswordSet());
   $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
