@@ -34,8 +34,10 @@ python3 tools/run_canary_scenarios.py
 
 ## Що це НЕ робить
 
-- Не деплоїть на `board.lisenbart.games`
+- Не деплоїть на `board.lisenbart.games` сама по собі
 - Не ставить прапорець у systemd `lg-board`
-- Не мерджить у `studio`
+- Merge в `studio` може вже бути (код), але **без** `LG_BOARD_CONSTRUCTOR_WRITES`
+  thin-transfer на живому не крутиться
 
-Увімкнути конструктор на живому VPS — окреме рішення: прапорець у юніті + merge.
+Увімкнути записи через конструктор на живому VPS — окремий крок: лише прапорець у
+юніті `lg-board` після спокійного дня на новій збірці. Див. `deploy/mirror/README.md`.
