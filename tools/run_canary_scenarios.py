@@ -103,6 +103,11 @@ def main() -> int:
     designers = [p for p in people if p.get("role") == "designer"]
     d1 = (designers[0] or {}).get("id") if designers else aid
     d2 = (designers[1] or {}).get("id") if len(designers) > 1 else ""
+    art_dirs = [p for p in people if p.get("role") == "art_director"]
+    programmers = [p for p in people if p.get("role") == "programmer"]
+    ad1 = (art_dirs[0] or {}).get("id") if art_dirs else ""
+    ad2 = (art_dirs[1] or {}).get("id") if len(art_dirs) > 1 else ""
+    dev1 = (programmers[0] or {}).get("id") if programmers else ""
 
     sha_before = hashlib.sha256(DB.read_bytes()).hexdigest() if DB.exists() else ""
 
@@ -277,11 +282,195 @@ def main() -> int:
             str({k: pt4.get(k) for k in ("assigneeHours", "hours", "lengthHours", "help")}),
         )
 
+    # --- MGX Hours split must survive Save + constructor sync (not help:[]) ---
+    mgx_id = ""
+    if aid and d2:
+        mgx_name = f"DD-HELP_{int(time.time()) % 100000}"
+        code, mgx_created = call(
+            "POST",
+            "/api/tasks/create",
+            {
+                "role": role,
+                "name": mgx_name,
+                "line": "DD",
+                "month": "2026-10",
+                "actorId": actor,
+                "clientId": "superplay",
+            },
+        )
+        check("mgx create", code == 200 and mgx_created.get("ok"), mgx_created.get("error"))
+        mgx = mgx_created.get("task") or {}
+        mgx_id = mgx.get("id") or ""
+        code, mgx_help = call(
+            "POST",
+            "/api/tasks/update",
+            {
+                "id": mgx_id,
+                "role": role,
+                "actorId": actor,
+                "assigneeId": aid,
+                "shifts": 2,
+                "help": [{"id": d2, "hours": 4}],
+                "brief": "mgx help brief",
+                "studioStatus": "wip",
+                "fromStatus": str(mgx.get("studioStatus") or "new"),
+            },
+        )
+        m1 = mgx_help.get("task") or {}
+        check(
+            "mgx help split saved",
+            code == 200
+            and (m1.get("help") or [{}])[0].get("id") == d2
+            and abs(float((m1.get("help") or [{}])[0].get("hours") or 0) - 4) < 0.01,
+            str(m1.get("help")),
+        )
+        # Second save: status-only style payload that still includes help from the form.
+        code, mgx_again = call(
+            "POST",
+            "/api/tasks/update",
+            {
+                "id": mgx_id,
+                "role": role,
+                "actorId": actor,
+                "studioStatus": "revision",
+                "fromStatus": "wip",
+                "assigneeId": aid,
+                "help": [{"id": d2, "hours": 4}],
+                "note": "mgx second save",
+            },
+        )
+        m2 = mgx_again.get("task") or {}
+        check(
+            "mgx help survives second save + sync",
+            code == 200
+            and str(m2.get("studioStatus") or "") == "revision"
+            and (m2.get("help") or [{}])[0].get("id") == d2
+            and abs(float((m2.get("help") or [{}])[0].get("hours") or 0) - 4) < 0.01
+            and str(m2.get("brief") or "") == "mgx help brief",
+            str({k: m2.get(k) for k in ("studioStatus", "help", "brief")}),
+        )
+
+    # --- Playables seats: AD / DEV / MD / help / DEV help ---
+    play_id = ""
+    if ad1 and dev1:
+        play_name = f"SL-SEATS_{int(time.time()) % 100000}"
+        code, play_created = call(
+            "POST",
+            "/api/tasks/create",
+            {
+                "role": role,
+                "name": play_name,
+                "line": "SL",
+                "month": "2026-10",
+                "actorId": actor,
+                "clientId": "slotomania",
+                "direction": "playables",
+            },
+        )
+        check("playables create", code == 200 and play_created.get("ok"), play_created.get("error"))
+        play = play_created.get("task") or {}
+        play_id = play.get("id") or ""
+        md_id = d1 or ""
+        help_id = d2 or ""
+        prog_help = [{"id": ad2, "hours": 2}] if ad2 and ad2 != ad1 else []
+        code, play_upd = call(
+            "POST",
+            "/api/tasks/update",
+            {
+                "id": play_id,
+                "role": role,
+                "actorId": actor,
+                "assigneeId": ad1,
+                "assigneeHours": 5,
+                "programmerId": dev1,
+                "programmerHours": 8,
+                "motionId": md_id,
+                "motionHours": 3 if md_id else 0,
+                "help": [{"id": help_id, "hours": 1}] if help_id else [],
+                "programmerHelp": prog_help,
+                "brief": "playables seats brief",
+                "studioStatus": "wip",
+                "fromStatus": str(play.get("studioStatus") or "new"),
+            },
+        )
+        p1 = play_upd.get("task") or {}
+        seats_ok = (
+            code == 200
+            and p1.get("assigneeId") == ad1
+            and abs(float(p1.get("assigneeHours") or 0) - 5) < 0.01
+            and p1.get("programmerId") == dev1
+            and abs(float(p1.get("programmerHours") or 0) - 8) < 0.01
+        )
+        if md_id:
+            seats_ok = seats_ok and p1.get("motionId") == md_id
+        if help_id:
+            seats_ok = seats_ok and (p1.get("help") or [{}])[0].get("id") == help_id
+        if prog_help:
+            seats_ok = seats_ok and (p1.get("programmerHelp") or [{}])[0].get("id") == ad2
+        check(
+            "playables seats saved",
+            seats_ok,
+            str(
+                {
+                    k: p1.get(k)
+                    for k in (
+                        "assigneeId",
+                        "assigneeHours",
+                        "programmerId",
+                        "programmerHours",
+                        "motionId",
+                        "help",
+                        "programmerHelp",
+                    )
+                }
+            ),
+        )
+        code, play_again = call(
+            "POST",
+            "/api/tasks/update",
+            {
+                "id": play_id,
+                "role": role,
+                "actorId": actor,
+                "studioStatus": "revision",
+                "fromStatus": "wip",
+                "assigneeId": ad1,
+                "assigneeHours": 5,
+                "programmerId": dev1,
+                "programmerHours": 8,
+                "motionId": md_id,
+                "motionHours": 3 if md_id else 0,
+                "help": [{"id": help_id, "hours": 1}] if help_id else [],
+                "programmerHelp": prog_help,
+                "note": "playables second save",
+            },
+        )
+        p2 = play_again.get("task") or {}
+        check(
+            "playables seats survive second save + sync",
+            code == 200
+            and p2.get("assigneeId") == ad1
+            and p2.get("programmerId") == dev1
+            and str(p2.get("brief") or "") == "playables seats brief"
+            and (not prog_help or (p2.get("programmerHelp") or [{}])[0].get("id") == ad2)
+            and (not help_id or (p2.get("help") or [{}])[0].get("id") == help_id),
+            str(
+                {
+                    k: p2.get(k)
+                    for k in ("studioStatus", "assigneeId", "programmerId", "help", "programmerHelp", "brief")
+                }
+            ),
+        )
+
     if DB.exists() and tid:
         sys.path.insert(0, str(ROOT))
         import board_env
         import client_io
         import constructor_io
+
+        import copy
+
+        import excel_io
 
         db = json.loads(DB.read_text(encoding="utf-8"))
         row = next(x for x in db["tasks"] if x["id"] == tid)
@@ -293,6 +482,86 @@ def main() -> int:
         sha_after = hashlib.sha256(DB.read_bytes()).hexdigest()
         check("canary db changed", sha_after != sha_before)
         check("meta mode canary", (db.get("meta") or {}).get("mode") == "canary", str((db.get("meta") or {}).get("mode")))
+
+        # Excel ingest → constructor sync must not wipe portal seats / brief / help.
+        if mgx_id:
+            snap = copy.deepcopy(db)
+            mgx_row = next(x for x in snap["tasks"] if x["id"] == mgx_id)
+            before_help = copy.deepcopy(mgx_row.get("help") or [])
+            before_brief = str(mgx_row.get("brief") or "")
+            before_status = str(mgx_row.get("studioStatus") or "")
+            before_assignee = str(mgx_row.get("assigneeId") or "")
+            parsed = {
+                "sheet": "October",
+                "rows": [
+                    {
+                        "name": str(mgx_row.get("name") or ""),
+                        "line": str(mgx_row.get("line") or "DD"),
+                        "hours": 99,
+                        "shifts": 9,
+                        "assigneeId": d2 or before_assignee,
+                        "assigneeName": "Other",
+                        "excelStatus": "closed",
+                        "help": [],
+                        "deadline": "2026-10-01",
+                    }
+                ],
+            }
+            excel_io.apply_to_db(snap, parsed, "2026-10")
+            constructor_io.sync_task(snap, mgx_row)
+            check(
+                "excel ingest does not rewrite MGX seats/hours/status",
+                str(mgx_row.get("studioStatus") or "") == before_status
+                and str(mgx_row.get("assigneeId") or "") == before_assignee
+                and mgx_row.get("help") == before_help
+                and abs(float(mgx_row.get("hours") or 0) - 99) > 0.5,
+                str(
+                    {
+                        k: mgx_row.get(k)
+                        for k in ("studioStatus", "assigneeId", "help", "hours", "brief")
+                    }
+                ),
+            )
+            check(
+                "excel→sync keeps MGX brief and help",
+                str(mgx_row.get("brief") or "") == before_brief and mgx_row.get("help") == before_help,
+                str({"brief": mgx_row.get("brief"), "help": mgx_row.get("help")}),
+            )
+
+        if play_id:
+            snap = copy.deepcopy(db)
+            play_row = next(x for x in snap["tasks"] if x["id"] == play_id)
+            before = {
+                "assigneeId": play_row.get("assigneeId"),
+                "programmerId": play_row.get("programmerId"),
+                "help": copy.deepcopy(play_row.get("help") or []),
+                "programmerHelp": copy.deepcopy(play_row.get("programmerHelp") or []),
+                "brief": play_row.get("brief"),
+                "assigneeHours": play_row.get("assigneeHours"),
+            }
+            constructor_io.sync_task(snap, play_row)
+            check(
+                "playables ctor sync keeps AD/DEV/help/DEV-help",
+                play_row.get("assigneeId") == before["assigneeId"]
+                and play_row.get("programmerId") == before["programmerId"]
+                and play_row.get("help") == before["help"]
+                and play_row.get("programmerHelp") == before["programmerHelp"]
+                and play_row.get("brief") == before["brief"]
+                and abs(float(play_row.get("assigneeHours") or 0) - float(before["assigneeHours"] or 0)) < 0.01,
+                str(
+                    {
+                        k: play_row.get(k)
+                        for k in (
+                            "assigneeId",
+                            "programmerId",
+                            "help",
+                            "programmerHelp",
+                            "brief",
+                            "assigneeHours",
+                        )
+                    }
+                ),
+            )
 
         # Live gate must stay off when this process is not canary/mirror.
         saved = {k: os.environ.get(k) for k in ("LG_BOARD_CANARY", "LG_BOARD_MIRROR", "LG_BOARD_CONSTRUCTOR_WRITES")}
