@@ -16,10 +16,19 @@ Adaptivity (model, not deploy):
 - Missing people on a card are marked missing=True; sync clears seats that
   are no longer in `who`.
 
+Thin-transfer safety (sync_task / apply_order_to_task):
+- Only constructor fields are rewritten: name, line, status, hours, deadline
+  (ISO), urgent, who seats (incl. lengthHours / devHelp), activity.
+- Live-only keys stay put: brief, folder/doc/result URLs, comments, statusLog,
+  videos, excelStatus, PO/quote, handed*, playableHtml, etc.
+- Non-ISO deadlines are kept when projection cannot represent them.
+- Empty lengthHours means clear breakdown, not sum([]) → 0 (excel_io contract).
+
 Live cabinet writes go through save_cabinet / archive_cabinet, then
 sync_cabinet_orders so places stay coherent with order.line after line edits.
 The /constructor/ page is a lab, not the team desk. Draft boards stay in the
 browser and never write data/db.json.
+Live studio keeps constructor_writes off until an explicit flag is set.
 """
 from __future__ import annotations
 
@@ -638,9 +647,18 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
     if order.get("statusLabel"):
         task["mondayStatus"] = str(order.get("statusLabel"))
     task["hours"] = _num(values.get("hours", order.get("hours")))
-    task["deadline"] = str(values.get("deadline") or "")
+    # Projection only keeps ISO deadlines. Never wipe a live non-ISO value (e.g. "soon").
+    projected_deadline = str(values.get("deadline") or "")
+    if projected_deadline:
+        task["deadline"] = projected_deadline
+    else:
+        old_deadline = str(task.get("deadline") or "").strip()
+        if not old_deadline or _deadline({"deadline": old_deadline}):
+            task["deadline"] = projected_deadline
     if "month" in order and order.get("month") is not None:
         task["month"] = str(order.get("month") or "")
+    if "urgent" in order:
+        task["urgent"] = bool(order.get("urgent"))
     who = [row for row in (values.get("who") or []) if isinstance(row, dict)]
     # Drop seats that point at people already gone from the crew map.
     who = [row for row in who if not row.get("missing")]
@@ -665,6 +683,7 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
     prog_help = []
     has_dev = False
     has_md = False
+    has_dev_help_seat = False
     for row in who:
         if lead is not None and row is lead:
             continue
@@ -683,6 +702,7 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
             task["motionHours"] = _num(row.get("hours"))
             continue
         if seat == "devHelp":
+            has_dev_help_seat = True
             prog_help.append({"id": pid, "hours": _num(row.get("hours"))})
             continue
         item = {"id": pid, "hours": _num(row.get("hours"))}
@@ -707,7 +727,10 @@ def apply_order_to_task(task: dict, order: dict) -> dict:
                 item["hours"] = excel_io.length_rows_total(prev_lengths)
         help_rows.append(item)
     task["help"] = help_rows
-    task["programmerHelp"] = prog_help
+    # Only touch programmerHelp when the card already had it, who carries DEV help,
+    # or this is a Playables card — do not invent the key on plain MGX/Playtika.
+    if has_dev_help_seat or "programmerHelp" in task or direction_io.is_playables(task):
+        task["programmerHelp"] = prog_help
     if not has_dev:
         task["programmerId"] = ""
         task["programmerHours"] = 0

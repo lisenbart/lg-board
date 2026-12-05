@@ -29,10 +29,17 @@ def constructor_writes() -> bool:
 
     Always on the mirror and the canary desk. On a normal live unit, set
     LG_BOARD_CONSTRUCTOR_WRITES=1 — default stays off so studio is unchanged
-    until that flag is flipped on purpose.
+    until that flag is flipped on purpose after a green canary.
     """
     if mirror_on() or canary_on():
         return True
+    return live_constructor_writes()
+
+
+def live_constructor_writes() -> bool:
+    """Explicit opt-in for the real studio process only (never canary/mirror)."""
+    if mirror_on() or canary_on():
+        return False
     return os.environ.get("LG_BOARD_CONSTRUCTOR_WRITES", "").strip().lower() in _ON
 
 

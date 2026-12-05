@@ -458,6 +458,56 @@ def test_custom_cabinet() -> None:
         client_io._CABINETS = saved_cabs
 
 
+def test_sync_preserves_live_only_fields() -> None:
+    """Thin transfer must not wipe brief/urls/statusLog or non-ISO deadlines."""
+    saved_cabs = client_io._CABINETS
+    db = {
+        "meta": {},
+        "people": [{"id": "ada", "name": "Ada", "role": "designer"}],
+        "tasks": [
+            {
+                "id": "t-keep",
+                "name": "DD-KEEP",
+                "clientId": "superplay",
+                "department": "MGX",
+                "line": "DD",
+                "month": "2026-10",
+                "studioStatus": "wip",
+                "hours": 4,
+                "deadline": "soon",
+                "urgent": True,
+                "assigneeId": "ada",
+                "help": [],
+                "brief": "keep brief",
+                "folderUrl": "https://example.test/folder",
+                "docUrl": "https://example.test/doc",
+                "resultUrl": "https://example.test/result",
+                "excelStatus": "ok",
+                "statusLog": [{"at": "a", "from": "new", "to": "wip"}],
+                "comments": [{"id": "c1", "text": "hi"}],
+                "activity": [{"at": "2026-10-02T10:00:00Z", "text": "note"}],
+            }
+        ],
+    }
+    try:
+        task = db["tasks"][0]
+        constructor_io.sync_task(db, task)
+        check("sync keeps non-ISO deadline", task.get("deadline") == "soon", str(task.get("deadline")))
+        check("sync keeps brief", task.get("brief") == "keep brief")
+        check("sync keeps folder/doc/result", task.get("folderUrl") and task.get("docUrl") and task.get("resultUrl"))
+        check("sync keeps excelStatus", task.get("excelStatus") == "ok")
+        check("sync keeps statusLog", bool(task.get("statusLog")))
+        check("sync keeps comments", bool(task.get("comments")))
+        check("sync keeps urgent", task.get("urgent") is True)
+        check("sync does not invent programmerHelp on MGX", "programmerHelp" not in task)
+        # ISO deadline still round-trips.
+        task["deadline"] = "2026-10-18"
+        constructor_io.sync_task(db, task)
+        check("sync keeps ISO deadline", task.get("deadline") == "2026-10-18", str(task.get("deadline")))
+    finally:
+        client_io._CABINETS = saved_cabs
+
+
 def test_sync_preserves_length_hours_and_dev_help() -> None:
     """Constructor thin transfer must not strip Playtika lengths or fold DEV help into MD help."""
     saved_cabs = client_io._CABINETS
@@ -1060,9 +1110,11 @@ def test_constructor_writes_gate() -> None:
         os.environ.pop("LG_BOARD_CANARY", None)
         os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
         check("live default: constructor writes off", board_env.constructor_writes() is False)
+        check("live_constructor_writes helper off by default", board_env.live_constructor_writes() is False)
         check("live default: canary off", board_env.canary_on() is False)
         os.environ["LG_BOARD_CONSTRUCTOR_WRITES"] = "1"
         check("live canary flag enables writes", board_env.constructor_writes() is True)
+        check("live_constructor_writes helper follows flag", board_env.live_constructor_writes() is True)
         os.environ.pop("LG_BOARD_CONSTRUCTOR_WRITES", None)
         os.environ.pop("LG_BOARD_PORT", None)
         os.environ["LG_BOARD_CANARY"] = "1"
@@ -1265,6 +1317,7 @@ def main() -> int:
         test_fields,
         test_model_adaptivity,
         test_blueprints,
+        test_sync_preserves_live_only_fields,
         test_sync_preserves_length_hours_and_dev_help,
         test_sync_task_matches_roundtrip,
         test_order_roundtrip_keeps_live_card,
