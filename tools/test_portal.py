@@ -2806,6 +2806,8 @@ def test_playables_desk() -> None:
             and 'id="stHours"' not in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0]
             and "playtikaPersonBlockHtml(" in js.split("function playtikaHoursHtml")[1].split("function readPlaytikaLeadHours")[0],
         )
+        server_src = (ROOT / "server.py").read_text(encoding="utf-8")
+        excel_src = (ROOT / "excel_io.py").read_text(encoding="utf-8")
         check(
             "Playtika Length · hours rows under each MD",
             "function playtikaPersonBlockHtml" in js
@@ -2813,10 +2815,57 @@ def test_playables_desk() -> None:
             and "pt-length-add" in js
             and "Add MD" in js
             and "Billed = sum of everyone" in js
-            and "lengthHours" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "Lead MD hours = sum of that MD's length rows" in (ROOT / "server.py").read_text(encoding="utf-8")
-            and "def person_hours_from_lengths" in (ROOT / "excel_io.py").read_text(encoding="utf-8")
-            and "pending_length_rows" in (ROOT / "server.py").read_text(encoding="utf-8"),
+            and "lengthHours" in server_src
+            and "apply_length_roll_to_lead" in server_src
+            and "def person_hours_from_lengths" in excel_src
+            and "def length_rows_override_total" in excel_src
+            and "pending_length_rows" in server_src
+            and "pending_length_rows is not None\n                    and str(task.get(\"assigneeId\")" not in server_src,
+        )
+        # Regression: empty lengthHours: [] must NOT wipe typed assigneeHours (Closed SGH card).
+        empty_roll = {
+            "clientId": "playtika",
+            "name": "13143544985",
+            "line": "SGH",
+            "studioStatus": "closed",
+            "assigneeId": "designer3",
+            "assigneeHours": 13,
+            "lengthHours": [],
+            "hours": 0,
+        }
+        check(
+            "empty lengthHours does not override typed total",
+            excel_io.length_rows_override_total([]) is False
+            and excel_io.person_hours_from_lengths(13, []) == 13.0
+            and excel_io.apply_length_roll_to_lead(empty_roll, []) is False
+            and empty_roll["assigneeHours"] == 13,
+            str(empty_roll.get("assigneeHours")),
+        )
+        check(
+            "empty lengthHours keeps billed people hours",
+            excel_io.client_hours(empty_roll) == 13.0,
+            str(excel_io.client_hours(empty_roll)),
+        )
+        nonempty = dict(empty_roll)
+        nonempty["assigneeHours"] = 99
+        check(
+            "non-empty lengths still override typed total",
+            excel_io.apply_length_roll_to_lead(
+                nonempty, [{"sec": 30, "hours": 4}, {"sec": 15, "hours": 9}]
+            )
+            is True
+            and nonempty["assigneeHours"] == 13.0,
+            str(nonempty.get("assigneeHours")),
+        )
+        check(
+            "omitted lengths leave typed total alone",
+            excel_io.apply_length_roll_to_lead(empty_roll, None) is False
+            and empty_roll["assigneeHours"] == 13,
+        )
+        check(
+            "UI unlocks typed total when lengths cleared",
+            "clear +length rows to type a total" in js
+            and "Person total hours (no length breakdown)" in js,
         )
         length_task = {
             "clientId": "playtika",

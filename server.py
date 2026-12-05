@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-04e"
+BUILD = "2026-12-05a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4385,20 +4385,19 @@ class Handler(SimpleHTTPRequestHandler):
                     if key in data:
                         task[key] = data[key]
                 # Lengths + first assign often land in one save — roll lead hours AFTER assigneeId.
+                # Empty lengthHours: [] means "no breakdown, keep typed total" — never sum([]) → 0.
                 if (
                     not playable
                     and client_io.is_playtika(task)
-                    and pending_length_rows is not None
-                    and str(task.get("assigneeId") or "").strip()
+                    and excel_io.apply_length_roll_to_lead(task, pending_length_rows)
                 ):
-                    task["assigneeHours"] = excel_io.length_rows_total(pending_length_rows)
                     data.pop("assigneeHours", None)
                 elif (
                     not playable
                     and client_io.is_playtika(task)
                     and pending_length_rows is None
                     and "assigneeId" in data
-                    and excel_io.normalize_length_rows(task.get("lengthHours") or [])
+                    and excel_io.length_rows_override_total(task.get("lengthHours") or [])
                     and str(task.get("assigneeId") or "").strip()
                 ):
                     # Assignee changed while lengths already on the card — keep lead = sum(lengths).

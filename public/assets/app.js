@@ -11348,8 +11348,8 @@ function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, 
   // Keep literal 0 visible — `total || ""` made a saved 0h look unsaved.
   const hoursVal = personId ? String(total) : "";
   const hoursAttrs = fromLengths
-    ? `value="${hoursVal}" readonly title="Sum of this MD's lengths"`
-    : `value="${hoursVal}" ${personId ? "" : "disabled"}`;
+    ? `value="${hoursVal}" readonly title="Sum of this MD's lengths — clear +length rows to type a total"`
+    : `value="${hoursVal}" ${personId ? "" : "disabled"} title="${personId ? "Person total hours (no length breakdown)" : ""}"`;
   if (!editable) {
     return `<div class="pt-person" data-kind="${kind}">
         <div class="play-seat-row">
@@ -11441,6 +11441,8 @@ function readPlaytikaLeadHours() {
   return roundHours(String($("stAssigneeHours")?.value || "").replace(",", "."));
 }
 function syncPersonHoursFromLengths(personEl) {
+  // Two modes for one MD: typed total OR length breakdown (never both as writers).
+  // Clearing all +length rows unlocks the typed total again.
   if (!personEl) return { lengths: [], total: 0, fromLengths: false };
   const lengths = readLengthRowsFrom(personEl.querySelector(".pt-lengths"));
   const hoursEl = personEl.querySelector(".pt-person-hours");
@@ -11451,12 +11453,12 @@ function syncPersonHoursFromLengths(personEl) {
     if (fromLengths) {
       hoursEl.readOnly = true;
       hoursEl.disabled = !who;
-      hoursEl.title = "Sum of this MD's lengths";
+      hoursEl.title = "Sum of this MD's lengths — clear +length rows to type a total";
       hoursEl.value = who && total ? String(total) : "";
     } else {
       hoursEl.readOnly = false;
       hoursEl.disabled = !who;
-      hoursEl.title = "";
+      hoursEl.title = who ? "Person total hours (no length breakdown)" : "";
       if (!who) hoursEl.value = "";
     }
   }

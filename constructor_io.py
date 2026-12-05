@@ -265,8 +265,14 @@ def project_updates(task: dict) -> list[dict]:
 
 
 def project_values(task: dict, people: dict | None = None) -> dict:
+    # Playtika billed hours = people (lead + help); empty lengthHours never overrides typed total.
+    import excel_io
+
+    hours = _hours(task)
+    if client_io.is_playtika(task) and not direction_io.is_playables(task):
+        hours = excel_io.client_hours(task)
     return {
-        "hours": _hours(task),
+        "hours": hours,
         "deadline": _deadline(task),
         "who": project_who(task, people),
     }
