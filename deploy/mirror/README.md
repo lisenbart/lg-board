@@ -25,9 +25,11 @@
    `LG_BOARD_CONSTRUCTOR_WRITES=1` (канарейка тонкого переносу; за замовчуванням вимкнено).
 4. **Канарейка** (окремий стіл, не VPS): `bash deploy/canary/run-local.sh` → порт **43161**,
    база `data/canary-desk/`. Див. `deploy/canary/README.md`. Сценарії:
-   `python3 tools/run_canary_scenarios.py`.
-5. Коли канарейка зелена — перенос у `studio` (merge + прапорець у юніті). Люди не мають
-   помітити зміну вигляду. Дзеркало: `python3 tools/run_mirror_scenarios.py`.
+   `python3 tools/run_canary_scenarios.py` (Playtika Who·hours, MGX help, Playables
+   seats, excel→sync). Канарейка зелена на цій лінії.
+5. Гілка `cursor/cabinet-constructor-9612` і `main` зведені для дзеркала / published
+   mirror. Живий `studio` і `LG_BOARD_CONSTRUCTOR_WRITES` на VPS **ще не** вмикати —
+   лише після окремого go-live. Локальне дзеркало: `python3 tools/run_mirror_scenarios.py`.
 
 Освіжити тестовий стіл з живої бази (призначення як на проді).
 
