@@ -28,13 +28,13 @@ def canary_on() -> bool:
 def phone_board() -> bool:
     """Redesigned phone task list (vertical cards), not a shrunk desktop sheet.
 
-    On by default for canary/mirror so we can prove the layout before live.
-    Live stays on the current phone-queue until LG_BOARD_PHONE_BOARD=1 (or a
-    later studio land). Desktop sheet is never swapped by this flag.
+    On by default for live, canary, and mirror. Desktop sheet is never swapped.
+    Opt out with LG_BOARD_PHONE_BOARD=0 if a desk needs the old phone-queue.
     """
-    if mirror_on() or canary_on():
-        return True
-    return os.environ.get("LG_BOARD_PHONE_BOARD", "").strip().lower() in _ON
+    raw = os.environ.get("LG_BOARD_PHONE_BOARD", "").strip().lower()
+    if raw in {"0", "false", "no"}:
+        return False
+    return True
 
 
 def constructor_writes() -> bool:

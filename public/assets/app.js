@@ -289,7 +289,7 @@ function isPhone() {
   return window.matchMedia("(max-width: 980px)").matches && !isHoursPage() && !isClient();
 }
 function phoneBoardOn() {
-  // Canary/mirror advertise phoneBoard on /api/version. Live stays false until promoted.
+  // Live + canary advertise phoneBoard on /api/version (opt out via LG_BOARD_PHONE_BOARD=0).
   return Boolean(state.features?.phoneBoard);
 }
 function adoptVersionFeatures(pack) {
