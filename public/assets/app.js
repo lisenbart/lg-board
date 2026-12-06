@@ -108,11 +108,11 @@ const PLAY_STATUS_BY_ROLE = {
 const LINES = ["DD", "DX", "DS", "DM"];
 const STUDIO_ROLES = [
   { role: "finance", label: "DL", blurb: "" },
-  { role: "manager", label: "LP", blurb: "Line Producer" },
-  { role: "teamlead", label: "TL", blurb: "Team Lead" },
-  { role: "designer", label: "MD", blurb: "Motion design" },
-  { role: "art_director", label: "AD", blurb: "Art Director" },
-  { role: "programmer", label: "DEV", blurb: "Programmer" },
+  { role: "manager", label: "LP", blurb: "" },
+  { role: "teamlead", label: "TL", blurb: "" },
+  { role: "designer", label: "MD", blurb: "" },
+  { role: "art_director", label: "AD", blurb: "" },
+  { role: "programmer", label: "DEV", blurb: "" },
 ];
 const DIR_KEY = "lg-direction";
 const CLIENT_KEY = "lg-client";
@@ -1063,7 +1063,7 @@ function paintDeskHop() {
   }
 }
 function openLoginGate() {
-  document.documentElement.classList.remove("in-app");
+  document.documentElement.classList.remove("in-app", "phone-ui");
   $("loginGate").hidden = false;
   stopLiveSync();
   const out = $("signOut");
@@ -1081,6 +1081,14 @@ function openLoginGate() {
   const preview = $("whoPreview");
   if (preview) preview.hidden = true;
   $("previewBanner")?.remove();
+  // Phone bar sits outside .app — tear it down whenever the login shell owns the screen.
+  const bar = $("phoneBar");
+  if (bar) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+  }
+  setNavOpen(false);
+  setPhoneSettingsOpen(false);
 }
 function showHome() {
   state.loginDoor = null;
@@ -1102,7 +1110,6 @@ function showHome() {
       </button>
       <button type="button" class="home-door is-studio" id="doorMirror" hidden>
         <strong>Mirror desk</strong>
-        <span>Track branch — studio PIN</span>
       </button>
     </div>
   `;
@@ -1113,7 +1120,8 @@ function showHome() {
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
       adoptVersionFeatures(pack);
-      if (pack && pack.mirror && $("doorMirror")) {
+      // Live studio never shows Mirror. Only a real mirror process advertises pack.mirror.
+      if (pack && pack.mirror && !pack.canary && $("doorMirror")) {
         $("doorMirror").hidden = false;
         $("loginAccounts")?.querySelector(".home-doors")?.classList.add("has-3");
       }
@@ -1207,7 +1215,6 @@ function paintStudioSeats(roles, error) {
         (r) =>
           `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
             <strong>${escapeHtml(r.label)}</strong>
-            ${r.blurb ? `<span>${escapeHtml(r.blurb)}</span>` : ""}
           </button>`
       )
       .join("");
@@ -1225,9 +1232,9 @@ function showStudioRoster(error) {
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   $("loginTitle").textContent = "Studio";
-  $("loginLead").textContent = "Pick a login";
   document.title = "Studio — Lisenbart Board";
   paintStudioSeats(STUDIO_ROLES, error);
 }
@@ -1257,12 +1264,13 @@ function showStudioPin(role, error) {
     const gate = Boolean(isDl && meta?.gate);
     const wantPassword = Boolean(gate && meta?.password);
     const wantGoogle = Boolean(isDl && meta?.google);
-    $("loginLead").hidden = false;
-    $("loginLead").textContent = gate
+    const lead = gate
       ? wantPassword
         ? "DL password — not the desk PIN"
         : "Continue with Google for DL"
-      : role.blurb || "";
+      : "";
+    $("loginLead").hidden = !lead;
+    $("loginLead").textContent = lead;
     const passwordField = wantPassword
       ? `<label class="login-pin-lab" for="loginOwnerPassword">Password</label>
       <input id="loginOwnerPassword" class="login-pin" type="password" autocomplete="current-password" />`
@@ -3700,15 +3708,17 @@ function noticeCardHtml(n, { read = false } = {}) {
 function renderPhoneBar() {
   const bar = $("phoneBar");
   const menu = $("phoneMenu");
-  if (menu) menu.hidden = !isPhone();
-  document.documentElement.classList.toggle("phone-ui", isPhone());
-  if (!isPhone()) {
+  const inApp = document.documentElement.classList.contains("in-app");
+  const phone = inApp && isPhone();
+  if (menu) menu.hidden = !phone;
+  document.documentElement.classList.toggle("phone-ui", phone);
+  if (!phone) {
     const hint = $("pushHint");
     if (hint) hint.hidden = true;
   }
   const foot = $("sideFoot");
   if (!bar) return;
-  if (!isPhone()) {
+  if (!phone) {
     bar.hidden = true;
     bar.innerHTML = "";
     setNavOpen(false);
@@ -6353,7 +6363,7 @@ function playtikaBankEditHtml(bank) {
     .join("");
   return `<section class="pt-bank-edit group">
       <h3>Hour bank</h3>
-      <p class="fin-sl-note">Carry = leftover from the previous Playtika order (cannot delete). New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).</p>
+      ${surfaceNoteHtml(`Carry = leftover from the previous Playtika order (cannot delete). New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).`)}
       <div id="ptBankRows">${rows}</div>
       <div class="pt-bank-actions">
         <button type="button" class="btn ghost" id="ptBankAdd">Add credit</button>
@@ -8945,15 +8955,25 @@ function renderClientGroup(group, fin) {
               <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
               <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
       : group.id === "playtika"
-        ? `<span class="fin-sl-note">Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.</span>
-              <a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
+        ? `<a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
-        : `<span class="fin-sl-note">CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then send to Accounting.</span>`;
+        : "";
+  const help =
+    group.id === "playtika"
+      ? surfaceNoteHtml(
+          "Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.",
+        )
+      : group.id === "slotomania"
+        ? surfaceNoteHtml(
+            "CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then send to Accounting.",
+          )
+        : "";
   const shiftsHead = hideShifts ? "" : `<th class="num hide-sm">Shifts</th>`;
   const shiftsFoot = hideShifts ? "" : `<td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>`;
   return `
     <section class="group fin-card">
       <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>
+      ${help}
       <div class="fin-scroll">
         <table class="fin-table">
           <thead><tr><th>Line</th><th class="num">Projects</th>${shiftsHead}<th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th><th class="hide-sm"></th></tr></thead>
@@ -9036,7 +9056,7 @@ function renderSuperPlayClient(fin) {
       <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
       <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL CLIENT IN</span></div>
     </div>
-    <p class="fin-sl-note">Same split as invoices: MGX hourly · all Playables except DM (hourly) · DM packs at $1100. From ${escapeHtml(fixed.from || SP_FIXED_FROM)} only DM is fixed.</p>
+    ${surfaceNoteHtml(`Same split as invoices: MGX hourly · all Playables except DM (hourly) · DM packs at $1100. From ${escapeHtml(fixed.from || SP_FIXED_FROM)} only DM is fixed.`)}
     <section class="group fin-card">
       <h3 class="fin-client-h">1 · MGX (hourly)</h3>
       <div class="fin-kpis fin-kpis-inline">
@@ -9047,7 +9067,7 @@ function renderSuperPlayClient(fin) {
     </section>
     <section class="group fin-card">
       <h3 class="fin-client-h">2 · Playables · Hourly (all except DM)</h3>
-      <p class="fin-sl-note">DS / DD / DX — and any early DM before ${escapeHtml(fixed.from || SP_FIXED_FROM)} — hours × $${playRate}. This is the non-DM Playables invoice.</p>
+      ${surfaceNoteHtml(`DS / DD / DX — and any early DM before ${escapeHtml(fixed.from || SP_FIXED_FROM)} — hours × $${playRate}. This is the non-DM Playables invoice.`)}
       <div class="fin-kpis fin-kpis-inline">
         <div class="kpi"><b>${hourlyPlay.projects || 0}</b><span>projects</span></div>
         <div class="kpi"><b>${hoursLabel(hourlyPlay.hours || 0)}</b><span>hours × $${playRate}</span></div>
@@ -9056,7 +9076,7 @@ function renderSuperPlayClient(fin) {
     </section>
     <section class="group fin-card">
       <h3 class="fin-client-h">3 · Playables · Fixed DM</h3>
-      <p class="fin-sl-note">${packCount} pack(s) × $1100 = ${usd(fixed.clientIn || 0)}. Separate DM invoice. Crew seats: LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h.</p>
+      ${surfaceNoteHtml(`${packCount} pack(s) × $1100 = ${usd(fixed.clientIn || 0)}. Separate DM invoice. Crew seats: LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h.`)}
       <div class="fin-scroll">
         <table class="fin-table">
           <thead><tr><th>Playable</th><th class="num hide-sm">Line</th><th class="num">Hours</th><th class="num">CLIENT IN</th><th class="hide-sm">Seats</th></tr></thead>
@@ -9080,6 +9100,12 @@ function studioBooks(group, fin) {
   const studio = group.studio != null ? Number(group.studio) : afterTax - empl;
   return { clientIn, afterTax, empl, studio };
 }
+/** Progressive help — collapsed by default; hidden entirely on phone-ui via CSS. */
+function surfaceNoteHtml(innerHtml) {
+  const body = String(innerHtml || "").trim();
+  if (!body) return "";
+  return `<details class="surface-note"><summary>How this is counted</summary><div class="surface-note-body">${body}</div></details>`;
+}
 
 function renderStudioGroup(group, fin) {
   const books = studioBooks(group, fin);
@@ -9098,16 +9124,9 @@ function renderStudioGroup(group, fin) {
       </tr>`
     )
     .join("");
-  const note =
-    group.id === "slotomania"
-      ? `<p class="fin-sl-note">CLIENT IN is board hours × $40. Pay this EMPL when Slotomania is closed.</p>`
-      : group.id === "playtika"
-        ? `<p class="fin-sl-note">CLIENT IN is board hours × $35. Pay this EMPL when Playtika is closed.</p>`
-        : `<p class="fin-sl-note">Month-end SuperPlay books. Pay this EMPL when SuperPlay is closed.</p>`;
   return `
     <div class="fin-dir-block">
       <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>
-      ${note}
       <div class="fin-scroll">
         <table class="fin-table fin-studio-table" data-client-in="${books.clientIn}" data-empl="${books.empl}">
           <thead><tr><th></th><th class="num">UAH</th><th class="num">USD</th></tr></thead>
@@ -9157,7 +9176,9 @@ function renderSuperPlayStudio(fin) {
         <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
         <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" /><span>%</span></span></label>
       </div>
-      <p class="fin-sl-note">TOTAL = MGX hourly (${usd(mgx.clientIn || 0)}) + Playables hourly (${usd(hourlyPlay.clientIn || 0)}) + DM fixed (${usd(fixed.clientIn || 0)}). EMPL = MGX crew + hourly Playables crew + DM seats (FOP 6% on Bohdan / Yulia / Anastasiia).</p>
+      ${surfaceNoteHtml(
+        `TOTAL = MGX hourly (${usd(mgx.clientIn || 0)}) + Playables hourly (${usd(hourlyPlay.clientIn || 0)}) + DM fixed (${usd(fixed.clientIn || 0)}). EMPL = MGX crew + hourly Playables crew + DM seats (FOP 6% on Bohdan / Yulia / Anastasiia).`,
+      )}
       ${empty}
       ${renderStudioGroup(group, fin)}
     </section>`;
@@ -9355,7 +9376,7 @@ function renderSuperPlayEmployees(fin) {
   const hourlyTable = hourlyRows.length
     ? `<div class="fin-dir-block">
         <h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3>
-        <p class="fin-sl-note">Crew pay on DS/DD/DX (and early DM still billed hourly). Fixed DM packs are not here.</p>
+        ${surfaceNoteHtml(`Crew pay on DS/DD/DX (and early DM still billed hourly). Fixed DM packs are not here.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
@@ -9394,7 +9415,7 @@ function renderSuperPlayEmployees(fin) {
   const dmBlock = `
       <div class="fin-dir-block">
         <h3 class="fin-dir-title">3 · Playables · Fixed DM</h3>
-        <p class="fin-sl-note">LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% on Bohdan / Yulia / Anastasiia. Matches the DM invoice pack count.</p>
+        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% on Bohdan / Yulia / Anastasiia. Matches the DM invoice pack count.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
@@ -9584,7 +9605,7 @@ function renderSlotomaniaEmployees(fin) {
           ${pick}
           <div class="sl-play-title">
             <h3>${escapeHtml(pack.name)}</h3>
-            <p class="fin-sl-note">${escapeHtml(quoteBits.join(" · "))}</p>
+            ${surfaceNoteHtml(`${escapeHtml(quoteBits.join(" · "))}`)}
           </div>
           ${payChip}
           <b class="sl-play-empl" data-play-empl>${usd(pack.emplUsd || 0)}</b>
@@ -9613,7 +9634,7 @@ function renderSlotomaniaEmployees(fin) {
     bankPeople.length
       ? `<div class="sl-bank">
         <h3 class="fin-dir-title">Cards</h3>
-        <p class="fin-sl-note">One place to edit card / IBAN. Copy stays on the playable row.</p>
+        ${surfaceNoteHtml(`One place to edit card / IBAN. Copy stays on the playable row.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th>Card / IBAN</th></tr></thead>

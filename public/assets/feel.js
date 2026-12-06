@@ -4,7 +4,9 @@
  * New chrome inherits feedback by using shared classes (.btn, .pill, .status-btn,
  * .nav-item, .view-tab, .modal-bg, .drawer-bg, .toast, [data-feel], …). Do not
  * sprinkle navigator.vibrate or one-off transitions at call sites — extend this
- * file or the MOTION STYLE TABLE in board.css instead.
+ * file or the MOTION / SURFACE STYLE TABLES in board.css instead.
+ * Layout rhythm and progressive help (.surface-note, phone shell) live in the
+ * SURFACE / SHELL STYLE TABLE — not as one-off gaps in screen HTML.
  */
 (function (root) {
   const PRESS_SEL = [

@@ -521,6 +521,20 @@ def test_studio_clients_registry() -> None:
         and board_env.phone_board() is False
         and board_env.phone_board.__doc__ is not None,
     )
+    check(
+        "Surface/shell contract owns phone bar + progressive help",
+        "SURFACE / SHELL STYLE TABLE" in css
+        and "--space-1:" in css
+        and "html:not(.in-app) .phone-bar" in css
+        and "html.in-app.phone-ui:not(.hours-host) .phone-bar:not([hidden])" in css
+        and "function surfaceNoteHtml" in js
+        and 'class="surface-note"' in js
+        and "Pick a login" not in js
+        and "Track branch — studio PIN" not in js
+        and 'label: "LP", blurb: ""' in js
+        and 'label: "TL", blurb: ""' in js
+        and "bar.hidden = true" in js.split("function openLoginGate")[1].split("function showHome")[0],
+    )
     drawer_order = js.split("${pinHtml(t)}")
     check(
         "task card keeps Brief above storyboard/result with no phone hoists",

@@ -124,6 +124,18 @@
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-ease-emphasize: cubic-bezier(0.2, 0, 0, 1.15);
 
+  /*
+   * SURFACE / SHELL STYLE TABLE — layout rhythm + progressive help.
+   * Login, phone bar, and desk cards read these. Do not invent one-off gaps
+   * or always-on essay copy in screen HTML — use .surface-note (collapsed).
+   * Phone shell: #phoneBar only when html.in-app.phone-ui.
+   */
+  --space-1: 8px;
+  --space-2: 12px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+
   font-family: Figtree, "Segoe UI", "Helvetica Neue", sans-serif;
 }
 
@@ -1039,7 +1051,7 @@ html.hours-host #soundWrap { display: none !important; }
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 32px 16px;
+  padding: var(--space-5) var(--space-3);
   background: var(--ios-bg);
   font-family: var(--ios-font);
   color: #1c1c1e;
@@ -1051,19 +1063,19 @@ html.in-app .login-gate { display: none !important; }
   background: var(--ios-card);
   border: 0.5px solid var(--ios-sep);
   border-radius: var(--ios-radius);
-  padding: 22px 18px 18px;
+  padding: var(--space-3) var(--space-3) var(--space-2);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 .login-card.is-home {
   width: min(560px, 100%);
   text-align: center;
-  padding: 28px 18px 22px;
+  padding: var(--space-4) var(--space-3) var(--space-3);
   background: transparent;
   border: 0;
   box-shadow: none;
 }
 .login-card h1 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -1071,16 +1083,17 @@ html.in-app .login-gate { display: none !important; }
 }
 .login-card > p,
 .login-lead {
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-3);
   color: var(--ios-secondary);
   font-size: 15px;
   line-height: 1.35;
 }
+.login-lead[hidden] { display: none !important; }
 .home-logo {
   display: block;
   width: min(240px, 68%);
   height: auto;
-  margin: 0 auto 18px;
+  margin: 0 auto var(--space-3);
   background: #fff;
   border-radius: 14px;
   padding: 10px 12px;
@@ -1227,7 +1240,7 @@ html.in-app .login-gate { display: none !important; }
 .home-doors {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .home-doors.has-3,
 .home-doors:has(.home-door:nth-child(3):not([hidden])) {
@@ -1238,14 +1251,14 @@ html.in-app .login-gate { display: none !important; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 0;
   text-align: center;
   border: 0;
   background: var(--ios-card);
   border-radius: var(--ios-radius);
-  padding: 16px 12px;
+  padding: var(--space-3) var(--space-2);
   cursor: pointer;
-  min-height: 72px;
+  min-height: 56px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
   transition: transform 0.12s ease, background 0.12s ease;
 }
@@ -1260,9 +1273,7 @@ html.in-app .login-gate { display: none !important; }
   color: var(--ios-blue);
 }
 .home-door span {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--muted, #6b7280);
+  display: none;
 }
 .login-acc, .login-seat {
   display: block;
@@ -1271,8 +1282,8 @@ html.in-app .login-gate { display: none !important; }
   border: 0;
   background: var(--ios-card);
   border-radius: 12px;
-  padding: 14px 16px;
-  margin: 0 0 8px;
+  padding: 12px 14px;
+  margin: 0 0 var(--space-1);
   cursor: pointer;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
   transition: background 0.12s ease, transform 0.12s ease;
@@ -1286,10 +1297,7 @@ html.in-app .login-gate { display: none !important; }
   color: #000;
 }
 .login-acc span, .login-seat span {
-  display: block;
-  color: var(--ios-secondary);
-  font-size: 13px;
-  margin-top: 2px;
+  display: none;
 }
 .login-acc small {
   display: block;
@@ -1299,7 +1307,7 @@ html.in-app .login-gate { display: none !important; }
   font-weight: 600;
 }
 .login-form { margin: 0; }
-.login-back { margin-bottom: 12px; border-radius: 10px; }
+.login-back { margin: 0 0 var(--space-2); border-radius: 10px; }
 .login-pin-lab {
   display: block;
   font-size: 13px;
@@ -1339,8 +1347,14 @@ button.login-go,
 button.login-go:hover,
 .btn.primary.login-go:hover { background: var(--ios-blue-hover); }
 @media (max-width: 560px) {
-  .home-doors { grid-template-columns: 1fr; }
-  .home-door { min-height: 76px; }
+  .login-gate {
+    align-items: flex-start;
+    padding: var(--space-4) var(--space-3) var(--space-3);
+  }
+  .login-card.is-home { padding-top: var(--space-3); }
+  .home-logo { margin-bottom: var(--space-2); width: min(200px, 62%); }
+  .home-doors { grid-template-columns: 1fr; gap: var(--space-1); }
+  .home-door { min-height: 52px; padding: var(--space-2) var(--space-2); }
 }
 .kpis { display: flex; gap: 8px; padding: 10px 20px 0; flex-wrap: wrap; }
 .kpi {
@@ -4147,8 +4161,40 @@ a.pack-work:hover { background: #e2e4ec; }
 .line-SGH { background: #ea580c; color: #fff; } /* Playtika SGH_RD */
 .line-JPT { background: #0284c7; color: #fff; } /* Playtika JPT — distinct from SGH */
 .fin-client-h { margin: 0 0 10px; font-size: 15px; }
-.fin-sl-note { display: block; max-width: 320px; color: var(--muted); font-size: 12px; line-height: 1.35; }
-.fin-dir-block .fin-sl-note { max-width: 52ch; margin: 0 0 10px; }
+.fin-sl-note {
+  display: block;
+  max-width: 52ch;
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.fin-dir-block .fin-sl-note { max-width: 52ch; margin: 0 0 var(--space-2); }
+/* Progressive help — never an always-on essay in the first viewport. */
+.surface-note {
+  margin: 0 0 var(--space-2);
+  max-width: 52ch;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.surface-note > summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 650;
+  user-select: none;
+}
+.surface-note > summary::-webkit-details-marker { display: none; }
+.surface-note-body { margin-top: var(--space-1); }
+.surface-note-body p { margin: 0; }
+html.phone-ui .fin-sl-note,
+html.phone-ui .surface-note {
+  display: none !important;
+}
 .fin-rates .fin-tax-line { flex-direction: row; align-items: center; }
 .sl-money .sl-approve {
   display: flex;
@@ -5038,6 +5084,12 @@ html.nav-open .phone-bar {
 .phone-bar {
   display: none;
 }
+/* Phone shell: bar lives outside .app — never paint it on login / desktop. */
+.phone-bar[hidden],
+html:not(.in-app) .phone-bar,
+html:not(.phone-ui) .phone-bar {
+  display: none !important;
+}
 .phone-bar-btn {
   flex: 1;
   border: 0;
@@ -5500,7 +5552,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     /* Phone bar (~64px chrome) + home-indicator safe area. */
     --phone-bar-clear: calc(72px + env(safe-area-inset-bottom, 0px));
   }
-  html:not(.hours-host) .phone-bar {
+  html.in-app.phone-ui:not(.hours-host) .phone-bar:not([hidden]) {
     display: flex;
     position: fixed;
     left: 0;
@@ -6059,6 +6111,19 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   html:not(.hours-host) .fin-card,
   html:not(.hours-host) .fin-dir-block {
     overflow: hidden;
+  }
+  html:not(.hours-host) .fin-rates {
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+  }
+  html:not(.hours-host) .fin-card {
+    padding: var(--space-2);
+  }
+  html:not(.hours-host) .fin-dir-block {
+    margin-top: var(--space-2);
+  }
+  html:not(.hours-host) .fin-client-h {
+    margin: 0 0 var(--space-1);
   }
   html:not(.hours-host) .fin-scroll {
     overflow-x: auto;
