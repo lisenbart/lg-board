@@ -3566,7 +3566,10 @@ function phoneCardHtml(t) {
   const chip = canUseStatusPop(t)
     ? `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`
     : `<span class="pill ${pillCls} phone-status" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
-  const meta = [due.label || "", hours, cue ? "Note" : ""].filter(Boolean).join(" · ");
+  // Scan order: status · name → my turn cue → due/hours/note. Who stays as faces.
+  const job = cardJob(t);
+  const turn = isBoardActive(t) && job?.title ? String(job.title) : "";
+  const meta = [turn, due.label || "", hours, cue ? "Note" : ""].filter(Boolean).join(" · ");
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
     ${chip}
     <span class="phone-card-name" title="${escapeHtml(t.name)}">${flag}${escapeHtml(t.name)}</span>
@@ -4180,22 +4183,58 @@ function playtikaBankTopKpisHtml(bank) {
   const open = state.ptBankOpen && canEditPlaytikaBank();
   const low = bank.low ? " is-low" : "";
   const press = canEditPlaytikaBank()
-    ? `aria-pressed="${open ? "true" : "false"}" aria-controls="ptBankPanel" title="Hour bank"`
-    : `title="Hour bank"`;
-  const tag = canEditPlaytikaBank() ? "button" : "div";
-  const type = canEditPlaytikaBank() ? ` type="button"` : "";
-  const on = open ? " on" : "";
+    ? `data-pt-bank-kpi="1" aria-pressed="${open ? "true" : "false"}" aria-controls="ptBankPanel"`
+    : `data-pt-bank-kpi="1"`;
   const carry = bank.carry != null ? bank.carry : 0;
   const orderHours = bank.orderHours != null ? bank.orderHours : bank.ordered;
-  const used = `<${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="used" id="kpiPtUsed" ${press}><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></${tag}>`;
-  const left = `<${tag}${type} class="kpi is-bank pt-bank-left${on}${low}" data-pt-bank-kpi="left" id="kpiPtLeft" ${press}><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></${tag}>`;
+  const used = kpiChipHtml({
+    id: "kpiPtUsed",
+    value: fmtReportNum(bank.used, 1),
+    label: "Used",
+    on: open,
+    pressable: canEditPlaytikaBank(),
+    extraClass: `is-bank${low}`,
+    attrs: press,
+    title: "Hour bank",
+  });
+  const left = kpiChipHtml({
+    id: "kpiPtLeft",
+    value: fmtReportNum(bank.left, 1),
+    label: bank.low ? "Left · order" : "Left",
+    on: open,
+    pressable: canEditPlaytikaBank(),
+    extraClass: `is-bank pt-bank-left${low}`,
+    attrs: press,
+    title: "Hour bank",
+  });
   // Phone: only Used + Left in the strip (Carry/Orders live in the bank editor).
   if (isPhone()) return `${used}${left}`;
-  return `
-    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="carry" id="kpiPtCarry" ${press}><b>${fmtReportNum(carry, 1)}</b><span>Carry</span></${tag}>
-    <${tag}${type} class="kpi is-bank${on}${low}" data-pt-bank-kpi="orders" id="kpiPtOrders" ${press}><b>${fmtReportNum(orderHours, 1)}</b><span>Orders</span></${tag}>
-    ${used}
-    ${left}`;
+  return `${kpiChipHtml({
+    id: "kpiPtCarry",
+    value: fmtReportNum(carry, 1),
+    label: "Carry",
+    on: open,
+    pressable: canEditPlaytikaBank(),
+    extraClass: `is-bank${low}`,
+    attrs: press,
+    title: "Hour bank",
+  })}${kpiChipHtml({
+    id: "kpiPtOrders",
+    value: fmtReportNum(orderHours, 1),
+    label: "Orders",
+    on: open,
+    pressable: canEditPlaytikaBank(),
+    extraClass: `is-bank${low}`,
+    attrs: press,
+    title: "Hour bank",
+  })}${used}${left}`;
+}
+
+function kpiChipHtml({ id, value, label, on, title, pressable, extraClass, attrs }) {
+  const cls = `kpi-chip${on ? " on" : ""}${extraClass ? ` ${extraClass}` : ""}`;
+  const body = `<b>${value}</b><span>${escapeHtml(label)}</span>`;
+  if (!pressable) return `<span class="${cls}">${body}</span>`;
+  return `<button type="button" class="${cls}" id="${escapeHtml(id || "")}" aria-pressed="${on ? "true" : "false"}" title="${escapeHtml(title || label)}" ${attrs || ""}>${body}</button>`;
 }
 
 function renderKpis() {
@@ -4208,11 +4247,12 @@ function renderKpis() {
   if (isPerformer() && state.view !== "excel") {
     const hours = tasks.reduce((s, t) => s + hoursForPerson(t, me().id), 0);
     const active = tasks.filter((t) => isBoardActive(t)).length;
-    $("kpis").innerHTML = `
-      <div class="kpi"><b>${tasks.length}</b><span>assigned to me</span></div>
-      <div class="kpi"><b>${active}</b><span>in progress</span></div>
-      <div class="kpi"><b>${hours.toFixed(1)} h</b><span>my hours this month</span></div>
-    `;
+    // One summary line — work list stays the first read, not a KPI dashboard.
+    $("kpis").innerHTML = `<div class="kpi-strip" role="group" aria-label="My month">
+      ${kpiChipHtml({ value: String(tasks.length), label: "mine" })}
+      ${kpiChipHtml({ value: String(active), label: "active" })}
+      ${kpiChipHtml({ value: `${hours.toFixed(1)} h`, label: "hours" })}
+    </div>`;
     renderPlaytikaBankPanel();
     return;
   }
@@ -4224,20 +4264,34 @@ function renderKpis() {
   const sendOn = canOps() && state.designerFilter === "readySend";
   const sendLabel = readySendKpiLabel();
   const doneKpi = canOps()
-    ? `<button type="button" class="kpi${doneOn ? " on" : ""}" id="kpiDone" aria-pressed="${doneOn ? "true" : "false"}" title="Filter: Closed only"><b>${doneCount}</b><span>Done</span></button>`
-    : `<div class="kpi"><b>${doneCount}</b><span>Done</span></div>`;
+    ? kpiChipHtml({
+        id: "kpiDone",
+        value: String(doneCount),
+        label: "Done",
+        on: doneOn,
+        pressable: true,
+        title: "Filter: Closed only",
+      })
+    : kpiChipHtml({ value: String(doneCount), label: "Done" });
   const sendKpi = canOps()
-    ? `<button type="button" class="kpi${sendOn ? " on" : ""}" id="kpiReadySend" aria-pressed="${sendOn ? "true" : "false"}" title="Filter: ready to Send to client"><b>${sendCount}</b><span>${escapeHtml(sendLabel)}</span></button>`
+    ? kpiChipHtml({
+        id: "kpiReadySend",
+        value: String(sendCount),
+        label: sendLabel,
+        on: sendOn,
+        pressable: true,
+        title: "Filter: ready to Send to client",
+      })
     : "";
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
-  // To Client before Done — send queue is the primary LP action.
-  $("kpis").innerHTML = `
-    <div class="kpi"><b>${month.length}</b><span>projects</span></div>
-    <div class="kpi"><b>${hours.toFixed(1)} h</b><span>hours</span></div>
+  // Compact strip: projects · hours · To Client · Done (+ bank chips).
+  $("kpis").innerHTML = `<div class="kpi-strip" role="group" aria-label="Month summary">
+    ${kpiChipHtml({ value: String(month.length), label: "projects" })}
+    ${kpiChipHtml({ value: `${hours.toFixed(1)} h`, label: "hours" })}
     ${sendKpi}
     ${doneKpi}
     ${bank ? playtikaBankTopKpisHtml(bank) : ""}
-  `;
+  </div>`;
   $("kpiDone")?.addEventListener("click", () => {
     state.designerFilter = state.designerFilter === "done" ? null : "done";
     if (state.view === "excel" || state.view === "guide") state.view = "board";
@@ -9113,30 +9167,39 @@ function surfaceNoteHtml(innerHtml) {
 
 function renderStudioGroup(group, fin) {
   const books = studioBooks(group, fin);
+  // Ledger reading order: inflow → after tax → crew payable → studio remainder.
   const rows = [
-    { key: "clientIn", label: "CLIENT IN", usd: books.clientIn },
-    { key: "afterTax", label: "STUDIO (TAX)", usd: books.afterTax },
-    { key: "empl", label: "EMPL — pay this crew", usd: books.empl },
-    { key: "studio", label: "STUDIO", usd: books.studio },
+    { key: "clientIn", label: "Client in", cls: "fin-row-in" },
+    { key: "afterTax", label: "After tax", cls: "fin-row-sub" },
+    { key: "empl", label: "Crew payable", cls: "fin-row-pay" },
+    { key: "studio", label: "Studio remainder", cls: "fin-row-total" },
   ];
   const body = rows
-    .map(
-      (row) => `<tr class="${row.key === "studio" ? "fin-studio-row" : ""}" data-row="${row.key}">
-        <td><b>${escapeHtml(row.label)}</b></td>
-        <td class="num" data-uah-amt data-usd-amt="${row.usd}">${uah(row.usd * fin.fx)}</td>
-        <td class="num" data-usd>${usd(row.usd)}</td>
-      </tr>`
-    )
+    .map((row) => {
+      const amt = books[row.key === "afterTax" ? "afterTax" : row.key];
+      return `<tr class="${escapeHtml(row.cls)}" data-row="${escapeHtml(row.key)}">
+        <td>${escapeHtml(row.label)}</td>
+        <td class="num" data-uah-amt data-usd-amt="${amt}">${uah(amt * fin.fx)}</td>
+        <td class="num" data-usd>${usd(amt)}</td>
+      </tr>`;
+    })
     .join("");
   return `
     <div class="fin-dir-block">
       <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>
       <div class="fin-scroll">
-        <table class="fin-table fin-studio-table" data-client-in="${books.clientIn}" data-empl="${books.empl}">
+        <table class="fin-table fin-studio-table fin-ledger" data-client-in="${books.clientIn}" data-empl="${books.empl}">
           <thead><tr><th></th><th class="num">UAH</th><th class="num">USD</th></tr></thead>
           <tbody>${body}</tbody>
         </table>
       </div>
+    </div>`;
+}
+
+function finRatesHtml(fin, pct) {
+  return `<div class="fin-rates is-quiet">
+      <label>NBU <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" aria-label="NBU USD/UAH" /></label>
+      <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" aria-label="Tax percent" /><span>%</span></span></label>
     </div>`;
 }
 
@@ -9148,12 +9211,9 @@ function renderStudio(fin) {
   const blocks = renderStudioGroup(group, fin);
   return `
     <section class="group fin-card">
-      <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
-        <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" /><span>%</span></span></label>
-      </div>
       ${empty}
       ${blocks}
+      ${finRatesHtml(fin, pct)}
     </section>`;
 }
 
@@ -9176,15 +9236,12 @@ function renderSuperPlayStudio(fin) {
     : "";
   return `
     <section class="group fin-card">
-      <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
-        <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" /><span>%</span></span></label>
-      </div>
       ${surfaceNoteHtml(
         `TOTAL = MGX hourly (${usd(mgx.clientIn || 0)}) + Playables hourly (${usd(hourlyPlay.clientIn || 0)}) + DM fixed (${usd(fixed.clientIn || 0)}). EMPL = MGX crew + hourly Playables crew + DM seats (FOP 6% on Bohdan / Yulia / Anastasiia).`,
       )}
       ${empty}
       ${renderStudioGroup(group, fin)}
+      ${finRatesHtml(fin, pct)}
     </section>`;
 }
 

@@ -541,6 +541,16 @@ def test_studio_clients_registry() -> None:
         and 'pack?.mirror' in js.split("function showHome")[1].split("function preferBusyPreviewBoard")[0]
         and ".home-door[hidden]" in css,
     )
+    check(
+        "Queue summary is a kpi-strip; Finance studio is a ledger",
+        "function kpiChipHtml" in js
+        and 'class="kpi-strip"' in js
+        and "Crew payable" in js
+        and "Studio remainder" in js
+        and "fin-ledger" in js
+        and ".kpi-strip" in css
+        and ".fin-row-total" in css,
+    )
     drawer_order = js.split("${pinHtml(t)}")
     check(
         "task card keeps Brief above storyboard/result with no phone hoists",
