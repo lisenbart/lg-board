@@ -4004,11 +4004,11 @@ function refreshCreateMonthHint() {
   const now = calendarMonth();
   if (!hint || !land) return;
   if (land === now) {
-    hint.textContent = `New work lands in ${monthLabel(land)}. Change month only if this project belongs to another book.`;
+    hint.textContent = monthLabel(land);
     hint.classList.remove("is-warn");
     if (more) more.open = false;
   } else {
-    hint.textContent = `${monthLabel(land)} is not this month (${monthLabel(now)}). Hours stay in that month’s Excel.`;
+    hint.textContent = `${monthLabel(land)} · not this month`;
     hint.classList.add("is-warn");
     if (more) more.open = true;
   }
@@ -4032,6 +4032,8 @@ function openCreateTask() {
       : pt
         ? "Playtika MGX · SGH (default). Paste the Monday id (13580276486). If SGH_RD already has that folder, the board reuses it and links the existing brief Doc — never creates a second Doc, never wipes the brief. Files already in the folder are linked, not re-uploaded."
         : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
+    const note = $("createTaskLeadNote");
+    if (note) note.open = false;
   }
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "13580276486" : "DS-P-060_MergeSolitaire";
   $("createTaskModal").classList.add("show");
@@ -6929,16 +6931,16 @@ function renderGuide() {
     body = `
       <div class="guide-intro">
         <h2>Як працює Playtika</h2>
-        <p>Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours. Банк: Carry (старий залишок) + Orders (нові) − Used = Left. Клік по KPI відкриває Hour bank. Порожній календарний місяць не відкривається, якщо є таски в попередньому.</p>
+        ${surfaceNoteHtml(`Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours. Банк: Carry (старий залишок) + Orders (нові) − Used = Left. Клік по KPI відкриває Hour bank. Порожній календарний місяць не відкривається, якщо є таски в попередньому.`)}
       </div>
       <div class="guide-block">
         <h3>Статуси</h3>
-        <p class="guide-lead">Ready → WIP · MD → Sent to LP → (Preview · Client → Finalize · MD → WIP · MD → Sent to LP) → Client → Closed. Відбій — Need Fixing. Останнє слово на чіпі = у кого м’яч.</p>
+        ${surfaceNoteHtml(`Ready → WIP · MD → Sent to LP → (Preview · Client → Finalize · MD → WIP · MD → Sent to LP) → Client → Closed. Відбій — Need Fixing. Останнє слово на чіпі = у кого м’яч.`)}
         ${playtikaStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн</h3>
-        <p class="guide-lead">MD здає кнопкою Send to LP. LP обирає Send preview (один прохід) або Send to client (фінал).</p>
+        ${surfaceNoteHtml(`MD здає кнопкою Send to LP. LP обирає Send preview (один прохід) або Send to client (фінал).`)}
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD у Who · hours. Якщо є різні хронометражі — + length під тим MD (60/30/15…). Інший MD — Add MD. Billed = сума всіх.`, "ready", "Ready to Start")}
           ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк → ${ui("Send to LP")} або одразу ${ui("Preview · Client")} якщо це один прохід на апрув.`, "done", "Sent to LP")}
@@ -6950,7 +6952,7 @@ function renderGuide() {
       </div>
       <div class="guide-block">
         <h3>Ролі на цій дошці</h3>
-        <p class="guide-lead">Лише LP і MD. TL / AD / DEV на Playtika немає.</p>
+        ${surfaceNoteHtml(`Лише LP і MD. TL / AD / DEV на Playtika немає.`)}
         <div class="guide-grid">
           ${card("manager", "LP", "Line Producer", "Анастасія · Playtika", [
             `${ui("Create task")}, Who · hours (MD + optional lengths), банк.`,
@@ -6968,11 +6970,11 @@ function renderGuide() {
       <div class="guide-notes">
         <div>
           <h3>Години</h3>
-          <p>LP ставить години на виконавця в Who · hours → Used у банку (усі місяці). У KPI: Carry, Orders, Used, Left. Форма поповнень — з кліку по KPI.</p>
+          ${surfaceNoteHtml(`LP ставить години на виконавця в Who · hours → Used у банку (усі місяці). У KPI: Carry, Orders, Used, Left. Форма поповнень — з кліку по KPI.`)}
         </div>
         <div>
           <h3>Drive</h3>
-          <p>SGH-проєкти лягають у SGH_RD. Якщо тека з Monday id уже є — борд підхоплює теку й існуючий brief Doc (не створює другий і не затирає текст). Файл, який уже лежить у теці, лише лінкується на картку — без другої копії на диску.</p>
+          ${surfaceNoteHtml(`SGH-проєкти лягають у SGH_RD. Якщо тека з Monday id уже є — борд підхоплює теку й існуючий brief Doc (не створює другий і не затирає текст). Файл, який уже лежить у теці, лише лінкується на картку — без другої копії на диску.`)}
         </div>
         <div>
           <h3>Правила</h3>
@@ -6988,16 +6990,16 @@ function renderGuide() {
     body = `
       <div class="guide-intro">
         <h2>Як працює Slotomania</h2>
-        <p>Окрема дошка — лише Playables. Немає MGX і немає TL Check. Quote / PO на картці після апруву годин. Drive-папку вставляє LP вручну — борд не створює її в SuperPlay Projects.</p>
+        ${surfaceNoteHtml(`Окрема дошка — лише Playables. Немає MGX і немає TL Check. Quote / PO на картці після апруву годин. Drive-папку вставляє LP вручну — борд не створює її в SuperPlay Projects.`)}
       </div>
       <div class="guide-block">
         <h3>Статуси · Playables</h3>
-        <p class="guide-lead">Два кола: · Art і · HTML. Останнє слово на чіпі = у кого м’яч. Словник як у SuperPlay Playables.</p>
+        ${surfaceNoteHtml(`Два кола: · Art і · HTML. Останнє слово на чіпі = у кого м’яч. Словник як у SuperPlay Playables.`)}
         ${playStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн</h3>
-        <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.</p>
+        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.`)}
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву. Quote / PO на картці. Садить AD і DEV. Вставляє Drive-папку.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
@@ -7027,11 +7029,11 @@ function renderGuide() {
       <div class="guide-notes">
         <div>
           <h3>Quote / PO</h3>
-          <p>Після апруву годин LP бачить Quote і PO на картці. Без них картка не «жива» для клієнтського флоу.</p>
+          ${surfaceNoteHtml(`Після апруву годин LP бачить Quote і PO на картці. Без них картка не «жива» для клієнтського флоу.`)}
         </div>
         <div>
           <h3>Drive</h3>
-          <p>Папку не створює борд у SuperPlay Projects — LP вставляє посилання сама.</p>
+          ${surfaceNoteHtml(`Папку не створює борд у SuperPlay Projects — LP вставляє посилання сама.`)}
         </div>
         <div>
           <h3>Правила</h3>
@@ -7047,12 +7049,12 @@ function renderGuide() {
     const playBlocks = `
       <div class="guide-block">
         <h3>Статуси · Playables</h3>
-        <p class="guide-lead">Два кола на одній картці: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.</p>
+        ${surfaceNoteHtml(`Два кола на одній картці: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.`)}
         ${playStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн · Playables</h3>
-        <p class="guide-lead">Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.</p>
+        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.`)}
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
@@ -7066,12 +7068,12 @@ function renderGuide() {
     const mgxBlocks = `
       <div class="guide-block">
         <h3>Статуси · MGX</h3>
-        <p class="guide-lead">Один чіп на проєкт. Є TL Check. Читає вся команда однаково. Не плутай з Playtika: там немає TL і після MD — Sent to LP, не Ready to send.</p>
+        ${surfaceNoteHtml(`Один чіп на проєкт. Є TL Check. Читає вся команда однаково. Не плутай з Playtika: там немає TL і після MD — Sent to LP, не Ready to send.`)}
         ${mgxStatuses}
       </div>
       <div class="guide-block">
         <h3>Пайплайн · MGX</h3>
-        <p class="guide-lead">Ready → WIP · MD → TL Check → Ready to send → Client → Closed. Відбій — Need Fixing.</p>
+        ${surfaceNoteHtml(`Ready → WIP · MD → TL Check → Ready to send → Client → Closed. Відбій — Need Fixing.`)}
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
           ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")}. Статус лишається Ready.`, "ready", "Ready to Start")}
@@ -7084,9 +7086,9 @@ function renderGuide() {
     body = `
       <div class="guide-intro">
         <h2>Як працює SuperPlay</h2>
-        <p>${onMgx
+        ${surfaceNoteHtml(`${onMgx
           ? "Зараз відкритий MGX — спочатку MGX-пайплайн з TL Check. Playables нижче. Не плутай з Playtika: там короткий ланцюг без TL."
-          : "Зараз відкриті Playables — головний напрямок. MGX з TL Check нижче. Словник чіпів спільний для LP, TL, MD, AD, DEV, DL."}</p>
+          : "Зараз відкриті Playables — головний напрямок. MGX з TL Check нижче. Словник чіпів спільний для LP, TL, MD, AD, DEV, DL."}`)}
       </div>
       ${onMgx ? mgxBlocks + playBlocks : playBlocks + mgxBlocks}
       <div class="guide-block">
@@ -7114,7 +7116,7 @@ function renderGuide() {
       <div class="guide-notes">
         <div>
           <h3>Дзвіночок</h3>
-          <p>${ui("New")} · ${ui("On you")} · ${ui("Fix")} · ${ui("Send")}. Відкрив картку — позначка зникла.</p>
+          ${surfaceNoteHtml(`${ui("New")} · ${ui("On you")} · ${ui("Fix")} · ${ui("Send")}. Відкрив картку — позначка зникла.`)}
         </div>
         <div>
           <h3>Правила</h3>
@@ -10354,7 +10356,7 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
           ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
         </div>
       </div>
-      <p class="ios-footnote">MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.</p>
+      ${surfaceNoteHtml("MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.")}
 
       <p class="ios-section-label">Google Drive</p>
       <div class="ios-group">
@@ -11137,7 +11139,7 @@ function slotomaniaMoneyHtml(t) {
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
       <p class="status-hint">${escapeHtml(status)} · ${escapeHtml(amountHint)}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
-      <p class="status-hint">Flow: Quote (Drive folder) → Approve hours → PO → Invoiced. Name invoices like the quote file.</p>
+      ${surfaceNoteHtml("Flow: Quote (Drive folder) → Approve hours → PO → Invoiced. Name invoices like the quote file.")}
       ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stQuoteHours">Quote hours</label>
@@ -11676,7 +11678,7 @@ function playtikaHoursHtml(t, editable) {
     .join("");
   return `<section class="help-split play-crew playtika-crew">
       <label>Who · hours</label>
-      <p class="status-hint">Pick MD → total hours, or + length under that MD (30/15/10…). Add another MD if needed. Billed = sum of everyone.</p>
+      ${surfaceNoteHtml("Pick MD → total hours, or + length under that MD (30/15/10…). Add another MD if needed. Billed = sum of everyone.")}
       <div id="ptPeople">
         ${leadBlock}
         <div id="helpRows">${helpBlocks}</div>

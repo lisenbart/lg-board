@@ -533,7 +533,10 @@ def test_studio_clients_registry() -> None:
         and "Track branch — studio PIN" not in js
         and 'label: "LP", blurb: ""' in js
         and 'label: "TL", blurb: ""' in js
-        and "bar.hidden = true" in js.split("function openLoginGate")[1].split("function showHome")[0],
+        and "bar.hidden = true" in js.split("function openLoginGate")[1].split("function showHome")[0]
+        and 'id="createTaskLeadNote"' in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+        and "class=\"modal-line\"" in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+        and "html.phone-ui .guide-notes" in css,
     )
     drawer_order = js.split("${pinHtml(t)}")
     check(

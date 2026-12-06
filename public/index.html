@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/board.css?v=313" />
+  <link rel="stylesheet" href="assets/board.css?v=314" />
   <script>
     (function () {
       const host = location.hostname;
@@ -159,7 +159,10 @@
     <div class="modal">
       <form id="createTaskForm">
         <h3>Create task</h3>
-        <p id="createTaskLead" style="color:#676879;font-size:13px">Paste the full project name (DD- / DX- / DS- / DS-P-). This creates the card, the month line folder if it is missing, the project folder, an empty brief Doc, and a row in the live Excel for that board. Save on the card writes the brief into that Doc.</p>
+        <details class="surface-note" id="createTaskLeadNote">
+          <summary>How this works</summary>
+          <div class="surface-note-body" id="createTaskLead"></div>
+        </details>
         <input id="createTaskName" type="text" autocomplete="off" spellcheck="false" placeholder="DS-P-060_MergeSolitaire" />
         <p class="create-month-hint" id="createTaskMonthHint"></p>
         <details class="create-month-more" id="createTaskMonthMore">
@@ -181,7 +184,7 @@
   <div class="modal-bg" id="taskDelModal">
     <div class="modal">
       <h3 id="taskDelTitle">Delete this project?</h3>
-      <p id="taskDelIntro" style="color:#676879;font-size:13px">This removes it from the board, drops the Excel row, and moves the Drive folder to trash. You cannot undo this.</p>
+      <p id="taskDelIntro" class="modal-line">Removes the board row, Excel line, and Drive folder (trash).</p>
       <div class="modal-actions">
         <button type="button" class="btn ghost" id="taskDelCancel">Cancel</button>
         <button type="button" class="btn danger" id="taskDelConfirm">Delete</button>
@@ -192,7 +195,10 @@
   <div class="modal-bg" id="emailModal">
     <div class="modal">
       <h3>Shift list</h3>
-      <p style="color:#676879;font-size:13px">One project per line. Creates the card, Drive folder, empty brief, and hours. Dash, space, or <code>|</code> before the hours — <code>shift</code> / <code>SHFT</code> / <code>SHIFT</code> all work.</p>
+      <details class="surface-note">
+        <summary>How this works</summary>
+        <div class="surface-note-body">One project per line. Creates the card, Drive folder, empty brief, and hours. Dash, space, or <code>|</code> before the hours — <code>shift</code> / <code>SHFT</code> / <code>SHIFT</code> all work.</div>
+      </details>
       <textarea id="emailText" placeholder="DX-V-135-036_ASODreams_UA_DX-VEO-059-001_EN_30s- 0.3 shift&#10;DX-UGC-118-014_FamilyHoliday_V3_DX-VEO-063-001_EN_45s 0.3 shift&#10;DX-V-135-034_ASODreams_UA_DX-VEO-061-001_EN_30s - 0.3 SHIFT"></textarea>
       <p class="login-err" id="emailErr"></p>
       <p class="create-wait" id="emailWait" hidden>Writing Drive folders, briefs, and Excel hours…</p>
@@ -206,7 +212,7 @@
   <div class="modal-bg" id="delModal">
     <div class="modal">
       <h3 id="delTitle">Delete person</h3>
-      <p id="delIntro" style="color:#676879;font-size:13px"></p>
+      <p id="delIntro" class="modal-line"></p>
       <ul class="del-projects" id="delProjects"></ul>
       <div class="field" id="delMoveWrap">
         <label>Move their projects to</label>
@@ -222,7 +228,7 @@
   <div class="modal-bg" id="pasteModal">
     <div class="modal">
       <h3 id="pasteTitle">Paste into Monday</h3>
-      <p id="pasteIntro" style="color:#676879;font-size:13px">Copy into External Weekly.</p>
+      <p id="pasteIntro" class="modal-line">Copy into External Weekly.</p>
       <textarea id="pasteText" readonly></textarea>
       <div class="modal-actions">
         <button type="button" class="btn ghost" id="pasteClose">Close</button>
@@ -250,6 +256,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=17"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=464"></script>
+  <script src="assets/app.js?v=465"></script>
 </body>
 </html>
