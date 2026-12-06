@@ -536,7 +536,10 @@ def test_studio_clients_registry() -> None:
         and "bar.hidden = true" in js.split("function openLoginGate")[1].split("function showHome")[0]
         and 'id="createTaskLeadNote"' in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
         and "class=\"modal-line\"" in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
-        and "html.phone-ui .guide-notes" in css,
+        and "html.phone-ui .guide-notes" in css
+        and 'id="doorMirror"' not in js.split("function showHome")[1].split("function preferBusyPreviewBoard")[0]
+        and 'pack?.mirror' in js.split("function showHome")[1].split("function preferBusyPreviewBoard")[0]
+        and ".home-door[hidden]" in css,
     )
     drawer_order = js.split("${pinHtml(t)}")
     check(

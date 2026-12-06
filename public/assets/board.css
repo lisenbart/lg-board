@@ -1263,6 +1263,7 @@ html.in-app .login-gate { display: none !important; }
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
   transition: transform 0.12s ease, background 0.12s ease;
 }
+.home-door[hidden] { display: none !important; }
 .home-door:hover { background: #fff; }
 .home-door:active { transform: scale(0.98); }
 .home-door.is-studio { background: var(--ios-card); }
@@ -1348,12 +1349,17 @@ button.login-go,
 button.login-go:hover,
 .btn.primary.login-go:hover { background: var(--ios-blue-hover); }
 @media (max-width: 560px) {
+  /* Keep the home block centered: logo mid-screen, doors under it. */
   .login-gate {
-    align-items: flex-start;
-    padding: var(--space-4) var(--space-3) var(--space-3);
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4) var(--space-3);
   }
-  .login-card.is-home { padding-top: var(--space-3); }
-  .home-logo { margin-bottom: var(--space-2); width: min(200px, 62%); }
+  .login-card.is-home {
+    padding: 0 var(--space-2);
+    width: min(420px, 100%);
+  }
+  .home-logo { margin: 0 auto var(--space-3); width: min(220px, 64%); }
   .home-doors { grid-template-columns: 1fr; gap: var(--space-1); }
   .home-door { min-height: 52px; padding: var(--space-2) var(--space-2); }
 }

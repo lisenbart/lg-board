@@ -1101,30 +1101,32 @@ function showHome() {
   $("loginCard")?.classList.add("is-home");
   $("loginAccounts").innerHTML = `
     <img class="home-logo" src="assets/logo.png" alt="Lisenbart Games Animation" />
-    <div class="home-doors">
+    <div class="home-doors" id="homeDoors">
       <button type="button" class="home-door" id="doorClient">
         <strong>Client</strong>
       </button>
       <button type="button" class="home-door is-studio" id="doorStudio">
         <strong>Studio</strong>
       </button>
-      <button type="button" class="home-door is-studio" id="doorMirror" hidden>
-        <strong>Mirror desk</strong>
-      </button>
     </div>
   `;
   $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
   $("doorStudio")?.addEventListener("click", () => showStudioRoster());
-  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
       adoptVersionFeatures(pack);
-      // Live studio never shows Mirror. Only a real mirror process advertises pack.mirror.
-      if (pack && pack.mirror && !pack.canary && $("doorMirror")) {
-        $("doorMirror").hidden = false;
-        $("loginAccounts")?.querySelector(".home-doors")?.classList.add("has-3");
-      }
+      // Live never offers Mirror. Only a real mirror process may add that door.
+      const doors = $("homeDoors");
+      if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "home-door is-studio";
+      btn.id = "doorMirror";
+      btn.innerHTML = "<strong>Mirror desk</strong>";
+      btn.addEventListener("click", () => showDoorForm("mirror"));
+      doors.appendChild(btn);
+      doors.classList.add("has-3");
     })
     .catch(() => {});
 }
