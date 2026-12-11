@@ -8514,6 +8514,14 @@ def test_fop_acts_module() -> None:
         and 'class="fop-act-history"' in js
         and "const checked = true" in js,
     )
+    check(
+        "Person card is Finance profile source of truth",
+        "function openPersonCard" in js
+        and "function savePersonCard" in js
+        and "data-person-card" in js
+        and "Board is source of truth" in js
+        and 'if "fop" in item' in srv,
+    )
 
 
 def start_local_server() -> tuple[threading.Thread, str]:

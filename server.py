@@ -5242,13 +5242,42 @@ class Handler(SimpleHTTPRequestHandler):
                         if err:
                             self._json(400, {"error": err})
                             return
-                    for key in ("legalName", "bank", "phone"):
+                    for key in ("legalName", "bank", "phone", "taxId", "email"):
                         if key in item and item.get(key) is not None:
                             person[key] = str(item.get(key) or "").strip()
                     if "bankCard" in item and item.get("bankCard") is not None:
                         person["bankCard"] = finance_io.normalize_bank_card(item.get("bankCard"))
                     if "iban" in item and item.get("iban") is not None:
                         person["iban"] = finance_io.normalize_iban(item.get("iban"))
+                    if "fop" in item and isinstance(item.get("fop"), dict):
+                        # Board is source of truth for FOP profile; Excel only mirrors pay sheet.
+                        cur = dict(person.get("fop") or {}) if isinstance(person.get("fop"), dict) else {}
+                        incoming = item.get("fop") or {}
+                        for key, raw in incoming.items():
+                            if key == "enabled":
+                                cur["enabled"] = bool(raw)
+                            elif key == "actSeq":
+                                try:
+                                    cur["actSeq"] = max(0, int(raw))
+                                except (TypeError, ValueError):
+                                    pass
+                            elif key == "rateUsd":
+                                try:
+                                    rate = parse_money(raw)
+                                except (TypeError, ValueError):
+                                    self._json(400, {"error": "FOP rate must be a number, 0 or more"})
+                                    return
+                                if rate is None:
+                                    cur.pop("rateUsd", None)
+                                else:
+                                    cur["rateUsd"] = rate
+                            elif key == "seat":
+                                seat = str(raw or "").strip().upper()
+                                if seat in {"AD", "DEV", "LP", "SOUND", "MD"}:
+                                    cur["seat"] = seat
+                            else:
+                                cur[key] = str(raw or "").strip()
+                        person["fop"] = cur
                     if "pin" in item and item.get("pin") is not None:
                         err = auth_io.set_person_pin(db.get("people") or [], person["id"], item.get("pin"))
                         if err:

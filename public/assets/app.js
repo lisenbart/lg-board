@@ -4367,8 +4367,12 @@ function finWhoHtml(pOrId, opts = {}) {
   if (!p) return `<span class="empty">unassigned</span>`;
   const legal = String(opts.legal != null ? opts.legal : p.legalName || "").trim();
   const seatNote = String(opts.seatNote || "").trim();
-  const under = [seatNote, legal].filter(Boolean).join(" · ");
-  return `<div class="fin-who">
+  const fop = personIsFop(p) ? "FOP" : "";
+  const under = [seatNote, fop, legal].filter(Boolean).join(" · ");
+  const open = isFinance()
+    ? ` role="button" tabindex="0" data-person-card="${escapeHtml(p.id)}" title="Open person card"`
+    : "";
+  return `<div class="fin-who${isFinance() ? " is-openable" : ""}"${open}>
             <div class="fin-who-main">
               ${jobBadgeHtml(p)}
               ${avatarHtml(p)}
@@ -9501,8 +9505,9 @@ function renderSuperPlayEmployees(fin) {
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
         <td>${employeePaidBtn(row.id, "playables", paid)}</td>
         <td><div class="fin-pay sl-copy-only">
-          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card"}</span>
+          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — open profile"}</span>
           <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
+          <button type="button" class="btn ghost" data-person-card="${escapeHtml(row.id)}">Card</button>
           ${actBtn}
         </div></td>
       </tr>`;
@@ -9872,6 +9877,167 @@ function bindEmployeePay() {
   root.querySelectorAll("[data-fop-act]").forEach((el) => {
     el.addEventListener("click", () => openFopActModal(el.dataset.fopAct));
   });
+  root.querySelectorAll("[data-person-card]").forEach((el) => {
+    const open = () => openPersonCard(el.dataset.personCard);
+    el.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      open();
+    });
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        open();
+      }
+    });
+  });
+}
+
+function ensurePersonCardModal() {
+  let bg = $("personCardBg");
+  if (bg) return bg;
+  bg = document.createElement("div");
+  bg.id = "personCardBg";
+  bg.className = "person-card-bg";
+  bg.hidden = true;
+  bg.innerHTML = `<div class="person-card-modal" id="personCardModal" role="dialog" aria-modal="true" aria-labelledby="personCardTitle">
+      <header class="person-card-h">
+        <div>
+          <h3 id="personCardTitle">Person card</h3>
+          <p class="person-card-lead">Board is source of truth · Excel Employeers mirrors on save</p>
+        </div>
+        <button type="button" class="btn ghost" id="personCardClose">Close</button>
+      </header>
+      <div class="person-card-body" id="personCardBody"></div>
+      <footer class="person-card-foot">
+        <button type="button" class="btn ghost" id="personCardCancel">Cancel</button>
+        <button type="button" class="btn primary" id="personCardSave">Save card</button>
+      </footer>
+    </div>`;
+  document.body.appendChild(bg);
+  bg.addEventListener("click", (e) => {
+    if (e.target === bg) closePersonCard();
+  });
+  $("personCardClose")?.addEventListener("click", closePersonCard);
+  $("personCardCancel")?.addEventListener("click", closePersonCard);
+  $("personCardSave")?.addEventListener("click", savePersonCard);
+  return bg;
+}
+
+function closePersonCard() {
+  const bg = $("personCardBg");
+  if (!bg) return;
+  bg.hidden = true;
+  bg.classList.remove("show");
+  bg.dataset.personId = "";
+}
+
+function openPersonCard(personId) {
+  if (!isFinance()) return;
+  const pid = String(personId || "").trim();
+  const p = person(pid);
+  if (!p) {
+    toast("Person not found");
+    return;
+  }
+  const bg = ensurePersonCardModal();
+  const body = $("personCardBody");
+  const title = $("personCardTitle");
+  bg.dataset.personId = pid;
+  if (title) title.textContent = displayName(p) || pid;
+  const fop = p.fop && typeof p.fop === "object" ? p.fop : {};
+  const fopOn = personIsFop(p);
+  if (body) {
+    body.innerHTML = `
+      <section class="person-card-sec">
+        <h4>Pay</h4>
+        <div class="person-card-grid">
+          <label>Display name <input id="pcName" value="${escapeHtml(p.name || "")}" /></label>
+          <label>Legal name <input id="pcLegal" value="${escapeHtml(p.legalName || "")}" /></label>
+          <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || "")}" /></label>
+          <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
+          <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || "")}" /></label>
+          <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || ""))}" inputmode="numeric" autocomplete="off" /></label>
+          <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
+          <label>Tax ID (ІПН) <input id="pcTax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" /></label>
+        </div>
+      </section>
+      <section class="person-card-sec">
+        <h4>FOP
+          <label class="person-card-check"><input type="checkbox" id="pcFopOn"${fopOn ? " checked" : ""} /> Enabled</label>
+        </h4>
+        <div class="person-card-grid" id="pcFopFields">
+          <label>Seat
+            <select id="pcFopSeat">
+              ${["AD", "DEV", "LP"].map((s) => `<option value="${s}"${String(fop.seat || "").toUpperCase() === s ? " selected" : ""}>${s}</option>`).join("")}
+            </select>
+          </label>
+          <label>Seat rate $ <input id="pcFopRate" type="number" min="0" step="0.01" value="${escapeHtml(String(fop.rateUsd ?? ""))}" /></label>
+          <label>Contract No <input id="pcFopContract" value="${escapeHtml(fop.contractNo || "")}" /></label>
+          <label>Contract date <input id="pcFopContractDate" type="date" value="${escapeHtml(String(fop.contractDate || "").slice(0, 10))}" /></label>
+          <label class="span-2">Work title <input id="pcFopWork" value="${escapeHtml(fop.workTitle || "")}" /></label>
+          <label class="span-2">FOP legal name <input id="pcFopLegal" value="${escapeHtml(fop.legalName || "")}" /></label>
+          <label>Short name <input id="pcFopShort" value="${escapeHtml(fop.shortName || "")}" /></label>
+          <label>EDRPOU <input id="pcFopEdrpou" value="${escapeHtml(fop.edrpou || "")}" /></label>
+          <label class="span-2">Address <input id="pcFopAddress" value="${escapeHtml(fop.address || "")}" /></label>
+          <label class="span-2">FOP IBAN <input id="pcFopIban" value="${escapeHtml(fop.iban || "")}" spellcheck="false" /></label>
+          <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || "")}" /></label>
+          <label>MFO <input id="pcFopMfo" value="${escapeHtml(fop.mfo || "")}" /></label>
+          <label class="span-2">Drive folder id <input id="pcFopDrive" value="${escapeHtml(fop.driveFolderId || "")}" /></label>
+          <label class="span-2">ACTs folder id <input id="pcFopActs" value="${escapeHtml(fop.actsFolderId || "")}" /></label>
+          <label class="span-2">Tax note <input id="pcFopTaxNote" value="${escapeHtml(fop.taxNote || "")}" /></label>
+        </div>
+      </section>`;
+  }
+  bg.hidden = false;
+  bg.classList.add("show");
+}
+
+async function savePersonCard() {
+  if (!isFinance()) return;
+  const pid = String($("personCardBg")?.dataset.personId || "").trim();
+  if (!pid) return;
+  const fopOn = Boolean($("pcFopOn")?.checked);
+  const rateRaw = $("pcFopRate")?.value;
+  const payload = {
+    id: pid,
+    name: $("pcName")?.value || "",
+    legalName: $("pcLegal")?.value || "",
+    phone: $("pcPhone")?.value || "",
+    email: $("pcEmail")?.value || "",
+    bank: $("pcBank")?.value || "",
+    bankCard: normalizeCard($("pcCard")?.value || ""),
+    iban: normalizeIban($("pcIban")?.value || ""),
+    taxId: String($("pcTax")?.value || "").trim(),
+    fop: {
+      enabled: fopOn,
+      seat: $("pcFopSeat")?.value || "AD",
+      rateUsd: rateRaw === "" ? null : rateRaw,
+      contractNo: $("pcFopContract")?.value || "",
+      contractDate: $("pcFopContractDate")?.value || "",
+      workTitle: $("pcFopWork")?.value || "",
+      legalName: $("pcFopLegal")?.value || "",
+      shortName: $("pcFopShort")?.value || "",
+      edrpou: $("pcFopEdrpou")?.value || "",
+      address: $("pcFopAddress")?.value || "",
+      iban: normalizeIban($("pcFopIban")?.value || ""),
+      bank: $("pcFopBank")?.value || "",
+      mfo: $("pcFopMfo")?.value || "",
+      driveFolderId: $("pcFopDrive")?.value || "",
+      actsFolderId: $("pcFopActs")?.value || "",
+      taxNote: $("pcFopTaxNote")?.value || "",
+      rnokpp: String($("pcTax")?.value || "").trim(),
+    },
+  };
+  const out = await api("/api/people/update", { role: me().role, people: [payload] });
+  if (out.error || !out.state) {
+    toast(out.error || "Could not save person card");
+    return;
+  }
+  applyState(out.state);
+  toast("Person card saved · Excel mirror queued");
+  closePersonCard();
+  render();
 }
 
 function ensureFopActModal() {

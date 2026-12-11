@@ -2202,6 +2202,13 @@ body.col-resizing * { cursor: col-resize !important; }
   .ios-seg { flex: 1; }
 }
 .fin-who { display: flex; flex-direction: column; gap: 2px; }
+.fin-who.is-openable {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+}
+.fin-who.is-openable:hover { background: #f3f6fb; }
 .fin-who-main {
   display: inline-flex;
   align-items: center;
@@ -2213,6 +2220,97 @@ body.col-resizing * { cursor: col-resize !important; }
 .fin-who-main .job-badge { margin-left: 0; }
 .fin-who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-legal { font-size: 11px; color: var(--muted); font-weight: 400; }
+/* Person card — board source of truth for bank / FOP */
+.person-card-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 82;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: rgba(20, 24, 36, 0.48);
+}
+.person-card-bg.show { display: flex; }
+.person-card-modal {
+  width: min(720px, calc(100vw - 24px));
+  max-height: min(92vh, 900px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: 0 22px 64px rgba(20, 24, 36, 0.28);
+}
+.person-card-h {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid #eef0f4;
+}
+.person-card-h h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.person-card-lead { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.person-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px;
+  display: grid;
+  gap: 16px;
+}
+.person-card-sec h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.person-card-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 12px;
+}
+.person-card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+.person-card-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.person-card-grid label.span-2 { grid-column: 1 / -1; }
+.person-card-grid input,
+.person-card-grid select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+}
+.person-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid #eef0f4;
+  background: #fafbfd;
+}
+@media (max-width: 720px) {
+  .person-card-grid { grid-template-columns: 1fr; }
+  .person-card-grid label.span-2 { grid-column: auto; }
+}
 .fin-calc-note { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .fin-unassigned { margin: 10px 0 0; font-size: 12px; color: #b54708; }
 .fin-studio-row td,
