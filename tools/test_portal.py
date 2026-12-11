@@ -8381,6 +8381,34 @@ def test_fop_acts_module() -> None:
     )
     check("docx has qty and total", "2" in plain and "10 481,28" in plain and "«QTY»" not in plain)
     check("packs lock after draft", fop_io.list_open_packs(db, "artdir2") == [])
+    check("Yulia act targets Drive ACTs folder", act.get("driveFolderId") == "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C")
+
+    import drive_io
+
+    calls = []
+
+    def fake_upload(parent_id, name, blob, mime):
+        calls.append({"parent": parent_id, "name": name, "mime": mime, "n": len(blob)})
+        return {"id": f"drv_{len(calls)}", "url": f"https://drive.example/{len(calls)}", "name": name}
+
+    orig_up = drive_io.upload_bytes
+    orig_pdf = finance_io.docx_to_pdf
+    drive_io.upload_bytes = fake_upload
+    finance_io.docx_to_pdf = lambda docx_bytes, pdf_path: (pdf_path.write_bytes(b"%PDF-fake"), b"%PDF-fake")[1]
+    try:
+        pushed = fop_io.push_act_to_drive(dict(act))
+    finally:
+        drive_io.upload_bytes = orig_up
+        finance_io.docx_to_pdf = orig_pdf
+    check(
+        "push_act_to_drive uploads PDF into ACTs",
+        pushed.get("driveUrl") == "https://drive.example/2"
+        and pushed.get("pdfReady") is True
+        and len(calls) == 2
+        and calls[0]["parent"] == act["driveFolderId"]
+        and str(calls[1]["name"]).endswith(".pdf"),
+        str({"calls": calls, "drive": {k: pushed.get(k) for k in ("driveUrl", "pdfReady", "driveError")}}),
+    )
     paid = fop_io.set_act_status(db, act["id"], "paid")
     check("act can reach paid", paid.get("status") == "paid")
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
@@ -8389,6 +8417,8 @@ def test_fop_acts_module() -> None:
         "Finance-only FOP act UI + APIs",
         "data-fop-act" in js
         and "function openFopActModal" in js
+        and "const who = person(pid)" in js
+        and "push_act_to_drive" in srv
         and "only finance manages FOP acts" in srv
         and 'meta.pop("fopActs"' in (ROOT / "auth_io.py").read_text(encoding="utf-8"),
     )

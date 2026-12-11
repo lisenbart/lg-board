@@ -3462,6 +3462,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except FileNotFoundError as e:
                     self._json(409, {"error": str(e)})
                     return
+                # Drive ACTs folder (PDF when LibreOffice is available). Soft-fail.
+                fop_io.push_act_to_drive(act)
                 save_db(db)
             self._json(
                 200,

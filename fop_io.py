@@ -669,6 +669,67 @@ def build_act(
     return record
 
 
+def push_act_to_drive(act: dict) -> dict:
+    """Upload the drafted act into the person's Drive ACTs folder (PDF when possible).
+
+    Local DOCX always stays on disk. Drive is best-effort: missing folder / offline
+    Drive leaves the draft usable and records driveError on the act.
+    """
+    import drive_io
+
+    folder_id = str(act.get("driveFolderId") or "").strip()
+    if not folder_id:
+        act["driveError"] = "no ACTs folder on this FOP profile"
+        return act
+
+    path = Path(str(act.get("path") or ""))
+    if not path.is_file():
+        act["driveError"] = "local act file missing"
+        return act
+
+    docx_bytes = path.read_bytes()
+    docx_name = str(act.get("filename") or path.name)
+    pdf_name = re.sub(r"\.docx$", ".pdf", docx_name, flags=re.I)
+    if pdf_name == docx_name:
+        pdf_name = f"{path.stem}.pdf"
+    pdf_path = path.with_suffix(".pdf")
+    pdf_bytes = b""
+    pdf_error = ""
+    try:
+        pdf_bytes = finance_io.docx_to_pdf(docx_bytes, pdf_path)
+    except FileNotFoundError as e:
+        pdf_error = str(e)
+    except Exception as e:  # noqa: BLE001 — keep draft even if convert fails
+        pdf_error = str(e)
+
+    docx_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    pdf_mime = "application/pdf"
+    try:
+        uploaded_docx = drive_io.upload_bytes(folder_id, docx_name, docx_bytes, docx_mime)
+        act["driveDocxId"] = uploaded_docx.get("id") or ""
+        act["driveDocxUrl"] = uploaded_docx.get("url") or ""
+        if pdf_bytes:
+            uploaded_pdf = drive_io.upload_bytes(folder_id, pdf_name, pdf_bytes, pdf_mime)
+            act["driveFileId"] = uploaded_pdf.get("id") or ""
+            act["driveUrl"] = uploaded_pdf.get("url") or ""
+            act["driveName"] = pdf_name
+            act["pdfName"] = pdf_name
+            act["pdfReady"] = True
+        else:
+            act["driveFileId"] = act.get("driveDocxId") or ""
+            act["driveUrl"] = act.get("driveDocxUrl") or ""
+            act["driveName"] = docx_name
+            act["pdfReady"] = False
+            if pdf_error:
+                act["pdfError"] = pdf_error
+        act.pop("driveError", None)
+    except Exception as e:  # noqa: BLE001 — draft stays local
+        act["driveError"] = str(e)
+        if pdf_error:
+            act["pdfError"] = pdf_error
+    return act
+
+
 def set_act_status(db: dict, act_id: str, status: str) -> dict:
     status = str(status or "").strip()
     if status not in ACT_STATUSES:

@@ -9902,38 +9902,39 @@ async function openFopActModal(personId) {
   if (body) body.innerHTML = `<p class="muted">Loading…</p>`;
   bg.hidden = false;
   bg.classList.add("show");
-  const out = await api("/api/fop/person", { personId: pid });
-  if (out.error || !out.ok) {
-    if (body) body.innerHTML = `<p class="login-err">${escapeHtml(out.error || "Could not load FOP packs")}</p>`;
-    return;
-  }
-  const person = person(pid) || { id: pid, name: pid };
-  if (title) title.textContent = `FOP act · ${whoLabel(person) || pid}`;
-  const profile = out.profile || {};
-  if (lead) {
-    lead.textContent = profile.contractNo
-      ? `Contract ${profile.contractNo} · ${profile.workTitle || "works"} · +6% on act`
-      : "Set contract No on this FOP profile before drafting.";
-  }
-  const packs = out.openPacks || [];
-  const acts = out.acts || [];
-  const defaultDate = new Date().toISOString().slice(0, 10);
-  const packRows = packs.length
-    ? packs
-        .map((row) => {
-          const checked = String(row.month || "") === state.month ? " checked" : "";
-          return `<label class="fop-pack">
+  try {
+    const out = await api("/api/fop/person", { personId: pid });
+    if (out.error || !out.ok) {
+      if (body) body.innerHTML = `<p class="login-err">${escapeHtml(out.error || "Could not load FOP packs")}</p>`;
+      return;
+    }
+    const who = person(pid) || { id: pid, name: pid };
+    if (title) title.textContent = `FOP act · ${whoLabel(who) || pid}`;
+    const profile = out.profile || {};
+    if (lead) {
+      lead.textContent = profile.contractNo
+        ? `Contract ${profile.contractNo} · ${profile.workTitle || "works"} · +6% on act · saves to Drive ACTs`
+        : "Set contract No on this FOP profile before drafting.";
+    }
+    const packs = out.openPacks || [];
+    const acts = out.acts || [];
+    const defaultDate = new Date().toISOString().slice(0, 10);
+    const packRows = packs.length
+      ? packs
+          .map((row) => {
+            const checked = String(row.month || "") === state.month ? " checked" : "";
+            return `<label class="fop-pack">
             <input type="checkbox" data-fop-pack="${escapeHtml(row.taskId)}"${checked} />
             <span class="fop-pack-main">
               <strong>${escapeHtml(row.name || row.taskId)}</strong>
               <small>${escapeHtml(row.month || "")} · ${escapeHtml(row.seat || "")} · ${usd(row.baseUsd || 0)} + ${usd(row.fopUsd || 0)}</small>
             </span>
           </label>`;
-        })
-        .join("")
-    : `<p class="io-empty">No open packs for this FOP. Packs already on an act stay locked until that act is removed.</p>`;
-  const actRows = acts.length
-    ? `<div class="fop-act-history">
+          })
+          .join("")
+      : `<p class="io-empty">No open packs for this FOP. Packs already on an act stay locked until that act is removed.</p>`;
+    const actRows = acts.length
+      ? `<div class="fop-act-history">
         <h4>History</h4>
         <ul>${acts
           .map((act) => {
@@ -9954,6 +9955,9 @@ async function openFopActModal(personId) {
                   : next === "paid"
                     ? "Mark paid"
                     : "";
+            const drive = act.driveUrl
+              ? `<a class="btn ghost" href="${escapeHtml(act.driveUrl)}" target="_blank" rel="noopener">Drive</a>`
+              : "";
             return `<li data-act="${escapeHtml(act.id)}">
               <div>
                 <strong>${escapeHtml(act.actNo || act.id)}</strong>
@@ -9962,6 +9966,7 @@ async function openFopActModal(personId) {
               </div>
               <div class="fop-act-actions">
                 <button type="button" class="btn ghost" data-fop-dl="${escapeHtml(act.id)}">DOCX</button>
+                ${drive}
                 ${
                   next
                     ? `<button type="button" class="btn" data-fop-status="${escapeHtml(act.id)}" data-next="${escapeHtml(next)}">${escapeHtml(nextLabel)}</button>`
@@ -9972,9 +9977,9 @@ async function openFopActModal(personId) {
           })
           .join("")}</ul>
       </div>`
-    : "";
-  if (body) {
-    body.innerHTML = `
+      : "";
+    if (body) {
+      body.innerHTML = `
       <div class="fop-act-form">
         <label class="fop-date">Act date
           <input type="date" id="fopActDate" value="${escapeHtml(defaultDate)}" />
@@ -9985,14 +9990,18 @@ async function openFopActModal(personId) {
         </div>
       </div>
       ${actRows}`;
+    }
+    $("fopActDraft")?.addEventListener("click", () => submitFopActDraft(pid));
+    body?.querySelectorAll("[data-fop-dl]").forEach((el) => {
+      el.addEventListener("click", () => downloadFopAct(el.dataset.fopDl));
+    });
+    body?.querySelectorAll("[data-fop-status]").forEach((el) => {
+      el.addEventListener("click", () => advanceFopActStatus(pid, el.dataset.fopStatus, el.dataset.next));
+    });
+  } catch (err) {
+    console.warn("fop act modal", err);
+    if (body) body.innerHTML = `<p class="login-err">Could not open FOP act</p>`;
   }
-  $("fopActDraft")?.addEventListener("click", () => submitFopActDraft(pid));
-  body?.querySelectorAll("[data-fop-dl]").forEach((el) => {
-    el.addEventListener("click", () => downloadFopAct(el.dataset.fopDl));
-  });
-  body?.querySelectorAll("[data-fop-status]").forEach((el) => {
-    el.addEventListener("click", () => advanceFopActStatus(pid, el.dataset.fopStatus, el.dataset.next));
-  });
 }
 
 async function submitFopActDraft(personId) {
@@ -10015,7 +10024,10 @@ async function submitFopActDraft(personId) {
     return;
   }
   if (out.state) applyState(out.state, { render: false });
-  toast(`Draft ${out.act?.actNo || "act"} ready`);
+  const act = out.act || {};
+  if (act.driveUrl) toast(`Draft ${act.actNo || "act"} → Drive ACTs`);
+  else if (act.driveError) toast(`Draft ${act.actNo || "act"} saved (Drive: ${act.driveError})`);
+  else toast(`Draft ${act.actNo || "act"} ready`);
   await openFopActModal(personId);
   render();
 }
