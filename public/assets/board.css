@@ -6543,18 +6543,20 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   color: var(--ink);
   background: #fff;
 }
-.fop-pack-list {
-  display: flex;
-  flex-direction: column;
+.fop-pack-scroll {
   flex: 1 1 auto;
-  min-height: 120px;
-  border: 1px solid #e8eaef;
-  border-radius: 12px;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #fff;
   -webkit-overflow-scrolling: touch;
+}
+.fop-pack-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e8eaef;
+  border-radius: 12px;
+  background: #fff;
 }
 .fop-pack {
   display: grid;
@@ -6671,28 +6673,24 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 }
 .fop-act-history {
   border-top: 1px solid #eef0f4;
-  padding-top: 4px;
-  margin-top: 0;
+  padding-top: 10px;
+  margin-top: 2px;
   flex: 0 1 auto;
-  max-height: 36%;
+  max-height: 42%;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
-.fop-act-history > summary {
-  list-style: none;
-  cursor: pointer;
+.fop-act-history-h {
+  margin: 0 0 8px;
   font-size: 13px;
-  font-weight: 560;
+  font-weight: 600;
   color: var(--ink);
-  padding: 8px 2px;
   display: flex;
   align-items: center;
   gap: 8px;
-  user-select: none;
 }
-.fop-act-history > summary::-webkit-details-marker { display: none; }
-.fop-act-history > summary span {
+.fop-act-history-h span {
   display: inline-grid;
   place-items: center;
   min-width: 22px;

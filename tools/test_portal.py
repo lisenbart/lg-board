@@ -8476,8 +8476,10 @@ def test_fop_acts_module() -> None:
         "align-items: center" in css
         and "resize: both" in css
         and ".fop-pack-title" in css
-        and "overflow-y: auto" in css.split(".fop-pack-list")[1][:500]
-        and "statusChip(task)" in js,
+        and "overflow-y: auto" in css.split(".fop-pack-scroll")[1][:400]
+        and "statusChip(task)" in js
+        and 'class="fop-act-history"' in js
+        and "const checked = true" in js,
     )
 
 

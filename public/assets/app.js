@@ -9965,7 +9965,7 @@ async function openFopActModal(personId) {
     const packRows = packs.length
       ? packs
           .map((row) => {
-            const checked = String(row.month || "") === state.month;
+            const checked = true;
             const disp = fopPackDisplay(row.name || row.taskId);
             const when = monthLabel(String(row.month || "").slice(0, 7) || state.month);
             const live = (state.db?.tasks || []).find((t) => String(t.id) === String(row.taskId));
@@ -9998,8 +9998,8 @@ async function openFopActModal(personId) {
         ? `<p class="io-empty">Packs are locked by acts below. Remove an act on the board to draft again — deleting only from Drive does not unlock.</p>`
         : `<p class="io-empty">No open fixed DM packs for this FOP.</p>`;
     const actRows = acts.length
-      ? `<details class="fop-act-history"${packs.length ? "" : " open"}>
-        <summary>Earlier acts <span>${acts.length}</span></summary>
+      ? `<section class="fop-act-history" aria-label="Acts">
+        <h4 class="fop-act-history-h">Acts <span>${acts.length}</span></h4>
         <ul>${acts
           .map((act) => {
             const st = fopActStatusLabel(act.status);
@@ -10022,8 +10022,6 @@ async function openFopActModal(personId) {
             const drive = act.driveUrl
               ? `<a class="btn ghost" href="${escapeHtml(act.driveUrl)}" target="_blank" rel="noopener">Drive</a>`
               : "";
-            const pdfBtn = `<button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}">PDF</button>
-                 <button type="button" class="btn ghost" data-fop-print="${escapeHtml(act.id)}">Print</button>`;
             return `<li data-act="${escapeHtml(act.id)}">
               <div class="fop-act-hist-main">
                 <strong>Act ${escapeHtml(act.actNo || act.id)}</strong>
@@ -10032,7 +10030,8 @@ async function openFopActModal(personId) {
               </div>
               <div class="fop-act-actions">
                 <button type="button" class="btn ghost" data-fop-dl="${escapeHtml(act.id)}">DOCX</button>
-                ${pdfBtn}
+                <button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}">PDF</button>
+                <button type="button" class="btn ghost" data-fop-print="${escapeHtml(act.id)}">Print</button>
                 ${drive}
                 ${
                   next
@@ -10044,7 +10043,7 @@ async function openFopActModal(personId) {
             </li>`;
           })
           .join("")}</ul>
-      </details>`
+      </section>`
       : "";
     if (body) {
       body.innerHTML = `
@@ -10061,7 +10060,9 @@ async function openFopActModal(personId) {
           }
         </div>
       </div>
-      <div class="fop-pack-list" id="fopPackList" role="group" aria-label="Packs for this act">${packRows}</div>
+      <div class="fop-pack-scroll">
+        <div class="fop-pack-list" id="fopPackList" role="group" aria-label="Packs for this act">${packRows}</div>
+      </div>
       ${actRows}`;
     }
     if (foot) {
