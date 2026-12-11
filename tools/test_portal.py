@@ -8425,13 +8425,24 @@ def test_fop_acts_module() -> None:
     check("resolve_act_file finds PDF for print", pdf_path.is_file() and pdf_path.stat().st_size > 200)
     paid = fop_io.set_act_status(db, act["id"], "paid")
     check("act can reach paid", paid.get("status") == "paid")
-    removed = fop_io.delete_act(db, act["id"])
+    trash_calls = []
+    orig_trash = drive_io.trash_file
+    drive_io.trash_file = lambda fid: trash_calls.append(fid) or True
+    try:
+        removed = fop_io.delete_act(db, act["id"])
+    finally:
+        drive_io.trash_file = orig_trash
     check(
         "delete_act unlocks packs for regenerate",
         removed.get("personId") == "artdir2"
         and len(fop_io.list_open_packs(db, "artdir2")) == 2
         and fop_io.acts_list(db) == [],
         str({"open": len(fop_io.list_open_packs(db, "artdir2")), "acts": fop_io.acts_list(db)}),
+    )
+    check(
+        "delete_act also trashes Drive ACTs files",
+        set(trash_calls) == {"drv_1", "drv_2"} or set(removed.get("driveTrashedIds") or []) == {"drv_1", "drv_2"},
+        str({"trash_calls": trash_calls, "out": removed.get("driveTrashedIds")}),
     )
     yulia = next(p for p in db["people"] if p["id"] == "artdir2")
     check("delete rolls back actSeq for reuse", int(yulia["fop"].get("actSeq") or 0) == 0)

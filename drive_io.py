@@ -666,6 +666,16 @@ def trash_card_video(file_id: str) -> None:
     _trash_file(token, fid)
 
 
+def trash_file(file_id: str) -> bool:
+    """Move a Drive file to trash. Returns True when a trash/delete call was made."""
+    token = drive_token()
+    fid = str(file_id or "").strip()
+    if not token or not fid:
+        return False
+    _trash_file(token, fid)
+    return True
+
+
 def _upload_file(token: str, parent_id: str, name: str, blob: bytes, mime: str) -> dict:
     if not blob:
         raise DriveError(f"{name} is empty")

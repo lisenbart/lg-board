@@ -3532,6 +3532,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "removed": removed.get("removed"),
                     "unlockedTaskIds": removed.get("unlockedTaskIds") or [],
+                    "driveTrashedIds": removed.get("driveTrashedIds") or [],
+                    "driveTrashErrors": removed.get("driveTrashErrors") or [],
                     "state": db,
                     "summary": fop_io.person_act_summary(db, person_id) if person_id else {},
                 },

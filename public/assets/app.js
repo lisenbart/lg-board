@@ -10063,7 +10063,7 @@ async function advanceFopActStatus(personId, actId, status) {
 
 async function deleteFopAct(personId, actId) {
   if (!actId) return;
-  if (!confirm("Remove this act from the board and unlock its packs? Drive files stay unless you delete them there.")) {
+  if (!confirm("Remove act from the board and move its Drive ACTs files to trash?")) {
     return;
   }
   const out = await api("/api/fop/act/delete", { actId });
@@ -10072,7 +10072,11 @@ async function deleteFopAct(personId, actId) {
     return;
   }
   if (out.state) applyState(out.state, { render: false });
-  toast("Act removed — packs unlocked");
+  const trashed = (out.driveTrashedIds || []).length;
+  const driveErr = (out.driveTrashErrors || [])[0];
+  if (driveErr) toast(`Act removed; Drive trash issue: ${driveErr}`);
+  else if (trashed) toast(`Act removed — Drive ACTs trashed (${trashed})`);
+  else toast("Act removed — packs unlocked");
   await openFopActModal(personId);
   render();
 }

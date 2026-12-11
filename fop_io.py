@@ -783,12 +783,32 @@ def resolve_act_file(act: dict, kind: str = "docx") -> Path:
     raise FileNotFoundError("act file missing")
 
 
-def delete_act(db: dict, act_id: str) -> dict:
-    """Remove an act from the board registry so its packs can be drafted again.
+def _trash_act_drive_files(act: dict) -> dict:
+    """Best-effort trash of Drive DOCX/PDF for this act (same Remove action)."""
+    import drive_io
 
-    Drive copies are left in place (user may have deleted them already). Local
-    DOCX/PDF under data/fop_acts are unlinked when present. Act numbers roll
-    back when the deleted act was the latest for that person.
+    ids: list[str] = []
+    for key in ("driveFileId", "driveDocxId"):
+        fid = str(act.get(key) or "").strip()
+        if fid and fid not in ids:
+            ids.append(fid)
+    trashed: list[str] = []
+    errors: list[str] = []
+    for fid in ids:
+        try:
+            if drive_io.trash_file(fid):
+                trashed.append(fid)
+        except Exception as e:  # noqa: BLE001 — board remove still proceeds
+            errors.append(f"{fid}: {e}")
+    return {"trashedIds": trashed, "errors": errors}
+
+
+def delete_act(db: dict, act_id: str) -> dict:
+    """Remove an act from the board and trash its Drive ACTs files when known.
+
+    Local DOCX/PDF under data/fop_acts are unlinked when present. Act numbers
+    roll back when the deleted act was the latest for that person. Drive trash
+    is best-effort (already-gone files do not block Remove).
     """
     ensure_profiles(db)
     act_id = str(act_id or "").strip()
@@ -798,6 +818,7 @@ def delete_act(db: dict, act_id: str) -> dict:
         raise ValueError("act not found")
     person_id = str(act.get("personId") or "")
     act_no = str(act.get("actNo") or "")
+    drive_trash = _trash_act_drive_files(act)
     kept = [r for r in rows if str(r.get("id") or "") != act_id]
     meta = db.setdefault("meta", {})
     meta["fopActs"] = kept
@@ -837,6 +858,8 @@ def delete_act(db: dict, act_id: str) -> dict:
         "removed": act,
         "personId": person_id,
         "unlockedTaskIds": list(act.get("taskIds") or []),
+        "driveTrashedIds": drive_trash.get("trashedIds") or [],
+        "driveTrashErrors": drive_trash.get("errors") or [],
     }
 
 
