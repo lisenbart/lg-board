@@ -602,10 +602,11 @@ def test_studio_clients_registry() -> None:
         "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
     check(
-        "Team rows use a fixed grid without badge/name overlap",
-        "team-role-static" in js
-        and 'class="team-job ios-select"' in js
-        and "grid-template-columns: 36px minmax(140px, 1.5fr)" in css,
+        "Team rows are profile summaries that open the person card",
+        'data-open-person="' in js
+        and "teamPersonMetaHtml" in js
+        and "team-person-name" in css
+        and "grid-template-columns: 36px minmax(0, 1fr) 18px" in css,
     )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
@@ -1716,10 +1717,10 @@ def test_person_pins() -> None:
             auth_io.PINS_PATH = orig
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
-    check("Team row has a PIN box", 'class="team-pin ios-input"' in js and 'placeholder="PIN"' in js)
-    check("PIN saves with the name", "payload.pin" in js and "PIN must be 4–8 digits" in js)
-    check("PIN box sits next to Name", "max-width: 88px" in css and ".team-ios-group .team-pin" in css)
-    check("Team Save waits for edits", "refreshTeamSaves" in js and "teamRowDirty" in js)
+    check("Person card owns Studio PIN", 'id="pcPin"' in js and "PIN must be 4–8 digits" in js)
+    check("PIN saves with the person card", "parsedPin.pin" in js and "payload.pin = parsedPin.pin" in js)
+    check("Team list opens person card", 'data-open-person="' in js and "function openPersonCard" in js)
+    check("Team keeps role filters", "teamGroupFilter" in js and "team-chip" in js)
     check("card Save waits for edits", "refreshCardSave" in js and "cardFingerprint" in js)
     check("card Save turns ready when dirty", 'classList.toggle("is-ready"' in js)
     check("idle commit buttons start off", "bindLoginGo" in js and "refreshCreateGo" in js)
@@ -8515,11 +8516,14 @@ def test_fop_acts_module() -> None:
         and "const checked = true" in js,
     )
     check(
-        "Person card is Finance profile source of truth",
+        "Person card lives in Team; Finance only jumps there",
         "function openPersonCard" in js
         and "function savePersonCard" in js
-        and "data-person-card" in js
-        and "Board is source of truth" in js
+        and "function goToTeamPerson" in js
+        and "data-goto-team" in js
+        and "data-open-person" in js
+        and "Team · studio source of truth" in js
+        and "data-person-card" not in js
         and 'if "fop" in item' in srv,
     )
 

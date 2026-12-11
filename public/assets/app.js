@@ -198,6 +198,7 @@ const state = {
   month: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`,
   teamDrafts: {},
   teamPins: {},
+  teamOpenId: "",
   teamGroupFilter: "all",
   cabinetsScope: "client",
   cabinetsStatusFilter: "active",
@@ -4369,8 +4370,9 @@ function finWhoHtml(pOrId, opts = {}) {
   const seatNote = String(opts.seatNote || "").trim();
   const fop = personIsFop(p) ? "FOP" : "";
   const under = [seatNote, fop, legal].filter(Boolean).join(" · ");
+  // Finance only reads. Profile edits live in Team — name can jump there.
   const open = isFinance()
-    ? ` role="button" tabindex="0" data-person-card="${escapeHtml(p.id)}" title="Open person card"`
+    ? ` role="button" tabindex="0" data-goto-team="${escapeHtml(p.id)}" title="Open in Team"`
     : "";
   return `<div class="fin-who${isFinance() ? " is-openable" : ""}"${open}>
             <div class="fin-who-main">
@@ -4381,6 +4383,26 @@ function finWhoHtml(pOrId, opts = {}) {
             ${under ? `<div class="fin-legal">${escapeHtml(under)}</div>` : ""}
           </div>`;
 }
+
+function personPayBits(p) {
+  const card = normalizeCard(p?.bankCard);
+  const iban = normalizeIban(p?.iban);
+  const fop = personIsFop(p);
+  const fopPack = p?.fop && typeof p.fop === "object" ? p.fop : {};
+  const fopReady = fop && Boolean(String(fopPack.contractNo || "").trim() && String(fopPack.iban || iban || "").trim());
+  const payReady = Boolean(card || iban || (fop && String(fopPack.iban || "").trim()));
+  return { card, iban, fop, fopReady, payReady, seat: String(fopPack.seat || "").toUpperCase() };
+}
+
+function goToTeamPerson(personId) {
+  if (!isFinance()) return;
+  const pid = String(personId || "").trim();
+  if (!pid) return;
+  state.view = "team";
+  state.teamOpenId = pid;
+  render();
+}
+
 function showBoardMoneyCols() {
   // Money columns stay with DL/LP — billing + crew pay, not the floor pipeline.
   return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
@@ -9505,9 +9527,8 @@ function renderSuperPlayEmployees(fin) {
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
         <td>${employeePaidBtn(row.id, "playables", paid)}</td>
         <td><div class="fin-pay sl-copy-only">
-          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — open profile"}</span>
+          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — edit in Team"}</span>
           <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          <button type="button" class="btn ghost" data-person-card="${escapeHtml(row.id)}">Card</button>
           ${actBtn}
         </div></td>
       </tr>`;
@@ -9877,17 +9898,17 @@ function bindEmployeePay() {
   root.querySelectorAll("[data-fop-act]").forEach((el) => {
     el.addEventListener("click", () => openFopActModal(el.dataset.fopAct));
   });
-  root.querySelectorAll("[data-person-card]").forEach((el) => {
-    const open = () => openPersonCard(el.dataset.personCard);
+  root.querySelectorAll("[data-goto-team]").forEach((el) => {
+    const go = () => goToTeamPerson(el.dataset.gotoTeam);
     el.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      open();
+      go();
     });
     el.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" || ev.key === " ") {
         ev.preventDefault();
-        open();
+        go();
       }
     });
   });
@@ -9904,12 +9925,14 @@ function ensurePersonCardModal() {
       <header class="person-card-h">
         <div>
           <h3 id="personCardTitle">Person card</h3>
-          <p class="person-card-lead">Board is source of truth · Excel Employeers mirrors on save</p>
+          <p class="person-card-lead">Team · studio source of truth · Excel mirrors on save</p>
         </div>
         <button type="button" class="btn ghost" id="personCardClose">Close</button>
       </header>
       <div class="person-card-body" id="personCardBody"></div>
       <footer class="person-card-foot">
+        <button type="button" class="btn ghost danger" id="personCardDelete">Delete</button>
+        <span class="person-card-foot-spacer"></span>
         <button type="button" class="btn ghost" id="personCardCancel">Cancel</button>
         <button type="button" class="btn primary" id="personCardSave">Save card</button>
       </footer>
@@ -9921,6 +9944,12 @@ function ensurePersonCardModal() {
   $("personCardClose")?.addEventListener("click", closePersonCard);
   $("personCardCancel")?.addEventListener("click", closePersonCard);
   $("personCardSave")?.addEventListener("click", savePersonCard);
+  $("personCardDelete")?.addEventListener("click", () => {
+    const pid = String(bg.dataset.personId || "").trim();
+    if (!pid) return;
+    closePersonCard();
+    openDeletePerson(pid);
+  });
   return bg;
 }
 
@@ -9947,15 +9976,31 @@ function openPersonCard(personId) {
   if (title) title.textContent = displayName(p) || pid;
   const fop = p.fop && typeof p.fop === "object" ? p.fop : {};
   const fopOn = personIsFop(p);
+  const canSwitchJob = p.role === "designer" || p.role === "teamlead";
+  const jobField = canSwitchJob
+    ? `<label>Role
+        <select id="pcJob">
+          <option value="designer"${p.role === "designer" ? " selected" : ""}>Motion design</option>
+          <option value="teamlead"${p.role === "teamlead" ? " selected" : ""}>Team Lead</option>
+        </select>
+      </label>`
+    : `<label>Role <input value="${escapeHtml(jobMeta(p).title)}" disabled /></label>`;
   if (body) {
     body.innerHTML = `
       <section class="person-card-sec">
-        <h4>Pay</h4>
+        <h4>Studio</h4>
         <div class="person-card-grid">
           <label>Display name <input id="pcName" value="${escapeHtml(p.name || "")}" /></label>
+          ${jobField}
+          <label>PIN <input id="pcPin" value="${escapeHtml(p.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 digits" /></label>
+          <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
+        </div>
+      </section>
+      <section class="person-card-sec">
+        <h4>Pay</h4>
+        <div class="person-card-grid">
           <label>Legal name <input id="pcLegal" value="${escapeHtml(p.legalName || "")}" /></label>
           <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || "")}" /></label>
-          <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
           <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || "")}" /></label>
           <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
           <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
@@ -9997,11 +10042,22 @@ async function savePersonCard() {
   if (!isFinance()) return;
   const pid = String($("personCardBg")?.dataset.personId || "").trim();
   if (!pid) return;
+  const name = String($("pcName")?.value || "").trim();
+  if (!name) {
+    toast("Name cannot be empty");
+    return;
+  }
+  const parsedPin = parseTeamPin($("pcPin")?.value);
+  if (parsedPin.error) {
+    toast(parsedPin.error);
+    return;
+  }
   const fopOn = Boolean($("pcFopOn")?.checked);
   const rateRaw = $("pcFopRate")?.value;
+  const jobEl = $("pcJob");
   const payload = {
     id: pid,
-    name: $("pcName")?.value || "",
+    name,
     legalName: $("pcLegal")?.value || "",
     phone: $("pcPhone")?.value || "",
     email: $("pcEmail")?.value || "",
@@ -10029,6 +10085,8 @@ async function savePersonCard() {
       rnokpp: String($("pcTax")?.value || "").trim(),
     },
   };
+  if (jobEl) payload.job = String(jobEl.value || "").trim();
+  if (parsedPin.pin) payload.pin = parsedPin.pin;
   const out = await api("/api/people/update", { role: me().role, people: [payload] });
   if (out.error || !out.state) {
     toast(out.error || "Could not save person card");
@@ -11403,15 +11461,49 @@ function renderCabinets() {
   });
 }
 
+function teamPersonMetaHtml(p) {
+  const bits = personPayBits(p);
+  const chips = [];
+  const pin = String(p.pin || "").trim();
+  chips.push(
+    pin
+      ? `<span class="team-meta-chip is-ok">PIN</span>`
+      : `<span class="team-meta-chip is-warn">No PIN</span>`,
+  );
+  if (bits.fop) {
+    const seat = bits.seat || "FOP";
+    chips.push(
+      bits.fopReady
+        ? `<span class="team-meta-chip is-fop">FOP · ${escapeHtml(seat)}</span>`
+        : `<span class="team-meta-chip is-warn">FOP · setup</span>`,
+    );
+  } else if (bits.card) {
+    chips.push(`<span class="team-meta-chip">Card · ${escapeHtml(bits.card.slice(-4))}</span>`);
+  } else if (bits.iban) {
+    chips.push(`<span class="team-meta-chip">IBAN · ${escapeHtml(bits.iban.slice(-4))}</span>`);
+  } else {
+    chips.push(`<span class="team-meta-chip is-warn">Pay · missing</span>`);
+  }
+  const legal = String(p.legalName || "").trim();
+  if (legal && legal !== String(p.name || "").trim()) {
+    chips.push(`<span class="team-meta-chip is-quiet">${escapeHtml(legal)}</span>`);
+  }
+  return chips.join("");
+}
+
 function teamPersonRowHtml(p, { last = false } = {}) {
-  return `<div class="team-row${last ? " is-last" : ""}" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}">
+  const title = jobMeta(p).title;
+  return `<button type="button" class="team-row team-person${last ? " is-last" : ""}" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
       <div class="team-avatar" aria-hidden="true">${avatarHtml(p)}</div>
-      <input class="team-name ios-input" value="${escapeHtml(displayName(p))}" placeholder="Name" autocomplete="off" />
-      ${crewJobSelect(p)}
-      <input class="team-pin ios-input" value="${escapeHtml(teamPinValue(p))}" placeholder="PIN" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN" />
-      <button class="ios-btn ios-btn-primary team-save" type="button" disabled>Save</button>
-      <button class="ios-btn ios-btn-secondary team-del" type="button">Delete</button>
-    </div>`;
+      <div class="team-person-main">
+        <div class="team-person-line">
+          <span class="team-person-name">${escapeHtml(displayName(p))}</span>
+          <span class="team-person-role">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(title)}</span></span>
+        </div>
+        <div class="team-person-meta">${teamPersonMetaHtml(p)}</div>
+      </div>
+      <span class="team-person-chev" aria-hidden="true">›</span>
+    </button>`;
 }
 
 function teamGroupSectionsHtml(people) {
@@ -11476,6 +11568,7 @@ function renderTeam() {
     }),
   ].join("");
   const body = `
+      <p class="team-hint">People hub — open a person for Studio PIN, pay, and FOP. Finance only reads this.</p>
       <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
       ${teamGroupSectionsHtml(people)}
       <p class="ios-section-label">Add person</p>
@@ -11484,8 +11577,7 @@ function renderTeam() {
           <span class="ios-row-label">Seat</span>
           <div class="ios-row-control team-add-controls">
             <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-            <button class="ios-btn ios-btn-secondary" type="button" id="addPerson">Add</button>
-            <button class="ios-btn ios-btn-primary" type="button" id="saveAllNames" disabled>Save all</button>
+            <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
           </div>
         </div>
       </div>
@@ -11494,77 +11586,15 @@ function renderTeam() {
   bindStudioTabs();
   $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      captureTeamDrafts();
       state.teamGroupFilter = btn.dataset.teamGroup || "all";
       renderTeam();
     });
   });
-  $("board").querySelectorAll(".team-name").forEach((input) => {
-    input.addEventListener("input", () => {
-      state.teamDrafts[input.closest(".team-row").dataset.id] = input.value;
-      refreshTeamSaves();
-    });
+  $("board").querySelectorAll("[data-open-person]").forEach((btn) => {
+    btn.addEventListener("click", () => openPersonCard(btn.dataset.openPerson));
   });
-  $("board").querySelectorAll(".team-pin").forEach((input) => {
-    input.addEventListener("input", () => {
-      state.teamPins[input.closest(".team-row").dataset.id] = input.value;
-      refreshTeamSaves();
-    });
-  });
-  $("board").querySelectorAll(".team-job").forEach((sel) => {
-    sel.addEventListener("change", refreshTeamSaves);
-  });
-  $("board").querySelectorAll(".team-save").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const row = btn.closest(".team-row");
-      if (!teamRowDirty(row)) return;
-      const payload = teamRowPayload(row);
-      if (!payload.name) {
-        toast("Name cannot be empty");
-        return;
-      }
-      if (payload.pinError) {
-        toast(payload.pinError);
-        return;
-      }
-      setBusy(btn, true, "Saving…");
-      try {
-        const out = await api("/api/people/update", { ...payload, role: me().role });
-        if (out.error || !out.state) {
-          toast(out.error || "Could not save");
-          return;
-        }
-        delete state.teamDrafts[row.dataset.id];
-        delete state.teamPins[row.dataset.id];
-        applyState(out.state);
-        toast("Saved");
-      } finally {
-        setBusy(btn, false);
-      }
-    });
-  });
-  $("board").querySelectorAll(".team-del").forEach((btn) => {
-    btn.addEventListener("click", () => openDeletePerson(btn.closest(".team-row").dataset.id));
-  });
-  $("saveAllNames").onclick = async () => {
-    const go = $("saveAllNames");
-    if (go?.disabled) return;
-    setBusy(go, true, "Saving…");
-    try {
-      const out = await flushTeamNames();
-      if (out.error) toast(out.error);
-      else toast("All names and PINs saved");
-    } finally {
-      setBusy(go, false);
-    }
-  };
   $("addPerson").onclick = async () => {
     const job = $("addJob").value;
-    const flushed = await flushTeamNames();
-    if (flushed.error) {
-      toast(flushed.error);
-      return;
-    }
     const out = await api("/api/people/add", { role: me().role, job });
     if (out.error || !out.state) {
       toast(out.error || "Could not add");
@@ -11572,8 +11602,12 @@ function renderTeam() {
     }
     applyState(out.state);
     toast("Person added");
+    const added = (out.person && out.person.id) || (out.state.people || []).slice().reverse().find((p) => p.role === job)?.id;
+    if (added) openPersonCard(added);
   };
-  refreshTeamSaves();
+  const openId = String(state.teamOpenId || "").trim();
+  state.teamOpenId = "";
+  if (openId) openPersonCard(openId);
 }
 
 function assignedTo(id) {
