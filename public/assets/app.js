@@ -8932,7 +8932,7 @@ function renderClose() {
   const tabs = [
     { id: "client", label: "Client" },
     { id: "studio", label: "Studio" },
-    { id: "employees", label: "Employeers" },
+    { id: "employees", label: "Employees" },
   ];
   const pane =
     state.finTab === "employees" ? renderEmployees(fin) : state.finTab === "studio" ? renderStudio(fin) : renderClient(fin);
