@@ -4505,12 +4505,12 @@ html.phone-ui .ios-footnote {
   vertical-align: middle;
   overflow: hidden;
 }
-/* Fit the cell: global status pills force 148px and overflow into the name column. */
+/* Same 148px pipeline pill — cell is already --status-pill-w. */
 .xl-table td.xl-st .pill {
   margin: 0;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
   box-sizing: border-box;
   justify-content: center;
   white-space: nowrap;
@@ -4797,9 +4797,9 @@ html.phone-ui .ios-footnote {
 }
 .sp-table .sp-st .pill {
   margin: 0;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
   box-sizing: border-box;
   justify-content: center;
 }
