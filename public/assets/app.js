@@ -2419,6 +2419,21 @@ function fopActStatusLabel(status) {
   return key || "—";
 }
 
+/** Human pack label from Drive-style names like DM-P-024-001_ColorRows. */
+function fopPackDisplay(name) {
+  const raw = String(name || "").trim();
+  const m = raw.match(/^([A-Za-z]{1,4}-P-\d{2,4}-\d{2,4})_(.+)$/);
+  let title = m ? m[2] : raw;
+  const code = m ? m[1].toUpperCase() : "";
+  title = title
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (title) title = title.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return { title: title || raw || "Pack", code };
+}
+
 function playableBillingMode(t) {
   const flag = String(t?.playableBilling || t?.billing || "")
     .trim()
@@ -9861,6 +9876,10 @@ function bindEmployeePay() {
 
 function ensureFopActModal() {
   let bg = $("fopActBg");
+  if (bg && !$("fopActFoot")) {
+    bg.remove();
+    bg = null;
+  }
   if (bg) return bg;
   bg = document.createElement("div");
   bg.id = "fopActBg";
@@ -9868,13 +9887,14 @@ function ensureFopActModal() {
   bg.hidden = true;
   bg.innerHTML = `<div class="fop-act-modal" id="fopActModal" role="dialog" aria-modal="true" aria-labelledby="fopActTitle">
       <header class="fop-act-h">
-        <div>
+        <div class="fop-act-h-text">
           <h3 id="fopActTitle">FOP act</h3>
           <p class="fop-act-lead" id="fopActLead"></p>
         </div>
-        <button type="button" class="btn ghost" id="fopActClose">Close</button>
+        <button type="button" class="btn ghost" id="fopActClose" aria-label="Close">Close</button>
       </header>
       <div class="fop-act-body" id="fopActBody"></div>
+      <footer class="fop-act-foot" id="fopActFoot" hidden></footer>
     </div>`;
   document.body.appendChild(bg);
   bg.addEventListener("click", (e) => {
@@ -9891,15 +9911,38 @@ function closeFopActModal() {
   bg.classList.remove("show");
 }
 
+function refreshFopActSelection() {
+  const boxes = [...($("fopPackList")?.querySelectorAll("[data-fop-pack]") || [])];
+  const selected = boxes.filter((el) => el.checked);
+  const n = selected.length;
+  const pay = selected.reduce((sum, el) => sum + (Number(el.dataset.payUsd) || 0), 0);
+  const countEl = $("fopActSelCount");
+  const totalEl = $("fopActSelTotal");
+  const draftBtn = $("fopActDraft");
+  const allBtn = $("fopActSelectAll");
+  if (countEl) countEl.textContent = n ? `${n} selected` : "None selected";
+  if (totalEl) totalEl.textContent = n ? `Pay ${usd(pay)} incl. 6%` : "Pick packs for this act";
+  if (draftBtn) draftBtn.disabled = !n || draftBtn.dataset.needsContract === "1";
+  if (allBtn) allBtn.textContent = n && n === boxes.length ? "Clear all" : "Select all";
+  boxes.forEach((el) => {
+    el.closest(".fop-pack")?.classList.toggle("is-on", el.checked);
+  });
+}
+
 async function openFopActModal(personId) {
   if (!isFinance()) return;
   const pid = String(personId || "").trim();
   if (!pid) return;
   const bg = ensureFopActModal();
   const body = $("fopActBody");
+  const foot = $("fopActFoot");
   const lead = $("fopActLead");
   const title = $("fopActTitle");
-  if (body) body.innerHTML = `<p class="muted">Loading…</p>`;
+  if (body) body.innerHTML = `<p class="muted fop-act-loading">Loading…</p>`;
+  if (foot) {
+    foot.hidden = true;
+    foot.innerHTML = "";
+  }
   bg.hidden = false;
   bg.classList.add("show");
   try {
@@ -9909,11 +9952,11 @@ async function openFopActModal(personId) {
       return;
     }
     const who = person(pid) || { id: pid, name: pid };
-    if (title) title.textContent = `FOP act · ${whoLabel(who) || pid}`;
+    if (title) title.textContent = `Act for ${whoLabel(who) || pid}`;
     const profile = out.profile || {};
     if (lead) {
       lead.textContent = profile.contractNo
-        ? `Contract ${profile.contractNo} · ${profile.workTitle || "works"} · +6% on act · saves to Drive ACTs`
+        ? `Contract ${profile.contractNo} · +6% · saves to Drive ACTs`
         : "Set contract No on this FOP profile before drafting.";
     }
     const packs = out.openPacks || [];
@@ -9922,22 +9965,29 @@ async function openFopActModal(personId) {
     const packRows = packs.length
       ? packs
           .map((row) => {
-            const checked = String(row.month || "") === state.month ? " checked" : "";
-            return `<label class="fop-pack">
-            <input type="checkbox" data-fop-pack="${escapeHtml(row.taskId)}"${checked} />
+            const checked = String(row.month || "") === state.month;
+            const disp = fopPackDisplay(row.name || row.taskId);
+            const when = monthLabel(String(row.month || "").slice(0, 7) || state.month);
+            return `<label class="fop-pack${checked ? " is-on" : ""}">
+            <input type="checkbox" data-fop-pack="${escapeHtml(row.taskId)}" data-pay-usd="${escapeHtml(String(row.payUsd || 0))}"${checked ? " checked" : ""} />
+            <span class="fop-pack-check" aria-hidden="true"></span>
             <span class="fop-pack-main">
-              <strong>${escapeHtml(row.name || row.taskId)}</strong>
-              <small>${escapeHtml(row.month || "")} · ${escapeHtml(row.seat || "")} · ${usd(row.baseUsd || 0)} + ${usd(row.fopUsd || 0)}</small>
+              <span class="fop-pack-title">${escapeHtml(disp.title)}</span>
+              <span class="fop-pack-meta">${escapeHtml(when)}${disp.code ? ` · ${escapeHtml(disp.code)}` : ""}</span>
+            </span>
+            <span class="fop-pack-pay">
+              <strong>${usd(row.payUsd || 0)}</strong>
+              <small>base ${usd(row.baseUsd || 0)}</small>
             </span>
           </label>`;
           })
           .join("")
       : acts.length
-        ? `<p class="io-empty">Паки заблоковані актами нижче. Видали акт з борду (Remove), щоб згенерувати знову — видалення лише з Drive не розблоковує.</p>`
-        : `<p class="io-empty">Немає відкритих fixed DM паків для цього FOP.</p>`;
+        ? `<p class="io-empty">Packs are locked by acts below. Remove an act on the board to draft again — deleting only from Drive does not unlock.</p>`
+        : `<p class="io-empty">No open fixed DM packs for this FOP.</p>`;
     const actRows = acts.length
-      ? `<div class="fop-act-history">
-        <h4>History</h4>
+      ? `<details class="fop-act-history"${packs.length ? "" : " open"}>
+        <summary>Earlier acts <span>${acts.length}</span></summary>
         <ul>${acts
           .map((act) => {
             const st = fopActStatusLabel(act.status);
@@ -9960,13 +10010,11 @@ async function openFopActModal(personId) {
             const drive = act.driveUrl
               ? `<a class="btn ghost" href="${escapeHtml(act.driveUrl)}" target="_blank" rel="noopener">Drive</a>`
               : "";
-            const pdfBtn = act.pdfReady
-              ? `<button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}">PDF</button>
-                 <button type="button" class="btn ghost" data-fop-print="${escapeHtml(act.id)}">Print</button>`
-              : `<button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}" title="PDF if converted on server">PDF</button>`;
+            const pdfBtn = `<button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}">PDF</button>
+                 <button type="button" class="btn ghost" data-fop-print="${escapeHtml(act.id)}">Print</button>`;
             return `<li data-act="${escapeHtml(act.id)}">
-              <div>
-                <strong>${escapeHtml(act.actNo || act.id)}</strong>
+              <div class="fop-act-hist-main">
+                <strong>Act ${escapeHtml(act.actNo || act.id)}</strong>
                 <span class="fop-act-st">${escapeHtml(st)}</span>
                 <small>${escapeHtml(act.actDate || "")} · ${usd(act.payUsd || 0)} · ${uah(act.totalUah || 0)}</small>
               </div>
@@ -9984,22 +10032,46 @@ async function openFopActModal(personId) {
             </li>`;
           })
           .join("")}</ul>
-      </div>`
+      </details>`
       : "";
     if (body) {
       body.innerHTML = `
-      <div class="fop-act-form">
+      <div class="fop-act-toolbar">
         <label class="fop-date">Act date
           <input type="date" id="fopActDate" value="${escapeHtml(defaultDate)}" />
         </label>
-        <div class="fop-pack-list" id="fopPackList">${packRows}</div>
-        <div class="fop-act-foot">
-          <button type="button" class="btn primary" id="fopActDraft" ${packs.length && profile.contractNo ? "" : "disabled"}>Generate draft</button>
+        <div class="fop-act-toolbar-right">
+          <span class="fop-act-sel" id="fopActSelCount"></span>
+          ${
+            packs.length
+              ? `<button type="button" class="btn ghost" id="fopActSelectAll">Select all</button>`
+              : ""
+          }
         </div>
       </div>
+      <div class="fop-pack-list" id="fopPackList" role="group" aria-label="Packs for this act">${packRows}</div>
       ${actRows}`;
     }
+    if (foot) {
+      foot.hidden = false;
+      foot.innerHTML = `
+        <div class="fop-act-foot-sum">
+          <span id="fopActSelTotal"></span>
+        </div>
+        <button type="button" class="btn primary" id="fopActDraft" data-needs-contract="${profile.contractNo ? "0" : "1"}" disabled>Generate draft</button>`;
+    }
     $("fopActDraft")?.addEventListener("click", () => submitFopActDraft(pid));
+    $("fopActSelectAll")?.addEventListener("click", () => {
+      const boxes = [...($("fopPackList")?.querySelectorAll("[data-fop-pack]") || [])];
+      const allOn = boxes.length && boxes.every((el) => el.checked);
+      boxes.forEach((el) => {
+        el.checked = !allOn;
+      });
+      refreshFopActSelection();
+    });
+    body?.querySelectorAll("[data-fop-pack]").forEach((el) => {
+      el.addEventListener("change", refreshFopActSelection);
+    });
     body?.querySelectorAll("[data-fop-dl]").forEach((el) => {
       el.addEventListener("click", () => downloadFopAct(el.dataset.fopDl, "docx"));
     });
@@ -10015,6 +10087,7 @@ async function openFopActModal(personId) {
     body?.querySelectorAll("[data-fop-del]").forEach((el) => {
       el.addEventListener("click", () => deleteFopAct(pid, el.dataset.fopDel));
     });
+    refreshFopActSelection();
   } catch (err) {
     console.warn("fop act modal", err);
     if (body) body.innerHTML = `<p class="login-err">Could not open FOP act</p>`;

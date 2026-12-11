@@ -8462,11 +8462,21 @@ def test_fop_acts_module() -> None:
         and "function openFopActModal" in js
         and "function deleteFopAct" in js
         and "function printFopAct" in js
+        and "function fopPackDisplay" in js
+        and "function refreshFopActSelection" in js
         and "const who = person(pid)" in js
         and "push_act_to_drive" in srv
         and "/api/fop/act/delete" in srv
         and "only finance manages FOP acts" in srv
         and 'meta.pop("fopActs"' in (ROOT / "auth_io.py").read_text(encoding="utf-8"),
+    )
+    css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
+    check(
+        "FOP act modal is centered and resizable",
+        "align-items: center" in css
+        and "resize: both" in css
+        and ".fop-pack-title" in css
+        and "align-items: flex-end" not in css.split("FOP act modal")[-1][:400],
     )
 
 
