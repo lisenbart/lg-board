@@ -334,14 +334,15 @@ def nbu_rate_on(day: date, fallback: float | None = None) -> dict:
     return {"rate": fb, "date": day.isoformat(), "source": "fallback"}
 
 
-def _covered_task_ids(db: dict, *, exclude_act_id: str = "") -> set[str]:
+def _covered_task_ids(db: dict, person_id: str = "", *, exclude_act_id: str = "") -> set[str]:
+    """Packs already on this person's acts. Never block other FOP seats on the same DM."""
+    person_id = str(person_id or "").strip()
     used: set[str] = set()
     for act in acts_list(db):
+        if person_id and str(act.get("personId") or "") != person_id:
+            continue
         if exclude_act_id and str(act.get("id") or "") == exclude_act_id:
             continue
-        if str(act.get("status") or "") == "draft":
-            # Draft may be discarded — still lock packs while it exists.
-            pass
         for tid in act.get("taskIds") or []:
             tid = str(tid or "").strip()
             if tid:
@@ -350,7 +351,13 @@ def _covered_task_ids(db: dict, *, exclude_act_id: str = "") -> set[str]:
 
 
 def list_open_packs(db: dict, person_id: str, *, months: list[str] | None = None) -> list[dict]:
-    """Selectable fixed-pack seats for this FOP person (not already on another act)."""
+    """Selectable fixed DM packs for this FOP seat — same project set for every FOP.
+
+    Not limited to the Finance active month. Not limited to who is currently
+    assigned on the card: fixed DM always bills LP / AD / DEV seats, so each
+    enabled FOP person sees the same open packs at their profile rate. Packs
+    already on *this* person's act stay locked; other people's acts do not.
+    """
     ensure_profiles(db)
     person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
     if not person or not is_fop(person):
@@ -358,7 +365,7 @@ def list_open_packs(db: dict, person_id: str, *, months: list[str] | None = None
     pack = profile(person)
     seat = str(pack.get("seat") or "AD").upper()
     rate = float(pack.get("rateUsd") or DEFAULT_AD_RATE)
-    used = _covered_task_ids(db)
+    used = _covered_task_ids(db, person_id)
     want_months = set(months or [])
     out: list[dict] = []
     for task in db.get("tasks") or []:
@@ -375,15 +382,7 @@ def list_open_packs(db: dict, person_id: str, *, months: list[str] | None = None
         tid = str(task.get("id") or "").strip()
         if not tid or tid in used:
             continue
-        seats = finance_io.superplay_fixed_pack_seats(task, db.get("people") or [])
-        mine = [s for s in seats if str(s.get("id") or "") == person_id]
-        if not mine:
-            continue
-        # AD FOP: only AD seat. Sound stays Anna / non-FOP billing for now.
-        seat_rows = [s for s in mine if str(s.get("seat") or "").upper() == seat]
-        if not seat_rows:
-            continue
-        base = round(sum(float(s.get("payUsd") or rate) for s in seat_rows), 2)
+        base = round(float(rate), 2)
         out.append(
             {
                 "taskId": tid,

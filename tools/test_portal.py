@@ -8355,6 +8355,23 @@ def test_fop_acts_module() -> None:
     check("Anna is not FOP by default", not fop_io.is_fop(anna))
     packs = fop_io.list_open_packs(db, "artdir2")
     check("open packs span months", len(packs) == 2 and {p["month"] for p in packs} == {"2026-11", "2026-12"})
+    # Bohdan is not assigned on these fixture cards — still same fixed DM set.
+    bohdan_packs = fop_io.list_open_packs(db, "programmer1")
+    lp_packs = fop_io.list_open_packs(db, "manager")
+    check(
+        "every FOP sees the same open fixed DM packs",
+        {p["taskId"] for p in bohdan_packs} == {p["taskId"] for p in packs}
+        and {p["taskId"] for p in lp_packs} == {p["taskId"] for p in packs}
+        and all(p["seat"] == "DEV" for p in bohdan_packs)
+        and all(p["seat"] == "LP" for p in lp_packs),
+        str(
+            {
+                "yulia": [p["taskId"] for p in packs],
+                "bohdan": [p["taskId"] for p in bohdan_packs],
+                "lp": [p["taskId"] for p in lp_packs],
+            }
+        ),
+    )
     act = fop_io.build_act(
         db,
         person_id="artdir2",
@@ -8390,6 +8407,11 @@ def test_fop_acts_module() -> None:
     )
     check("docx has qty and total", "2" in plain and "10 481,28" in plain and "«QTY»" not in plain)
     check("packs lock after draft", fop_io.list_open_packs(db, "artdir2") == [])
+    check(
+        "Yulia draft does not lock packs for other FOP seats",
+        len(fop_io.list_open_packs(db, "programmer1")) == 2
+        and len(fop_io.list_open_packs(db, "manager")) == 2,
+    )
     check("Yulia act targets Drive ACTs folder", act.get("driveFolderId") == "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C")
     doc_xml = __import__("zipfile").ZipFile(act["path"]).read("word/document.xml").decode("utf-8")
     check("act docx has no yellow marker highlights", "w:val=\"yellow\"" not in doc_xml)
