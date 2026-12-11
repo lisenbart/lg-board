@@ -9968,11 +9968,23 @@ async function openFopActModal(personId) {
             const checked = String(row.month || "") === state.month;
             const disp = fopPackDisplay(row.name || row.taskId);
             const when = monthLabel(String(row.month || "").slice(0, 7) || state.month);
+            const live = (state.db?.tasks || []).find((t) => String(t.id) === String(row.taskId));
+            const task = live || {
+              id: row.taskId,
+              name: row.name,
+              studioStatus: row.studioStatus || "new",
+              department: "playables",
+              direction: "playables",
+              clientId: "superplay",
+            };
             return `<label class="fop-pack${checked ? " is-on" : ""}">
             <input type="checkbox" data-fop-pack="${escapeHtml(row.taskId)}" data-pay-usd="${escapeHtml(String(row.payUsd || 0))}"${checked ? " checked" : ""} />
             <span class="fop-pack-check" aria-hidden="true"></span>
             <span class="fop-pack-main">
-              <span class="fop-pack-title">${escapeHtml(disp.title)}</span>
+              <span class="fop-pack-title-row">
+                <span class="fop-pack-title">${escapeHtml(disp.title)}</span>
+                ${statusChip(task)}
+              </span>
               <span class="fop-pack-meta">${escapeHtml(when)}${disp.code ? ` · ${escapeHtml(disp.code)}` : ""}</span>
             </span>
             <span class="fop-pack-pay">
