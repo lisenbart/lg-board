@@ -11484,25 +11484,19 @@ function teamPersonMetaHtml(p) {
   } else {
     chips.push(`<span class="team-meta-chip is-warn">Pay · missing</span>`);
   }
-  const legal = String(p.legalName || "").trim();
-  if (legal && legal !== String(p.name || "").trim()) {
-    chips.push(`<span class="team-meta-chip is-quiet">${escapeHtml(legal)}</span>`);
-  }
   return chips.join("");
 }
 
-function teamPersonRowHtml(p, { last = false } = {}) {
-  const title = jobMeta(p).title;
-  return `<button type="button" class="team-row team-person${last ? " is-last" : ""}" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
+function teamPersonRowHtml(p) {
+  return `<button type="button" class="team-tile" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
       <div class="team-avatar" aria-hidden="true">${avatarHtml(p)}</div>
-      <div class="team-person-main">
-        <div class="team-person-line">
+      <div class="team-tile-main">
+        <div class="team-tile-top">
           <span class="team-person-name">${escapeHtml(displayName(p))}</span>
-          <span class="team-person-role">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(title)}</span></span>
+          ${jobBadgeHtml(p)}
         </div>
         <div class="team-person-meta">${teamPersonMetaHtml(p)}</div>
       </div>
-      <span class="team-person-chev" aria-hidden="true">›</span>
     </button>`;
 }
 
@@ -11519,32 +11513,25 @@ function teamGroupSectionsHtml(people) {
   }
   const groups = TEAM_GROUPS.filter((g) => filter === "all" || g.id === filter);
   const orphanRoles = [...byRole.keys()].filter((role) => !TEAM_GROUPS.some((g) => g.id === role));
-  const blocks = groups
-    .map((g) => {
-      const rows = byRole.get(g.id) || [];
-      const body = rows.length
-        ? rows.map((p, i) => teamPersonRowHtml(p, { last: i === rows.length - 1 })).join("")
-        : `<div class="ios-row is-last team-empty"><span class="ios-row-label">Empty</span><div class="ios-row-control"><span class="team-empty-hint">No one here yet — add below.</span></div></div>`;
-      return `<div data-role="${escapeHtml(g.id)}">
-        <p class="ios-section-label">${escapeHtml(g.label)} · ${rows.length}</p>
-        <div class="ios-group team-ios-group">${body}</div>
-      </div>`;
-    })
-    .join("");
+  const section = (id, label, rows) => {
+    if (!rows.length && filter === "all") return "";
+    if (!rows.length) {
+      return `<section class="team-section" data-role="${escapeHtml(id)}">
+        <p class="ios-section-label">${escapeHtml(label)}</p>
+        <p class="team-empty-hint">No one here yet — add below.</p>
+      </section>`;
+    }
+    return `<section class="team-section" data-role="${escapeHtml(id)}">
+        <p class="ios-section-label">${escapeHtml(label)} · ${rows.length}</p>
+        <div class="team-people">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>
+      </section>`;
+  };
+  const blocks = groups.map((g) => section(g.id, g.label, byRole.get(g.id) || [])).join("");
   const orphanBlocks =
     filter === "all"
-      ? orphanRoles
-          .map((role) => {
-            const rows = byRole.get(role) || [];
-            if (!rows.length) return "";
-            return `<div data-role="${escapeHtml(role)}">
-        <p class="ios-section-label">${escapeHtml(ROLE_LABEL[role] || role)} · ${rows.length}</p>
-        <div class="ios-group team-ios-group">${rows.map((p, i) => teamPersonRowHtml(p, { last: i === rows.length - 1 })).join("")}</div>
-      </div>`;
-          })
-          .join("")
+      ? orphanRoles.map((role) => section(role, ROLE_LABEL[role] || role, byRole.get(role) || [])).join("")
       : "";
-  return blocks + orphanBlocks;
+  return `<div class="team-board">${blocks}${orphanBlocks}</div>`;
 }
 
 function studioPeople() {
@@ -11568,17 +11555,14 @@ function renderTeam() {
     }),
   ].join("");
   const body = `
-      <p class="team-hint">People hub — open a person for Studio PIN, pay, and FOP. Finance only reads this.</p>
-      <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
-      ${teamGroupSectionsHtml(people)}
-      <p class="ios-section-label">Add person</p>
-      <div class="ios-group">
-        <div class="ios-row is-last team-add-row">
-          <span class="ios-row-label">Seat</span>
-          <div class="ios-row-control team-add-controls">
-            <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-            <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
-          </div>
+      <div class="team-shell">
+        <p class="team-hint">Open a person for PIN, pay, and FOP.</p>
+        <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
+        ${teamGroupSectionsHtml(people)}
+        <p class="ios-section-label">Add person</p>
+        <div class="team-add">
+          <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+          <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
         </div>
       </div>
       `;

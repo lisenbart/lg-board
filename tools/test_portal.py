@@ -602,11 +602,13 @@ def test_studio_clients_registry() -> None:
         "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
     )
     check(
-        "Team rows are profile summaries that open the person card",
+        "Team uses compact tiles in a constrained shell",
         'data-open-person="' in js
         and "teamPersonMetaHtml" in js
-        and "team-person-name" in css
-        and "grid-template-columns: 36px minmax(0, 1fr) 18px" in css,
+        and "team-shell" in css
+        and "team-tile" in css
+        and "max-width: 720px" in css
+        and "grid-template-columns: repeat(2, minmax(0, 1fr))" in css,
     )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
