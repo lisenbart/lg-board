@@ -8306,6 +8306,94 @@ def test_drive_folder_lock() -> None:
         drive_io._CREATED_FOLDERS.update(orig_created)
 
 
+def test_fop_acts_module() -> None:
+    import fop_io
+
+    check("FOP act template is bundled", fop_io.TEMPLATE_PATH.is_file())
+    check("uah words for act total", "грив" in fop_io.uah_in_words(10481.28).lower())
+    db = {
+        "people": [
+            {"id": "artdir2", "name": "Юля", "role": "art_director"},
+            {"id": "artdir1", "name": "Анна", "role": "art_director"},
+            {"id": "manager", "name": "LP", "role": "manager"},
+            {"id": "programmer1", "name": "Bohdan", "role": "programmer"},
+        ],
+        "tasks": [
+            {
+                "id": "t1",
+                "name": "DM-P-027-001_DrawYourFireworks",
+                "month": "2026-12",
+                "department": "playables",
+                "clientId": "superplay",
+                "line": "DM",
+                "assigneeId": "artdir2",
+                "programmerId": "programmer1",
+                "producerId": "manager",
+                "studioStatus": "wip",
+                "boardDate": "2026-12-15",
+            },
+            {
+                "id": "t2",
+                "name": "DM-P-028-001_ThePerfectLaunch",
+                "month": "2026-11",
+                "department": "playables",
+                "clientId": "superplay",
+                "line": "DM",
+                "assigneeId": "artdir2",
+                "programmerId": "programmer1",
+                "producerId": "manager",
+                "studioStatus": "new",
+                "boardDate": "2026-11-20",
+            },
+        ],
+        "meta": {},
+    }
+    check("ensure_profiles seeds Yulia FOP", fop_io.ensure_profiles(db))
+    yulia = next(p for p in db["people"] if p["id"] == "artdir2")
+    check("Yulia is FOP", fop_io.is_fop(yulia) and yulia["fop"]["contractNo"] == "09/12/26")
+    anna = next(p for p in db["people"] if p["id"] == "artdir1")
+    check("Anna is not FOP by default", not fop_io.is_fop(anna))
+    packs = fop_io.list_open_packs(db, "artdir2")
+    check("open packs span months", len(packs) == 2 and {p["month"] for p in packs} == {"2026-11", "2026-12"})
+    act = fop_io.build_act(
+        db,
+        person_id="artdir2",
+        task_ids=[p["taskId"] for p in packs],
+        act_date="2026-12-31",
+        nbu_rate=41.2,
+    )
+    check(
+        "act adds 6% and fills qty",
+        act["qty"] == 2
+        and abs(float(act["baseUsd"]) - 240) < 0.01
+        and abs(float(act["payUsd"]) - 254.4) < 0.01
+        and act["actNo"] == "09/12/26-1"
+        and Path(act["path"]).is_file(),
+        str({k: act.get(k) for k in ("qty", "baseUsd", "payUsd", "actNo")}),
+    )
+    plain = "".join(
+        m.group(1)
+        for m in __import__("re").finditer(
+            r"<w:t[^>]*>(.*?)</w:t>",
+            __import__("zipfile").ZipFile(act["path"]).read("word/document.xml").decode("utf-8"),
+            __import__("re").S,
+        )
+    )
+    check("docx has qty and total", "2" in plain and "10 481,28" in plain and "«QTY»" not in plain)
+    check("packs lock after draft", fop_io.list_open_packs(db, "artdir2") == [])
+    paid = fop_io.set_act_status(db, act["id"], "paid")
+    check("act can reach paid", paid.get("status") == "paid")
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    srv = (ROOT / "server.py").read_text(encoding="utf-8")
+    check(
+        "Finance-only FOP act UI + APIs",
+        "data-fop-act" in js
+        and "function openFopActModal" in js
+        and "only finance manages FOP acts" in srv
+        and 'meta.pop("fopActs"' in (ROOT / "auth_io.py").read_text(encoding="utf-8"),
+    )
+
+
 def start_local_server() -> tuple[threading.Thread, str]:
     import server as srv
 
@@ -8343,6 +8431,7 @@ def main() -> int:
         test_unreadable_ingest_does_not_wipe,
         test_sync_files_releases_lock,
         test_employeers_pay_details,
+        test_fop_acts_module,
         test_playables_desk,
         test_drive_folder_lock,
         test_playable_card_pipeline,

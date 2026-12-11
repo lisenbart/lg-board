@@ -6449,3 +6449,101 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 @media (max-width: 560px) {
   .guide-status-grid { grid-template-columns: 1fr; }
 }
+
+/* FOP act modal — Finance only */
+.fop-act-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-3);
+  background: rgba(20, 24, 36, 0.45);
+}
+.fop-act-bg.show { display: flex; }
+.fop-act-modal {
+  width: min(560px, 100%);
+  max-height: min(88vh, 720px);
+  overflow: auto;
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 48px rgba(20, 24, 36, 0.22);
+  padding: var(--space-3);
+}
+.fop-act-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.fop-act-h h3 { margin: 0; font-size: 18px; }
+.fop-act-lead { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.fop-act-form { display: grid; gap: var(--space-2); }
+.fop-date { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.fop-date input {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--ink);
+}
+.fop-pack-list { display: grid; gap: 8px; max-height: 280px; overflow: auto; }
+.fop-pack {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafbfe;
+}
+.fop-pack input { margin-top: 3px; }
+.fop-pack-main { display: grid; gap: 2px; min-width: 0; }
+.fop-pack-main strong {
+  font-size: 13px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fop-pack-main small { color: var(--muted); font-size: 12px; }
+.fop-act-foot { display: flex; justify-content: flex-end; }
+.fop-act-history { margin-top: var(--space-3); }
+.fop-act-history h4 { margin: 0 0 8px; font-size: 14px; }
+.fop-act-history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fop-act-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.fop-act-history strong { display: block; font-size: 13px; }
+.fop-act-history small { color: var(--muted); font-size: 12px; }
+.fop-act-st {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef2f8;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.fop-act-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.fin-pay .fin-fop-act { margin-left: 6px; }
+@media (max-width: 720px) {
+  .fop-act-bg { align-items: stretch; padding: 0; }
+  .fop-act-modal {
+    width: 100%;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+  }
+  .fop-act-history li { flex-direction: column; align-items: stretch; }
+}

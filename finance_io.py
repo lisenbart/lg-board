@@ -58,8 +58,17 @@ PLAYABLE_FIXED_SOUND = 15.0  # 1h × $15 → Anna
 PLAYABLE_SOUND_PERSON_ID = "artdir1"
 PLAYABLE_MD_RATE = 15.0
 FOP_PCT = 0.06
-# Bohdan (DEV), Yulia (AD), Anastasiia (LP) — tax top-up on monthly payout.
+# Legacy ids — prefer person.fop.enabled via fop_io.is_fop.
 FOP_PERSON_IDS = frozenset({"programmer1", "artdir2", "manager"})
+
+
+def person_is_fop(person: dict | None) -> bool:
+    try:
+        import fop_io
+
+        return fop_io.is_fop(person)
+    except Exception:
+        return str((person or {}).get("id") or "") in FOP_PERSON_IDS
 
 ONES = [
     "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
@@ -331,7 +340,7 @@ def _seat_row(
         "iban": person.get("iban") or "",
         "legalName": person.get("legalName") or "",
         "jobTitle": person.get("jobTitle") or "",
-        "fop": pid in FOP_PERSON_IDS,
+        "fop": person_is_fop(person),
     }
 
 
@@ -468,7 +477,7 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
                     "hours": 0.0,
                     "payUsd": 0.0,
                     "seats": [],
-                    "fop": pid in FOP_PERSON_IDS,
+                    "fop": person_is_fop(person),
                 }
                 cur = pay_acc[pid]
             cur["packs"] += 1
@@ -479,6 +488,8 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
     payroll = []
     for row in pay_acc.values():
         base = round(float(row.get("payUsd") or 0), 2)
+        person = by_id.get(str(row.get("id") or ""))
+        row["fop"] = person_is_fop(person) if person is not None else bool(row.get("fop"))
         fop = round(base * FOP_PCT, 2) if row.get("fop") else 0.0
         row["payUsd"] = base
         row["fopUsd"] = fop

@@ -2405,6 +2405,20 @@ const SP_FOP_PCT = 0.06;
 const SP_FOP_IDS = new Set(["programmer1", "artdir2", "manager"]);
 const SP_FIXED_LINES = new Set(["DM"]);
 
+function personIsFop(p) {
+  if (p?.fop && typeof p.fop === "object") return Boolean(p.fop.enabled);
+  return SP_FOP_IDS.has(String(p?.id || ""));
+}
+
+function fopActStatusLabel(status) {
+  const key = String(status || "");
+  if (key === "draft") return "Draft";
+  if (key === "pending_sign") return "To sign";
+  if (key === "pending_payment") return "Awaiting pay";
+  if (key === "paid") return "Paid";
+  return key || "—";
+}
+
 function playableBillingMode(t) {
   const flag = String(t?.playableBilling || t?.billing || "")
     .trim()
@@ -2442,7 +2456,7 @@ function superplayFixedSeats(t, fx) {
       iban: p.iban || "",
       legalName: p.legalName || "",
       jobTitle: p.jobTitle || "",
-      fop: SP_FOP_IDS.has(pid),
+      fop: personIsFop(p || { id: pid }),
     });
   };
   push(String(t.producerId || "manager").trim() || "manager", "LP", SP_FIXED_LP);
@@ -2520,7 +2534,7 @@ function superplayFixedFromTasks(tasks, fx, tax, payroll) {
         hours: 0,
         payUsd: 0,
         seats: [],
-        fop: SP_FOP_IDS.has(seat.id),
+        fop: personIsFop(person(seat.id) || { id: seat.id }),
       };
       cur.packs += 1;
       cur.hours = roundHours(cur.hours + (seat.hours || 0));
@@ -9455,20 +9469,26 @@ function renderSuperPlayEmployees(fin) {
       const copy = payCopy({ person: p });
       const card = normalizeCard(p.bankCard || row.bankCard);
       const iban = normalizeIban(p.iban || row.iban);
-      const fopNote = row.fop ? "FOP 6%" : "card";
+      const isFop = Boolean(row.fop) || personIsFop(p);
+      const fopNote = isFop ? "FOP 6%" : "card";
       const paid = employeePaidLookup(fin, row.id, "playables");
       const seatNote = [(row.seats || []).join(" · ") || row.role || "", fopNote].filter(Boolean).join(" · ");
+      const actBtn =
+        isFinance() && isFop
+          ? `<button type="button" class="btn ghost fin-fop-act" data-fop-act="${escapeHtml(row.id)}">Act</button>`
+          : "";
       return `<tr class="fin-pay-row" data-id="${escapeHtml(row.id)}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${finWhoHtml(p, { legal: row.legalName || p.legalName || "", seatNote })}</td>
         <td class="num">${row.packs || 0}</td>
         <td class="num">${usd(row.payUsd || 0)}</td>
-        <td class="num">${row.fop ? usd(row.fopUsd || 0) : "—"}</td>
+        <td class="num">${isFop ? usd(row.fopUsd || 0) : "—"}</td>
         <td class="num"><b>${usd(row.payWithFopUsd || row.payUsd || 0)}</b></td>
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
         <td>${employeePaidBtn(row.id, "playables", paid)}</td>
         <td><div class="fin-pay sl-copy-only">
           <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card"}</span>
           <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
+          ${actBtn}
         </div></td>
       </tr>`;
     })
@@ -9476,7 +9496,7 @@ function renderSuperPlayEmployees(fin) {
   const dmBlock = `
       <div class="fin-dir-block">
         <h3 class="fin-dir-title">3 · Playables · Fixed DM</h3>
-        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% on Bohdan / Yulia / Anastasiia. Matches the DM invoice pack count.`)}
+        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% (5%+1%) on flagged executors. Act button is Finance-only.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
@@ -9834,6 +9854,200 @@ function bindEmployeePay() {
     state.slPack = new Set();
     render();
   });
+  root.querySelectorAll("[data-fop-act]").forEach((el) => {
+    el.addEventListener("click", () => openFopActModal(el.dataset.fopAct));
+  });
+}
+
+function ensureFopActModal() {
+  let bg = $("fopActBg");
+  if (bg) return bg;
+  bg = document.createElement("div");
+  bg.id = "fopActBg";
+  bg.className = "fop-act-bg";
+  bg.hidden = true;
+  bg.innerHTML = `<div class="fop-act-modal" id="fopActModal" role="dialog" aria-modal="true" aria-labelledby="fopActTitle">
+      <header class="fop-act-h">
+        <div>
+          <h3 id="fopActTitle">FOP act</h3>
+          <p class="fop-act-lead" id="fopActLead"></p>
+        </div>
+        <button type="button" class="btn ghost" id="fopActClose">Close</button>
+      </header>
+      <div class="fop-act-body" id="fopActBody"></div>
+    </div>`;
+  document.body.appendChild(bg);
+  bg.addEventListener("click", (e) => {
+    if (e.target === bg) closeFopActModal();
+  });
+  $("fopActClose")?.addEventListener("click", closeFopActModal);
+  return bg;
+}
+
+function closeFopActModal() {
+  const bg = $("fopActBg");
+  if (!bg) return;
+  bg.hidden = true;
+  bg.classList.remove("show");
+}
+
+async function openFopActModal(personId) {
+  if (!isFinance()) return;
+  const pid = String(personId || "").trim();
+  if (!pid) return;
+  const bg = ensureFopActModal();
+  const body = $("fopActBody");
+  const lead = $("fopActLead");
+  const title = $("fopActTitle");
+  if (body) body.innerHTML = `<p class="muted">Loading…</p>`;
+  bg.hidden = false;
+  bg.classList.add("show");
+  const out = await api("/api/fop/person", { personId: pid });
+  if (out.error || !out.ok) {
+    if (body) body.innerHTML = `<p class="login-err">${escapeHtml(out.error || "Could not load FOP packs")}</p>`;
+    return;
+  }
+  const person = person(pid) || { id: pid, name: pid };
+  if (title) title.textContent = `FOP act · ${whoLabel(person) || pid}`;
+  const profile = out.profile || {};
+  if (lead) {
+    lead.textContent = profile.contractNo
+      ? `Contract ${profile.contractNo} · ${profile.workTitle || "works"} · +6% on act`
+      : "Set contract No on this FOP profile before drafting.";
+  }
+  const packs = out.openPacks || [];
+  const acts = out.acts || [];
+  const defaultDate = new Date().toISOString().slice(0, 10);
+  const packRows = packs.length
+    ? packs
+        .map((row) => {
+          const checked = String(row.month || "") === state.month ? " checked" : "";
+          return `<label class="fop-pack">
+            <input type="checkbox" data-fop-pack="${escapeHtml(row.taskId)}"${checked} />
+            <span class="fop-pack-main">
+              <strong>${escapeHtml(row.name || row.taskId)}</strong>
+              <small>${escapeHtml(row.month || "")} · ${escapeHtml(row.seat || "")} · ${usd(row.baseUsd || 0)} + ${usd(row.fopUsd || 0)}</small>
+            </span>
+          </label>`;
+        })
+        .join("")
+    : `<p class="io-empty">No open packs for this FOP. Packs already on an act stay locked until that act is removed.</p>`;
+  const actRows = acts.length
+    ? `<div class="fop-act-history">
+        <h4>History</h4>
+        <ul>${acts
+          .map((act) => {
+            const st = fopActStatusLabel(act.status);
+            const next =
+              act.status === "draft"
+                ? "pending_sign"
+                : act.status === "pending_sign"
+                  ? "pending_payment"
+                  : act.status === "pending_payment"
+                    ? "paid"
+                    : "";
+            const nextLabel =
+              next === "pending_sign"
+                ? "Confirm → to sign"
+                : next === "pending_payment"
+                  ? "Signed"
+                  : next === "paid"
+                    ? "Mark paid"
+                    : "";
+            return `<li data-act="${escapeHtml(act.id)}">
+              <div>
+                <strong>${escapeHtml(act.actNo || act.id)}</strong>
+                <span class="fop-act-st">${escapeHtml(st)}</span>
+                <small>${escapeHtml(act.actDate || "")} · ${usd(act.payUsd || 0)} · ${uah(act.totalUah || 0)}</small>
+              </div>
+              <div class="fop-act-actions">
+                <button type="button" class="btn ghost" data-fop-dl="${escapeHtml(act.id)}">DOCX</button>
+                ${
+                  next
+                    ? `<button type="button" class="btn" data-fop-status="${escapeHtml(act.id)}" data-next="${escapeHtml(next)}">${escapeHtml(nextLabel)}</button>`
+                    : ""
+                }
+              </div>
+            </li>`;
+          })
+          .join("")}</ul>
+      </div>`
+    : "";
+  if (body) {
+    body.innerHTML = `
+      <div class="fop-act-form">
+        <label class="fop-date">Act date
+          <input type="date" id="fopActDate" value="${escapeHtml(defaultDate)}" />
+        </label>
+        <div class="fop-pack-list" id="fopPackList">${packRows}</div>
+        <div class="fop-act-foot">
+          <button type="button" class="btn primary" id="fopActDraft" ${packs.length && profile.contractNo ? "" : "disabled"}>Generate draft</button>
+        </div>
+      </div>
+      ${actRows}`;
+  }
+  $("fopActDraft")?.addEventListener("click", () => submitFopActDraft(pid));
+  body?.querySelectorAll("[data-fop-dl]").forEach((el) => {
+    el.addEventListener("click", () => downloadFopAct(el.dataset.fopDl));
+  });
+  body?.querySelectorAll("[data-fop-status]").forEach((el) => {
+    el.addEventListener("click", () => advanceFopActStatus(pid, el.dataset.fopStatus, el.dataset.next));
+  });
+}
+
+async function submitFopActDraft(personId) {
+  const boxes = [...($("fopPackList")?.querySelectorAll("[data-fop-pack]") || [])];
+  const taskIds = boxes.filter((el) => el.checked).map((el) => el.dataset.fopPack);
+  if (!taskIds.length) {
+    toast("Pick at least one pack");
+    return;
+  }
+  const actDate = $("fopActDate")?.value || "";
+  const nbu = Number($("finNbu")?.value);
+  const out = await api("/api/fop/act/draft", {
+    personId,
+    taskIds,
+    actDate,
+    nbuRate: Number.isFinite(nbu) && nbu > 0 ? nbu : undefined,
+  });
+  if (out.error || !out.ok) {
+    toast(out.error || "Could not draft act");
+    return;
+  }
+  if (out.state) applyState(out.state, { render: false });
+  toast(`Draft ${out.act?.actNo || "act"} ready`);
+  await openFopActModal(personId);
+  render();
+}
+
+async function advanceFopActStatus(personId, actId, status) {
+  const out = await api("/api/fop/act/status", { actId, status });
+  if (out.error || !out.ok) {
+    toast(out.error || "Could not update act");
+    return;
+  }
+  if (out.state) applyState(out.state, { render: false });
+  toast(fopActStatusLabel(status));
+  await openFopActModal(personId);
+  render();
+}
+
+async function downloadFopAct(actId) {
+  try {
+    const res = await fetch(`/api/fop/act/file?id=${encodeURIComponent(actId)}`, {
+      credentials: "same-origin",
+    });
+    if (!res.ok) throw new Error("download failed");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `fop-act-${actId}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    toast("Could not download act");
+  }
 }
 
 async function stampCrewPaid(ids, paid) {

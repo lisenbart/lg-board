@@ -1,0 +1,700 @@
+"""FOP acts module — monthly contractor acts from Finance (studio FOP ↔ executor FOP).
+
+Board money stays tax-free. This module adds +6% (5% EP + 1% military) when building
+an act and when Finance shows real studio cost for flagged FOP people.
+"""
+from __future__ import annotations
+
+import json
+import re
+import zipfile
+from copy import deepcopy
+from datetime import date, datetime
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+import client_io
+import direction_io
+import finance_io
+
+ROOT = Path(__file__).resolve().parent
+TEMPLATE_PATH = ROOT / "data" / "finance" / "templates" / "act_fop.docx"
+ACTS_DIR = ROOT / "data" / "fop_acts"
+
+FOP_PCT = 0.06
+DEFAULT_AD_RATE = float(finance_io.PLAYABLE_FIXED_AD)
+NBU_URL = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&date={ymd}&json"
+
+# Studio (customer) block — matches the signed template.
+STUDIO = {
+    "legalName": "Лісенбарт Дмитро В’ячеславович",
+    "shortName": "Лісенбарт Д.В.",
+    "edrpou": "20690000000046690",
+    "edrpouDate": "19.03.2019",
+    "rnokpp": "2750612938",
+    "address": "04213, місто Київ, вул. Прирічна, буд. 9-А, кв. 81",
+    "iban": "UA403220010000026007310029661",
+    "bank": "АТ «Універсал Банк»",
+    "mfo": "322001",
+    "email": "dmytro@lisenbart.com",
+}
+
+# Seed profiles — enabled FOP executors. ensure_profiles merges without wiping edits.
+SEED_PROFILES = {
+    "artdir2": {
+        "enabled": True,
+        "seat": "AD",
+        "rateUsd": DEFAULT_AD_RATE,
+        "contractNo": "09/12/26",
+        "contractDate": "2026-12-09",
+        "workTitle": "Створення художнього оформлення (арту) інтерактивної рекламної анімації",
+        "legalName": "Пахомова Юлія Олегівна",
+        "shortName": "Пахомова Ю.О.",
+        "edrpou": "201160000000000176427",
+        "edrpouDate": "08.12.2026",
+        "rnokpp": "3311309863",
+        "address": "69068, Запорізька обл., місто Запоріжжя, вул. Деповська, буд. 83, кв. 129",
+        "iban": "UA223052990000026003020225467",
+        "bank": "АТ КБ «ПриватБанк»",
+        "mfo": "305299",
+        "email": "yulia.pakhomova90@gmail.com",
+        "taxNote": "Платник єдиного податку 3 групи, 5%, без ПДВ",
+        "driveFolderId": "1xeoDI6MH7u3tyPefSAYigqEPYgoX-5LE",
+        "actsFolderId": "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C",
+        "actSeq": 0,
+    },
+    # Bohdan / Anastasiia: flag only — contract/docs filled when their Drive packs are ready.
+    "programmer1": {
+        "enabled": True,
+        "seat": "DEV",
+        "rateUsd": float(finance_io.PLAYABLE_FIXED_DEV),
+        "workTitle": "Розробка HTML5 інтерактивної рекламної анімації",
+        "actSeq": 0,
+    },
+    "manager": {
+        "enabled": True,
+        "seat": "LP",
+        "rateUsd": float(finance_io.PLAYABLE_FIXED_LP),
+        "workTitle": "Продюсування інтерактивних рекламних анімацій",
+        "actSeq": 0,
+    },
+}
+
+UA_ONES = [
+    "",
+    "одна",
+    "дві",
+    "три",
+    "чотири",
+    "пʼять",
+    "шість",
+    "сім",
+    "вісім",
+    "девʼять",
+    "десять",
+    "одинадцять",
+    "дванадцять",
+    "тринадцять",
+    "чотирнадцять",
+    "пʼятнадцять",
+    "шістнадцять",
+    "сімнадцять",
+    "вісімнадцять",
+    "девʼятнадцять",
+]
+UA_TENS = [
+    "",
+    "",
+    "двадцять",
+    "тридцять",
+    "сорок",
+    "пʼятдесят",
+    "шістдесят",
+    "сімдесят",
+    "вісімдесят",
+    "девʼяносто",
+]
+UA_HUNDREDS = [
+    "",
+    "сто",
+    "двісті",
+    "триста",
+    "чотириста",
+    "пʼятсот",
+    "шістсот",
+    "сімсот",
+    "вісімсот",
+    "девʼятсот",
+]
+UA_MONTHS = [
+    "",
+    "січня",
+    "лютого",
+    "березня",
+    "квітня",
+    "травня",
+    "червня",
+    "липня",
+    "серпня",
+    "вересня",
+    "жовтня",
+    "листопада",
+    "грудня",
+]
+
+W_T = re.compile(r"(<w:t(?:\s[^>]*)?>)(.*?)(</w:t>)", re.DOTALL)
+W_P = re.compile(r"<w:p[ >].*?</w:p>", re.DOTALL)
+
+ACT_STATUSES = ("draft", "pending_sign", "pending_payment", "paid")
+
+
+def fop_pct() -> float:
+    return FOP_PCT
+
+
+def with_fop(amount_usd: float) -> float:
+    return round(float(amount_usd or 0) * (1.0 + FOP_PCT), 2)
+
+
+def fop_tax(amount_usd: float) -> float:
+    base = round(float(amount_usd or 0), 2)
+    return round(with_fop(base) - base, 2)
+
+
+def profile(person: dict | None) -> dict:
+    raw = (person or {}).get("fop")
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
+def is_fop(person: dict | None) -> bool:
+    pack = profile(person)
+    if pack:
+        return bool(pack.get("enabled"))
+    # Legacy hard ids until ensure_profiles runs on live db.
+    return str((person or {}).get("id") or "") in SEED_PROFILES
+
+
+def ensure_profiles(db: dict) -> bool:
+    """Attach FOP profiles to known people. Never disables a hand-edited profile."""
+    dirty = False
+    people = db.setdefault("people", [])
+    by_id = {str(p.get("id") or ""): p for p in people}
+    for pid, seed in SEED_PROFILES.items():
+        person = by_id.get(pid)
+        if not person:
+            continue
+        cur = profile(person)
+        if not cur:
+            person["fop"] = deepcopy(seed)
+            dirty = True
+            continue
+        # Fill missing keys only.
+        for key, val in seed.items():
+            if key not in cur or cur.get(key) in (None, ""):
+                cur[key] = deepcopy(val)
+                dirty = True
+        person["fop"] = cur
+    meta = db.setdefault("meta", {})
+    if "fopActs" not in meta:
+        meta["fopActs"] = []
+        dirty = True
+    return dirty
+
+
+def acts_list(db: dict) -> list[dict]:
+    meta = db.get("meta") or {}
+    rows = meta.get("fopActs") or []
+    return [r for r in rows if isinstance(r, dict)]
+
+
+def _parse_day(raw) -> date | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(text[:10], fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _fmt_dot(d: date) -> str:
+    return d.strftime("%d.%m.%Y")
+
+
+def _fmt_city_date(d: date) -> str:
+    return f"«{d.day}» {UA_MONTHS[d.month]} {d.year} року"
+
+
+def _fmt_uah(amount: float) -> str:
+    n = round(float(amount) + 1e-9, 2)
+    whole = int(n)
+    kop = int(round((n - whole) * 100)) % 100
+    body = f"{whole:,}".replace(",", " ")
+    return f"{body},{kop:02d}"
+
+
+def _under_1000(n: int, *, feminine: bool = False) -> str:
+    if n < 20:
+        if feminine and n == 1:
+            return "одна"
+        if feminine and n == 2:
+            return "дві"
+        return UA_ONES[n]
+    if n < 100:
+        ones = n % 10
+        head = UA_TENS[n // 10]
+        if not ones:
+            return head
+        return f"{head} {_under_1000(ones, feminine=feminine)}"
+    rest = n % 100
+    head = UA_HUNDREDS[n // 100]
+    if not rest:
+        return head
+    return f"{head} {_under_1000(rest, feminine=feminine)}"
+
+
+def uah_in_words(amount: float) -> str:
+    n = round(float(amount) + 1e-9, 2)
+    hry = int(n)
+    kop = int(round((n - hry) * 100)) % 100
+    if hry == 0:
+        hry_words = "нуль гривень"
+    else:
+        parts = []
+        millions, rest = divmod(hry, 1_000_000)
+        thousands, rest = divmod(rest, 1000)
+        if millions:
+            parts.append(f"{_under_1000(millions)} мільйон{_ua_million_suffix(millions)}")
+        if thousands:
+            parts.append(f"{_under_1000(thousands, feminine=True)} тисяч{_ua_thousand_suffix(thousands)}")
+        if rest or not parts:
+            parts.append(_under_1000(rest, feminine=True))
+        words = " ".join(p for p in parts if p).strip()
+        hry_words = f"{words} грив{_ua_hry_suffix(hry)}"
+    kop_words = f"{kop:02d} коп."
+    body = f"{hry_words} {kop_words}"
+    return body[:1].upper() + body[1:]
+
+
+def _ua_hry_suffix(n: int) -> str:
+    n = abs(n) % 100
+    if 11 <= n <= 14:
+        return "ень"
+    d = n % 10
+    if d == 1:
+        return "ня"
+    if d in {2, 3, 4}:
+        return "ні"
+    return "ень"
+
+
+def _ua_thousand_suffix(n: int) -> str:
+    n = abs(n) % 100
+    if 11 <= n <= 14:
+        return ""
+    d = n % 10
+    if d == 1:
+        return "а"
+    if d in {2, 3, 4}:
+        return "і"
+    return ""
+
+
+def _ua_million_suffix(n: int) -> str:
+    n = abs(n) % 100
+    if 11 <= n <= 14:
+        return "ів"
+    d = n % 10
+    if d == 1:
+        return ""
+    if d in {2, 3, 4}:
+        return "и"
+    return "ів"
+
+
+def nbu_rate_on(day: date, fallback: float | None = None) -> dict:
+    ymd = day.strftime("%Y%m%d")
+    try:
+        req = Request(NBU_URL.format(ymd=ymd), headers={"User-Agent": "lg-board-fop"})
+        with urlopen(req, timeout=8) as res:
+            rows = json.loads(res.read().decode("utf-8"))
+        rate = float((rows or [{}])[0].get("rate") or 0)
+        if rate > 0:
+            return {"rate": round(rate, 4), "date": day.isoformat(), "source": "nbu"}
+    except (URLError, TimeoutError, ValueError, TypeError, IndexError, json.JSONDecodeError):
+        pass
+    fb = float(fallback or finance_io.FALLBACK_NBU)
+    return {"rate": fb, "date": day.isoformat(), "source": "fallback"}
+
+
+def _covered_task_ids(db: dict, *, exclude_act_id: str = "") -> set[str]:
+    used: set[str] = set()
+    for act in acts_list(db):
+        if exclude_act_id and str(act.get("id") or "") == exclude_act_id:
+            continue
+        if str(act.get("status") or "") == "draft":
+            # Draft may be discarded — still lock packs while it exists.
+            pass
+        for tid in act.get("taskIds") or []:
+            tid = str(tid or "").strip()
+            if tid:
+                used.add(tid)
+    return used
+
+
+def list_open_packs(db: dict, person_id: str, *, months: list[str] | None = None) -> list[dict]:
+    """Selectable fixed-pack seats for this FOP person (not already on another act)."""
+    ensure_profiles(db)
+    person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
+    if not person or not is_fop(person):
+        return []
+    pack = profile(person)
+    seat = str(pack.get("seat") or "AD").upper()
+    rate = float(pack.get("rateUsd") or DEFAULT_AD_RATE)
+    used = _covered_task_ids(db)
+    want_months = set(months or [])
+    out: list[dict] = []
+    for task in db.get("tasks") or []:
+        if not direction_io.is_playables(task) or not client_io.is_superplay(task):
+            continue
+        if finance_io.playable_billing_mode(task) != "fixed":
+            continue
+        ym = str(task.get("month") or "")[:7]
+        if not re.match(r"^\d{4}-\d{2}$", ym):
+            day = finance_io.task_board_day(task)
+            ym = day.strftime("%Y-%m") if day else ""
+        if want_months and ym not in want_months:
+            continue
+        tid = str(task.get("id") or "").strip()
+        if not tid or tid in used:
+            continue
+        seats = finance_io.superplay_fixed_pack_seats(task, db.get("people") or [])
+        mine = [s for s in seats if str(s.get("id") or "") == person_id]
+        if not mine:
+            continue
+        # AD FOP: only AD seat. Sound stays Anna / non-FOP billing for now.
+        seat_rows = [s for s in mine if str(s.get("seat") or "").upper() == seat]
+        if not seat_rows:
+            continue
+        base = round(sum(float(s.get("payUsd") or rate) for s in seat_rows), 2)
+        out.append(
+            {
+                "taskId": tid,
+                "month": ym,
+                "name": task.get("name") or task.get("game") or tid,
+                "seat": seat,
+                "baseUsd": base,
+                "fopUsd": fop_tax(base),
+                "payUsd": with_fop(base),
+                "studioStatus": task.get("studioStatus") or "",
+            }
+        )
+    out.sort(key=lambda r: (r.get("month") or "", r.get("name") or ""))
+    return out
+
+
+def _next_act_no(person: dict) -> tuple[str, int]:
+    pack = profile(person)
+    contract = str(pack.get("contractNo") or "").strip() or "00/00/00"
+    seq = int(pack.get("actSeq") or 0) + 1
+    return f"{contract}-{seq}", seq
+
+
+def _period_from(person: dict, packs: list[dict], act_day: date) -> tuple[date, date]:
+    contract_day = _parse_day(profile(person).get("contractDate")) or act_day
+    months = sorted({str(p.get("month") or "")[:7] for p in packs if p.get("month")})
+    if months:
+        y, m = months[0].split("-")
+        start = date(int(y), int(m), 1)
+    else:
+        start = date(act_day.year, act_day.month, 1)
+    if contract_day > start:
+        start = contract_day
+    return start, act_day
+
+
+def _plain_wt(xml: str) -> str:
+    return "".join(m.group(2) for m in W_T.finditer(xml))
+
+
+def _replace_in_xml(xml: str, old: str, new: str) -> str:
+    if not old or old == new:
+        return xml
+    if old in xml:
+        return xml.replace(old, new)
+
+    def para(match: re.Match) -> str:
+        block = match.group(0)
+        runs = list(W_T.finditer(block))
+        joined = "".join(r.group(2) for r in runs)
+        if old not in joined:
+            return block
+        joined = joined.replace(old, new, 1)
+        seen = 0
+
+        def put(tm: re.Match) -> str:
+            nonlocal seen
+            seen += 1
+            if seen == 1:
+                return tm.group(1) + joined + tm.group(3)
+            return tm.group(1) + tm.group(3)
+
+        return W_T.sub(put, block)
+
+    return W_P.sub(para, xml)
+
+
+def _fill_underscores(xml: str, values: list[str]) -> str:
+    """Replace underscore runs in document order with provided values."""
+    plain = _plain_wt(xml)
+    # Find underscore groups in plain text.
+    spans = [(m.start(), m.end()) for m in re.finditer(r"_{2,}", plain)]
+    if len(spans) < len(values):
+        # Fallback: fewer blanks than expected — still fill what we can.
+        pass
+    mapping: list[tuple[int, int, str]] = []
+    for i, val in enumerate(values):
+        if i >= len(spans):
+            break
+        mapping.append((spans[i][0], spans[i][1], val))
+    if not mapping:
+        return xml
+
+    runs = list(W_T.finditer(xml))
+    parts = [r.group(2) for r in runs]
+    # Map plain offsets → run slices.
+    new_parts = list(parts)
+    for start, end, val in mapping:
+        placed = False
+        pos = 0
+        for i, part in enumerate(parts):
+            a, b = pos, pos + len(part)
+            pos = b
+            if b <= start or a >= end:
+                continue
+            local_s = max(0, start - a)
+            local_e = min(len(part), end - a)
+            if not placed:
+                new_parts[i] = part[:local_s] + val + part[local_e:]
+                placed = True
+            else:
+                new_parts[i] = part[:local_s] + part[local_e:]
+        parts = list(new_parts)
+
+    chunks: list[str] = []
+    last = 0
+    for i, r in enumerate(runs):
+        chunks.append(xml[last : r.start()])
+        chunks.append(r.group(1) + new_parts[i] + r.group(3))
+        last = r.end()
+    chunks.append(xml[last:])
+    return "".join(chunks)
+
+
+def render_act_docx(
+    *,
+    act_no: str,
+    contract_no: str,
+    contract_date: date,
+    act_day: date,
+    period_from: date,
+    period_to: date,
+    qty: int,
+    unit_uah: float,
+    total_uah: float,
+    work_title: str,
+) -> bytes:
+    if not TEMPLATE_PATH.exists():
+        raise FileNotFoundError(f"FOP act template missing: {TEMPLATE_PATH}")
+    src = TEMPLATE_PATH.read_bytes()
+    zin = zipfile.ZipFile(BytesIO(src))
+    xmls = {}
+    for name in zin.namelist():
+        if name.startswith("word/") and name.endswith(".xml"):
+            xmls[name] = zin.read(name).decode("utf-8")
+    body = xmls.get("word/document.xml", "")
+
+    words = uah_in_words(total_uah)
+    qty_s = str(int(qty))
+    unit_s = _fmt_uah(unit_uah)
+    total_s = _fmt_uah(total_uah)
+
+    replacements = [
+        ("АКТ № 09/12/26-1", f"АКТ № {act_no}"),
+        ("Договору № 09/12/26 від 09.12.2026", f"Договору № {contract_no} від {_fmt_dot(contract_date)}"),
+        ("«31» грудня 2026 року", _fmt_city_date(act_day)),
+        (
+            "з 09.12.2026 року по 31.12.2026 року включно",
+            f"з {_fmt_dot(period_from)} року по {_fmt_dot(period_to)} року включно",
+        ),
+        (
+            "Створення художнього оформлення (арту) інтерактивної рекламної анімації",
+            work_title,
+        ),
+        (
+            "Створення художнього оформлення (арту) інтерактивної реклами",
+            work_title,
+        ),
+        ("«QTY»", qty_s),
+        ("«UNIT_UAH»", unit_s),
+        ("«LINE_UAH»", total_s),
+        ("«SUM_UAH»", total_s),
+        ("«TOTAL_UAH»", total_s),
+        ("«TOTAL_WORDS»", words),
+    ]
+    for old, new in replacements:
+        body = _replace_in_xml(body, old, new)
+    xmls["word/document.xml"] = body
+
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            data = xmls.get(info.filename)
+            if data is None:
+                data = zin.read(info.filename)
+            else:
+                data = data.encode("utf-8")
+            zout.writestr(info, data)
+    return out.getvalue()
+
+
+def build_act(
+    db: dict,
+    *,
+    person_id: str,
+    task_ids: list[str],
+    act_date: str,
+    nbu_rate: float | None = None,
+) -> dict:
+    ensure_profiles(db)
+    person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
+    if not person or not is_fop(person):
+        raise ValueError("person is not an enabled FOP executor")
+    pack = profile(person)
+    if not str(pack.get("contractNo") or "").strip():
+        raise ValueError("FOP contract number missing on this person")
+
+    act_day = _parse_day(act_date) or date.today()
+    open_packs = {p["taskId"]: p for p in list_open_packs(db, person_id)}
+    chosen = []
+    for tid in task_ids:
+        tid = str(tid or "").strip()
+        if not tid:
+            continue
+        row = open_packs.get(tid)
+        if not row:
+            raise ValueError(f"pack not available for act: {tid}")
+        chosen.append(row)
+    if not chosen:
+        raise ValueError("pick at least one pack")
+
+    base = round(sum(float(p["baseUsd"]) for p in chosen), 2)
+    pay_usd = with_fop(base)
+    nbu = (
+        {"rate": float(nbu_rate), "date": act_day.isoformat(), "source": "manual"}
+        if nbu_rate not in (None, "")
+        else nbu_rate_on(act_day)
+    )
+    fx = float(nbu.get("rate") or finance_io.FALLBACK_NBU)
+    qty = len(chosen)
+    unit_base = float(pack.get("rateUsd") or chosen[0]["baseUsd"] or DEFAULT_AD_RATE)
+    unit_uah = round(with_fop(unit_base) * fx, 2)
+    total_uah = round(pay_usd * fx, 2)
+    period_from, period_to = _period_from(person, chosen, act_day)
+    act_no, seq = _next_act_no(person)
+    contract_no = str(pack.get("contractNo"))
+    contract_date = _parse_day(pack.get("contractDate")) or period_from
+    work_title = str(pack.get("workTitle") or "Виконані роботи")
+
+    docx = render_act_docx(
+        act_no=act_no,
+        contract_no=contract_no,
+        contract_date=contract_date,
+        act_day=act_day,
+        period_from=period_from,
+        period_to=period_to,
+        qty=qty,
+        unit_uah=unit_uah,
+        total_uah=total_uah,
+        work_title=work_title,
+    )
+
+    ACTS_DIR.mkdir(parents=True, exist_ok=True)
+    safe_no = re.sub(r"[^\w.-]+", "_", act_no)
+    filename = f"Akt_{safe_no}_FOP.docx"
+    path = ACTS_DIR / filename
+    path.write_bytes(docx)
+
+    act_id = f"fopact_{uuid4().hex[:10]}"
+    record = {
+        "id": act_id,
+        "personId": person_id,
+        "personName": person.get("name") or person_id,
+        "actNo": act_no,
+        "contractNo": contract_no,
+        "actDate": act_day.isoformat(),
+        "periodFrom": period_from.isoformat(),
+        "periodTo": period_to.isoformat(),
+        "taskIds": [p["taskId"] for p in chosen],
+        "packs": chosen,
+        "qty": qty,
+        "baseUsd": base,
+        "fopUsd": fop_tax(base),
+        "payUsd": pay_usd,
+        "fx": fx,
+        "nbu": nbu,
+        "unitUah": unit_uah,
+        "totalUah": total_uah,
+        "totalWords": uah_in_words(total_uah),
+        "workTitle": work_title,
+        "filename": filename,
+        "path": str(path),
+        "status": "draft",
+        "createdAt": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "driveFolderId": pack.get("actsFolderId") or pack.get("driveFolderId") or "",
+    }
+
+    pack["actSeq"] = seq
+    person["fop"] = pack
+    meta = db.setdefault("meta", {})
+    rows = list(meta.get("fopActs") or [])
+    rows.append(record)
+    meta["fopActs"] = rows
+    return record
+
+
+def set_act_status(db: dict, act_id: str, status: str) -> dict:
+    status = str(status or "").strip()
+    if status not in ACT_STATUSES:
+        raise ValueError("bad act status")
+    rows = acts_list(db)
+    act = next((r for r in rows if str(r.get("id") or "") == act_id), None)
+    if not act:
+        raise ValueError("act not found")
+    act["status"] = status
+    act["updatedAt"] = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    if status == "paid":
+        act["paidAt"] = act["updatedAt"]
+    meta = db.setdefault("meta", {})
+    meta["fopActs"] = rows
+    return act
+
+
+def person_act_summary(db: dict, person_id: str) -> dict:
+    ensure_profiles(db)
+    person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
+    acts = [a for a in acts_list(db) if str(a.get("personId") or "") == person_id]
+    acts.sort(key=lambda a: a.get("createdAt") or "", reverse=True)
+    return {
+        "fop": is_fop(person),
+        "profile": profile(person) if is_fop(person) else {},
+        "openPacks": list_open_packs(db, person_id) if is_fop(person) else [],
+        "acts": acts,
+        "fopPct": FOP_PCT,
+    }

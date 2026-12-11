@@ -1072,7 +1072,7 @@ def client_state(db: dict, sess: dict | None = None) -> dict:
     return out
 
 
-PAY_PEOPLE_KEYS = ("rates", "rateUsd", "iban", "bankCard", "taxId", "legalName", "bank", "pin")
+PAY_PEOPLE_KEYS = ("rates", "rateUsd", "iban", "bankCard", "taxId", "legalName", "bank", "pin", "fop")
 
 
 def view_state(db: dict, sess: dict | None) -> dict:
@@ -1107,4 +1107,7 @@ def view_state(db: dict, sess: dict | None) -> dict:
     out.pop("pushSubs", None)
     out["people"] = people
     out["tasks"] = tasks
+    meta = dict(out.get("meta") or {})
+    meta.pop("fopActs", None)
+    out["meta"] = meta
     return out

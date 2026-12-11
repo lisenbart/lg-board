@@ -26,6 +26,7 @@ import drive_io
 import drive_sync
 import excel_io
 import finance_io
+import fop_io
 import mirror_io
 import notice_io
 import owner_auth_io
@@ -39,7 +40,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-06g"
+BUILD = "2026-12-11a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -194,6 +195,8 @@ def load_db() -> dict:
     if finance_io.apply_bank_card_fixes(db):
         dirty = True
     if direction_io.ensure_crew(db):
+        dirty = True
+    if fop_io.ensure_profiles(db):
         dirty = True
     ym = (db.get("meta") or {}).get("month") or "2026-10"
     # Seed Playables names once at process start. Never re-ingest on every
@@ -2520,6 +2523,31 @@ class Handler(SimpleHTTPRequestHandler):
             )
             self._bytes(fpath.read_bytes(), ctype, fpath.name)
             return
+        if path == "/api/fop/act/file":
+            if not finance:
+                self._json(401, {"error": "sign in"})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            act_id = str((qs.get("id") or qs.get("actId") or [""])[0] or "").strip()
+            with LOCK:
+                db = peek_db()
+                act = next((a for a in fop_io.acts_list(db) if str(a.get("id") or "") == act_id), None)
+            if not act:
+                self.send_error(404, "act missing")
+                return
+            fpath = Path(str(act.get("path") or ""))
+            if not fpath.is_file():
+                alt = fop_io.ACTS_DIR / str(act.get("filename") or "")
+                fpath = alt if alt.is_file() else fpath
+            if not fpath.is_file():
+                self.send_error(404, "act file missing")
+                return
+            self._bytes(
+                fpath.read_bytes(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                str(act.get("filename") or fpath.name),
+            )
+            return
         if path == "/api/finance/calculator":
             if not finance:
                 self._json(401, {"error": "sign in"})
@@ -3388,6 +3416,86 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json(409, {"error": str(e)})
                     return
             self._json(200, {"ok": True, "updated": n, "paid": paid, "state": db, "snapshot": snap})
+            return
+        if path == "/api/fop/person":
+            if sess.get("role") != "finance":
+                self._json(403, {"error": "only finance manages FOP acts"})
+                return
+            person_id = str(data.get("personId") or data.get("id") or "").strip()
+            if not person_id:
+                self._json(400, {"error": "personId required"})
+                return
+            with LOCK:
+                db = peek_db()
+                fop_io.ensure_profiles(db)
+                summary = fop_io.person_act_summary(db, person_id)
+            self._json(200, {"ok": True, **summary})
+            return
+        if path == "/api/fop/act/draft":
+            if sess.get("role") != "finance":
+                self._json(403, {"error": "only finance can draft FOP acts"})
+                return
+            person_id = str(data.get("personId") or data.get("id") or "").strip()
+            task_ids = data.get("taskIds") or data.get("packs") or []
+            if isinstance(task_ids, str):
+                task_ids = [task_ids]
+            act_date = str(data.get("actDate") or data.get("date") or "").strip()
+            nbu_rate = data.get("nbuRate")
+            try:
+                nbu_rate = float(nbu_rate) if nbu_rate not in (None, "") else None
+            except (TypeError, ValueError):
+                self._json(400, {"error": "NBU rate must be a number"})
+                return
+            with LOCK:
+                db = peek_db()
+                try:
+                    act = fop_io.build_act(
+                        db,
+                        person_id=person_id,
+                        task_ids=list(task_ids),
+                        act_date=act_date,
+                        nbu_rate=nbu_rate,
+                    )
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                except FileNotFoundError as e:
+                    self._json(409, {"error": str(e)})
+                    return
+                save_db(db)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "act": act,
+                    "state": db,
+                    "summary": fop_io.person_act_summary(db, person_id),
+                },
+            )
+            return
+        if path == "/api/fop/act/status":
+            if sess.get("role") != "finance":
+                self._json(403, {"error": "only finance can update FOP act status"})
+                return
+            act_id = str(data.get("actId") or data.get("id") or "").strip()
+            status = str(data.get("status") or "").strip()
+            with LOCK:
+                db = peek_db()
+                try:
+                    act = fop_io.set_act_status(db, act_id, status)
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                save_db(db)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "act": act,
+                    "state": db,
+                    "summary": fop_io.person_act_summary(db, str(act.get("personId") or "")),
+                },
+            )
             return
         if path == "/api/finance/save":
             if sess.get("role") != "finance":

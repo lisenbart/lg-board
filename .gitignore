@@ -16,6 +16,8 @@ data/drive_cache.json
 data/mirror/live_briefs.json
 data/invoices/**
 !data/invoices/.gitkeep
+data/fop_acts/**
+!data/fop_acts/.gitkeep
 .tmp/
 tmp-scaffold/
 node_modules/
