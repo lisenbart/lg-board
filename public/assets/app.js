@@ -9957,7 +9957,7 @@ function openPersonCard(personId) {
           <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || "")}" /></label>
           <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
           <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || "")}" /></label>
-          <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || ""))}" inputmode="numeric" autocomplete="off" /></label>
+          <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
           <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
           <label>Tax ID (ІПН) <input id="pcTax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" /></label>
         </div>
