@@ -9956,12 +9956,12 @@ async function openFopActModal(personId) {
     const profile = out.profile || {};
     if (lead) {
       lead.textContent = profile.contractNo
-        ? `Contract ${profile.contractNo} · +6% · saves to Drive ACTs`
+        ? `Contract ${profile.contractNo} · +6% · Drive ACTs · pay cycle ~15th`
         : "Set contract No on this FOP profile before drafting.";
     }
     const packs = out.openPacks || [];
     const acts = out.acts || [];
-    const defaultDate = new Date().toISOString().slice(0, 10);
+    const defaultDate = String(out.suggestActDate || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
     const packRows = packs.length
       ? packs
           .map((row) => {
@@ -10052,6 +10052,7 @@ async function openFopActModal(personId) {
       <div class="fop-act-toolbar">
         <label class="fop-date">Act date
           <input type="date" id="fopActDate" value="${escapeHtml(defaultDate)}" />
+          <small class="fop-date-hint">Suggested payout day (15th after pack months). Period on the act = pack months, not forever from 09.12.</small>
         </label>
         <div class="fop-act-toolbar-right">
           <span class="fop-act-sel" id="fopActSelCount"></span>

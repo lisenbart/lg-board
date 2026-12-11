@@ -9,7 +9,8 @@ import json
 import re
 import zipfile
 from copy import deepcopy
-from datetime import date, datetime
+from calendar import monthrange
+from datetime import date, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -406,17 +407,81 @@ def _next_act_no(person: dict) -> tuple[str, int]:
     return f"{contract}-{seq}", seq
 
 
-def _period_from(person: dict, packs: list[dict], act_day: date) -> tuple[date, date]:
-    contract_day = _parse_day(profile(person).get("contractDate")) or act_day
-    months = sorted({str(p.get("month") or "")[:7] for p in packs if p.get("month")})
+def _month_start(ym: str) -> date:
+    y, m = str(ym)[:7].split("-")
+    return date(int(y), int(m), 1)
+
+
+def _month_end(ym: str) -> date:
+    y, m = (int(x) for x in str(ym)[:7].split("-"))
+    return date(y, m, monthrange(y, m)[1])
+
+
+def _add_months(day: date, delta: int) -> date:
+    y = day.year + (day.month - 1 + delta) // 12
+    m = (day.month - 1 + delta) % 12 + 1
+    return date(y, m, min(day.day, monthrange(y, m)[1]))
+
+
+def suggest_act_date(packs: list[dict], *, today: date | None = None) -> date:
+    """Default act/signing date: 15th of the month after the latest pack month.
+
+    Matches studio cash cycle: client pays ~15th, money lands 16–17, FOP payout
+    follows. If that 15th is already past, use today.
+    """
+    today = today or date.today()
+    months = sorted({str(p.get("month") or "")[:7] for p in packs if re.match(r"^\d{4}-\d{2}$", str(p.get("month") or "")[:7])})
     if months:
-        y, m = months[0].split("-")
-        start = date(int(y), int(m), 1)
+        pay = _add_months(_month_start(months[-1]), 1).replace(day=15)
+    elif today.day <= 15:
+        pay = today.replace(day=15)
+    else:
+        pay = _add_months(today.replace(day=1), 1).replace(day=15)
+    return pay if pay >= today else today
+
+
+def _period_from(person: dict, packs: list[dict], act_day: date, db: dict | None = None) -> tuple[date, date]:
+    """Work period on the act: pack months, not forever from contract day.
+
+    Start = 1st of earliest pack month (clamped up to contract date on the first
+    stretch). End = last day of latest pack month — so a January payout act for
+    December packs reads «… по 31.12.2026», while act date stays ~15.01.
+    """
+    contract_day = _parse_day(profile(person).get("contractDate")) or act_day
+    months = sorted(
+        {
+            str(p.get("month") or "")[:7]
+            for p in packs
+            if re.match(r"^\d{4}-\d{2}$", str(p.get("month") or "")[:7])
+        }
+    )
+    if months:
+        start = _month_start(months[0])
+        end = _month_end(months[-1])
     else:
         start = date(act_day.year, act_day.month, 1)
+        end = act_day
+
+    # Continue after the previous act's period when packs are later months.
+    person_id = str(person.get("id") or "")
+    if db is not None and person_id:
+        prev_ends = []
+        for act in acts_list(db):
+            if str(act.get("personId") or "") != person_id:
+                continue
+            pe = _parse_day(act.get("periodTo"))
+            if pe:
+                prev_ends.append(pe)
+        if prev_ends:
+            nxt = max(prev_ends) + timedelta(days=1)
+            if nxt > start:
+                start = nxt
+
     if contract_day > start:
         start = contract_day
-    return start, act_day
+    if start > end:
+        end = start
+    return start, end
 
 
 def _plain_wt(xml: str) -> str:
@@ -617,7 +682,7 @@ def build_act(
     unit_base = float(pack.get("rateUsd") or chosen[0]["baseUsd"] or DEFAULT_AD_RATE)
     unit_uah = round(with_fop(unit_base) * fx, 2)
     total_uah = round(pay_usd * fx, 2)
-    period_from, period_to = _period_from(person, chosen, act_day)
+    period_from, period_to = _period_from(person, chosen, act_day, db)
     act_no, seq = _next_act_no(person)
     contract_no = str(pack.get("contractNo"))
     contract_date = _parse_day(pack.get("contractDate")) or period_from
@@ -868,10 +933,14 @@ def person_act_summary(db: dict, person_id: str) -> dict:
     person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
     acts = [a for a in acts_list(db) if str(a.get("personId") or "") == person_id]
     acts.sort(key=lambda a: a.get("createdAt") or "", reverse=True)
+    open_packs = list_open_packs(db, person_id) if is_fop(person) else []
+    suggest = suggest_act_date(open_packs)
     return {
         "fop": is_fop(person),
         "profile": profile(person) if is_fop(person) else {},
-        "openPacks": list_open_packs(db, person_id) if is_fop(person) else [],
+        "openPacks": open_packs,
         "acts": acts,
         "fopPct": FOP_PCT,
+        "suggestActDate": suggest.isoformat(),
+        "payHint": "Act date ≈ 15th after pack months (client pay → FOP payout).",
     }

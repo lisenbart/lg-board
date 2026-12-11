@@ -12,7 +12,7 @@ import time
 import traceback
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -8370,6 +8370,15 @@ def test_fop_acts_module() -> None:
         and act["actNo"] == "09/12/26-1"
         and Path(act["path"]).is_file(),
         str({k: act.get(k) for k in ("qty", "baseUsd", "payUsd", "actNo")}),
+    )
+    check(
+        "period ends on last pack month, start from contract",
+        act.get("periodFrom") == "2026-12-09" and act.get("periodTo") == "2026-12-31",
+        str({k: act.get(k) for k in ("periodFrom", "periodTo", "actDate")}),
+    )
+    check(
+        "suggest act date is 15th after latest pack month",
+        fop_io.suggest_act_date(packs, today=date(2026, 12, 11)).isoformat() == "2027-01-15",
     )
     plain = "".join(
         m.group(1)
