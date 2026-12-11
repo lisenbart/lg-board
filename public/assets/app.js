@@ -9977,16 +9977,18 @@ async function openFopActModal(personId) {
               direction: "playables",
               clientId: "superplay",
             };
+            // Same status markup/classes as pipeline Status column (1:1 pill size).
+            const stPill = `<span class="pill ${statusPillClass(task)}">${escapeHtml(
+              statusText(task.studioStatus || "new", task),
+            )}</span>`;
             return `<label class="fop-pack${checked ? " is-on" : ""}">
             <input type="checkbox" data-fop-pack="${escapeHtml(row.taskId)}" data-pay-usd="${escapeHtml(String(row.payUsd || 0))}"${checked ? " checked" : ""} />
             <span class="fop-pack-check" aria-hidden="true"></span>
             <span class="fop-pack-main">
-              <span class="fop-pack-title-row">
-                <span class="fop-pack-title">${escapeHtml(disp.title)}</span>
-                ${statusChip(task)}
-              </span>
+              <span class="fop-pack-title">${escapeHtml(disp.title)}</span>
               <span class="fop-pack-meta">${escapeHtml(when)}${disp.code ? ` · ${escapeHtml(disp.code)}` : ""}</span>
             </span>
+            <span class="fop-pack-st cell-status">${stPill}</span>
             <span class="fop-pack-pay">
               <strong>${usd(row.payUsd || 0)}</strong>
               <small>base ${usd(row.baseUsd || 0)}</small>

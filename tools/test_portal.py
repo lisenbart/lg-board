@@ -8477,7 +8477,9 @@ def test_fop_acts_module() -> None:
         and "resize: both" in css
         and ".fop-pack-title" in css
         and "overflow-y: auto" in css.split(".fop-pack-scroll")[1][:400]
-        and "statusChip(task)" in js
+        and "statusPillClass(task)" in js
+        and "fop-pack-st" in css
+        and "var(--status-pill-w)" in css.split(".fop-pack-st")[1][:350]
         and 'class="fop-act-history"' in js
         and "const checked = true" in js,
     )

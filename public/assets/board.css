@@ -6463,9 +6463,9 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 }
 .fop-act-bg.show { display: flex; }
 .fop-act-modal {
-  width: min(720px, calc(100vw - 32px));
+  width: min(780px, calc(100vw - 32px));
   height: min(860px, 92vh);
-  min-width: min(360px, 100%);
+  min-width: min(420px, 100%);
   min-height: 280px;
   max-width: calc(100vw - 24px);
   max-height: 94vh;
@@ -6560,10 +6560,10 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 }
 .fop-pack {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) var(--status-pill-w) auto;
   gap: 12px;
   align-items: center;
-  padding: 14px 14px;
+  padding: 12px 14px;
   margin: 0;
   border: 0;
   border-bottom: 1px solid #eef0f4;
@@ -6601,12 +6601,6 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   gap: 3px;
   min-width: 0;
 }
-.fop-pack-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
 .fop-pack-title {
   font-size: 15px;
   font-weight: 560;
@@ -6617,22 +6611,25 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   white-space: nowrap;
   min-width: 0;
 }
-.fop-pack-title-row .pill {
-  flex: 0 0 auto;
-  max-width: 42%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  padding: 2px 7px;
-  line-height: 1.2;
-}
 .fop-pack-meta {
   font-size: 12px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Pipeline Status column 1:1 — never shrink these pills in the act sheet. */
+.fop-pack-st {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--status-pill-w);
+  min-width: var(--status-pill-w);
+  max-width: var(--status-pill-w);
+  justify-self: center;
+}
+.fop-pack-st .pill {
+  margin: 0;
 }
 .fop-pack-pay {
   display: grid;
@@ -6746,16 +6743,19 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   }
   .fop-act-history li { flex-direction: column; align-items: stretch; }
   .fop-pack {
-    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-columns: 22px minmax(0, 1fr) auto;
     grid-template-areas:
-      "check main"
-      "check pay";
+      "check main pay"
+      "check st   pay";
   }
   .fop-pack-check { grid-area: check; }
   .fop-pack-main { grid-area: main; }
+  .fop-pack-st {
+    grid-area: st;
+    justify-self: start;
+  }
   .fop-pack-pay {
     grid-area: pay;
-    justify-items: start;
-    padding-left: 0;
+    justify-items: end;
   }
 }
