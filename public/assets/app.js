@@ -9932,7 +9932,9 @@ async function openFopActModal(personId) {
           </label>`;
           })
           .join("")
-      : `<p class="io-empty">No open packs for this FOP. Packs already on an act stay locked until that act is removed.</p>`;
+      : acts.length
+        ? `<p class="io-empty">Паки заблоковані актами нижче. Видали акт з борду (Remove), щоб згенерувати знову — видалення лише з Drive не розблоковує.</p>`
+        : `<p class="io-empty">Немає відкритих fixed DM паків для цього FOP.</p>`;
     const actRows = acts.length
       ? `<div class="fop-act-history">
         <h4>History</h4>
@@ -9958,6 +9960,10 @@ async function openFopActModal(personId) {
             const drive = act.driveUrl
               ? `<a class="btn ghost" href="${escapeHtml(act.driveUrl)}" target="_blank" rel="noopener">Drive</a>`
               : "";
+            const pdfBtn = act.pdfReady
+              ? `<button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}">PDF</button>
+                 <button type="button" class="btn ghost" data-fop-print="${escapeHtml(act.id)}">Print</button>`
+              : `<button type="button" class="btn ghost" data-fop-pdf="${escapeHtml(act.id)}" title="PDF if converted on server">PDF</button>`;
             return `<li data-act="${escapeHtml(act.id)}">
               <div>
                 <strong>${escapeHtml(act.actNo || act.id)}</strong>
@@ -9966,12 +9972,14 @@ async function openFopActModal(personId) {
               </div>
               <div class="fop-act-actions">
                 <button type="button" class="btn ghost" data-fop-dl="${escapeHtml(act.id)}">DOCX</button>
+                ${pdfBtn}
                 ${drive}
                 ${
                   next
                     ? `<button type="button" class="btn" data-fop-status="${escapeHtml(act.id)}" data-next="${escapeHtml(next)}">${escapeHtml(nextLabel)}</button>`
                     : ""
                 }
+                <button type="button" class="btn ghost danger" data-fop-del="${escapeHtml(act.id)}">Remove</button>
               </div>
             </li>`;
           })
@@ -9993,10 +10001,19 @@ async function openFopActModal(personId) {
     }
     $("fopActDraft")?.addEventListener("click", () => submitFopActDraft(pid));
     body?.querySelectorAll("[data-fop-dl]").forEach((el) => {
-      el.addEventListener("click", () => downloadFopAct(el.dataset.fopDl));
+      el.addEventListener("click", () => downloadFopAct(el.dataset.fopDl, "docx"));
+    });
+    body?.querySelectorAll("[data-fop-pdf]").forEach((el) => {
+      el.addEventListener("click", () => downloadFopAct(el.dataset.fopPdf, "pdf"));
+    });
+    body?.querySelectorAll("[data-fop-print]").forEach((el) => {
+      el.addEventListener("click", () => printFopAct(el.dataset.fopPrint));
     });
     body?.querySelectorAll("[data-fop-status]").forEach((el) => {
       el.addEventListener("click", () => advanceFopActStatus(pid, el.dataset.fopStatus, el.dataset.next));
+    });
+    body?.querySelectorAll("[data-fop-del]").forEach((el) => {
+      el.addEventListener("click", () => deleteFopAct(pid, el.dataset.fopDel));
     });
   } catch (err) {
     console.warn("fop act modal", err);
@@ -10044,21 +10061,81 @@ async function advanceFopActStatus(personId, actId, status) {
   render();
 }
 
-async function downloadFopAct(actId) {
+async function deleteFopAct(personId, actId) {
+  if (!actId) return;
+  if (!confirm("Remove this act from the board and unlock its packs? Drive files stay unless you delete them there.")) {
+    return;
+  }
+  const out = await api("/api/fop/act/delete", { actId });
+  if (out.error || !out.ok) {
+    toast(out.error || "Could not remove act");
+    return;
+  }
+  if (out.state) applyState(out.state, { render: false });
+  toast("Act removed — packs unlocked");
+  await openFopActModal(personId);
+  render();
+}
+
+async function downloadFopAct(actId, kind = "docx") {
   try {
-    const res = await fetch(`/api/fop/act/file?id=${encodeURIComponent(actId)}`, {
-      credentials: "same-origin",
-    });
-    if (!res.ok) throw new Error("download failed");
+    const res = await fetch(
+      `/api/fop/act/file?id=${encodeURIComponent(actId)}&kind=${encodeURIComponent(kind)}`,
+      { credentials: "same-origin" },
+    );
+    if (!res.ok) {
+      let msg = "download failed";
+      try {
+        const j = await res.json();
+        if (j?.error) msg = j.error;
+      } catch (_) {}
+      throw new Error(msg);
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `fop-act-${actId}.docx`;
+    a.download = `fop-act-${actId}.${kind === "pdf" ? "pdf" : "docx"}`;
     a.click();
     URL.revokeObjectURL(url);
   } catch (err) {
-    toast("Could not download act");
+    toast(err?.message || "Could not download act");
+  }
+}
+
+async function printFopAct(actId) {
+  try {
+    const res = await fetch(
+      `/api/fop/act/file?id=${encodeURIComponent(actId)}&kind=pdf&inline=1`,
+      { credentials: "same-origin" },
+    );
+    if (!res.ok) {
+      let msg = "PDF not ready";
+      try {
+        const j = await res.json();
+        if (j?.error) msg = j.error;
+      } catch (_) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const w = window.open(url, "_blank", "noopener");
+    if (!w) {
+      toast("Allow pop-ups to print, or use PDF");
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const trigger = () => {
+      try {
+        w.focus();
+        w.print();
+      } catch (_) {}
+    };
+    w.addEventListener?.("load", trigger);
+    setTimeout(trigger, 600);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    toast(err?.message || "Could not print act");
   }
 }
 

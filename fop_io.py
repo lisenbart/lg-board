@@ -423,6 +423,13 @@ def _plain_wt(xml: str) -> str:
     return "".join(m.group(2) for m in W_T.finditer(xml))
 
 
+def _strip_marker_highlights(xml: str) -> str:
+    """Drop Word yellow marker ribbons — they are template scaffolding, not for print/PDF."""
+    xml = re.sub(r'<w:highlight\s+w:val="yellow"\s*/>', "", xml, flags=re.I)
+    xml = re.sub(r'<w:highlight\s+w:val="yellow"\s*></w:highlight>', "", xml, flags=re.I)
+    return xml
+
+
 def _replace_in_xml(xml: str, old: str, new: str) -> str:
     if not old or old == new:
         return xml
@@ -550,7 +557,11 @@ def render_act_docx(
     ]
     for old, new in replacements:
         body = _replace_in_xml(body, old, new)
+    body = _strip_marker_highlights(body)
     xmls["word/document.xml"] = body
+    for name, chunk in list(xmls.items()):
+        if name != "word/document.xml":
+            xmls[name] = _strip_marker_highlights(chunk)
 
     out = BytesIO()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zout:
@@ -655,6 +666,8 @@ def build_act(
         "workTitle": work_title,
         "filename": filename,
         "path": str(path),
+        "pdfName": "",
+        "pdfPath": "",
         "status": "draft",
         "createdAt": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "driveFolderId": pack.get("actsFolderId") or pack.get("driveFolderId") or "",
@@ -714,6 +727,7 @@ def push_act_to_drive(act: dict) -> dict:
             act["driveUrl"] = uploaded_pdf.get("url") or ""
             act["driveName"] = pdf_name
             act["pdfName"] = pdf_name
+            act["pdfPath"] = str(pdf_path)
             act["pdfReady"] = True
         else:
             act["driveFileId"] = act.get("driveDocxId") or ""
@@ -745,6 +759,85 @@ def set_act_status(db: dict, act_id: str, status: str) -> dict:
     meta = db.setdefault("meta", {})
     meta["fopActs"] = rows
     return act
+
+
+def resolve_act_file(act: dict, kind: str = "docx") -> Path:
+    """Local path for download / print. kind: docx | pdf."""
+    kind = str(kind or "docx").strip().lower()
+    if kind == "pdf":
+        for cand in (
+            Path(str(act.get("pdfPath") or "")),
+            Path(str(act.get("path") or "")).with_suffix(".pdf") if act.get("path") else Path(),
+            ACTS_DIR / str(act.get("pdfName") or ""),
+            ACTS_DIR / re.sub(r"\.docx$", ".pdf", str(act.get("filename") or ""), flags=re.I),
+        ):
+            if cand and str(cand) not in {".", ""} and cand.is_file() and cand.stat().st_size > 200:
+                return cand
+        raise FileNotFoundError("PDF not ready — open DOCX or regenerate after LibreOffice is on the server")
+    path = Path(str(act.get("path") or ""))
+    if path.is_file():
+        return path
+    alt = ACTS_DIR / str(act.get("filename") or "")
+    if alt.is_file():
+        return alt
+    raise FileNotFoundError("act file missing")
+
+
+def delete_act(db: dict, act_id: str) -> dict:
+    """Remove an act from the board registry so its packs can be drafted again.
+
+    Drive copies are left in place (user may have deleted them already). Local
+    DOCX/PDF under data/fop_acts are unlinked when present. Act numbers roll
+    back when the deleted act was the latest for that person.
+    """
+    ensure_profiles(db)
+    act_id = str(act_id or "").strip()
+    rows = acts_list(db)
+    act = next((r for r in rows if str(r.get("id") or "") == act_id), None)
+    if not act:
+        raise ValueError("act not found")
+    person_id = str(act.get("personId") or "")
+    act_no = str(act.get("actNo") or "")
+    kept = [r for r in rows if str(r.get("id") or "") != act_id]
+    meta = db.setdefault("meta", {})
+    meta["fopActs"] = kept
+
+    person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
+    if person and is_fop(person):
+        pack = profile(person)
+        seq = int(pack.get("actSeq") or 0)
+        m = re.search(r"-(\d+)$", act_no)
+        if m and int(m.group(1)) == seq and seq > 0:
+            pack["actSeq"] = seq - 1
+            person["fop"] = pack
+
+    for key in ("path", "pdfPath"):
+        p = Path(str(act.get(key) or ""))
+        if p.is_file() and ACTS_DIR.resolve() in p.resolve().parents:
+            try:
+                p.unlink()
+            except OSError:
+                pass
+    fname = str(act.get("filename") or "")
+    if fname:
+        alt = ACTS_DIR / fname
+        if alt.is_file():
+            try:
+                alt.unlink()
+            except OSError:
+                pass
+        pdf_alt = ACTS_DIR / re.sub(r"\.docx$", ".pdf", fname, flags=re.I)
+        if pdf_alt.is_file():
+            try:
+                pdf_alt.unlink()
+            except OSError:
+                pass
+
+    return {
+        "removed": act,
+        "personId": person_id,
+        "unlockedTaskIds": list(act.get("taskIds") or []),
+    }
 
 
 def person_act_summary(db: dict, person_id: str) -> dict:

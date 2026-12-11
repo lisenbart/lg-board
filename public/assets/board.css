@@ -6536,6 +6536,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   font-weight: 600;
 }
 .fop-act-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.fop-act-actions .btn.danger { color: #b42318; border-color: #f3d1cd; }
 .fin-pay .fin-fop-act { margin-left: 6px; }
 @media (max-width: 720px) {
   .fop-act-bg { align-items: stretch; padding: 0; }

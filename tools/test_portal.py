@@ -8382,6 +8382,8 @@ def test_fop_acts_module() -> None:
     check("docx has qty and total", "2" in plain and "10 481,28" in plain and "«QTY»" not in plain)
     check("packs lock after draft", fop_io.list_open_packs(db, "artdir2") == [])
     check("Yulia act targets Drive ACTs folder", act.get("driveFolderId") == "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C")
+    doc_xml = __import__("zipfile").ZipFile(act["path"]).read("word/document.xml").decode("utf-8")
+    check("act docx has no yellow marker highlights", "w:val=\"yellow\"" not in doc_xml)
 
     import drive_io
 
@@ -8394,9 +8396,19 @@ def test_fop_acts_module() -> None:
     orig_up = drive_io.upload_bytes
     orig_pdf = finance_io.docx_to_pdf
     drive_io.upload_bytes = fake_upload
-    finance_io.docx_to_pdf = lambda docx_bytes, pdf_path: (pdf_path.write_bytes(b"%PDF-fake"), b"%PDF-fake")[1]
+    finance_io.docx_to_pdf = lambda docx_bytes, pdf_path: (
+        pdf_path.write_bytes(b"%PDF-1.4 fake act\n" + (b"0" * 220)),
+        b"%PDF-1.4 fake act\n" + (b"0" * 220),
+    )[1]
     try:
         pushed = fop_io.push_act_to_drive(dict(act))
+        act.update({k: pushed[k] for k in pushed if k.startswith("drive") or k.startswith("pdf")})
+        # keep registry row in sync for resolve_act_file
+        for row in db["meta"]["fopActs"]:
+            if row["id"] == act["id"]:
+                row.update(pushed)
+                act = row
+                break
     finally:
         drive_io.upload_bytes = orig_up
         finance_io.docx_to_pdf = orig_pdf
@@ -8409,16 +8421,39 @@ def test_fop_acts_module() -> None:
         and str(calls[1]["name"]).endswith(".pdf"),
         str({"calls": calls, "drive": {k: pushed.get(k) for k in ("driveUrl", "pdfReady", "driveError")}}),
     )
+    pdf_path = fop_io.resolve_act_file(act, "pdf")
+    check("resolve_act_file finds PDF for print", pdf_path.is_file() and pdf_path.stat().st_size > 200)
     paid = fop_io.set_act_status(db, act["id"], "paid")
     check("act can reach paid", paid.get("status") == "paid")
+    removed = fop_io.delete_act(db, act["id"])
+    check(
+        "delete_act unlocks packs for regenerate",
+        removed.get("personId") == "artdir2"
+        and len(fop_io.list_open_packs(db, "artdir2")) == 2
+        and fop_io.acts_list(db) == [],
+        str({"open": len(fop_io.list_open_packs(db, "artdir2")), "acts": fop_io.acts_list(db)}),
+    )
+    yulia = next(p for p in db["people"] if p["id"] == "artdir2")
+    check("delete rolls back actSeq for reuse", int(yulia["fop"].get("actSeq") or 0) == 0)
+    again = fop_io.build_act(
+        db,
+        person_id="artdir2",
+        task_ids=[p["taskId"] for p in fop_io.list_open_packs(db, "artdir2")],
+        act_date="2026-12-31",
+        nbu_rate=41.2,
+    )
+    check("regenerate reuses act number after delete", again.get("actNo") == "09/12/26-1")
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     srv = (ROOT / "server.py").read_text(encoding="utf-8")
     check(
         "Finance-only FOP act UI + APIs",
         "data-fop-act" in js
         and "function openFopActModal" in js
+        and "function deleteFopAct" in js
+        and "function printFopAct" in js
         and "const who = person(pid)" in js
         and "push_act_to_drive" in srv
+        and "/api/fop/act/delete" in srv
         and "only finance manages FOP acts" in srv
         and 'meta.pop("fopActs"' in (ROOT / "auth_io.py").read_text(encoding="utf-8"),
     )

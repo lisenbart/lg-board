@@ -2529,24 +2529,34 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             qs = parse_qs(urlparse(self.path).query)
             act_id = str((qs.get("id") or qs.get("actId") or [""])[0] or "").strip()
+            kind = str((qs.get("kind") or qs.get("format") or ["docx"])[0] or "docx").strip().lower()
+            inline = str((qs.get("inline") or [""])[0] or "").strip().lower() in {"1", "true", "yes", "print"}
             with LOCK:
                 db = peek_db()
                 act = next((a for a in fop_io.acts_list(db) if str(a.get("id") or "") == act_id), None)
             if not act:
                 self.send_error(404, "act missing")
                 return
-            fpath = Path(str(act.get("path") or ""))
-            if not fpath.is_file():
-                alt = fop_io.ACTS_DIR / str(act.get("filename") or "")
-                fpath = alt if alt.is_file() else fpath
-            if not fpath.is_file():
-                self.send_error(404, "act file missing")
+            try:
+                fpath = fop_io.resolve_act_file(act, kind)
+            except FileNotFoundError as e:
+                self._json(404, {"error": str(e)})
                 return
-            self._bytes(
-                fpath.read_bytes(),
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                str(act.get("filename") or fpath.name),
-            )
+            if kind == "pdf":
+                ctype = "application/pdf"
+                download_name = str(act.get("pdfName") or fpath.name)
+            else:
+                ctype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                download_name = str(act.get("filename") or fpath.name)
+            data = fpath.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            disp = "inline" if inline or kind == "pdf" else "attachment"
+            self.send_header("Content-Disposition", f'{disp}; filename="{download_name}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
             return
         if path == "/api/finance/calculator":
             if not finance:
@@ -3496,6 +3506,34 @@ class Handler(SimpleHTTPRequestHandler):
                     "act": act,
                     "state": db,
                     "summary": fop_io.person_act_summary(db, str(act.get("personId") or "")),
+                },
+            )
+            return
+        if path == "/api/fop/act/delete":
+            if sess.get("role") != "finance":
+                self._json(403, {"error": "only finance can delete FOP acts"})
+                return
+            act_id = str(data.get("actId") or data.get("id") or "").strip()
+            if not act_id:
+                self._json(400, {"error": "actId required"})
+                return
+            with LOCK:
+                db = peek_db()
+                try:
+                    removed = fop_io.delete_act(db, act_id)
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                save_db(db)
+            person_id = str(removed.get("personId") or "")
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "removed": removed.get("removed"),
+                    "unlockedTaskIds": removed.get("unlockedTaskIds") or [],
+                    "state": db,
+                    "summary": fop_io.person_act_summary(db, person_id) if person_id else {},
                 },
             )
             return
