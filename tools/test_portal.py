@@ -611,15 +611,31 @@ def test_studio_clients_registry() -> None:
         and "grid-template-columns: repeat(2, minmax(0, 1fr))" in css,
     )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
-    check("Studio keeps Clients overview", 'id="navCabinets"' in html and ">Clients<" in html and 'id="navTeam"' in html and ">Team<" in html)
     check(
-        "Studio hub switches Clients and Team",
+        "Studio keeps Clients / Team / Payouts",
+        'id="navCabinets"' in html
+        and ">Clients<" in html
+        and 'id="navTeam"' in html
+        and ">Team<" in html
+        and 'id="navPayouts"' in html
+        and ">Payouts<" in html
+        and ">Pipeline<" in html,
+    )
+    check(
+        "Studio hub switches Clients, Team, and Payouts",
         "studioTabsHtml" in js
         and 'data-studio-tab="clients"' in js
         and 'data-studio-tab="team"' in js
+        and 'data-studio-tab="payouts"' in js
         and "cabinetAddCardHtml" in js
         and "openStudioClientsHub" in js
+        and "openStudioPayouts" in js
+        and "function renderPayouts" in js
         and "cabinetsScope === \"all\") return \"clients\"" in js,
+    )
+    check(
+        "Client Finance has no Employees tab",
+        '{ id: "employees", label: "Employees" }' not in js.split("function renderClose")[1].split("function payoutsClientSwitchHtml")[0],
     )
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)

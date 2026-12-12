@@ -431,6 +431,7 @@ function canSeeClient(c) {
 function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Studio · Team";
+  if (state.view === "payouts") return "Studio · Payouts";
   if (state.view === "cabinets") {
     return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
   }
@@ -988,7 +989,13 @@ async function switchPreviewSeat(personId) {
   }
   rememberDeskHopSeat(person);
   closeDeskHopMenu();
-  if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
+  if (
+    state.view === "team" ||
+    state.view === "payouts" ||
+    state.view === "close" ||
+    state.view === "cabinets" ||
+    state.view === "report"
+  ) {
     if (!isFinance()) state.view = "board";
   }
   paintDeskHop();
@@ -2216,7 +2223,7 @@ function parseRate(raw) {
 function financeSnapshot() {
   const viewCid = activeClientId();
   const tasks =
-    state.view === "close"
+    state.view === "close" || state.view === "payouts"
       ? studioMonthTasks().filter((t) => clientOf(t) === viewCid)
       : monthTasks({ all: true });
   const fx = nbuRate();
@@ -3441,6 +3448,7 @@ function renderBoardsNav() {
   const onBoard =
     state.view !== "close" &&
     state.view !== "team" &&
+    state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "cabinets";
   const html = liveClients()
@@ -3462,6 +3470,7 @@ function renderBoardsNav() {
       const cabActive =
         isFinance() && state.view === "cabinets" && state.cabinetsScope === "client" && cid === c.id;
       // Phone DL: Hours/Finance live on the bottom bar only — no duplicate under each client.
+      // Finance under a client = client money only. Payouts live in Studio · Payouts.
       const extra =
         isFinance() && !phone && open
           ? `<button type="button" class="nav-item nav-child${hoursActive ? " active" : ""}" data-nav="hours" data-client="${escapeHtml(c.id)}">Hours</button>
@@ -3484,6 +3493,7 @@ function renderBoardsNav() {
   if (studio) {
     studio.hidden = !isFinance();
     $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
+    $("navPayouts")?.classList.toggle("active", isFinance() && state.view === "payouts");
     $("navCabinets")?.classList.toggle(
       "active",
       isFinance() && state.view === "cabinets" && state.cabinetsScope === "all"
@@ -3500,7 +3510,14 @@ function openClientNav(btn) {
     // Phone accordion: open this client, keep the drawer open so dirs stay visible.
     const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
     const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
-    if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "report" || state.view === "inbox") {
+    if (
+      state.view === "close" ||
+      state.view === "team" ||
+      state.view === "payouts" ||
+      state.view === "cabinets" ||
+      state.view === "report" ||
+      state.view === "inbox"
+    ) {
       state.view = "board";
     }
     setBoardClient(cid);
@@ -3509,7 +3526,15 @@ function openClientNav(btn) {
     return;
   }
   if (nav === "board") {
-    if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "report") state.view = "board";
+    if (
+      state.view === "close" ||
+      state.view === "team" ||
+      state.view === "payouts" ||
+      state.view === "cabinets" ||
+      state.view === "report"
+    ) {
+      state.view = "board";
+    }
     setNavOpen(false);
     setBoardClient(cid);
     setDirection(dir);
@@ -3854,7 +3879,11 @@ function renderPhoneBar() {
           item.view === "inbox"
             ? state.view === "inbox"
             : item.view === "board"
-              ? state.view !== "close" && state.view !== "report" && state.view !== "team" && state.view !== "inbox"
+              ? state.view !== "close" &&
+                state.view !== "report" &&
+                state.view !== "team" &&
+                state.view !== "payouts" &&
+                state.view !== "inbox"
               : state.view === item.view;
         const count =
           item.count > 0
@@ -3891,12 +3920,22 @@ function renderChrome() {
     const play = state.direction === "playables";
     pill.className = play ? "pill dep-playables" : "pill dep-MGX";
     pill.textContent = play ? "Playables" : "MGX";
-    pill.hidden = isPhone() || isHoursView() || state.view === "close" || state.view === "team" || state.view === "cabinets";
+    pill.hidden =
+      isPhone() ||
+      isHoursView() ||
+      state.view === "close" ||
+      state.view === "team" ||
+      state.view === "payouts" ||
+      state.view === "cabinets";
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
     monthSwitch.hidden =
-      state.view === "cabinets" || state.view === "team" || state.view === "close" || state.view === "guide";
+      state.view === "cabinets" ||
+      state.view === "team" ||
+      state.view === "payouts" ||
+      state.view === "close" ||
+      state.view === "guide";
   }
   renderBoardsNav();
   renderMonth();
@@ -3907,6 +3946,7 @@ function renderChrome() {
   const deskView =
     state.view !== "close" &&
     state.view !== "team" &&
+    state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "inbox" &&
     state.view !== "cabinets";
@@ -3926,8 +3966,15 @@ function renderChrome() {
     state.view = "board";
     if (canOps()) state.designerFilter = "readySend";
   }
-  if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets"].includes(state.view)) state.view = "board";
+  if (
+    !isClient() &&
+    !deskView &&
+    !["close", "team", "payouts", "report", "inbox", "cabinets"].includes(state.view)
+  ) {
+    state.view = "board";
+  }
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
+  if (state.view === "payouts" && !isFinance()) state.view = "board";
   const views = $("views");
   if (tabs.length <= 1) {
     if (views) {
@@ -3972,7 +4019,14 @@ function bindToolbarActions() {
 function renderToolbar() {
   const bar = $("toolbar");
   if (!bar) return;
-  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "guide" || state.view === "inbox") {
+  if (
+    state.view === "team" ||
+    state.view === "payouts" ||
+    state.view === "cabinets" ||
+    state.view === "close" ||
+    state.view === "guide" ||
+    state.view === "inbox"
+  ) {
     if (bar.innerHTML) {
       bar.innerHTML = "";
       delete bar.dataset.htmlFinger;
@@ -4196,7 +4250,7 @@ function renderPlaytikaBankPanel() {
   const desk =
     activeClientId() === "playtika" &&
     !isClient() &&
-    !["close", "team", "guide", "report", "inbox"].includes(state.view);
+    !["close", "team", "payouts", "guide", "report", "inbox"].includes(state.view);
   if (!desk || !canEditPlaytikaBank() || !state.ptBankOpen) {
     panel.hidden = true;
     panel.innerHTML = "";
@@ -4268,7 +4322,15 @@ function kpiChipHtml({ id, value, label, on, title, pressable, extraClass, attrs
 }
 
 function renderKpis() {
-  if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "guide" || state.view === "report" || state.view === "inbox") {
+  if (
+    state.view === "close" ||
+    state.view === "team" ||
+    state.view === "payouts" ||
+    state.view === "cabinets" ||
+    state.view === "guide" ||
+    state.view === "report" ||
+    state.view === "inbox"
+  ) {
     $("kpis").innerHTML = "";
     renderPlaytikaBankPanel();
     return;
@@ -6037,6 +6099,7 @@ function renderLoad() {
     isProgrammer() ||
     state.view === "close" ||
     state.view === "team" ||
+    state.view === "payouts" ||
     state.view === "cabinets" ||
     state.view === "excel" ||
     state.view === "guide" ||
@@ -7248,6 +7311,10 @@ function renderBoard() {
   closeWhoPop();
   if (state.view === "close") {
     renderClose();
+    return;
+  }
+  if (state.view === "payouts") {
+    renderPayouts();
     return;
   }
   if (state.view === "team") {
@@ -8950,12 +9017,23 @@ function ensureFinanceSnapshot() {
       }
       state.finApi = snap;
       state.finApiMonth = state.month;
-      if (state.view === "close") render();
+      if (state.view === "close" || state.view === "payouts") render();
     })
     .catch(() => {
       state.finApiLoading = null;
       state.finApiMonth = null;
     });
+}
+
+function bindFinanceCopyButtons(root) {
+  (root || $("board"))?.querySelectorAll(".fin-copy").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const copy = payCopyFromRow(btn.closest("tr"));
+      const ok = copy ? await copyText(copy.value) : false;
+      toast(ok ? "Copied" : "Could not copy");
+    });
+  });
 }
 
 function renderClose() {
@@ -8964,6 +9042,8 @@ function renderClose() {
     render();
     return;
   }
+  // Employees / FOP payouts moved to Studio · Payouts — client Finance is money in only.
+  if (state.finTab === "employees") state.finTab = "client";
   ensureNbu();
   ensureExcelHours();
   ensureFinanceSnapshot();
@@ -8973,10 +9053,8 @@ function renderClose() {
   const tabs = [
     { id: "client", label: "Client" },
     { id: "studio", label: "Studio" },
-    { id: "employees", label: "Employees" },
   ];
-  const pane =
-    state.finTab === "employees" ? renderEmployees(fin) : state.finTab === "studio" ? renderStudio(fin) : renderClient(fin);
+  const pane = state.finTab === "studio" ? renderStudio(fin) : renderClient(fin);
   const tabBar = `<div class="fin-tabs" role="tablist">${tabs
     .map(
       (t) =>
@@ -8992,17 +9070,50 @@ function renderClose() {
   });
   bindDriveButtons();
   $("btnCreateInvoices")?.addEventListener("click", createMonthInvoices);
-  if (state.finTab === "employees") bindEmployeePay();
   if (state.finTab === "studio") bindStudioPay();
   $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
   $("btnOpenFolderPlay")?.addEventListener("click", () => openInvoiceFolder("playables"));
   if ((isFinance() || canOps()) && activeClientId() === "playtika") bindPlaytikaBankEdit();
-  $("board").querySelectorAll(".fin-copy").forEach((btn) => {
-    btn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const copy = payCopyFromRow(btn.closest("tr"));
-      const ok = copy ? await copyText(copy.value) : false;
-      toast(ok ? "Copied" : "Could not copy");
+  bindFinanceCopyButtons();
+}
+
+function payoutsClientSwitchHtml() {
+  const cid = activeClientId();
+  return `<div class="ios-segment payouts-clients" role="tablist" aria-label="Client for payouts">${liveClients()
+    .map(
+      (c) =>
+        `<button type="button" class="ios-seg${c.id === cid ? " is-on" : ""}" data-payouts-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === cid}"><span>${escapeHtml(c.label)}</span></button>`
+    )
+    .join("")}</div>`;
+}
+
+function renderPayouts() {
+  if (!isFinance()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  ensureNbu();
+  ensureExcelHours();
+  ensureFinanceSnapshot();
+  ensureDriveStatus();
+  const fin =
+    state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
+  const body = `${surfaceNoteHtml(
+    "Studio payouts and FOP acts — not client money. Pick a client to see that book’s crew."
+  )}${payoutsClientSwitchHtml()}${driveStrip()}${renderEmployees(fin)}`;
+  $("board").innerHTML = studioPageHtml({ body });
+  bindStudioTabs();
+  bindDriveButtons();
+  bindEmployeePay();
+  bindFinanceCopyButtons();
+  $("board")?.querySelectorAll("[data-payouts-client]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.payoutsClient;
+      if (!next || next === activeClientId()) return;
+      setBoardClient(next);
+      state.view = "payouts";
+      render();
     });
   });
 }
@@ -10538,7 +10649,7 @@ function ensureNbu() {
     .then((nbu) => {
       if (!nbu || !nbu.rate) return;
       state.nbu = nbu;
-      if (state.view === "close") render();
+      if (state.view === "close" || state.view === "payouts") render();
     })
     .catch(() => {});
 }
@@ -10927,8 +11038,9 @@ function previewCabinetWrite(payload, { archived } = {}) {
 
 function studioTab() {
   if (state.view === "team") return "team";
+  if (state.view === "payouts") return "payouts";
   // Only the Clients hub (all cabinets) owns the Clients tab. A single-client
-  // cabinet drill-down keeps the switcher but leaves both tabs off.
+  // cabinet drill-down keeps the switcher but leaves Clients off.
   if (state.view === "cabinets" && state.cabinetsScope === "all") return "clients";
   return "";
 }
@@ -10938,6 +11050,7 @@ function studioTabsHtml() {
   return `<div class="ios-segment studio-tabs" role="tablist" aria-label="Studio">
       <button type="button" class="ios-seg${tab === "clients" ? " is-on" : ""}" data-studio-tab="clients" role="tab" aria-selected="${tab === "clients"}"><span>Clients</span></button>
       <button type="button" class="ios-seg${tab === "team" ? " is-on" : ""}" data-studio-tab="team" role="tab" aria-selected="${tab === "team"}"><span>Team</span></button>
+      <button type="button" class="ios-seg${tab === "payouts" ? " is-on" : ""}" data-studio-tab="payouts" role="tab" aria-selected="${tab === "payouts"}"><span>Payouts</span></button>
     </div>`;
 }
 
@@ -10958,11 +11071,22 @@ function openStudioTeam() {
   return true;
 }
 
+function openStudioPayouts() {
+  if (state.view === "payouts") return false;
+  state.view = "payouts";
+  return true;
+}
+
 function bindStudioTabs() {
   $("board")?.querySelectorAll("[data-studio-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.studioTab;
-      const changed = next === "team" ? openStudioTeam() : openStudioClientsHub();
+      const changed =
+        next === "team"
+          ? openStudioTeam()
+          : next === "payouts"
+            ? openStudioPayouts()
+            : openStudioClientsHub();
       if (changed) render();
     });
   });
@@ -15311,6 +15435,12 @@ $("navTeam")?.addEventListener("pointerup", (e) => {
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openStudioTeam()) render();
+});
+$("navPayouts")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openStudioPayouts()) render();
 });
 $("navCabinets")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;

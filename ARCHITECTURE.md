@@ -72,18 +72,17 @@
 
 **SoT профілю = Team.** Finance лише читає / Copy / Act.
 
-### D. Studio · Accounting (гроші) — зараз розмазано
+### D. Studio · Accounting (гроші)
 
-| Шар | Де зараз у UI | Дані |
-|-----|---------------|------|
-| Client money (нам) | Finance під **кожним** клієнтом → вкладка Client (+ Playtika bank, SL quote/PO) | `finance_io.snapshot`, invoices, `playtikaBank` |
-| Studio cost / ledger | Finance → Studio | snapshot groups |
-| Payouts людям | Finance → Employees (+ SL crew Paid на картці) | `employeePaid`, `crewPaid*`, FOP acts `fop_io` |
+| Шар | Де в UI | Дані |
+|-----|---------|------|
+| Client money (нам) | Під клієнтом → **Finance** → вкладки Client (+ Playtika bank, SL quote/PO) і Studio (cost/ledger) | `finance_io.snapshot`, invoices, `playtikaBank` |
+| Payouts людям | **Studio · Payouts** (sidebar + studio tabs); перемикач клієнта на сторінці | `employeePaid`, `crewPaid*`, FOP acts `fop_io` |
 
-**Системність (погоджене направлення):**  
-- під клієнтом лишається **client money**;  
-- **payouts / FOP acts** — студійний шар (один огляд по людях), не «плати з кабінету клієнта»;  
-- профіль людини не живе у Finance.
+**Системність:**  
+- під клієнтом — лише **client money** (і studio cost цього кабінету);  
+- **payouts / FOP acts** — студійний шар, не вкладка всередині Finance клієнта;  
+- профіль людини не живе у Finance (SoT = Team).
 
 ### E. Інфраструктура (не топ-модулі)
 
@@ -114,9 +113,8 @@ Login doors · Desk hop · Excel tab (дзеркало файлу) · Guides · 
 
 ## 5. Наступні кроки впорядкування (без greenfield)
 
-1. Зафіксувати цей словник у репо (цей файл).
-2. Працювати на **canary** з копією даних.
-3. Крок продукту: розрізати Finance (client money vs studio payouts) **всередині існуючого desk**.
-4. Потім: звести реєстр клієнтів (SPECS/CLIENTS/cabinets) → один SoT.
-5. Потім: прибрати мертве (legacy flags, дублі словників статусів).
-6. Лише після цього — глибші міграції схеми (`assignments` тощо), якщо власник скаже «роби».
+1. ~~Зафіксувати словник~~ · ~~розрізати Finance vs Studio · Payouts~~ (у desk SPA; перевірка лише на canary).
+2. Працювати далі на **canary**; на live / `studio` — лише коли власник сказав.
+3. Звести реєстр клієнтів (SPECS/CLIENTS/cabinets) → один SoT.
+4. Прибрати мертве (legacy flags, дублі словників статусів).
+5. Глибші міграції схеми (`assignments` тощо) — лише якщо власник скаже «роби».
