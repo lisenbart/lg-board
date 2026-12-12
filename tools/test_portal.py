@@ -1140,15 +1140,18 @@ def test_deploy_hook() -> None:
     check("webhook setup script exists", (ROOT / "deploy" / "setup-deploy-webhook.sh").is_file())
 
 
-def test_lab_shell() -> None:
+def test_canary_is_real_board() -> None:
+    """Canary must be the same desk SPA — never a parallel /lab product."""
     py = (ROOT / "server.py").read_text(encoding="utf-8")
-    html = (ROOT / "public" / "lab" / "index.html").read_text(encoding="utf-8")
-    js = (ROOT / "public" / "lab" / "lab.js").read_text(encoding="utf-8")
-    check("lab route is wired", '"/lab/"' in py and "/lab/index.html" in py and 'self._redirect("/lab/")' in py)
-    check("lab assets use absolute paths", 'href="/lab/lab.css"' in html and 'src="/lab/lab.js"' in html)
-    check("lab has Client Pipeline Studio", 'data-mod="client"' in html and 'data-mod="pipeline"' in html and 'data-mod="studio"' in html)
-    check("lab keeps data in localStorage only", 'lg-board-lab-v1' in js and "localStorage" in js)
-    check("lab can create a client with money models", "fixed_unit" in js and "prepaid_hours" in js and "quote_po" in js and "createClient" in js)
+    readme = (ROOT / "deploy" / "canary" / "README.md").read_text(encoding="utf-8")
+    run = (ROOT / "deploy" / "canary" / "run-local.sh").read_text(encoding="utf-8")
+    arch = (ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    check("no /lab product route", '"/lab"' not in py and "/lab/index.html" not in py)
+    check("lab folder removed", not (ROOT / "public" / "lab").exists())
+    check("canary run script starts real server", "LG_BOARD_CANARY=1" in run and "python3 server.py" in run)
+    check("canary README is same-board", "той самий борд" in readme or "та сама desk SPA" in readme)
+    check("architecture maps current desk", "карта поточного борду" in arch and "Client" in arch and "Pipeline" in arch and "Studio" in arch)
+    check("architecture forbids greenfield lab", "паралельний UI" in arch or "greenfield" in arch.lower())
 
 
 def test_phone_queue_mvp() -> None:
@@ -8561,7 +8564,7 @@ def main() -> int:
         test_slotomania_crew_pay,
         test_client_drive_isolation,
         test_deploy_hook,
-        test_lab_shell,
+        test_canary_is_real_board,
         test_phone_queue_mvp,
         test_web_push,
         test_pin_opens,
