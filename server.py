@@ -2139,7 +2139,11 @@ class Handler(SimpleHTTPRequestHandler):
         if path in {"/constructor", "/constructor/"}:
             self.path = "/constructor/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
-        if path in {"/lab", "/lab/"}:
+        if path == "/lab":
+            # Trailing slash so relative assets never resolve to /lab.js at root.
+            self._redirect("/lab/")
+            return
+        if path == "/lab/":
             # Mental-model spike: Client · Pipeline · Studio. Browser-local only.
             self.path = "/lab/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
