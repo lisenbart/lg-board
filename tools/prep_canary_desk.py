@@ -61,6 +61,17 @@ def main() -> int:
         return 1
     dest.write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"canary desk ready: {dest.relative_to(ROOT)} ({len(db.get('tasks') or [])} tasks)")
+    pins = ROOT / "data" / "secrets" / "pins.json"
+    env_pins = bool((__import__("os").environ.get("BOARD_PINS_JSON") or "").strip())
+    if not pins.exists() and not env_pins:
+        print(
+            "WARNING: no PINs — login will fail.\n"
+            "  Put live pins at data/secrets/pins.json (gitignored), or set BOARD_PINS_JSON.\n"
+            "  Example copy from your Mac live desk:\n"
+            "    cp ~/lg-board/data/secrets/pins.json data/secrets/pins.json",
+            file=sys.stderr,
+        )
+        return 2
     return 0
 
 
