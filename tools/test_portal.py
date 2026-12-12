@@ -1140,6 +1140,16 @@ def test_deploy_hook() -> None:
     check("webhook setup script exists", (ROOT / "deploy" / "setup-deploy-webhook.sh").is_file())
 
 
+def test_lab_shell() -> None:
+    py = (ROOT / "server.py").read_text(encoding="utf-8")
+    html = (ROOT / "public" / "lab" / "index.html").read_text(encoding="utf-8")
+    js = (ROOT / "public" / "lab" / "lab.js").read_text(encoding="utf-8")
+    check("lab route is wired", '"/lab"' in py and "/lab/index.html" in py)
+    check("lab has Client Pipeline Studio", 'data-mod="client"' in html and 'data-mod="pipeline"' in html and 'data-mod="studio"' in html)
+    check("lab keeps data in localStorage only", 'lg-board-lab-v1' in js and "localStorage" in js)
+    check("lab can create a client with money models", "fixed_unit" in js and "prepaid_hours" in js and "quote_po" in js and "createClient" in js)
+
+
 def test_phone_queue_mvp() -> None:
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
@@ -8550,6 +8560,7 @@ def main() -> int:
         test_slotomania_crew_pay,
         test_client_drive_isolation,
         test_deploy_hook,
+        test_lab_shell,
         test_phone_queue_mvp,
         test_web_push,
         test_pin_opens,

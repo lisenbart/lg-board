@@ -10,6 +10,11 @@
 | База | `data/db.json` / VPS | `data/mirror-desk/` | `data/canary-desk/` |
 | Drive | live | read-only | read-only |
 
+## Lab shell (словник Client · Pipeline · Studio)
+
+Окремий spike без `db.json`: відкрий **`/lab`** на цьому ж процесі
+(`http://127.0.0.1:43161/lab`). Дані лише в браузері. Див. `public/lab/README.md`.
+
 ## Навіщо
 
 Перевірити thin-transfer: create / update / comment / cabinet save ходять через
