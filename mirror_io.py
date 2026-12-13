@@ -36,10 +36,6 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def is_live_id(fid: str) -> bool:
-    return str(fid or "").strip() in LIVE_PARENTS
-
-
 def load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -67,7 +63,8 @@ def briefs_from(previous: dict) -> dict:
     return out
 
 
-def ensure_people(people: list[dict]) -> list[dict]:
+def filter_mirror_crew(people: list[dict]) -> list[dict]:
+    """Drop retired mirror crew ids/aliases — not Employees.ensure_people."""
     kept: list[dict] = []
     for person in people:
         pid = str(person.get("id") or "")
@@ -170,7 +167,7 @@ def sync_from_files(db: dict, xlsx: Path | None = None) -> dict:
     xlsx = Path(xlsx or (BUFFER_XLSX if BUFFER_XLSX.exists() else ORIGIN_XLSX))
     if not xlsx.exists():
         return db
-    ensure_people(db.setdefault("people", []))
+    filter_mirror_crew(db.setdefault("people", []))
     briefs = briefs_from(db)
     folders = folder_map()
     for ym in MIRROR_MONTHS:
@@ -192,7 +189,7 @@ def hydrate(previous: dict | None = None, xlsx: Path | None = None) -> dict:
     if not xlsx.exists():
         raise FileNotFoundError(f"live snapshot missing: {xlsx}")
     db = json.loads(json.dumps(previous))
-    ensure_people(db.setdefault("people", []))
+    filter_mirror_crew(db.setdefault("people", []))
     for task in db.get("tasks") or []:
         if task.get("assigneeId") in DROP_CREW_IDS:
             task["assigneeId"] = ""

@@ -113,6 +113,31 @@ PLAY_STATUS_BY_ROLE = {
     "finance": set(PLAY_OPS_STATUSES),
     "client": set(),
 }
+
+# SuperPlay MGX role allow-list (Work SoT — was duplicated on server.py).
+MGX_OPS_STATUSES = (
+    "new",
+    "wip",
+    "revision",
+    "tlcheck",
+    "done",
+    "approve",
+    "closed",
+    "paused",
+    "cancelled",
+)
+MGX_STATUS_BY_ROLE = {
+    "designer": {"wip", "tlcheck"},
+    "teamlead": {"wip", "revision", "tlcheck", "done"},
+    "manager": set(MGX_OPS_STATUSES),
+    "finance": set(MGX_OPS_STATUSES),
+    "art_director": set(),
+    "programmer": set(),
+    "client": set(),
+}
+# Alias kept for older call sites.
+STATUS_BY_ROLE = MGX_STATUS_BY_ROLE
+
 HANDOFF_NOTIFY = "notify"
 
 PLAYABLE_CREW = [
@@ -1153,9 +1178,10 @@ def person_rate_for(person: dict | None, direction: str, fallback: float | None 
         pass
     if fallback is not None:
         return float(fallback)
-    if person.get("role") == "manager":
-        return 7.0 if norm_dir(direction) == PLAYABLES else 5.0
-    return 15.0
+    # Employees pay defaults live in finance_io (single table) — no parallel literals.
+    import finance_io
+
+    return float(finance_io.default_pay_rate(person, None, direction))
 
 
 def default_direction_for(person: dict | None) -> str:
@@ -1163,17 +1189,6 @@ def default_direction_for(person: dict | None) -> str:
     if PLAYABLES in dirs and MGX not in dirs:
         return PLAYABLES
     return MGX
-
-
-def crew_for(db: dict, direction: str) -> list[dict]:
-    want = norm_dir(direction)
-    people = db.get("people") or []
-    if want == PLAYABLES:
-        roles = {"manager", "art_director", "programmer", "designer"}
-    else:
-        roles = {"manager", "teamlead", "designer"}
-    picked = [p for p in people if p.get("role") in roles and person_on(p, want)]
-    return sorted(picked, key=lambda p: (p.get("payOrder") or 99, p.get("name") or ""))
 
 
 def month_tasks(db: dict, ym: str, direction: str | None = None) -> list[dict]:

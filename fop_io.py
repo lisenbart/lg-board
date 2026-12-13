@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parent
 TEMPLATE_PATH = ROOT / "data" / "finance" / "templates" / "act_fop.docx"
 ACTS_DIR = ROOT / "data" / "fop_acts"
 
-FOP_PCT = 0.06
+# Single SoT with Finance TAX_PCT / FOP_PCT (no second 0.06 literal).
+FOP_PCT = float(finance_io.TAX_PCT)
 DEFAULT_AD_RATE = float(finance_io.PLAYABLE_FIXED_AD)
 NBU_URL = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&date={ymd}&json"
 

@@ -945,6 +945,7 @@ def project_order(task: dict, cabinet_id: str, people: dict | None = None) -> di
     status = str(task.get("studioStatus") or "new")
     direction = direction_io.of_task(task)
     line = client_io.line_of(task)
+    values = project_values(task, people)
     return {
         "kind": "order",
         "id": str(task.get("id") or ""),
@@ -958,9 +959,10 @@ def project_order(task: dict, cabinet_id: str, people: dict | None = None) -> di
         "line": line,
         "status": status,
         "statusLabel": direction_io.studio_status_label(task),
-        "hours": _hours(task),
+        # Same hour rule as project_values / Finance (Playtika people hours).
+        "hours": float(values.get("hours") or 0),
         "urgent": bool(task.get("urgent")),
-        "values": project_values(task, people),
+        "values": values,
         "updates": project_updates(task),
     }
 

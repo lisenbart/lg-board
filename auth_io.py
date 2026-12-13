@@ -168,14 +168,6 @@ def resolve_email(raw: str) -> str:
     return ALIASES.get(text, text)
 
 
-def door_allows(door: str, email: str) -> bool:
-    door = str(door or "").strip().lower()
-    if door == "client":
-        return is_client_email(email)
-    if door == "studio":
-        return email in STUDIO_ACCOUNTS
-    return email in LOCK_ROLE
-
 ROLE_PIN_KEYS = {
     "finance": "finance",
     "manager": "manager",
@@ -474,19 +466,6 @@ def pin_unlocks(pin: str) -> bool:
     return False
 
 
-def people_for_pin(people: list[dict], pin: str) -> list[dict]:
-    got = str(pin or "").strip()
-    if not got:
-        return []
-    personal = ensure_pins().get("people") or {}
-    hits = []
-    for person in people or []:
-        want = str(personal.get(str(person.get("id") or "")) or "").strip()
-        if want and _pin_eq(want, got):
-            hits.append(person)
-    return hits
-
-
 def people_who_accept_pin(people: list[dict], pin: str) -> list[dict]:
     """Sit only people whose current PIN is this one. A personal PIN drops the role PIN."""
     got = str(pin or "").strip()
@@ -769,31 +748,6 @@ def session_of(token: str) -> dict | None:
     if not isinstance(row, dict) or not row.get("email"):
         return None
     return row
-
-
-def switch_seat(token: str, people: list[dict], seat_id: str) -> dict | None:
-    row = session_of(token)
-    if not row:
-        return None
-    email = row.get("email")
-    if is_client_email(email) or LOCK_ROLE.get(email):
-        return row
-    seat = pick_seat(email, people, seat_id)
-    if not seat:
-        return None
-    rows = _sessions()
-    cur = rows.get(token) or {}
-    cur.update(
-        {
-            "seatId": seat.get("id"),
-            "role": seat.get("role"),
-            "personId": seat.get("id"),
-            "at": utc_now(),
-        }
-    )
-    rows[token] = cur
-    _save_sessions(rows)
-    return cur
 
 
 def finance_can_hop(sess: dict | None) -> bool:

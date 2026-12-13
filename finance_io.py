@@ -39,6 +39,8 @@ SOFFICE_BINS = [
 ]
 NBU_URL = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&json"
 TAX_PCT = 0.06
+# Same 6% as fop_io.FOP_PCT (fop_io reads TAX_PCT — one literal here).
+FOP_PCT = TAX_PCT
 # Legacy Excel writers for the SuperPlay client only — SoT is client_io.rate_of(client_id, …).
 CLIENT_RATE = float(client_io.rate_of(client_io.SUPERPLAY, "mgx"))
 PLAYABLE_CLIENT_RATE = float(client_io.rate_of(client_io.SUPERPLAY, "playables"))
@@ -58,7 +60,6 @@ PLAYABLE_FIXED_DEV = 160.0
 PLAYABLE_FIXED_SOUND = 15.0  # 1h × $15 → Anna
 PLAYABLE_SOUND_PERSON_ID = "artdir1"
 PLAYABLE_MD_RATE = 15.0
-FOP_PCT = 0.06
 
 
 def _fop_seed_ids() -> frozenset[str]:

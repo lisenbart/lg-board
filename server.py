@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13g"
+BUILD = "2026-12-13h"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1195,19 +1195,10 @@ def _hours_num(raw, *, empty: float = 0.0) -> float:
     return float(text)
 
 
-# LP/DL override includes Client (approve) — preferred path is still Send to client.
-MGX_OPS_STATUSES = {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
-# Playtika: no TL Check; Preview · Client + Finalize · MD for one-pass approve before rest.
+# Work SoT status maps (MGX / Playtika / Playables) — no parallel copies on server.
+MGX_OPS_STATUSES = set(sys_work.MGX_OPS_STATUSES)
 PLAYTIKA_OPS_STATUSES = set(sys_work.PLAYTIKA_OPS_STATUSES)
-STATUS_BY_ROLE = {
-    "designer": {"wip", "tlcheck"},
-    "teamlead": {"wip", "revision", "tlcheck", "done"},
-    "manager": set(MGX_OPS_STATUSES),
-    "finance": set(MGX_OPS_STATUSES),
-    "art_director": set(),
-    "programmer": set(),
-    "client": set(),
-}
+STATUS_BY_ROLE = sys_work.MGX_STATUS_BY_ROLE
 
 
 def task_link_url(task: dict | None) -> str:
@@ -2878,7 +2869,7 @@ class Handler(SimpleHTTPRequestHandler):
                             return
                         person = matches[0]
                     else:
-                        got = auth_io.resolve_studio_login(
+                        got = sys_employees.resolve_studio_login(
                             people, pin, role, data.get("seatId")
                         )
                         if got.get("error"):
@@ -5326,7 +5317,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 cur[key] = str(raw or "").strip()
                         person["fop"] = cur
                     if "pin" in item and item.get("pin") is not None:
-                        err = auth_io.set_person_pin(db.get("people") or [], person["id"], item.get("pin"))
+                        err = sys_employees.set_person_pin(db.get("people") or [], person["id"], item.get("pin"))
                         if err:
                             self._json(400, {"error": err})
                             return
@@ -5477,7 +5468,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if dest:
                         notice_io.on_task_change(db, task, before, actor_id)
                 db["people"] = [p for p in db["people"] if p["id"] != pid]
-                auth_io.drop_person_pin(pid)
+                sys_employees.drop_person_pin(pid)
                 # Adaptive seats: clear any leftover references through constructor.
                 _constructor_sync_tasks(db, db.get("tasks") or [])
                 save_db(db)

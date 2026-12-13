@@ -1043,17 +1043,6 @@ def crew_pay_status(task: dict | None) -> str:
     return "due"
 
 
-CREW_PAY_LABEL = {
-    "waiting": "Waiting",
-    "due": "Due",
-    "paid": "Paid",
-}
-
-
-def crew_pay_label(task: dict | None) -> str:
-    return CREW_PAY_LABEL.get(crew_pay_status(task), "")
-
-
 def _utc_stamp() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
