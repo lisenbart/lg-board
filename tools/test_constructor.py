@@ -857,10 +857,12 @@ def test_finance_desk_hop() -> None:
     check("hop refuses client seat", bad is None and "studio" in err3, err3)
     lp_token = auth_io.create_session("anastasiia@lisenbart.games", people[1])
     refused, err4 = auth_io.hop_seat(lp_token, people, "dl")
-    check("LP cannot desk-hop", refused is None and "finance" in err4, err4)
+    check("LP cannot desk-hop on live", refused is None and "finance" in err4, err4)
     src = (ROOT / "server.py").read_text(encoding="utf-8")
     chunk = src.split('if path == "/api/seat":', 1)[1].split("if path ==", 1)[0]
-    check("seat route uses finance hop", "finance_can_hop" in chunk and "hop_seat" in chunk)
+    # Live: finance only. Canary pinless widens hop via studio_can_hop.
+    check("seat route uses studio hop gate", "studio_can_hop" in chunk and "hop_seat" in chunk)
+    check("studio_can_hop helper exists", "def studio_can_hop" in (ROOT / "auth_io.py").read_text(encoding="utf-8"))
 
 
 def test_model_adaptivity() -> None:

@@ -275,15 +275,22 @@ function phoneBoardOn() {
 }
 function adoptVersionFeatures(pack) {
   if (!pack || typeof pack !== "object") return;
+  // Canary always pinless for solo testing (even if an old server omits the flag).
+  const canary = Boolean(pack.canary);
+  const pinless = Boolean(pack.pinless) || canary;
   state.features = {
     ...state.features,
     phoneBoard: Boolean(pack.phoneBoard),
-    pinless: Boolean(pack.pinless),
-    canary: Boolean(pack.canary),
+    pinless,
+    canary,
   };
 }
 function isPinlessLogin() {
-  return Boolean(state.features?.pinless);
+  if (state.features?.pinless) return true;
+  if (state.features?.canary) return true;
+  // Local canary port — hard fallback when /api/version has not landed yet.
+  const port = String(location.port || "");
+  return port === "43161";
 }
 function navOpen() {
   return document.documentElement.classList.contains("nav-open");
@@ -675,6 +682,8 @@ function enterStudio() {
 }
 function canDeskHop() {
   if (state.previewMode) return true;
+  // Canary pinless: hop any studio role without sign-out / PIN.
+  if (isPinlessLogin() && !isClient() && !isHoursPage()) return true;
   if (String(state.session?.homeRole || "") === "finance") return true;
   return isFinance();
 }

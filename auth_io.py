@@ -550,7 +550,8 @@ def resolve_studio_login(
 ) -> dict:
     """Sit the door you clicked, if this PIN ranks high enough to open it."""
     door = str(door_role or "").strip()
-    if pinless and not str(pin or "").strip():
+    # Pinless (canary test): ignore whatever was typed — seat click is enough.
+    if pinless:
         if not door:
             return {"error": "pick a seat"}
         matches = people_for_roles(people, (door,))
@@ -786,12 +787,29 @@ def finance_can_hop(sess: dict | None) -> bool:
     return LOCK_ROLE.get(email) == "finance"
 
 
+def studio_can_hop(sess: dict | None) -> bool:
+    """Who may desk-hop. Canary pinless: any studio seat. Live: DL only."""
+    if not sess:
+        return False
+    try:
+        import board_env
+
+        pinless = bool(board_env.pinless_on())
+    except Exception:
+        pinless = False
+    if pinless:
+        role = str(sess.get("role") or "")
+        home = str(sess.get("homeRole") or "")
+        return role in STUDIO_ROLE_IDS or home in STUDIO_ROLE_IDS
+    return finance_can_hop(sess)
+
+
 def hop_seat(token: str, people: list[dict], seat_id: str) -> tuple[dict | None, str]:
-    """Finance desk-hop into another studio person. Clients are refused."""
+    """Desk-hop into another studio person. Clients are refused."""
     row = session_of(token)
     if not row:
         return None, "sign in"
-    if not finance_can_hop(row):
+    if not studio_can_hop(row):
         return None, "finance only"
     person = person_by_id(people, seat_id)
     if not person:
@@ -801,14 +819,14 @@ def hop_seat(token: str, people: list[dict], seat_id: str) -> tuple[dict | None,
         return None, "studio seats only"
     rows = _sessions()
     cur = dict(rows.get(token) or row)
-    if str(cur.get("role") or "") == "finance" and not cur.get("homeSeatId"):
-        cur["homeRole"] = "finance"
+    if not cur.get("homeRole"):
+        # Remember the seat we signed in as (DL on live; any studio role on pinless).
+        cur["homeRole"] = str(cur.get("role") or "")
         cur["homeSeatId"] = str(cur.get("seatId") or cur.get("personId") or "")
-    elif not cur.get("homeRole"):
-        cur["homeRole"] = "finance"
-        home = next((p for p in people or [] if p.get("role") == "finance"), None)
-        if home:
-            cur["homeSeatId"] = str(home.get("id") or "")
+        if cur["homeRole"] == "finance" and not cur.get("homeSeatId"):
+            home = next((p for p in people or [] if p.get("role") == "finance"), None)
+            if home:
+                cur["homeSeatId"] = str(home.get("id") or "")
     cur.update(
         {
             "seatId": person.get("id"),
@@ -817,7 +835,7 @@ def hop_seat(token: str, people: list[dict], seat_id: str) -> tuple[dict | None,
             "at": utc_now(),
         }
     )
-    # Keep the DL mailbox so hop permission survives across seats.
+    # Keep the mailbox so hop permission survives across seats.
     if not cur.get("email"):
         cur["email"] = row.get("email")
     rows[token] = cur

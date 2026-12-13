@@ -39,7 +39,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13o"
+BUILD = "2026-12-13p"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2781,6 +2781,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             owner_ok = False
             pinless = bool(board_env.pinless_on())
+            # Canary pinless: ignore typed PIN entirely (empty, 1111, anything).
+            if pinless:
+                pin = ""
             # Mirror desk: track-branch UI check only. Still requires a studio PIN —
             # never a PIN-less door, even when LG_BOARD_MIRROR=1 — unless canary pinless.
             if door == "mirror":
@@ -2969,8 +2972,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(401, {"error": "sign in"})
             return
         if path == "/api/seat":
-            # DL desk-hop: switch studio seat without PIN. Everyone else still re-signs.
-            if not auth_io.finance_can_hop(sess):
+            # Live: DL desk-hop only. Canary pinless: any studio seat can hop roles.
+            if not auth_io.studio_can_hop(sess):
                 self._json(403, {"error": "sign out and pick your name again"})
                 return
             seat_id = str(data.get("seatId") or "")
