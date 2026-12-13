@@ -204,6 +204,15 @@ a { color: var(--blue); }
 .nav-item .soon { color: #8b91b3; font-size: 10px; }
 .nav-item[hidden] { display: none; }
 #studioNav[hidden] { display: none; }
+.nav-studio-block[hidden] { display: none; }
+.nav-studio-block {
+  margin-top: 6px;
+  padding: 4px 6px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 3px 0 0 #8b91b3;
+}
+.nav-studio-block .nav-label { padding-top: 6px; }
 .boards-nav { display: flex; flex-direction: column; gap: 6px; }
 .nav-group {
   display: flex;
@@ -290,11 +299,15 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
 }
 .nav-item.nav-child { padding-left: 8px; }
 #studioNav {
-  margin-top: 6px;
-  padding: 8px 6px 6px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 3px 0 0 #8b91b3;
+  margin-top: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.money-clients,
+.payouts-clients {
+  margin: 0 0 12px;
 }
 .card-watch {
   margin: 0 16px 10px;

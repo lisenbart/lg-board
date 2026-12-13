@@ -472,11 +472,11 @@ function canSeeClient(c) {
 }
 function boardHeading() {
   const c = clientMeta(activeClientId());
-  if (state.view === "team") return "Studio · Team";
-  if (state.view === "crew") return "Studio · Crew";
-  if (state.view === "payouts") return "Studio · Payouts";
+  if (state.view === "team") return "People · Team";
+  if (state.view === "crew") return "People · Crew";
+  if (state.view === "payouts") return "Money · Payouts";
   if (state.view === "cabinets") {
-    return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
+    return state.cabinetsScope === "all" ? "Client · Clients" : `${c.label} Cabinet`;
   }
   if (state.view === "close") return `${c.label} Finance`;
   if (state.view === "report") return `${c.label} Hours`;
@@ -3695,6 +3695,7 @@ function renderBoardsNav() {
     state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "cabinets";
+  // Pipeline = Work only (dirs). DL Money/Client/People live in studioNav blocks.
   const html = liveClients()
     .filter(canSeeClient)
     .map((c) => {
@@ -3709,45 +3710,39 @@ function renderBoardsNav() {
             })
             .join("")
         : "";
-      const hoursActive = isFinance() && state.view === "report" && (state.hoursClient || cid) === c.id;
-      const finActive = isFinance() && state.view === "close" && cid === c.id;
-      const cabActive =
-        isFinance() && state.view === "cabinets" && state.cabinetsScope === "client" && cid === c.id;
-      // Phone DL: Hours/Finance live on the bottom bar only — no duplicate under each client.
-      // Finance under a client = client money only. Payouts live in Studio · Payouts.
-      const extra =
-        isFinance() && !phone && open
-          ? `<button type="button" class="nav-item nav-child${hoursActive ? " active" : ""}" data-nav="hours" data-client="${escapeHtml(c.id)}">Hours</button>
-           <button type="button" class="nav-item nav-child${finActive ? " active" : ""}" data-nav="finance" data-client="${escapeHtml(c.id)}">Finance</button>`
-          : "";
       const chev = phone ? `<span class="nav-chev" aria-hidden="true"></span>` : "";
-      // DL: open client title → Cabinet (when already expanded). Collapsed phone row → expand first.
-      const head = isFinance()
-        ? `<button type="button" class="nav-group-h nav-client${cabActive ? " active" : ""}" data-nav="${phone && !open ? "expand" : "cabinet"}" data-client="${escapeHtml(c.id)}" title="${phone && !open ? `Show ${escapeHtml(c.label)} boards` : `Open ${escapeHtml(c.label)} cabinet`}">${escapeHtml(c.label)}<span class="nav-cab-cue">Cabinet</span>${chev}</button>`
-        : phone
-          ? `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" title="Show ${escapeHtml(c.label)} boards">${escapeHtml(c.label)}${chev}</button>`
-          : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
-      return `<div class="nav-group${cabActive ? " is-cabinet" : ""}${phone ? (open ? " is-open" : " is-collapsed") : ""}" data-client="${escapeHtml(c.id)}">
+      const head = phone
+        ? `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" title="Show ${escapeHtml(c.label)} boards">${escapeHtml(c.label)}${chev}</button>`
+        : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
+      return `<div class="nav-group${phone ? (open ? " is-open" : " is-collapsed") : ""}" data-client="${escapeHtml(c.id)}">
         ${head}
-        ${dirBtns}${extra}
+        ${dirBtns}
       </div>`;
     })
     .join("");
   setHtmlIfChanged(root, html);
   if (studio) {
-    const crewSeat = isFinance() || me().role === "manager";
+    const dl = isFinance();
+    const crewSeat = dl || me().role === "manager";
     studio.hidden = !crewSeat;
-    if ($("navCabinets")) $("navCabinets").hidden = !isFinance();
-    if ($("navTeam")) $("navTeam").hidden = !isFinance();
-    if ($("navPayouts")) $("navPayouts").hidden = !isFinance();
+    if ($("navClientBlock")) $("navClientBlock").hidden = !dl;
+    if ($("navPeopleBlock")) $("navPeopleBlock").hidden = !crewSeat;
+    if ($("navMoneyBlock")) $("navMoneyBlock").hidden = !dl;
+    if ($("navCabinets")) $("navCabinets").hidden = !dl;
+    if ($("navTeam")) $("navTeam").hidden = !dl;
+    if ($("navHours")) $("navHours").hidden = !dl;
+    if ($("navFinanceMoney")) $("navFinanceMoney").hidden = !dl;
+    if ($("navPayouts")) $("navPayouts").hidden = !dl;
     if ($("navCrew")) $("navCrew").hidden = !crewSeat;
-    $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
-    $("navCrew")?.classList.toggle("active", crewSeat && state.view === "crew");
-    $("navPayouts")?.classList.toggle("active", isFinance() && state.view === "payouts");
     $("navCabinets")?.classList.toggle(
       "active",
-      isFinance() && state.view === "cabinets" && state.cabinetsScope === "all"
+      dl && state.view === "cabinets" && state.cabinetsScope === "all"
     );
+    $("navTeam")?.classList.toggle("active", dl && state.view === "team");
+    $("navCrew")?.classList.toggle("active", crewSeat && state.view === "crew");
+    $("navHours")?.classList.toggle("active", dl && state.view === "report");
+    $("navFinanceMoney")?.classList.toggle("active", dl && state.view === "close");
+    $("navPayouts")?.classList.toggle("active", dl && state.view === "payouts");
   }
 }
 
@@ -3792,18 +3787,20 @@ function openClientNav(btn) {
     setDirection(dir);
     return;
   }
+  // Legacy: Hours / Finance / Cabinet no longer nest under Pipeline for DL.
   if (!isFinance()) return;
-  setBoardClient(cid);
-  state.hoursClient = cid;
-  if (nav === "cabinet") {
-    state.view = "cabinets";
-    state.cabinetsScope = "client";
-    state.cabinetList = null;
-  } else if (nav === "finance") state.view = "close";
-  else if (nav === "hours") state.view = "report";
-  else return;
-  setNavOpen(false);
-  render();
+  if (nav === "cabinet" || nav === "finance" || nav === "hours") {
+    setBoardClient(cid);
+    state.hoursClient = cid;
+    if (nav === "cabinet") {
+      state.view = "cabinets";
+      state.cabinetsScope = "client";
+      state.cabinetList = null;
+    } else if (nav === "finance") state.view = "close";
+    else state.view = "report";
+    setNavOpen(false);
+    render();
+  }
 }
 
 function pinchPhoneView() {
@@ -6909,19 +6906,22 @@ function renderClientReport() {
     scoped.filter((t) => !q || String(t.name || "").toLowerCase().includes(q))
   );
   const year = String(state.month || "").slice(0, 4) || "2026";
+  const dlHoursSwitch = isFinance() && !isClient() ? moneyClientSwitchHtml("Client for Hours") : "";
   if (!all.length) {
-    $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}
+    $("board").innerHTML = `${dlHoursSwitch}${bank ? playtikaBankKpisHtml(bank) : ""}
       <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>
       ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+    bindMoneyClientSwitch("report");
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
   if (!tasks.length) {
-    $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}
+    $("board").innerHTML = `${dlHoursSwitch}${bank ? playtikaBankKpisHtml(bank) : ""}
       <div class="sp-empty">${
         hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
       }</div>
       ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+    bindMoneyClientSwitch("report");
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
@@ -7102,6 +7102,7 @@ function renderClientReport() {
           : ""
       }${hoursStampKpi()}`;
   $("board").innerHTML = `
+    ${dlHoursSwitch}
     <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}">
       ${bankBlock}
       <div class="sp-kpis">
@@ -7114,6 +7115,7 @@ function renderClientReport() {
       ${isFinance() ? superplayVisitsHtml() : ""}
       ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}
     </section>`;
+  bindMoneyClientSwitch("report");
   $("board").querySelectorAll("[data-hours-dir]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.hoursDir || "";
@@ -9307,13 +9309,15 @@ function renderClose() {
         `<button type="button" class="fin-tab ${state.finTab === t.id ? "active" : ""}" data-tab="${t.id}" role="tab" aria-selected="${state.finTab === t.id ? "true" : "false"}">${t.label}</button>`
     )
     .join("")}</div>`;
-  $("board").innerHTML = `<section class="fin">${driveStrip()}${tabBar}${pane}</section>`;
+  const clientSwitch = isFinance() ? moneyClientSwitchHtml("Client for Finance") : "";
+  $("board").innerHTML = `<section class="fin">${clientSwitch}${driveStrip()}${tabBar}${pane}</section>`;
   $("board").querySelectorAll(".fin-tab").forEach((el) => {
     el.addEventListener("click", () => {
       state.finTab = el.dataset.tab;
       render();
     });
   });
+  bindMoneyClientSwitch("close");
   bindDriveButtons();
   $("btnCreateInvoices")?.addEventListener("click", createMonthInvoices);
   if (state.finTab === "studio") bindStudioPay();
@@ -11406,6 +11410,44 @@ function openStudioPayouts() {
   if (state.view === "payouts") return false;
   state.view = "payouts";
   return true;
+}
+
+function openStudioHours() {
+  if (!isFinance()) return false;
+  state.hoursClient = activeClientId();
+  if (state.view === "report") return false;
+  state.view = "report";
+  return true;
+}
+
+function openStudioFinance() {
+  if (!isFinance()) return false;
+  if (state.view === "close") return false;
+  state.view = "close";
+  return true;
+}
+
+function moneyClientSwitchHtml(aria) {
+  const cid = activeClientId();
+  return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${liveClients()
+    .map(
+      (c) =>
+        `<button type="button" class="ios-seg${c.id === cid ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === cid}"><span>${escapeHtml(c.label)}</span></button>`
+    )
+    .join("")}</div>`;
+}
+
+function bindMoneyClientSwitch(keepView) {
+  $("board")?.querySelectorAll("[data-money-client]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.moneyClient;
+      if (!next || next === activeClientId()) return;
+      setBoardClient(next);
+      state.hoursClient = next;
+      state.view = keepView;
+      render();
+    });
+  });
 }
 
 function bindStudioTabs() {
@@ -15880,6 +15922,18 @@ $("navCabinets")?.addEventListener("pointerup", (e) => {
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openStudioClientsHub()) render();
+});
+$("navHours")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openStudioHours()) render();
+});
+$("navFinanceMoney")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openStudioFinance()) render();
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
