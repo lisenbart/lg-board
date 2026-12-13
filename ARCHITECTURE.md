@@ -71,7 +71,8 @@
 ## 5. Наступні кроки
 
 1. ~~Зафіксувати модулі + `system/` фасади~~.
-2. Поступово переводити `server.py` API на `system.*` (без зміни поведінки).
-3. Прибрати дублі словників / legacy flags усередині модулів.
-4. Звести Client registry (SPECS / CLIENTS / cabinets) → один SoT у Client.
-5. Фронт: нарізка зон — **чекаємо інструкцію власника**.
+2. ~~Finance / FOP / Playtika bank / cabinets list / paid stamps у `server.py` → `system.*`~~.
+3. Далі: Work + Employees API (статуси, people save) теж через фасади; Client task helpers.
+4. Прибрати дублі словників / legacy flags усередині модулів.
+5. Звести Client registry (SPECS / CLIENTS / cabinets) → один SoT у Client.
+6. Фронт: нарізка зон — **чекаємо інструкцію власника**.

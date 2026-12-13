@@ -25,13 +25,10 @@ import direction_io
 import drive_io
 import drive_sync
 import excel_io
-import finance_io
-import fop_io
 import mirror_io
 import notice_io
 import owner_auth_io
 import playables_io
-import playtika_bank
 import push_io
 from system import client as sys_client
 from system import employees as sys_employees
@@ -44,7 +41,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13a"
+BUILD = "2026-12-13b"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -227,7 +224,7 @@ def load_db() -> dict:
         dirty = True
     meta = db.setdefault("meta", {})
     before_bank = json.dumps(meta.get("playtikaBank") or {}, sort_keys=True)
-    playtika_bank.ensure(meta)
+    sys_finance.playtika.ensure(meta)
     if json.dumps(meta.get("playtikaBank") or {}, sort_keys=True) != before_bank:
         dirty = True
     if dirty:
@@ -525,17 +522,17 @@ def sync_excel(db: dict, month: str | None = None, calculator: bool = False) -> 
     if calculator:
         try:
             fx = (db.get("meta") or {}).get("nbuRate")
-            finance_io.write_month(db, ym, nbu_rate=fx)
+            sys_finance.write_month(db, ym, nbu_rate=fx)
         except Exception as e:
             print(f"[finance] write_month: {e}", flush=True)
         try:
             fx = (db.get("meta") or {}).get("nbuRate")
-            finance_io.write_playable_month(db, ym, nbu_rate=fx)
+            sys_finance.write_playable_month(db, ym, nbu_rate=fx)
         except Exception as e:
             print(f"[finance] playable calculator: {e}", flush=True)
         try:
             fx = (db.get("meta") or {}).get("nbuRate")
-            finance_io.write_slotomania_month(db, ym, nbu_rate=fx)
+            sys_finance.write_slotomania_month(db, ym, nbu_rate=fx)
         except Exception as e:
             print(f"[finance] slotomania calculator: {e}", flush=True)
     try:
@@ -2453,7 +2450,7 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 sys_client.load_cabinets(db)
-            self._json(200, {"ok": True, "cabinets": sys_client.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
+            self._json(200, {"ok": True, "cabinets": sys_client.cabinet_list(), "moneyKinds": list(sys_client.MONEY_KINDS)})
             return
         if path == "/api/constructor/sample":
             # Committed seed only. No PIN, no live db.json, no Drive URLs.
@@ -2503,7 +2500,7 @@ class Handler(SimpleHTTPRequestHandler):
             month = (qs.get("month") or [""])[0] or peek_db().get("meta", {}).get("month") or ""
             with LOCK:
                 db = peek_db()
-                snap = playtika_bank.snapshot(db, month)
+                snap = sys_finance.playtika.snapshot(db, month)
             self._json(200, snap)
             return
         if path == "/api/finance/invoices":
@@ -2512,7 +2509,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             qs = parse_qs(urlparse(self.path).query)
             month = (qs.get("month") or [""])[0] or peek_db().get("meta", {}).get("month") or "2026-10"
-            self._json(200, finance_io.list_invoices(month))
+            self._json(200, sys_finance.list_invoices(month))
             return
         if path == "/api/finance/invoice/file":
             if not finance:
@@ -2522,7 +2519,7 @@ class Handler(SimpleHTTPRequestHandler):
             month = (qs.get("month") or [""])[0] or "2026-10"
             name = (qs.get("name") or [""])[0]
             try:
-                fpath = finance_io.resolve_invoice_file(month, name)
+                fpath = sys_finance.resolve_invoice_file(month, name)
             except ValueError:
                 self._json(400, {"error": "bad invoice file name"})
                 return
@@ -2546,12 +2543,12 @@ class Handler(SimpleHTTPRequestHandler):
             inline = str((qs.get("inline") or [""])[0] or "").strip().lower() in {"1", "true", "yes", "print"}
             with LOCK:
                 db = peek_db()
-                act = next((a for a in fop_io.acts_list(db) if str(a.get("id") or "") == act_id), None)
+                act = next((a for a in sys_finance.acts_list(db) if str(a.get("id") or "") == act_id), None)
             if not act:
                 self.send_error(404, "act missing")
                 return
             try:
-                fpath = fop_io.resolve_act_file(act, kind)
+                fpath = sys_finance.resolve_act_file(act, kind)
             except FileNotFoundError as e:
                 self._json(404, {"error": str(e)})
                 return
@@ -2575,7 +2572,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not finance:
                 self._json(401, {"error": "sign in"})
                 return
-            xlsx = finance_io.CALC_PATH
+            xlsx = sys_finance.CALC_PATH
             if not xlsx.exists():
                 self.send_error(404, "Calculator workbook missing")
                 return
@@ -3402,9 +3399,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if person_id and (task_id or len(ids) == 1):
                     # One person on one Slotomania playable → all people Paid turns pack green.
                     tid = task_id or ids[0]
-                    n = client_io.set_person_crew_paid(db, tid, person_id, paid, utc_now())
+                    n = sys_finance.set_person_crew_paid(db, tid, person_id, paid, utc_now())
                 else:
-                    n = client_io.set_crew_paid(db, ids, paid, utc_now())
+                    n = sys_finance.set_crew_paid(db, ids, paid, utc_now())
                 if n:
                     save_db(db)
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
@@ -3430,7 +3427,7 @@ class Handler(SimpleHTTPRequestHandler):
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
                 cid = str(data.get("clientId") or client_io.SUPERPLAY).strip() or client_io.SUPERPLAY
                 direction = str(data.get("direction") or data.get("dir") or "").strip()
-                n = client_io.set_employee_paid(db, cid, month, person_id, paid, direction, utc_now())
+                n = sys_finance.set_employee_paid(db, cid, month, person_id, paid, direction, utc_now())
                 if n:
                     save_db(db)
                 try:
@@ -3472,7 +3469,7 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 try:
-                    act = fop_io.build_act(
+                    act = sys_finance.build_act(
                         db,
                         person_id=person_id,
                         task_ids=list(task_ids),
@@ -3486,7 +3483,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json(409, {"error": str(e)})
                     return
                 # Drive ACTs folder (PDF when LibreOffice is available). Soft-fail.
-                fop_io.push_act_to_drive(act)
+                sys_finance.push_act_to_drive(act)
                 save_db(db)
             self._json(
                 200,
@@ -3494,7 +3491,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "act": act,
                     "state": db,
-                    "summary": fop_io.person_act_summary(db, person_id),
+                    "summary": sys_finance.person_act_summary(db, person_id),
                 },
             )
             return
@@ -3507,7 +3504,7 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 try:
-                    act = fop_io.set_act_status(db, act_id, status)
+                    act = sys_finance.set_act_status(db, act_id, status)
                 except ValueError as e:
                     self._json(400, {"error": str(e)})
                     return
@@ -3518,7 +3515,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "act": act,
                     "state": db,
-                    "summary": fop_io.person_act_summary(db, str(act.get("personId") or "")),
+                    "summary": sys_finance.person_act_summary(db, str(act.get("personId") or "")),
                 },
             )
             return
@@ -3533,7 +3530,7 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 try:
-                    removed = fop_io.delete_act(db, act_id)
+                    removed = sys_finance.delete_act(db, act_id)
                 except ValueError as e:
                     self._json(400, {"error": str(e)})
                     return
@@ -3548,7 +3545,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "driveTrashedIds": removed.get("driveTrashedIds") or [],
                     "driveTrashErrors": removed.get("driveTrashErrors") or [],
                     "state": db,
-                    "summary": fop_io.person_act_summary(db, person_id) if person_id else {},
+                    "summary": sys_finance.person_act_summary(db, person_id) if person_id else {},
                 },
             )
             return
@@ -3571,7 +3568,7 @@ class Handler(SimpleHTTPRequestHandler):
                 200,
                 {
                     "ok": True,
-                    "file": str(finance_io.CALC_PATH),
+                    "file": str(sys_finance.CALC_PATH),
                     "drive": (db.get("meta") or {}).get("driveCalculator") or "",
                     "message": "Calculator write queued.",
                     "state": db,
@@ -3591,7 +3588,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 _constructor_sync_cabinet(db, str(row.get("id") or ""))
                 save_db(db)
-            self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
+            self._json(200, {"ok": True, "cabinet": row, "cabinets": sys_client.cabinet_list(), "state": db})
             return
         if path == "/api/clients/cabinets/archive":
             if sess.get("role") != "finance":
@@ -3611,7 +3608,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 _constructor_sync_cabinet(db, cid)
                 save_db(db)
-            self._json(200, {"ok": True, "cabinet": row, "cabinets": client_io.cabinet_list(), "state": db})
+            self._json(200, {"ok": True, "cabinet": row, "cabinets": sys_client.cabinet_list(), "state": db})
             return
         if path == "/api/finance/invoice/reveal":
             if sess.get("role") != "finance":
@@ -3653,7 +3650,7 @@ class Handler(SimpleHTTPRequestHandler):
                 db = peek_db()
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
                 try:
-                    snap = finance_io.snapshot(db, month, nbu)
+                    snap = sys_finance.snapshot(db, month, nbu)
                 except FileNotFoundError as e:
                     self._json(409, {"error": str(e)})
                     return
@@ -3668,7 +3665,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(400, {"error": "no hours this month to invoice"})
                 return
             packs = [
-                finance_io.issue_invoice(
+                sys_finance.issue_invoice(
                     r["line"],
                     r["hours"],
                     r["bill"],
@@ -5152,13 +5149,13 @@ class Handler(SimpleHTTPRequestHandler):
                 meta = db.setdefault("meta", {})
                 try:
                     if "orders" in data:
-                        playtika_bank.set_orders(
+                        sys_finance.playtika.set_orders(
                             meta,
                             data.get("orders") or [],
                             warn_below=data.get("warnBelow"),
                         )
                     elif "hours" in data:
-                        playtika_bank.add_order(
+                        sys_finance.playtika.add_order(
                             meta,
                             data.get("hours"),
                             note=str(data.get("note") or ""),
@@ -5166,7 +5163,7 @@ class Handler(SimpleHTTPRequestHandler):
                             invoice=str(data.get("invoice") or ""),
                         )
                         if data.get("warnBelow") is not None:
-                            playtika_bank.ensure(meta)["warnBelow"] = float(data.get("warnBelow"))
+                            sys_finance.playtika.ensure(meta)["warnBelow"] = float(data.get("warnBelow"))
                     else:
                         self._json(400, {"error": "send orders[] or hours to credit the bank"})
                         return
@@ -5178,7 +5175,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(
                     200,
                     {
-                        "playtikaBank": playtika_bank.snapshot(db, month),
+                        "playtikaBank": sys_finance.playtika.snapshot(db, month),
                         "state": db,
                     },
                 )
@@ -5259,9 +5256,9 @@ class Handler(SimpleHTTPRequestHandler):
                         if key in item and item.get(key) is not None:
                             person[key] = str(item.get(key) or "").strip()
                     if "bankCard" in item and item.get("bankCard") is not None:
-                        person["bankCard"] = finance_io.normalize_bank_card(item.get("bankCard"))
+                        person["bankCard"] = sys_employees.normalize_bank_card(item.get("bankCard"))
                     if "iban" in item and item.get("iban") is not None:
-                        person["iban"] = finance_io.normalize_iban(item.get("iban"))
+                        person["iban"] = sys_employees.normalize_iban(item.get("iban"))
                     if "fop" in item and isinstance(item.get("fop"), dict):
                         # Board is source of truth for FOP profile; Excel only mirrors pay sheet.
                         cur = dict(person.get("fop") or {}) if isinstance(person.get("fop"), dict) else {}

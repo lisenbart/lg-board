@@ -30,6 +30,8 @@ hours_of = finance_io.hours_of
 
 is_employee_paid = client_io.is_employee_paid
 employee_paid_key = client_io.employee_paid_key
+set_employee_paid = client_io.set_employee_paid
+set_crew_paid = client_io.set_crew_paid
 set_person_crew_paid = client_io.set_person_crew_paid
 person_crew_paid = client_io.person_crew_paid
 crew_paid_people = client_io.crew_paid_people
@@ -40,6 +42,7 @@ list_invoices = finance_io.list_invoices
 resolve_invoice_file = finance_io.resolve_invoice_file
 build_invoice = finance_io.build_invoice
 clone_invoice = finance_io.clone_invoice
+issue_invoice = finance_io.issue_invoice
 invoice_destinations = finance_io.invoice_destinations
 write_month = finance_io.write_month
 write_playable_month = finance_io.write_playable_month
@@ -77,6 +80,8 @@ __all__ = [
     "hours_of",
     "is_employee_paid",
     "employee_paid_key",
+    "set_employee_paid",
+    "set_crew_paid",
     "set_person_crew_paid",
     "person_crew_paid",
     "crew_paid_people",
@@ -84,6 +89,7 @@ __all__ = [
     "resolve_invoice_file",
     "build_invoice",
     "clone_invoice",
+    "issue_invoice",
     "invoice_destinations",
     "write_month",
     "write_playable_month",

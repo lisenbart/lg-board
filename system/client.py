@@ -10,6 +10,13 @@ from __future__ import annotations
 
 import client_io
 
+# --- identity constants --------------------------------------------------
+
+SUPERPLAY = client_io.SUPERPLAY
+PLAYTIKA = client_io.PLAYTIKA
+SLOTOMANIA = client_io.SLOTOMANIA
+MONEY_KINDS = client_io.MONEY_KINDS
+
 # --- registry / cabinets -------------------------------------------------
 
 load_cabinets = client_io.load_cabinets
@@ -52,8 +59,15 @@ is_superplay = client_io.is_superplay
 is_playtika = client_io.is_playtika
 is_slotomania = client_io.is_slotomania
 tasks_for = client_io.tasks_for
+line_of = client_io.line_of
+playtika_line = client_io.playtika_line
+playtika_line_from_name = client_io.playtika_line_from_name
 
 __all__ = [
+    "SUPERPLAY",
+    "PLAYTIKA",
+    "SLOTOMANIA",
+    "MONEY_KINDS",
     "load_cabinets",
     "known_ids",
     "visible_ids",
@@ -84,4 +98,7 @@ __all__ = [
     "is_playtika",
     "is_slotomania",
     "tasks_for",
+    "line_of",
+    "playtika_line",
+    "playtika_line_from_name",
 ]

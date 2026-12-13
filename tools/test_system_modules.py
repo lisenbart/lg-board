@@ -16,9 +16,14 @@ from system import MODULES, client, employees, finance, work
 def main() -> int:
     assert MODULES == ("client", "employees", "work", "finance"), MODULES
     assert client.label("superplay")
+    assert client.SUPERPLAY == "superplay"
+    assert "month_end" in client.MONEY_KINDS
     assert callable(employees.person_by_id)
     assert callable(work.hours_of)
     assert finance.snapshot is finance_io.snapshot
+    assert callable(finance.issue_invoice)
+    assert callable(finance.set_employee_paid)
+    assert finance.playtika is not None
 
     db_path = ROOT / "data" / "canary-desk" / "db.json"
     if not db_path.is_file():
