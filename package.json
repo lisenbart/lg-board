@@ -1,0 +1,12 @@
+{
+  "name": "cabinet-desk",
+  "private": true,
+  "description": "Lisenbart Board canary desk (pinless test)",
+  "scripts": {
+    "build": "python3 -c \"print('build ok')\"",
+    "start": "bash deploy/canary/run-published.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
