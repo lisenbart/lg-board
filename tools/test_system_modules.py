@@ -173,12 +173,22 @@ def main() -> int:
     assert crew.allow_person(crew_db, mine, "designer9", previous="designer9") is None
     assert crew.allow_person(crew_db, mine, "") is None
     assert crew.members_for_task({"meta": {}}, mine) is None
+    # Front: no hardcoded CLIENTS mirror; desk reads /api/system/registry.
+    js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    assert "const CLIENTS" not in js
+    assert "function refreshClientRegistry" in js
+    assert "/api/system/registry" in js
+    assert "never sticky October" in js
+    assert '["October", d.october]' not in js
+    src = (ROOT / "client_io.py").read_text(encoding="utf-8")
+    assert "no hardcoded CLIENTS mirror" in src
     print("ok  system modules", MODULES)
     print("ok  finance.picture month", month, "clientIn", pic["clientIn"])
     print("ok  client.registry", ids)
     print("ok  employees.roster", len(people), "roles", sorted({p["role"] for p in people}))
     print("ok  work.month_tasks", len(cards), "finance_tasks", len(ft))
     print("ok  client.visible", client.visible_ids())
+    print("ok  front clients from registry (no CLIENTS mirror)")
     return 0
 
 

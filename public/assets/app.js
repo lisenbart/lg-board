@@ -116,32 +116,9 @@ const STUDIO_ROLES = [
 ];
 const DIR_KEY = "lg-direction";
 const CLIENT_KEY = "lg-client";
-const CLIENTS = [
-  {
-    id: "superplay",
-    label: "SuperPlay",
-    path: "/superplay",
-    directions: [
-      { id: "playables", label: "Playables" },
-      { id: "mgx", label: "MGX" },
-    ],
-  },
-  {
-    id: "playtika",
-    label: "Playtika",
-    path: "/playtika",
-    directions: [{ id: "mgx", label: "MGX" }],
-    driveRoot: "https://drive.google.com/drive/folders/0AIKDkrAUwPYfUk9PVA",
-    driveDocs: "https://drive.google.com/drive/folders/1gfeebUL5mFmbDnWCJz3KYLZhF0szm5Fc",
-    driveCalc: "https://drive.google.com/drive/folders/1Tpup_dN5I181iQ3-HHD0tn1Vkpt7UxAd",
-  },
-  {
-    id: "slotomania",
-    label: "Slotomania",
-    path: "/slotomania",
-    directions: [{ id: "playables", label: "Playables" }],
-  },
-];
+// Clients come from SYSTEM registry (/api/system/registry) + meta.clientCabinets.
+// Do not hardcode SuperPlay / Playtika / Slotomania here — a cabinet-added client
+// must appear without editing this file.
 
 const MONTH_KEY = "lg-month";
 const SESSION_KEY = "lg-session";
@@ -203,6 +180,8 @@ const state = {
   cabinetsScope: "client",
   cabinetsStatusFilter: "active",
   cabinetList: null,
+  clientRegistry: null,
+  clientRegistryLoading: false,
   cabinetsLoading: false,
   cabinetsAddOpen: false,
   cabinetsFocusId: "",
@@ -372,57 +351,93 @@ function boardLines(tasks) {
 function studioMonthTasks() {
   return (state.db.tasks || []).filter((t) => taskMonth(t) === state.month);
 }
+function dirNavLabel(key) {
+  const id = String(key || "").toLowerCase();
+  if (id === "playables") return "Playables";
+  if (id === "mgx") return "MGX";
+  return id ? id.toUpperCase() : "MGX";
+}
+function clientNavShape(row) {
+  if (!row || !row.id) return null;
+  const dirs = (row.directions || []).map((d) => {
+    if (typeof d === "string") return { id: d, label: dirNavLabel(d) };
+    const id = String(d?.id || "").toLowerCase();
+    return { id, label: d?.label || dirNavLabel(id) };
+  }).filter((d) => d.id);
+  return {
+    id: String(row.id),
+    label: row.label || row.id,
+    path: row.path || `/${row.id}`,
+    directions: dirs.length ? dirs : [{ id: "mgx", label: "MGX" }],
+    driveRoot: row.driveRoot || "",
+    driveDocs: row.driveDocs || "",
+    driveCalc: row.driveCalc || "",
+    money: row.money || "",
+    email: row.email || "",
+    builtin: Boolean(row.builtin),
+    archived: Boolean(row.archived),
+  };
+}
 function liveClients() {
-  // Seed cabinets + DL Finance overlays from db.meta.clientCabinets. Archived hide.
-  const cabinets = state.db?.meta?.clientCabinets || {};
-  const out = [];
-  const seen = new Set();
-  for (const seed of CLIENTS) {
-    const cab = cabinets[seed.id] || {};
-    if (cab.archived) continue;
-    seen.add(seed.id);
-    const dirs = Array.isArray(cab.directions) && cab.directions.length
-      ? cab.directions.map((d) =>
-          typeof d === "string" ? { id: d, label: d === "mgx" ? "MGX" : "Playables" } : d
-        )
-      : seed.directions;
-    out.push({
-      ...seed,
-      label: cab.label || seed.label,
-      directions: dirs,
-      driveRoot: cab.driveRoot || seed.driveRoot || "",
-      driveDocs: cab.driveDocs || seed.driveDocs || "",
-      driveCalc: cab.driveCalc || seed.driveCalc || "",
-      money: cab.money || seed.money || "",
-      path: seed.path || `/${seed.id}`,
-    });
-  }
-  for (const [id, cab] of Object.entries(cabinets)) {
-    if (seen.has(id) || cab?.archived) continue;
-    const dirs = (cab.directions || ["mgx"]).map((d) => {
-      const key = String(d || "").toLowerCase();
-      return { id: key, label: key === "playables" ? "Playables" : "MGX" };
-    });
-    out.push({
-      id,
-      label: cab.label || id,
-      path: `/${id}`,
-      directions: dirs,
-      driveRoot: cab.driveRoot || "",
-      driveDocs: cab.driveDocs || "",
-      driveCalc: cab.driveCalc || "",
-      money: cab.money || "month_end",
-    });
-  }
-  return out.length ? out : CLIENTS.slice();
+  // Prefer SYSTEM registry (SPECS + cabinets). Fallback: local cabinet merge.
+  const fromReg = (state.clientRegistry || [])
+    .map(clientNavShape)
+    .filter((c) => c && !c.archived);
+  if (fromReg.length) return fromReg;
+  return localCabinetList()
+    .map(clientNavShape)
+    .filter((c) => c && !c.archived);
 }
 function clientMeta(id) {
-  return liveClients().find((c) => c.id === id) || CLIENTS.find((c) => c.id === id) || CLIENTS[0];
+  const want = String(id || "").toLowerCase();
+  const hit = liveClients().find((c) => c.id === want);
+  if (hit) return hit;
+  const first = liveClients()[0];
+  return (
+    first || {
+      id: want || "superplay",
+      label: want || "SuperPlay",
+      path: `/${want || "superplay"}`,
+      directions: [{ id: "mgx", label: "MGX" }],
+      driveRoot: "",
+      driveDocs: "",
+      driveCalc: "",
+      money: "",
+    }
+  );
 }
 function clientDirections(c) {
   return (c?.directions || []).map((d) =>
-    typeof d === "string" ? { id: d, label: d === "mgx" ? "MGX" : "Playables" } : d
+    typeof d === "string" ? { id: d, label: dirNavLabel(d) } : d
   );
+}
+async function refreshClientRegistry({ quiet } = {}) {
+  if (state.previewMode || !apiAlive()) {
+    state.clientRegistry = localCabinetList();
+    return state.clientRegistry;
+  }
+  if (isClient()) {
+    // Client door only needs their own board — registry is studio-scoped.
+    return state.clientRegistry || [];
+  }
+  if (state.clientRegistryLoading) return state.clientRegistry || [];
+  state.clientRegistryLoading = true;
+  try {
+    const ym = encodeURIComponent(state.month || "");
+    const out = await api(`/api/system/registry?month=${ym}`);
+    if (out?.error) {
+      if (!quiet) toast(out.error);
+      if (!state.clientRegistry?.length) state.clientRegistry = localCabinetList();
+      return state.clientRegistry;
+    }
+    state.clientRegistry = out.clients || [];
+    return state.clientRegistry;
+  } catch (_) {
+    if (!state.clientRegistry?.length) state.clientRegistry = localCabinetList();
+    return state.clientRegistry;
+  } finally {
+    state.clientRegistryLoading = false;
+  }
 }
 function canSeeClient(c) {
   if (isFinance()) return true;
@@ -446,15 +461,37 @@ function boardHeading() {
   return c.label;
 }
 function pathClientId() {
+  const path = String(location.pathname || "").replace(/\/$/, "") || "/";
+  if (/\/hours\/?$/.test(location.pathname)) return "superplay";
+  const fromReg = (state.clientRegistry || []).find((c) => {
+    const p = String(c.path || `/${c.id}`).replace(/\/$/, "") || "/";
+    return p === path;
+  });
+  if (fromReg) return fromReg.id;
+  const fromLive = liveClients().find((c) => {
+    const p = String(c.path || `/${c.id}`).replace(/\/$/, "") || "/";
+    return p === path;
+  });
+  if (fromLive) return fromLive.id;
+  // Legacy URL aliases before registry has loaded.
   if (/\/slotomania\/?$/.test(location.pathname)) return "slotomania";
   if (/\/playtika\/?$/.test(location.pathname)) return "playtika";
-  if (/\/superplay\/?$/.test(location.pathname) || /\/hours\/?$/.test(location.pathname)) return "superplay";
+  if (/\/superplay\/?$/.test(location.pathname)) return "superplay";
   return "";
 }
 function sessionClientId() {
   const raw = String(state.session?.clientId || "").toLowerCase();
-  if (raw === "slotomania" || raw === "playtika" || raw === "superplay") return raw;
+  if (raw) {
+    if (liveClients().some((c) => c.id === raw)) return raw;
+    if ((state.clientRegistry || []).some((c) => c.id === raw && !c.archived)) return raw;
+    const cabinets = state.db?.meta?.clientCabinets || {};
+    if (cabinets[raw] && !cabinets[raw].archived) return raw;
+  }
   const email = String(state.session?.email || "").toLowerCase();
+  const byEmail = (state.clientRegistry || []).find(
+    (c) => String(c.email || "").toLowerCase() === email,
+  );
+  if (byEmail) return byEmail.id;
   if (email.includes("slotomania")) return "slotomania";
   if (email.includes("playtika") || email.includes("playtica")) return "playtika";
   if (email.includes("superplay")) return "superplay";
@@ -462,10 +499,11 @@ function sessionClientId() {
 }
 function knownClientId(raw) {
   const id = String(raw || "").toLowerCase();
-  if (liveClients().some((c) => c.id === id) || CLIENTS.some((c) => c.id === id)) return id;
+  if (liveClients().some((c) => c.id === id)) return id;
+  if ((state.clientRegistry || []).some((c) => c.id === id && !c.archived)) return id;
   const cabinets = state.db?.meta?.clientCabinets || {};
   if (cabinets[id] && !cabinets[id].archived) return id;
-  return "superplay";
+  return liveClients()[0]?.id || "superplay";
 }
 function activeClientId() {
   if (isClient() && !isFinance()) return knownClientId(sessionClientId() || pathClientId());
@@ -1456,6 +1494,7 @@ async function submitDoorLogin(seatId) {
   const sess = out.session || {};
   applyState(out.state, { render: false });
   state.month = calendarMonth();
+  await refreshClientRegistry({ quiet: true });
   adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
   if (!applySession(sess)) {
     if (door === "studio" && state.loginRole) {
@@ -3307,8 +3346,12 @@ function driveMonthFolder(ym) {
   return `${String(m).padStart(2, "0")}_${name}`;
 }
 function liveMonthDriveUrl() {
+  // Prefer current-month Drive folder URL when present; never sticky October.
   const meta = state.db?.meta || {};
-  return meta.driveLiveOctober || meta.driveLiveDD || "";
+  const ym = state.month || meta.month || "";
+  const byMonth = meta.driveMonthFolders || meta.driveMonths || {};
+  if (ym && byMonth[ym]) return byMonth[ym];
+  return meta.driveLiveDD || meta.driveLiveMonth || "";
 }
 function taskMonth(t) {
   return t.month || (t.deadline && String(t.deadline).slice(0, 7)) || state.db?.meta?.month || state.month;
@@ -9077,7 +9120,7 @@ async function pullDrive() {
   const added = Number(out.added || 0);
   const folders = Number(out.packs?.created || 0);
   let note = briefs
-    ? `Drive files · ${names} · ${briefs} brief${briefs === 1 ? "" : "s"} from October folders`
+    ? `Drive files · ${names} · ${briefs} brief${briefs === 1 ? "" : "s"} from month folders`
     : `Drive files · ${names}`;
   if (added) note += ` · ${added} new`;
   if (folders) note += ` · ${folders} folder${folders === 1 ? "" : "s"} + brief`;
@@ -9098,9 +9141,7 @@ function drivePack() {
     excel: d.excel || meta.driveLiveExcel || "",
     calculator: d.calculator || meta.driveCalculator || "",
     slotomaniaCalculator: d.slotomaniaCalculator || meta.driveSlotomaniaCalculator || "",
-    october: d.october || meta.driveLiveOctober || "",
-    octoberDDId: d.octoberDDId || "",
-    octoberDXId: d.octoberDXId || "",
+    monthFolder: d.monthFolder || liveMonthDriveUrl() || "",
     invoices: d.invoices || meta.driveMgxInvoices || meta.driveInvoiceMgx || "",
     playtikaDrive: d.playtikaDrive || meta.drivePlaytika || clientMeta("playtika").driveRoot || "",
     playtikaDocs: d.playtikaDocs || meta.drivePlaytikaDocs || clientMeta("playtika").driveDocs || "",
@@ -9112,6 +9153,7 @@ function driveStrip() {
   if (isPhone()) return "";
   const d = drivePack();
   const cid = activeClientId();
+  const monthCue = monthLabel(state.month || "").split(" ")[0] || "Month";
   const links = (cid === "slotomania"
     ? [["CALC", d.slotomaniaCalculator]]
     : cid === "playtika"
@@ -9124,7 +9166,7 @@ function driveStrip() {
         ["docs", d.docs],
         ["Excel", d.excel],
         ["CALC", d.calculator],
-        ["October", d.october],
+        [monthCue, d.monthFolder],
         ["Invoices", d.invoices],
       ])
     .filter((row) => row[1])
@@ -11092,32 +11134,40 @@ function cabinetSeedDefaults(id) {
 }
 
 function localCabinetList() {
+  // Offline / preview fallback from board meta + last registry snapshot.
+  // Prefer registry rows (includes builtins from SPECS); overlay live cabinets.
   const cabinets = state.db?.meta?.clientCabinets || {};
   const rows = [];
   const seen = new Set();
-  for (const seed of CLIENTS) {
+  const seeds = Array.isArray(state.clientRegistry) && state.clientRegistry.length
+    ? state.clientRegistry
+    : [];
+  for (const seed of seeds) {
+    if (!seed?.id) continue;
     const cab = cabinets[seed.id] || {};
     const defs = cabinetSeedDefaults(seed.id);
     const dirs = Array.isArray(cab.directions) && cab.directions.length
       ? cab.directions.map((d) => (typeof d === "string" ? d : d?.id)).filter(Boolean)
-      : (seed.directions || []).map((d) => d.id || d);
+      : (seed.directions || []).map((d) => (typeof d === "string" ? d : d?.id)).filter(Boolean);
     seen.add(seed.id);
     rows.push({
       id: seed.id,
-      label: cab.label || seed.label,
-      archived: Boolean(cab.archived),
-      builtin: true,
+      label: cab.label || seed.label || seed.id,
+      archived: Boolean(cab.archived ?? seed.archived),
+      builtin: seed.builtin !== false,
       money: cab.money || seed.money || defs.money,
-      directions: dirs,
-      rates: { ...defs.rates, ...(cab.rates || {}) },
-      lines: { ...defs.lines, ...(cab.lines || {}) },
+      directions: dirs.length ? dirs : ["mgx"],
+      rates: { ...defs.rates, ...(seed.rates || {}), ...(cab.rates || {}) },
+      lines: { ...defs.lines, ...(seed.lines || {}), ...(cab.lines || {}) },
       driveRoot: cab.driveRoot || seed.driveRoot || "",
       driveDocs: cab.driveDocs || seed.driveDocs || "",
       driveCalc: cab.driveCalc || seed.driveCalc || "",
-      login: cab.login || seed.label || seed.id,
-      pin: cab.pin || "",
-      excelKind: cab.excelKind || "hours",
-      aliases: cab.aliases || [],
+      path: seed.path || `/${seed.id}`,
+      email: seed.email || "",
+      login: cab.login || seed.login || seed.label || seed.id,
+      pin: cab.pin || seed.pin || "",
+      excelKind: cab.excelKind || seed.excelKind || "hours",
+      aliases: cab.aliases || seed.aliases || [],
     });
   }
   for (const [id, cab] of Object.entries(cabinets)) {
@@ -11135,6 +11185,8 @@ function localCabinetList() {
       driveRoot: cab.driveRoot || "",
       driveDocs: cab.driveDocs || "",
       driveCalc: cab.driveCalc || "",
+      path: `/${id}`,
+      email: "",
       login: cab.login || cab.label || id,
       pin: cab.pin || "",
       excelKind: cab.excelKind || "hours",
@@ -11181,7 +11233,12 @@ function previewCabinetWrite(payload, { archived } = {}) {
   const label = String(payload?.label || "").trim();
   if (!cid) {
     const labelKey = label.toLowerCase();
-    const clash = [...CLIENTS, ...Object.values(cabinets)].find((c) => {
+    const known = [
+      ...(state.clientRegistry || []),
+      ...localCabinetList(),
+      ...Object.values(cabinets),
+    ];
+    const clash = known.find((c) => {
       if (!c || c.archived) return false;
       const id = String(c.id || "").toLowerCase();
       const name = String(c.label || "").trim().toLowerCase();
@@ -11194,9 +11251,13 @@ function previewCabinetWrite(payload, { archived } = {}) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "")
       .slice(0, 24) || "client";
-    if (cabinets[cid] || CLIENTS.some((c) => c.id === cid)) {
+    const idTaken = (want) =>
+      Boolean(cabinets[want]) ||
+      (state.clientRegistry || []).some((c) => c.id === want) ||
+      localCabinetList().some((c) => c.id === want);
+    if (idTaken(cid)) {
       let n = 2;
-      while (cabinets[`${cid}${n}`] || CLIENTS.some((c) => c.id === `${cid}${n}`)) n += 1;
+      while (idTaken(`${cid}${n}`)) n += 1;
       cid = `${cid}${n}`;
     }
   }
@@ -11569,8 +11630,10 @@ function bindCabinetCards() {
         }
         if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
+        if (!state.previewMode) await refreshClientRegistry({ quiet: true });
         toast(state.previewMode ? "Saved in preview" : "Saved");
         renderCabinets();
+        renderBoardsNav();
       } finally {
         setBusy(btn, false);
       }
@@ -11596,8 +11659,10 @@ function bindCabinetCards() {
         }
         if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
+        if (!state.previewMode) await refreshClientRegistry({ quiet: true });
         toast(archived ? "Archived" : "Restored");
         renderCabinets();
+        renderBoardsNav();
       } finally {
         setBusy(btn, false);
       }
@@ -11678,12 +11743,14 @@ function bindCabinetAddForm() {
       }
       if (out.state && !state.previewMode) applyState(out.state);
       state.cabinetList = out.cabinets || state.cabinetList;
+      if (!state.previewMode) await refreshClientRegistry({ quiet: true });
       state.cabinetsAddOpen = false;
       state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
       state.cabinetsFocusId = out.cabinet?.id || "";
       if (state.cabinetsFocusId) state.cabinetsExpanded[state.cabinetsFocusId] = true;
       toast(state.previewMode ? "Cabinet added in preview" : "Cabinet added");
       renderCabinets();
+      renderBoardsNav();
     } finally {
       setBusy(go, false);
     }
@@ -15980,6 +16047,7 @@ probeStudioApi()
     state.previewMode = false;
     applyState(meOut.state, { render: false });
     state.month = calendarMonth();
+    await refreshClientRegistry({ quiet: true });
     adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
     if (!applySession(meOut.session)) {
       showLogin();

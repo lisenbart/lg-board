@@ -22,7 +22,7 @@ EMAILS = {
 PATHS = {SUPERPLAY: "/superplay", PLAYTIKA: "/playtika", SLOTOMANIA: "/slotomania"}
 
 # One record per builtin client. Custom cabinets merge on top via load_cabinets + spec().
-# Front CLIENTS in app.js is a temporary mirror until the desk reads /api/system/registry.
+# Desk front reads clients from /api/system/registry (no hardcoded CLIENTS mirror).
 # Playtika MGX is prepaid hours at $35. Slotomania stays Playables quote/PO.
 SPECS = {
     SUPERPLAY: {
