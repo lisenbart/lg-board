@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 
 import board_env
 from system import client as client_io
-import direction_io
+from system import work as direction_io
 
 # Ukrainian names on the track: Кабінет, Замовлення, Місця, Конвеєр, Поля, Оновлення.
 LAYERS = ("cabinet", "order", "place", "conveyor", "field", "update")

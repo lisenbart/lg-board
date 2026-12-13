@@ -1192,6 +1192,7 @@ def default_direction_for(person: dict | None) -> str:
 
 
 def month_tasks(db: dict, ym: str, direction: str | None = None) -> list[dict]:
+    """Low-level Work list by month (+ optional direction). Prefer system.work.month_tasks."""
     rows = [t for t in db.get("tasks") or [] if (t.get("month") or ym) == ym]
     if direction:
         want = norm_dir(direction)

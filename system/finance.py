@@ -9,7 +9,6 @@ cabinet terms (Client).
 
 from __future__ import annotations
 
-import client_io
 import finance_io
 import fop_io
 import playtika_bank
@@ -47,15 +46,19 @@ slotomania_playables = finance_io.slotomania_playables
 hours_of = finance_io.hours_of
 bill_rate_for_task = finance_io.bill_rate_for_task
 
-# --- paid flags (studio payouts / crew) ----------------------------------
+# --- paid flags (Finance owns payout stamps) -----------------------------
 
-is_employee_paid = client_io.is_employee_paid
-employee_paid_key = client_io.employee_paid_key
-set_employee_paid = client_io.set_employee_paid
-set_crew_paid = client_io.set_crew_paid
-set_person_crew_paid = client_io.set_person_crew_paid
-person_crew_paid = client_io.person_crew_paid
-crew_paid_people = client_io.crew_paid_people
+is_employee_paid = finance_io.is_employee_paid
+employee_paid_key = finance_io.employee_paid_key
+employee_paid_map = finance_io.employee_paid_map
+set_employee_paid = finance_io.set_employee_paid
+set_crew_paid = finance_io.set_crew_paid
+set_person_crew_paid = finance_io.set_person_crew_paid
+person_crew_paid = finance_io.person_crew_paid
+crew_paid = finance_io.crew_paid
+crew_paid_people = finance_io.crew_paid_people
+crew_pay_status = finance_io.crew_pay_status
+crew_person_ids = finance_io.crew_person_ids
 
 # --- invoices ------------------------------------------------------------
 
@@ -103,11 +106,15 @@ __all__ = [
     "bill_rate_for_task",
     "is_employee_paid",
     "employee_paid_key",
+    "employee_paid_map",
     "set_employee_paid",
     "set_crew_paid",
     "set_person_crew_paid",
     "person_crew_paid",
+    "crew_paid",
     "crew_paid_people",
+    "crew_pay_status",
+    "crew_person_ids",
     "list_invoices",
     "resolve_invoice_file",
     "build_invoice",

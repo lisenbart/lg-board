@@ -76,6 +76,6 @@
 
 1. ~~Зафіксувати модулі + `system/` фасади~~.
 2. ~~Finance / FOP / Playtika / Work / Employees / Client helpers → `system.*`~~.
-3. ~~SoT reads; Finance `picture`; per-client bill rates; MGX status maps on Work; FOP% / pay defaults single table; dead helpers removed~~.
-4. Аудит: `python3 tools/audit_backend_system.py` (+ canary scenarios). Залишок P1: paid-flags ще в `client_io` (експорт Finance); session/`auth_io` на server; tools ще імпортують `*_io`.
+3. ~~SoT + Finance `picture` + per-client rates + Work status maps + paid flags у Finance + dead helpers~~.
+4. Аудит: `python3 tools/audit_backend_system.py` (+ canary). Інфра-адаптери (`excel_io`, Drive, session `auth_io`) лишаються під капотом — це не доменні модулі.
 5. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника (`CLIENTS` → registry).

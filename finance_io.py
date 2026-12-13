@@ -178,7 +178,7 @@ def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: di
     for task in client_io.tasks_for(db, client_io.SLOTOMANIA, month):
         # Heal: pack Paid stamps every seat; person toggles keep the pack flag in sync.
         person_ids = []
-        paid_people = client_io.crew_paid_people(task)
+        paid_people = crew_paid_people(task)
         people = []
         empl = 0.0
         for person in pay_people(db):
@@ -204,26 +204,26 @@ def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: di
                     "iban": person.get("iban") or "",
                     "legalName": person.get("legalName") or "",
                     "jobTitle": person.get("jobTitle") or "",
-                    "paid": pid in paid_people or client_io.crew_paid(task),
-                    "paidAt": paid_people.get(pid) or (task.get("crewPaidAt") if client_io.crew_paid(task) else "") or "",
+                    "paid": pid in paid_people or crew_paid(task),
+                    "paidAt": paid_people.get(pid) or (task.get("crewPaidAt") if crew_paid(task) else "") or "",
                 }
             )
-        if client_io.crew_paid(task) and person_ids:
+        if crew_paid(task) and person_ids:
             # Legacy pack Paid without per-person map → treat everyone as Paid.
             missing = [pid for pid in person_ids if pid not in paid_people]
             if missing:
-                stamp = str(task.get("crewPaidAt") or "") or client_io._utc_stamp()
+                stamp = str(task.get("crewPaidAt") or "") or _utc_stamp()
                 paid_people = {pid: paid_people.get(pid) or stamp for pid in person_ids}
                 task["crewPaidPeople"] = paid_people
                 for row in people:
                     row["paid"] = True
                     row["paidAt"] = paid_people.get(row["id"]) or stamp
-        elif person_ids and not client_io.crew_paid(task):
+        elif person_ids and not crew_paid(task):
             if person_ids and all(pid in paid_people for pid in person_ids):
-                stamp = str(max(paid_people.values()) if paid_people else "") or client_io._utc_stamp()
+                stamp = str(max(paid_people.values()) if paid_people else "") or _utc_stamp()
                 task["crewPaid"] = True
                 task["crewPaidAt"] = stamp
-        status = client_io.crew_pay_status(task)
+        status = crew_pay_status(task)
         people.sort(key=lambda r: (r.get("payOrder") or 99, r["name"]))
         empl = round(empl, 2)
         hours = round(hours_of(task, shift_hours), 1)
@@ -236,7 +236,7 @@ def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: di
                 "quoteHours": client_io.quote_hours(task),
                 "quoteAmount": client_io.quote_amount(task),
                 "crewStatus": status,
-                "crewPaid": client_io.crew_paid(task),
+                "crewPaid": crew_paid(task),
                 "crewPaidAt": str(task.get("crewPaidAt") or ""),
                 "moneyStatus": client_io.money_status(task),
                 "moneyLabel": client_io.money_label(task),
@@ -559,6 +559,246 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
         "emplUah": round(empl * fx, 2),
         "clientInUah": round(client_in * fx, 2),
     }
+
+
+def _utc_stamp() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+# --- paid flags (Finance owns payout stamps; Client only owns quote/PO money fields) ---
+
+
+def crew_paid(task: dict | None) -> bool:
+    return bool((task or {}).get("crewPaid"))
+
+
+def crew_paid_people(task: dict | None) -> dict:
+    """Person id → paid-at stamp on one Slotomania playable."""
+    raw = (task or {}).get("crewPaidPeople")
+    if isinstance(raw, dict):
+        out = {}
+        for key, val in raw.items():
+            pid = str(key or "").strip()
+            if not pid:
+                continue
+            out[pid] = str(val or "").strip() or "1"
+        return out
+    if isinstance(raw, (list, tuple, set)):
+        return {str(x).strip(): "1" for x in raw if str(x or "").strip()}
+    return {}
+
+
+def person_crew_paid(task: dict | None, person_id: str) -> bool:
+    return str(person_id or "").strip() in crew_paid_people(task)
+
+
+def crew_pay_status(task: dict | None) -> str:
+    """Crew payout for one Slotomania playable. Not Playtika quote/PO."""
+    if not client_io.is_slotomania(task):
+        return ""
+    if crew_paid(task):
+        return "paid"
+    if not client_io.hours_approved(task):
+        return "waiting"
+    return "due"
+
+
+def crew_person_ids(task: dict, db: dict | None = None) -> list[str]:
+    """People with hours on this Slotomania card (same seats Employeers pays)."""
+    shift = 9.0
+    if db is not None:
+        try:
+            shift = float((db.get("meta") or {}).get("shiftHours") or 9)
+        except (TypeError, ValueError):
+            shift = 9.0
+    ids = []
+    seen = set()
+    for person in (db or {}).get("people") or []:
+        pid = str(person.get("id") or "").strip()
+        if not pid or pid in seen:
+            continue
+        if excel_io.hours_for_person(task, pid, shift) <= 0:
+            continue
+        seen.add(pid)
+        ids.append(pid)
+    return ids
+
+
+def _sync_crew_paid_flag(task: dict, person_ids: list[str], stamp: str) -> bool:
+    """All people Paid → task crewPaid green. Any missing → unpaid (pale)."""
+    paid_map = crew_paid_people(task)
+    all_paid = bool(person_ids) and all(pid in paid_map for pid in person_ids)
+    dirty = False
+    if all_paid:
+        if not task.get("crewPaid"):
+            task["crewPaid"] = True
+            dirty = True
+        if str(task.get("crewPaidAt") or "") != stamp:
+            task["crewPaidAt"] = stamp
+            dirty = True
+        task["crewPaidPeople"] = {pid: paid_map.get(pid) or stamp for pid in person_ids}
+    else:
+        if task.get("crewPaid") or task.get("crewPaidAt"):
+            task["crewPaid"] = False
+            task.pop("crewPaidAt", None)
+            dirty = True
+        if paid_map:
+            task["crewPaidPeople"] = paid_map
+        elif "crewPaidPeople" in task:
+            task.pop("crewPaidPeople", None)
+            dirty = True
+    return dirty
+
+
+def set_person_crew_paid(db: dict, task_id: str, person_id: str, paid: bool, at: str = "") -> int:
+    """Toggle one person Paid on a Slotomania playable. All people Paid → task Paid."""
+    tid = str(task_id or "").strip()
+    pid = str(person_id or "").strip()
+    if not tid or not pid:
+        return 0
+    stamp = str(at or "").strip() or _utc_stamp()
+    for task in db.get("tasks") or []:
+        if str(task.get("id") or "") != tid or not client_io.is_slotomania(task):
+            continue
+        people = crew_person_ids(task, db)
+        if pid not in people:
+            return 0
+        paid_map = crew_paid_people(task)
+        if paid:
+            if pid in paid_map and task.get("crewPaid") and all(x in paid_map for x in people):
+                return 0
+            paid_map[pid] = stamp
+            task["crewPaidPeople"] = paid_map
+            became = _sync_crew_paid_flag(task, people, stamp)
+            task.setdefault("activity", []).append(
+                {
+                    "at": stamp,
+                    "text": "Crew paid" if became and task.get("crewPaid") else f"Paid · {pid}",
+                }
+            )
+            return 1
+        if pid not in paid_map and not task.get("crewPaid"):
+            return 0
+        paid_map.pop(pid, None)
+        if paid_map:
+            task["crewPaidPeople"] = paid_map
+        else:
+            task.pop("crewPaidPeople", None)
+        _sync_crew_paid_flag(task, people, stamp)
+        task.setdefault("activity", []).append({"at": stamp, "text": f"Paid undone · {pid}"})
+        return 1
+    return 0
+
+
+def set_crew_paid(db: dict, ids, paid: bool, at: str = "") -> int:
+    """Stamp or undo crew pay on Slotomania cards. Pack Paid also stamps every person."""
+    want = {str(i).strip() for i in (ids or []) if str(i or "").strip()}
+    if not want:
+        return 0
+    stamp = str(at or "").strip() or _utc_stamp()
+    n = 0
+    for task in db.get("tasks") or []:
+        if str(task.get("id") or "") not in want:
+            continue
+        if not client_io.is_slotomania(task):
+            continue
+        people = crew_person_ids(task, db)
+        if paid:
+            already = bool(task.get("crewPaid") and task.get("crewPaidAt"))
+            all_people = bool(people) and all(pid in crew_paid_people(task) for pid in people)
+            if already and all_people:
+                continue
+            task["crewPaidPeople"] = {pid: stamp for pid in people}
+            task["crewPaid"] = True
+            task["crewPaidAt"] = stamp
+            task.setdefault("activity", []).append({"at": stamp, "text": "Crew paid"})
+            n += 1
+            continue
+        if not task.get("crewPaid") and not task.get("crewPaidAt") and not crew_paid_people(task):
+            continue
+        task["crewPaid"] = False
+        task.pop("crewPaidAt", None)
+        task.pop("crewPaidPeople", None)
+        task.setdefault("activity", []).append({"at": stamp, "text": "Crew paid undone"})
+        n += 1
+    return n
+
+
+def employee_paid_map(db: dict | None, client_id: str, month: str) -> dict:
+    """meta.employeePaid[client][month] → { personId or dir:personId → stamp }."""
+    cid = client_io.norm(client_id) or client_io.SUPERPLAY
+    ym = str(month or "").strip()
+    root = ((db or {}).get("meta") or {}).get("employeePaid")
+    if not isinstance(root, dict):
+        return {}
+    by_client = root.get(cid)
+    if not isinstance(by_client, dict):
+        return {}
+    by_month = by_client.get(ym)
+    return dict(by_month) if isinstance(by_month, dict) else {}
+
+
+def employee_paid_key(person_id: str, direction: str = "") -> str:
+    pid = str(person_id or "").strip()
+    direction = str(direction or "").strip().lower()
+    if direction in {"mgx", "playables", "slotomania"}:
+        return f"{direction}:{pid}"
+    return pid
+
+
+def is_employee_paid(db: dict | None, client_id: str, month: str, person_id: str, direction: str = "") -> bool:
+    paid = employee_paid_map(db, client_id, month)
+    key = employee_paid_key(person_id, direction)
+    if key in paid:
+        return True
+    return str(person_id or "").strip() in paid
+
+
+def set_employee_paid(
+    db: dict,
+    client_id: str,
+    month: str,
+    person_id: str,
+    paid: bool,
+    direction: str = "",
+    at: str = "",
+) -> int:
+    """Toggle Paid for one person on Finance Employeers (any client / month)."""
+    cid = client_io.norm(client_id) or client_io.SUPERPLAY
+    ym = str(month or "").strip()
+    pid = str(person_id or "").strip()
+    if not ym or not pid:
+        return 0
+    stamp = str(at or "").strip() or _utc_stamp()
+    meta = db.setdefault("meta", {})
+    root = meta.setdefault("employeePaid", {})
+    if not isinstance(root, dict):
+        root = {}
+        meta["employeePaid"] = root
+    by_client = root.setdefault(cid, {})
+    if not isinstance(by_client, dict):
+        by_client = {}
+        root[cid] = by_client
+    by_month = by_client.setdefault(ym, {})
+    if not isinstance(by_month, dict):
+        by_month = {}
+        by_client[ym] = by_month
+    key = employee_paid_key(pid, direction)
+    if paid:
+        if key in by_month:
+            return 0
+        by_month[key] = stamp
+        return 1
+    if key not in by_month and pid not in by_month:
+        return 0
+    by_month.pop(key, None)
+    if key != pid:
+        by_month.pop(pid, None)
+    if not by_month:
+        by_client.pop(ym, None)
+    if not by_client:
+        root.pop(cid, None)
+    return 1
 
 
 def hours_of(task: dict, shift_hours: float = 9) -> float:
@@ -1092,9 +1332,9 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
         "slPlayables": sl_pay.get("playables") or [],
         "slPay": {key: val for key, val in sl_pay.items() if key != "playables"},
         "employeePaid": {
-            client_io.SUPERPLAY: client_io.employee_paid_map(db, client_io.SUPERPLAY, month),
-            client_io.PLAYTIKA: client_io.employee_paid_map(db, client_io.PLAYTIKA, month),
-            client_io.SLOTOMANIA: client_io.employee_paid_map(db, client_io.SLOTOMANIA, month),
+            client_io.SUPERPLAY: employee_paid_map(db, client_io.SUPERPLAY, month),
+            client_io.PLAYTIKA: employee_paid_map(db, client_io.PLAYTIKA, month),
+            client_io.SLOTOMANIA: employee_paid_map(db, client_io.SLOTOMANIA, month),
         },
         "spPlayableFixed": {
             **sp_fixed,

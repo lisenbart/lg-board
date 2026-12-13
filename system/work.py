@@ -21,10 +21,13 @@ PLAYABLES = direction_io.PLAYABLES
 DEPT = direction_io.DEPT
 DIRECTIONS = direction_io.DIRECTIONS
 PLAYTIKA_OPS_STATUSES = direction_io.PLAYTIKA_OPS_STATUSES
+PLAY_OPS_STATUSES = direction_io.PLAY_OPS_STATUSES
 MGX_OPS_STATUSES = direction_io.MGX_OPS_STATUSES
+MGX_STATUS = direction_io.MGX_STATUS
 MGX_STATUS_BY_ROLE = direction_io.MGX_STATUS_BY_ROLE
 STATUS_BY_ROLE = direction_io.STATUS_BY_ROLE
 PLAY_STATUS = direction_io.PLAY_STATUS
+PLAYTIKA_STATUS = direction_io.PLAYTIKA_STATUS
 PLAY_STATUS_BY_ROLE = direction_io.PLAY_STATUS_BY_ROLE
 PLAY_CREW = direction_io.PLAY_CREW
 HANDOFF_NOTIFY = direction_io.HANDOFF_NOTIFY
@@ -33,6 +36,8 @@ HANDOFF_NOTIFY = direction_io.HANDOFF_NOTIFY
 
 of_task_client = client_io.of_task
 of_task_direction = direction_io.of_task
+# direction_io-compatible alias (constructor / adapters call of_task for direction)
+of_task = of_task_direction
 of_name = direction_io.of_name
 line_of = client_io.line_of
 line_from_name = direction_io.line_from_name
@@ -40,6 +45,7 @@ norm_dir = direction_io.norm_dir
 board_label = direction_io.board_label
 pack_direction = direction_io.pack_direction
 is_playables = direction_io.is_playables
+is_mgx = direction_io.is_mgx
 tasks_for_client = client_io.tasks_for
 
 # --- hours on the card ---------------------------------------------------
@@ -110,23 +116,17 @@ def month_tasks(
     client_id: str = "",
     direction: str = "",
 ) -> list[dict]:
-    """SYSTEM · Work SoT read: tasks for a month, optionally filtered by client/dir."""
+    """SYSTEM · Work SoT read: tasks for a month, optionally filtered by client/dir.
+
+    Direction filter reuses direction_io.month_tasks (one list path, no parallel copy).
+    """
     db = db if isinstance(db, dict) else {"tasks": []}
     ym = str(month or (db.get("meta") or {}).get("month") or "").strip()
     want_client = str(client_id or "").strip().lower()
-    want_dir = norm_dir(direction) if direction else ""
-    out: list[dict] = []
-    for task in db.get("tasks") or []:
-        if not isinstance(task, dict):
-            continue
-        if ym and str(task.get("month") or ym) != ym:
-            continue
-        if want_client and of_task_client(task) != want_client:
-            continue
-        if want_dir and of_task_direction(task) != want_dir:
-            continue
-        out.append(task)
-    return out
+    rows = direction_io.month_tasks(db, ym, direction if direction else None)
+    if not want_client:
+        return list(rows)
+    return [t for t in rows if isinstance(t, dict) and of_task_client(t) == want_client]
 
 
 def finance_tasks(db: dict | None, month: str = "") -> list[dict]:
@@ -165,15 +165,19 @@ __all__ = [
     "DEPT",
     "DIRECTIONS",
     "PLAYTIKA_OPS_STATUSES",
+    "PLAY_OPS_STATUSES",
     "MGX_OPS_STATUSES",
+    "MGX_STATUS",
     "MGX_STATUS_BY_ROLE",
     "STATUS_BY_ROLE",
     "PLAY_STATUS",
+    "PLAYTIKA_STATUS",
     "PLAY_STATUS_BY_ROLE",
     "PLAY_CREW",
     "HANDOFF_NOTIFY",
     "of_task_client",
     "of_task_direction",
+    "of_task",
     "of_name",
     "line_of",
     "line_from_name",
@@ -181,6 +185,7 @@ __all__ = [
     "board_label",
     "pack_direction",
     "is_playables",
+    "is_mgx",
     "tasks_for_client",
     "hours_of",
     "studio_status_label",

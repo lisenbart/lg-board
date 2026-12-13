@@ -122,6 +122,26 @@ def main() -> int:
             # byClient may use label keys — soft check
             pass
 
+    # Ownership: paid flags live in Finance, not Client
+    paid_ok = True
+    for name in (
+        "crew_paid",
+        "crew_pay_status",
+        "set_crew_paid",
+        "set_person_crew_paid",
+        "set_employee_paid",
+        "is_employee_paid",
+        "employee_paid_map",
+    ):
+        if hasattr(client_io, name):
+            paid_ok = False
+            _fail(f"paid flag still on Client: client_io.{name}", fails)
+        if not hasattr(finance_io, name) or not hasattr(finance, name):
+            paid_ok = False
+            _fail(f"paid flag missing on Finance: {name}", fails)
+    if paid_ok:
+        _ok("paid flags owned by Finance only")
+
     # Dead symbols must stay gone
     import auth_io
     import mirror_io
@@ -141,6 +161,16 @@ def main() -> int:
         _fail("mirror_io.filter_mirror_crew missing", fails)
     else:
         _ok("dead symbols removed; mirror filter renamed")
+
+    # Constructor reads Work/Client facades (no raw direction_io import)
+    import constructor_io
+    import inspect
+
+    src = inspect.getsource(constructor_io)
+    if "import direction_io" in src and "from system import work" not in src:
+        _fail("constructor_io still imports raw direction_io", fails)
+    else:
+        _ok("constructor_io uses system.work for Work maps")
 
     # Import cycle smoke
     try:

@@ -763,23 +763,23 @@ def test_client_login_names() -> None:
 def test_slotomania_crew_pay() -> None:
     check(
         "hours pending is waiting crew pay",
-        client_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": False}) == "waiting",
+        finance_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": False}) == "waiting",
     )
     check(
         "missing hoursApproved is waiting, never silent Due",
-        client_io.crew_pay_status({"clientId": "slotomania"}) == "waiting"
+        finance_io.crew_pay_status({"clientId": "slotomania"}) == "waiting"
         and client_io.hours_approved({"clientId": "slotomania"}) is False
         and client_io.money_status({"clientId": "slotomania", "quoteHours": 10}) == "quoted",
     )
     check(
         "approved playable is due until stamped",
-        client_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": True}) == "due",
+        finance_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": True}) == "due",
     )
     check(
         "crew paid wins over quote pending",
-        client_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": False, "crewPaid": True}) == "paid",
+        finance_io.crew_pay_status({"clientId": "slotomania", "hoursApproved": False, "crewPaid": True}) == "paid",
     )
-    check("SuperPlay has no crew-pay stamp", client_io.crew_pay_status({"clientId": "superplay"}) == "")
+    check("SuperPlay has no crew-pay stamp", finance_io.crew_pay_status({"clientId": "superplay"}) == "")
     people = [
         {"id": "manager", "name": "Anastasiia", "role": "manager", "payOrder": 1},
         {"id": "artdir1", "name": "Max", "role": "art_director", "payOrder": 2, "rateUsd": 15},
@@ -809,7 +809,7 @@ def test_slotomania_crew_pay() -> None:
     sl_pay = snap.get("slPay") or {}
     check("all four unpaid: Due is Snakes+Battle+Coin", abs(float(sl_pay.get("dueUsd") or 0) - 2618) < 0.05, str(sl_pay))
     check("Characters sits in Waiting", abs(float(sl_pay.get("waitingUsd") or 0) - 968) < 0.05 and sl_pay.get("waitingCount") == 1, str(sl_pay))
-    n = client_io.set_crew_paid(db, ["t-sl-1", "t-sl-2"], True, "2026-10-29T12:00:00Z")
+    n = finance_io.set_crew_paid(db, ["t-sl-1", "t-sl-2"], True, "2026-10-29T12:00:00Z")
     check("stamped Snakes + Battle Ship", n == 2, str(n))
     snap2 = finance_io.snapshot(db, "2026-10", nbu)
     pay2 = snap2.get("slPay") or {}
@@ -826,19 +826,19 @@ def test_slotomania_crew_pay() -> None:
     )
     # Person toggles: undo one seat → pack pale (due); pay all seats → pack green.
     coin = next(t for t in db["tasks"] if t.get("id") == "t-sl-3")
-    coin_ids = client_io._crew_person_ids(coin, db)
+    coin_ids = finance_io.crew_person_ids(coin, db)
     check("Coin has crew seats", len(coin_ids) >= 2, str(coin_ids))
     for pid in coin_ids[:-1]:
-        client_io.set_person_crew_paid(db, "t-sl-3", pid, True, "2026-10-29T13:00:00Z")
-    check("partial person Paid keeps pack Due", client_io.crew_pay_status(coin) == "due", str(client_io.crew_pay_status(coin)))
-    client_io.set_person_crew_paid(db, "t-sl-3", coin_ids[-1], True, "2026-10-29T13:01:00Z")
-    check("all people Paid turns pack Paid", client_io.crew_pay_status(coin) == "paid", str(coin.get("crewPaidPeople")))
-    client_io.set_person_crew_paid(db, "t-sl-3", coin_ids[0], False, "2026-10-29T13:02:00Z")
-    check("undo one person clears pack Paid", client_io.crew_pay_status(coin) == "due" and not client_io.crew_paid(coin), str(coin.get("crewPaidPeople")))
+        finance_io.set_person_crew_paid(db, "t-sl-3", pid, True, "2026-10-29T13:00:00Z")
+    check("partial person Paid keeps pack Due", finance_io.crew_pay_status(coin) == "due", str(finance_io.crew_pay_status(coin)))
+    finance_io.set_person_crew_paid(db, "t-sl-3", coin_ids[-1], True, "2026-10-29T13:01:00Z")
+    check("all people Paid turns pack Paid", finance_io.crew_pay_status(coin) == "paid", str(coin.get("crewPaidPeople")))
+    finance_io.set_person_crew_paid(db, "t-sl-3", coin_ids[0], False, "2026-10-29T13:02:00Z")
+    check("undo one person clears pack Paid", finance_io.crew_pay_status(coin) == "due" and not finance_io.crew_paid(coin), str(coin.get("crewPaidPeople")))
     check(
         "employee Paid stamps SuperPlay Employeers",
-        client_io.set_employee_paid(db, "superplay", "2026-10", "artdir1", True, "mgx") == 1
-        and client_io.is_employee_paid(db, "superplay", "2026-10", "artdir1", "mgx"),
+        finance_io.set_employee_paid(db, "superplay", "2026-10", "artdir1", True, "mgx") == 1
+        and finance_io.is_employee_paid(db, "superplay", "2026-10", "artdir1", "mgx"),
     )
     combined = finance_io.combine_playables(snap.get("slPlayables") or [], ["t-sl-1", "t-sl-2"])
     andrew_pack = next((r for r in combined if r.get("id") == "programmer1"), None)
