@@ -639,7 +639,10 @@ def test_studio_clients_registry() -> None:
         and ">Crew<" in html
         and "function renderCrew" in js
         and "only LP or DL can edit crew" in (ROOT / "server.py").read_text(encoding="utf-8")
-        and 'data-studio-tab="crew"' in js,
+        and 'data-studio-tab="crew"' in js
+        and "function assignEntries" in js
+        and "not in crew" in js
+        and "pick someone from this board's crew" in (ROOT / "server.py").read_text(encoding="utf-8"),
     )
     check(
         "Client Finance has no Employees tab",

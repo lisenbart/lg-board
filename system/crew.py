@@ -165,3 +165,48 @@ def lead_sees(person: dict | None, task: dict | None, meta: dict | None) -> bool
     if not seated:
         return True
     return bool(seated & members)
+
+
+def members_for_task(db: dict | None, task: dict | None) -> set[str] | None:
+    """People LP may newly seat on this card.
+
+    None = no filter (Crew off, no row for the board, or empty members).
+    """
+    meta = (db or {}).get("meta") if isinstance(db, dict) else None
+    if not isinstance(meta, dict) or not crew_on(meta):
+        return None
+    cid = sys_work.of_task_client(task)
+    direction = sys_work.of_task_direction(task)
+    row = next(
+        (
+            r
+            for r in rows_of(meta)
+            if r["clientId"] == cid and r["direction"] == direction
+        ),
+        None,
+    )
+    if not row:
+        return None
+    members = set(row["members"])
+    return members or None
+
+
+def allow_person(
+    db: dict | None,
+    task: dict | None,
+    person_id,
+    *,
+    previous: str = "",
+) -> str | None:
+    """Error if person_id is a new seat outside this board's crew. None = ok."""
+    pid = str(person_id or "").strip()
+    if not pid:
+        return None
+    allowed = members_for_task(db, task)
+    if allowed is None:
+        return None
+    if pid in allowed:
+        return None
+    if pid == str(previous or "").strip():
+        return None
+    return "pick someone from this board's crew"

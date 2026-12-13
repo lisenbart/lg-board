@@ -39,7 +39,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13l"
+BUILD = "2026-12-13m"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4305,6 +4305,17 @@ class Handler(SimpleHTTPRequestHandler):
                             },
                         )
                         return
+                for field in ("assigneeId", "programmerId", "motionId"):
+                    if field not in data:
+                        continue
+                    wanted = str(data.get(field) or "").strip()
+                    prev = str(task.get(field) or "").strip()
+                    if wanted == prev:
+                        continue
+                    crew_err = sys_crew.allow_person(db, task, wanted, previous=prev)
+                    if crew_err:
+                        self._json(400, {"error": crew_err})
+                        return
                 if playable and "programmerId" in data:
                     wanted = str(data.get("programmerId") or "")
                     trial = dict(task)
@@ -4740,6 +4751,17 @@ class Handler(SimpleHTTPRequestHandler):
                         if given > total + 0.001:
                             self._json(400, {"error": "help hours cannot exceed the client hours"})
                             return
+                    prev_help = {
+                        str((row or {}).get("id") or "").strip()
+                        for row in (task.get("help") or [])
+                        if isinstance(row, dict)
+                    }
+                    for row in help_rows:
+                        prev = row["id"] if row["id"] in prev_help else ""
+                        crew_err = sys_crew.allow_person(db, task, row["id"], previous=prev)
+                        if crew_err:
+                            self._json(400, {"error": crew_err})
+                            return
                     task["help"] = help_rows
                 if "programmerHelp" in data:
                     if role not in {"manager", "finance", "teamlead"}:
@@ -4759,6 +4781,17 @@ class Handler(SimpleHTTPRequestHandler):
                             continue
                         seen.add(pid)
                         prog_rows.append({"id": pid, "hours": round(hours, 1)})
+                    prev_prog = {
+                        str((row or {}).get("id") or "").strip()
+                        for row in (task.get("programmerHelp") or [])
+                        if isinstance(row, dict)
+                    }
+                    for row in prog_rows:
+                        prev = row["id"] if row["id"] in prev_prog else ""
+                        crew_err = sys_crew.allow_person(db, task, row["id"], previous=prev)
+                        if crew_err:
+                            self._json(400, {"error": crew_err})
+                            return
                     task["programmerHelp"] = prog_rows
                 crew_ids = {p["id"] for p in excel_io.designers(db)}
                 if playable:

@@ -79,5 +79,5 @@
 3. ~~SoT + Finance `picture` + per-client rates + Work status maps + paid flags у Finance + dead helpers~~.
 4. Аудит: `python3 tools/audit_backend_system.py` (+ canary). Інфра-адаптери (`excel_io`, Drive, session `auth_io`) лишаються під капотом — це не доменні модулі.
 5. Playtika bank: Ordered = квота (робота стартує), Paid = сплачені години. Квоти, інвойси, оплати, $ — **лише DL**. LP/клієнт лише бачать години.
-6. Crew: один запис на клієнта · напрямок (`meta.crews`, лід + виконавці). Редагують LP і DL. Ставки, PIN, ФОП лишаються в Team (DL). Поки Crew не збережений — старі `leadTeam` / `leadScopes`. Після збереження TL бачить лише свої борди.
+6. Crew: один запис на клієнта · напрямок (`meta.crews`, лід + виконавці). Редагують LP і DL. Ставки, PIN, ФОП лишаються в Team (DL). Поки Crew не збережений — старі `leadTeam` / `leadScopes`. Після збереження TL бачить лише свої борди. На картці таску новий assignee / help / AD·DEV·MD — лише з members цього борду; хто вже на картці, але знятий з Crew, у селекті `disabled`.
 7. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника (`CLIENTS` → registry).

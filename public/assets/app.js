@@ -1782,6 +1782,54 @@ function crewOn() {
 function crewRows() {
   return Array.isArray(state.db?.meta?.crews) ? state.db.meta.crews : [];
 }
+function crewMembersForTask(t) {
+  if (!crewOn()) return null;
+  const cid = clientOf(t);
+  const dir = isPlayables(t) ? "playables" : "mgx";
+  const row = crewRows().find((r) => r.clientId === cid && r.direction === dir);
+  if (!row) return null;
+  const members = (row.members || []).map(String).filter(Boolean);
+  return members.length ? new Set(members) : null;
+}
+function assignEntries(list, t, keepIds) {
+  const allowed = crewMembersForTask(t);
+  const keep = [...new Set([].concat(keepIds || []).flat().map(String).filter(Boolean))];
+  if (!allowed) return (list || []).map((p) => ({ person: p, locked: false }));
+  const out = [];
+  const seen = new Set();
+  for (const p of list || []) {
+    if (!p?.id || seen.has(p.id)) continue;
+    if (allowed.has(p.id)) {
+      out.push({ person: p, locked: false });
+      seen.add(p.id);
+    }
+  }
+  for (const id of keep) {
+    if (seen.has(id) || allowed.has(id)) continue;
+    const p = person(id);
+    if (!p) continue;
+    out.push({ person: p, locked: true });
+    seen.add(id);
+  }
+  return out;
+}
+function assignOptionsHtml(entries, selectedId, emptyLabel) {
+  const opts = (entries || [])
+    .map(({ person: p, locked }) => {
+      const sel = String(p.id) === String(selectedId || "") ? " selected" : "";
+      const dis = locked ? " disabled" : "";
+      const mark = locked ? " · not in crew" : "";
+      return `<option value="${escapeHtml(p.id)}"${sel}${dis}>${escapeHtml(p.name || p.id)} · ${escapeHtml(jobMeta(p).code)}${mark}</option>`;
+    })
+    .join("");
+  if (emptyLabel == null) return opts;
+  return `<option value="">${emptyLabel}</option>${opts}`;
+}
+function activeAssignPeople(list, t) {
+  return assignEntries(list, t, [])
+    .filter((row) => !row.locked)
+    .map((row) => row.person);
+}
 function leadCanSeeTask(t) {
   const p = me();
   if (crewOn()) {
@@ -12086,25 +12134,18 @@ function helpPersonOptions(t, selectedId, assigneeId, fromTask) {
   const source = fromDom.length ? fromDom : helpEntries(t).map((row) => row.id);
   const taken = new Set(source.filter((id) => id && id !== selectedId));
   if (who) taken.add(who);
-  return designers()
-    .filter((p) => p.id !== who && (p.id === selectedId || !taken.has(p.id)))
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === selectedId && p.id !== who ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-    )
-    .join("");
+  const entries = assignEntries(designers(), t, [selectedId]).filter(
+    ({ person: p }) => p.id !== who && (p.id === selectedId || !taken.has(p.id))
+  );
+  return assignOptionsHtml(entries, selectedId === who ? "" : selectedId);
 }
-function playableRoleOptions(list, selected, taken, kind) {
+function playableRoleOptions(list, selected, taken, kind, t) {
   const skip = new Set([...(taken || [])].filter((id) => id && id !== selected));
   const label = kind === "dev" ? "pick DEV" : "pick AD";
-  const opts = list
-    .filter((p) => p.id === selected || !skip.has(p.id))
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-    )
-    .join("");
-  return `<option value="">— ${label}</option>${opts}`;
+  const entries = assignEntries(list, t, [selected]).filter(
+    ({ person: p }) => p.id === selected || !skip.has(p.id)
+  );
+  return assignOptionsHtml(entries, selected, `— ${label}`);
 }
 function quoteOnDrive(t) {
   if (hrefOf(t?.quoteUrl || "")) return true;
@@ -12192,10 +12233,10 @@ function slotomaniaMoneyHtml(t) {
 function playableOwnerHtml(id, empty) {
   return id && person(id) ? personCell(id) : `<span class="play-seat-empty">${empty}</span>`;
 }
-function playableSplitRowHtml(kind, row, taken) {
+function playableSplitRowHtml(kind, row, taken, t) {
   const list = kind === "dev" ? programmers() : artDirectors();
   return `<div class="play-seat-row play-split-row" data-kind="${kind}">
-      <select class="play-split-person">${playableRoleOptions(list, row.id, taken, kind)}</select>
+      <select class="play-split-person">${playableRoleOptions(list, row.id, taken, kind, t)}</select>
       <input class="play-split-hours" type="number" min="0.1" step="0.1" value="${row.hours || ""}" />
       <button type="button" class="btn ghost help-del" title="Remove">×</button>
     </div>`;
@@ -12235,13 +12276,7 @@ function playableSeatHtml(kind, t, editable) {
     const roster = motionDesigners();
     const ownerPick = canAssignPlayable()
       ? `<select id="stMotion" class="play-owner-pick" aria-label="${title}">
-          <option value="">— ${title}</option>
-          ${roster
-            .map(
-              (p) =>
-                `<option value="${p.id}" ${ownerId === p.id ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-            )
-            .join("")}
+          ${assignOptionsHtml(assignEntries(roster, t, [ownerId]), ownerId, `— ${title}`)}
         </select>`
       : `<div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>`;
     const ownerRow = editable
@@ -12277,13 +12312,7 @@ function playableSeatHtml(kind, t, editable) {
   const roster = isAd ? artDirectors() : programmers();
   const ownerPick = canAssignPlayable()
     ? `<select id="${isAd ? "stPerson" : "stProgrammer"}" class="play-owner-pick" aria-label="${title}">
-        <option value="">— ${title}</option>
-        ${roster
-          .map(
-            (p) =>
-              `<option value="${p.id}" ${ownerId === p.id ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-          )
-          .join("")}
+        ${assignOptionsHtml(assignEntries(roster, t, [ownerId]), ownerId, `— ${title}`)}
       </select>`
     : `<div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>`;
   const ownerRow = editable
@@ -12299,7 +12328,7 @@ function playableSeatHtml(kind, t, editable) {
   const splitRows = splits
     .map((row) =>
       splitEdit
-        ? playableSplitRowHtml(kind, row, taken)
+        ? playableSplitRowHtml(kind, row, taken, t)
         : `<div class="play-seat-row"><span>${personCell(row.id)}</span><span class="help-h">${row.hours}h</span></div>`
     )
     .join("");
@@ -12437,7 +12466,7 @@ function refreshPlayableCrew(t) {
     billedEl.textContent = `${roundHours(live + buf)}h`;
   }
 }
-function refreshPlayableSplitSelects() {
+function refreshPlayableSplitSelects(t) {
   const adTaken = [$("stPerson")?.value, ...readPlayableSplits("ad", $("stPerson")?.value).map((row) => row.id)];
   const devTaken = [
     $("stProgrammer")?.value,
@@ -12447,8 +12476,9 @@ function refreshPlayableSplitSelects() {
     const sel = row.querySelector(".play-split-person");
     const keep = sel?.value || "";
     if (!sel) return;
-    sel.innerHTML = playableRoleOptions(artDirectors(), keep, adTaken, "ad");
-    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    sel.innerHTML = playableRoleOptions(artDirectors(), keep, adTaken, "ad", t);
+    if (keep && [...sel.options].some((o) => o.value === keep && !o.disabled)) sel.value = keep;
+    else if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
     else if (keep && keep === $("stPerson")?.value) row.remove();
     else sel.value = keep || "";
   });
@@ -12456,8 +12486,9 @@ function refreshPlayableSplitSelects() {
     const sel = row.querySelector(".play-split-person");
     const keep = sel?.value || "";
     if (!sel) return;
-    sel.innerHTML = playableRoleOptions(programmers(), keep, devTaken, "dev");
-    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    sel.innerHTML = playableRoleOptions(programmers(), keep, devTaken, "dev", t);
+    if (keep && [...sel.options].some((o) => o.value === keep && !o.disabled)) sel.value = keep;
+    else if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
     else if (keep && keep === $("stProgrammer")?.value) row.remove();
     else sel.value = keep || "";
   });
@@ -12475,7 +12506,7 @@ function bindPlayableCrew(t) {
       applyPlayablePoolToOwner("ad");
       applyPlayablePoolToOwner("dev");
     }
-    refreshPlayableSplitSelects();
+    refreshPlayableSplitSelects(t);
     refreshPlayableCrew(t);
     $("drawer")?.dispatchEvent(new Event("input", { bubbles: true }));
   };
@@ -12490,7 +12521,7 @@ function bindPlayableCrew(t) {
     if (taken.has(prevId)) return;
     $(rowsId)?.insertAdjacentHTML(
       "beforeend",
-      playableSplitRowHtml(kind, { id: prevId, hours: prevHours || 0.5 }, [...taken, prevId])
+      playableSplitRowHtml(kind, { id: prevId, hours: prevHours || 0.5 }, [...taken, prevId], t)
     );
   };
   $("stPerson")?.addEventListener("change", () => {
@@ -12534,19 +12565,20 @@ function bindPlayableCrew(t) {
       return;
     }
     const taken = new Set([ownerSel.value, ...readPlayableSplits(kind, ownerSel.value).map((row) => row.id)]);
-    const next = list.find((p) => !taken.has(p.id));
+    const pool = activeAssignPeople(list, t);
+    const next = pool.find((p) => !taken.has(p.id));
     if (!next) {
       toast(
-        list.length
-          ? `Only ${person(ownerSel.value)?.name || title} is on the team as ${title}. DL adds another in Team.`
-          : `No ${title} on the team yet. DL adds one in Team.`
+        pool.length
+          ? `Only ${person(ownerSel.value)?.name || title} is on this board's crew as ${title}.`
+          : `No ${title} on this board's crew yet. Add them in Crew.`
       );
       return;
     }
     const slice = Math.min(0.5, seat.rest);
     box?.insertAdjacentHTML(
       "beforeend",
-      playableSplitRowHtml(kind, { id: next?.id || "", hours: next ? slice : "" }, [...taken, next?.id])
+      playableSplitRowHtml(kind, { id: next?.id || "", hours: next ? slice : "" }, [...taken, next?.id], t)
     );
     paint();
   };
@@ -12591,12 +12623,7 @@ function helpSplitHtml(t, editable) {
 }
 function playtikaLeadOptions(t, selectedId) {
   const selected = selectedId || "";
-  return designers()
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-    )
-    .join("");
+  return assignOptionsHtml(assignEntries(designers(), t, [selected]), selected, "— unassigned");
 }
 function playtikaLengthRowHtml(row, editable) {
   const sec = row?.sec != null ? row.sec : "";
@@ -12810,9 +12837,13 @@ function bindPlaytikaCrew(t) {
     }
     const taken = new Set(readHelpFromCard(assigneeId).map((row) => row.id));
     taken.add(assigneeId);
-    const next = designers().find((p) => !taken.has(p.id));
+    const next = activeAssignPeople(designers(), t).find((p) => !taken.has(p.id));
     if (!next) {
-      toast("Everyone already has hours on this task");
+      toast(
+        crewMembersForTask(t)
+          ? "Everyone on this board's crew already has hours"
+          : "Everyone already has hours on this task"
+      );
       return;
     }
     const wrap = $("helpRows");
@@ -12909,9 +12940,13 @@ function bindHelpSplit(t) {
     const assigneeId = $("stPerson")?.value || t.assigneeId;
     const taken = new Set(readHelpFromCard(assigneeId).map((row) => row.id));
     if (assigneeId) taken.add(assigneeId);
-    const next = designers().find((p) => !taken.has(p.id));
+    const next = activeAssignPeople(designers(), t).find((p) => !taken.has(p.id));
     if (!next) {
-      toast("Everyone already has hours on this task");
+      toast(
+        crewMembersForTask(t)
+          ? "Everyone on this board's crew already has hours"
+          : "Everyone already has hours on this task"
+      );
       return;
     }
     const draft = { ...t, assigneeId, help: [...readHelpFromCard(assigneeId), { id: next.id, hours: 0.5 }] };
@@ -13067,13 +13102,7 @@ function openTask(id) {
   const mayAssign = play ? canAssignPlayable() : canAssign();
   const assignSelect = !play && mayAssign
     ? `<select id="stPerson">
-        <option value="">— unassigned</option>
-        ${designers()
-          .map(
-            (p) =>
-              `<option value="${p.id}" ${t.assigneeId === p.id ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-          )
-          .join("")}
+        ${assignOptionsHtml(assignEntries(designers(), t, [t.assigneeId]), t.assigneeId, "— unassigned")}
       </select>`
     : personCell(t.assigneeId);
   const heroAssign = assignHero

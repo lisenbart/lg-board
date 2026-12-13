@@ -156,6 +156,23 @@ def main() -> int:
         [{"clientId": "playtika", "direction": "mgx", "leadId": "tl1", "members": []}],
     )
     assert work.lead_can_see_task(tl1, other, crew_db)
+    crew.apply(
+        crew_db,
+        [
+            {
+                "clientId": "playtika",
+                "direction": "mgx",
+                "leadId": "tl1",
+                "members": ["designer1"],
+            }
+        ],
+    )
+    assert crew.members_for_task(crew_db, mine) == {"designer1"}
+    assert crew.allow_person(crew_db, mine, "designer1") is None
+    assert crew.allow_person(crew_db, mine, "designer9") == "pick someone from this board's crew"
+    assert crew.allow_person(crew_db, mine, "designer9", previous="designer9") is None
+    assert crew.allow_person(crew_db, mine, "") is None
+    assert crew.members_for_task({"meta": {}}, mine) is None
     print("ok  system modules", MODULES)
     print("ok  finance.picture month", month, "clientIn", pic["clientIn"])
     print("ok  client.registry", ids)
