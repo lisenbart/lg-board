@@ -50,9 +50,16 @@ def main() -> int:
     ids = [r["id"] for r in reg]
     assert ids[:3] == ["superplay", "playtika", "slotomania"], ids
     assert all("rates" in r and "money" in r and "directions" in r for r in reg)
+    people = employees.roster(db, heal=True)
+    assert people and all(p["role"] in employees.EMPLOYEE_ROLES for p in people), people[:2]
+    assert not any(p["role"] == "client" for p in people)
+    cards = [work.task_card(t) for t in work.month_tasks(db, month)]
+    assert all("clientId" in c and "direction" in c and "hours" in c for c in cards[:5] or [{"clientId":"","direction":"","hours":0}])
     print("ok  system modules", MODULES)
     print("ok  finance.snapshot month", month, "keys", sorted(snap.keys())[:12])
     print("ok  client.registry", ids)
+    print("ok  employees.roster", len(people), "roles", sorted({p["role"] for p in people}))
+    print("ok  work.month_tasks", len(cards))
     print("ok  client.visible", client.visible_ids())
     return 0
 

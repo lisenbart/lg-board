@@ -58,8 +58,20 @@ PLAYABLE_FIXED_SOUND = 15.0  # 1h × $15 → Anna
 PLAYABLE_SOUND_PERSON_ID = "artdir1"
 PLAYABLE_MD_RATE = 15.0
 FOP_PCT = 0.06
-# Legacy ids — prefer person.fop.enabled via fop_io.is_fop.
-FOP_PERSON_IDS = frozenset({"programmer1", "artdir2", "manager"})
+
+
+def _fop_seed_ids() -> frozenset[str]:
+    """Keep Finance legacy id list aligned with Employees FOP seed profiles."""
+    try:
+        import fop_io
+
+        return frozenset(fop_io.SEED_PROFILES)
+    except Exception:
+        return frozenset({"programmer1", "artdir2", "manager"})
+
+
+# Legacy snapshot field; SoT for who is FOP is people[].fop via Employees.
+FOP_PERSON_IDS = _fop_seed_ids()
 
 
 def person_is_fop(person: dict | None) -> bool:

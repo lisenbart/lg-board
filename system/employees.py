@@ -4,6 +4,8 @@ Source of truth for a person. Finance / FOP acts only *read* profile fields
 (bank, FOP, rates); they must not become a second home for person data.
 
 PIN secrets live in data/secrets/pins.json via auth_io — not in git.
+
+SoT read: roster(db) — studio people (not client portal seats).
 """
 
 from __future__ import annotations
@@ -14,7 +16,19 @@ import direction_io
 import finance_io
 import fop_io
 
-# --- roster --------------------------------------------------------------
+# Studio crew / ops roles that belong on Employees (not Client portal seats).
+EMPLOYEE_ROLES = frozenset(
+    {
+        "finance",
+        "manager",
+        "teamlead",
+        "designer",
+        "art_director",
+        "programmer",
+    }
+)
+
+# --- heal / lookup -------------------------------------------------------
 
 ensure_people = client_io.ensure_people
 ensure_crew = direction_io.ensure_crew
@@ -27,30 +41,21 @@ email_for_person = auth_io.email_for_person
 view_state = auth_io.view_state
 STUDIO_ROLE_IDS = auth_io.STUDIO_ROLE_IDS
 
-# --- directions / rates on the person ------------------------------------
-
 person_directions = direction_io.person_directions
 person_on = direction_io.person_on
 person_rate_for = direction_io.person_rate_for
 default_direction_for = direction_io.default_direction_for
-# finance_io mirrors pay-rate defaults used by payroll
 default_pay_rate = finance_io.default_pay_rate
 person_rate = finance_io.person_rate
-
-# --- bank / card ---------------------------------------------------------
 
 normalize_bank_card = finance_io.normalize_bank_card
 normalize_iban = finance_io.normalize_iban
 apply_bank_card_fixes = finance_io.apply_bank_card_fixes
 
-# --- FOP profile (person fields; acts themselves are Finance) ------------
-
 fop_profile = fop_io.profile
 is_fop = fop_io.is_fop
 ensure_fop_profiles = fop_io.ensure_profiles
 person_is_fop = finance_io.person_is_fop
-
-# --- PIN / login seats ---------------------------------------------------
 
 effective_pin = auth_io.effective_pin
 set_person_pin = auth_io.set_person_pin
@@ -58,13 +63,72 @@ drop_person_pin = auth_io.drop_person_pin
 resolve_studio_login = auth_io.resolve_studio_login
 people_who_accept_pin = auth_io.people_who_accept_pin
 
-# --- payroll person lists (read helpers for Finance) ---------------------
-
 hours_people = finance_io.hours_people
 empl_people = finance_io.empl_people
 pay_people = finance_io.pay_people
 
+
+def _pay_order(person: dict) -> int:
+    try:
+        return int(person.get("payOrder") or 99)
+    except (TypeError, ValueError):
+        return 99
+
+
+def roster(db: dict | None, *, heal: bool = True) -> list[dict]:
+    """SYSTEM · Employees SoT read: studio people with profile fields.
+
+    Excludes client portal seats (role=client). When heal=True, runs
+    ensure_people / ensure_crew / FOP profile ensure first.
+    """
+    db = db if isinstance(db, dict) else {"people": []}
+    if heal:
+        ensure_people(db)
+        ensure_crew(db)
+        ensure_fop_profiles(db)
+        apply_bank_card_fixes(db)
+    rows: list[dict] = []
+    for person in db.get("people") or []:
+        if not isinstance(person, dict):
+            continue
+        role = str(person.get("role") or "").strip()
+        if role not in EMPLOYEE_ROLES:
+            continue
+        pid = str(person.get("id") or "").strip()
+        if not pid:
+            continue
+        fop = fop_profile(person)
+        rows.append(
+            {
+                "id": pid,
+                "name": str(person.get("name") or "").strip(),
+                "role": role,
+                "email": str(person.get("email") or email_for_person(person) or "").strip(),
+                "jobTitle": str(person.get("jobTitle") or person.get("job") or "").strip(),
+                "payOrder": _pay_order(person),
+                "rateUsd": person.get("rateUsd"),
+                "rates": dict(person.get("rates") or {}) if isinstance(person.get("rates"), dict) else {},
+                "directions": list(person_directions(person)),
+                "bankCard": normalize_bank_card(person.get("bankCard")),
+                "iban": normalize_iban(person.get("iban")),
+                "bank": str(person.get("bank") or "").strip(),
+                "legalName": str(person.get("legalName") or "").strip(),
+                "phone": str(person.get("phone") or "").strip(),
+                "taxId": str(person.get("taxId") or "").strip(),
+                "fop": {
+                    "enabled": is_fop(person),
+                    "rateUsd": fop.get("rateUsd"),
+                    "seat": fop.get("seat") or "",
+                    "actSeq": fop.get("actSeq") or 0,
+                },
+            }
+        )
+    rows.sort(key=lambda r: (auth_io.ROLE_SEAT_ORDER.get(r["role"], 9), r["payOrder"], r["name"].lower()))
+    return rows
+
+
 __all__ = [
+    "EMPLOYEE_ROLES",
     "ensure_people",
     "ensure_crew",
     "person_by_id",
@@ -75,6 +139,7 @@ __all__ = [
     "email_for_person",
     "view_state",
     "STUDIO_ROLE_IDS",
+    "roster",
     "person_directions",
     "person_on",
     "person_rate_for",

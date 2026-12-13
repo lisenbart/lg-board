@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13d"
+BUILD = "2026-12-13e"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -192,10 +192,12 @@ def load_db() -> dict:
         dirty = True
     if drive_sync.apply_meta(db):
         dirty = True
-    # Employees module: bank/card heal + FOP profile ensure (SoT = people[])
-    if sys_employees.apply_bank_card_fixes(db):
+    # Employees SoT heal: portal seats + crew + bank/FOP profiles
+    if sys_employees.ensure_people(db):
         dirty = True
     if sys_employees.ensure_crew(db):
+        dirty = True
+    if sys_employees.apply_bank_card_fixes(db):
         dirty = True
     if sys_employees.ensure_fop_profiles(db):
         dirty = True
@@ -2461,21 +2463,29 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/system/registry":
-            # Backend Client SoT for the desk (and future front). Studio only.
+            # Backend SYSTEM SoT snapshot for the desk (and future front). Studio only.
             if not studio:
                 self._json(401, {"error": "sign in"})
                 return
+            qs = parse_qs(urlparse(self.path).query)
+            month = str((qs.get("month") or [""])[0] or "").strip()
             with LOCK:
                 db = peek_db()
                 clients = sys_client.registry(db, include_archived=False)
+                people = sys_employees.roster(db, heal=True)
+                ym = month or str((db.get("meta") or {}).get("month") or "")
+                tasks = [sys_work.task_card(t) for t in sys_work.month_tasks(db, ym)]
             self._json(
                 200,
                 {
                     "ok": True,
                     "modules": ["client", "employees", "work", "finance"],
                     "workUi": "pipeline",
+                    "month": ym,
                     "clients": clients,
                     "boards": sys_client.boards(),
+                    "employees": people,
+                    "work": {"tasks": tasks, "count": len(tasks)},
                 },
             )
             return

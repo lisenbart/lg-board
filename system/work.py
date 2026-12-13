@@ -99,6 +99,55 @@ write_playables_month = playables_io.write_month
 rewrite_existing_name = playables_io.rewrite_existing_name
 ad_id = playables_io.ad_id
 
+
+def month_tasks(
+    db: dict | None,
+    month: str = "",
+    *,
+    client_id: str = "",
+    direction: str = "",
+) -> list[dict]:
+    """SYSTEM · Work SoT read: tasks for a month, optionally filtered by client/dir."""
+    db = db if isinstance(db, dict) else {"tasks": []}
+    ym = str(month or (db.get("meta") or {}).get("month") or "").strip()
+    want_client = str(client_id or "").strip().lower()
+    want_dir = norm_dir(direction) if direction else ""
+    out: list[dict] = []
+    for task in db.get("tasks") or []:
+        if not isinstance(task, dict):
+            continue
+        if ym and str(task.get("month") or ym) != ym:
+            continue
+        if want_client and of_task_client(task) != want_client:
+            continue
+        if want_dir and of_task_direction(task) != want_dir:
+            continue
+        out.append(task)
+    return out
+
+
+def task_card(task: dict | None) -> dict:
+    """Compact Work card projection (status / who / hours) for APIs."""
+    t = task if isinstance(task, dict) else {}
+    playable = is_playables(t)
+    st = playable_norm_status(t.get("studioStatus")) if playable else str(t.get("studioStatus") or "")
+    return {
+        "id": str(t.get("id") or ""),
+        "name": str(t.get("name") or ""),
+        "clientId": of_task_client(t),
+        "direction": of_task_direction(t),
+        "line": line_of(t),
+        "month": str(t.get("month") or ""),
+        "studioStatus": st,
+        "statusLabel": studio_status_label(t, st) if st else "",
+        "hours": hours_of(t),
+        "assigneeId": str(t.get("assigneeId") or ""),
+        "artistId": str(t.get("artistId") or t.get("assigneeId") or ""),
+        "programmerId": str(t.get("programmerId") or ""),
+        "urgent": bool(t.get("urgent")),
+    }
+
+
 __all__ = [
     "MGX",
     "PLAYABLES",
@@ -161,4 +210,6 @@ __all__ = [
     "write_playables_month",
     "rewrite_existing_name",
     "ad_id",
+    "month_tasks",
+    "task_card",
 ]
