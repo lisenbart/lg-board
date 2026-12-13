@@ -61,41 +61,52 @@ def main() -> int:
         return 1
     dest.write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"canary desk ready: {dest.relative_to(ROOT)} ({len(db.get('tasks') or [])} tasks)")
+    # Published Cursor Apps: no PIN file bootstrap — seats open via Cursor identity.
+    if (__import__("os").environ.get("LG_BOARD_PUBLISHED") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }:
+        return 0
     pins = ROOT / "data" / "secrets" / "pins.json"
     env_pins = bool((__import__("os").environ.get("BOARD_PINS_JSON") or "").strip())
     if pins.exists() or env_pins:
         return 0
-    # Cloud / fresh VM: no live pins and no BOARD_PINS_JSON. Bootstrap canary-only
-    # credentials into the gitignored secrets dir so Studio login works locally.
-    # These are NOT live desk PINs — replace with a copy from Mac/VPS when you have one.
+    # Local canary only: invent fresh PINs into the gitignored secrets dir.
+    # Never bake fixed digits into source.
+    import secrets as pysecrets
+
+    def _pin() -> str:
+        return f"{pysecrets.randbelow(9000) + 1000}"
+
     pins.parent.mkdir(parents=True, exist_ok=True)
+    team = _pin()
     canary_pins = {
-        "finance": "9101",
-        "manager": "9102",
-        "teamlead": "9103",
-        "designer": "9104",
-        "art_director": "9104",
-        "programmer": "9104",
-        "client": "9105",
-        "superplay@lg-board": "9105",
-        "playtika@lg-board": "9106",
-        "slotomania@lg-board": "9107",
+        "finance": _pin(),
+        "manager": _pin(),
+        "teamlead": _pin(),
+        "designer": team,
+        "art_director": team,
+        "programmer": team,
+        "client": _pin(),
+        "superplay@lg-board": _pin(),
+        "playtika@lg-board": _pin(),
+        "slotomania@lg-board": _pin(),
     }
     pins.write_text(json.dumps(canary_pins, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     pins.chmod(0o600)
     note = pins.parent / "CANARY_PINS.txt"
     note.write_text(
-        "Canary-local Studio PINs (gitignored). Not the live board.\n"
-        "DL 9101 · LP 9102 · TL 9103 · MD/AD/DEV 9104\n"
-        "Client SuperPlay 9105 · Playtika 9106 · Slotomania 9107\n"
+        "Canary-local Studio PINs (gitignored). Generated on this machine — not live.\n"
+        f"DL {canary_pins['finance']} · LP {canary_pins['manager']} · "
+        f"TL {canary_pins['teamlead']} · team {team}\n"
         "Replace with live pins when available:\n"
         "  cp ~/lg-board/data/secrets/pins.json data/secrets/pins.json\n",
         encoding="utf-8",
     )
     print(
-        "bootstrapped canary-local PINs → data/secrets/pins.json\n"
-        "  DL 9101 · LP 9102 · TL 9103 · team 9104 · clients 9105–9107\n"
-        "  (not live — see data/secrets/CANARY_PINS.txt)",
+        "bootstrapped random canary-local PINs → data/secrets/pins.json\n"
+        "  (values only in that gitignored file — not live)",
         file=sys.stderr,
     )
     return 0

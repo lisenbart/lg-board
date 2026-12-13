@@ -788,16 +788,16 @@ def finance_can_hop(sess: dict | None) -> bool:
 
 
 def studio_can_hop(sess: dict | None) -> bool:
-    """Who may desk-hop. Canary pinless: any studio seat. Live: DL only."""
+    """Who may desk-hop. Local pinless / published canary: any studio seat. Live: DL only."""
     if not sess:
         return False
     try:
         import board_env
 
-        pinless = bool(board_env.pinless_on())
+        open_hop = bool(board_env.pinless_on() or board_env.published_on())
     except Exception:
-        pinless = False
-    if pinless:
+        open_hop = False
+    if open_hop:
         role = str(sess.get("role") or "")
         home = str(sess.get("homeRole") or "")
         return role in STUDIO_ROLE_IDS or home in STUDIO_ROLE_IDS

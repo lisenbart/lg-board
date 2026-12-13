@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 import auth_io
 import board_env
 import constructor_io
+import cursor_identity_io
 import deploy_io
 import drive_io
 import drive_sync
@@ -39,7 +40,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13q"
+BUILD = "2026-12-13r"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -480,7 +481,12 @@ def combat_status() -> dict:
         pack["mirror"] = True
     if board_env.canary_on():
         pack["canary"] = True
+    if board_env.published_on():
+        pack["published"] = True
     pack["pinless"] = bool(board_env.pinless_on())
+    # Published private app: Cursor sign-in already gated the request; seat click
+    # is allowed after identity verify (not global pinless).
+    pack["cursorOpen"] = bool(board_env.published_on())
     pack["constructorWrites"] = bool(board_env.constructor_writes())
     pack["ownerAuth"] = owner_auth_io.status()
     pack["phoneBoard"] = bool(board_env.phone_board())
@@ -2001,10 +2007,17 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             self.send_error(404, "index missing")
             return
-        if board_env.canary_on() or board_env.pinless_on():
+        if board_env.canary_on() or board_env.pinless_on() or board_env.published_on():
+            boot_obj = {
+                "canary": bool(board_env.canary_on()),
+                "pinless": bool(board_env.pinless_on()),
+                "published": bool(board_env.published_on()),
+                "cursorOpen": bool(board_env.published_on()),
+                "build": BUILD,
+            }
             boot = (
                 "<script>"
-                f"window.__LG={{canary:true,pinless:true,build:{json.dumps(BUILD)}}};"
+                f"window.__LG={json.dumps(boot_obj, separators=(',', ':'))};"
                 "document.documentElement.classList.add('studio-host');"
                 "</script>"
             )
@@ -2823,8 +2836,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             owner_ok = False
             pinless = bool(board_env.pinless_on())
-            # Canary pinless: ignore typed PIN entirely (empty, 1111, anything).
-            if pinless:
+            # Published private/team app: Cursor gate already signed the viewer in.
+            # Verify identity JWT, then allow seat pick without board PIN (not pinless).
+            cursor_person = None
+            if board_env.published_on():
+                cursor_person = cursor_identity_io.person_from_headers(self.headers)
+            cursor_open = bool(cursor_person)
+            open_seat = bool(pinless or cursor_open)
+            # Local canary pinless / published Cursor open: ignore typed board PIN.
+            if open_seat:
                 pin = ""
             # Mirror desk: track-branch UI check only. Still requires a studio PIN —
             # never a PIN-less door, even when LG_BOARD_MIRROR=1 — unless canary pinless.
@@ -2832,13 +2852,17 @@ class Handler(SimpleHTTPRequestHandler):
                 if not board_env.mirror_on():
                     self._json(403, {"error": "mirror login only on the mirror desk"})
                     return
-                if not pinless and not auth_io.pin_unlocks(pin):
+                if not open_seat and not auth_io.pin_unlocks(pin):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
             elif door == "client":
+                if board_env.published_on() and not cursor_open:
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "sign in with Cursor first"})
+                    return
                 got = auth_io.resolve_client_login(
-                    str(data.get("email") or ""), pin, pinless=pinless
+                    str(data.get("email") or ""), pin, pinless=open_seat
                 )
                 if got.get("error"):
                     auth_io.note_login_fail(peer)
@@ -2850,10 +2874,14 @@ class Handler(SimpleHTTPRequestHandler):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
+                if board_env.published_on() and not cursor_open:
+                    auth_io.note_login_fail(peer)
+                    self._json(403, {"error": "sign in with Cursor first"})
+                    return
                 # DL / finance: when owner gate is on, password (or Google callback)
                 # opens the seat — crew PIN alone must not unlock accounting.
-                # Canary pinless skips the gate for solo testing.
-                if role == "finance" and owner_auth_io.owner_gate_on() and not pinless:
+                # Local pinless / Cursor-verified published open skips the gate.
+                if role == "finance" and owner_auth_io.owner_gate_on() and not open_seat:
                     password = str(data.get("password") or "")
                     if password and owner_auth_io.password_unlocks(password):
                         owner_ok = True
@@ -2867,11 +2895,11 @@ class Handler(SimpleHTTPRequestHandler):
                                 {"error": "use Continue with Google for DL, or set a DL password"},
                             )
                         return
-                elif not pinless and not auth_io.pin_unlocks(pin):
+                elif not open_seat and not auth_io.pin_unlocks(pin):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
-                elif pinless and role == "finance":
+                elif open_seat and role == "finance":
                     owner_ok = True
             else:
                 auth_io.note_login_fail(peer)
@@ -2917,7 +2945,7 @@ class Handler(SimpleHTTPRequestHandler):
                     }
                 elif door == "studio":
                     role = str(data.get("role") or "").strip()
-                    if owner_ok and role == "finance" and not pinless:
+                    if owner_ok and role == "finance" and not open_seat:
                         matches = sys_employees.people_for_roles(people, ("finance",))
                         if not matches:
                             self._json(400, {"error": "no seat for this login"})
@@ -2925,7 +2953,7 @@ class Handler(SimpleHTTPRequestHandler):
                         person = matches[0]
                     else:
                         got = sys_employees.resolve_studio_login(
-                            people, pin, role, data.get("seatId"), pinless=pinless
+                            people, pin, role, data.get("seatId"), pinless=open_seat
                         )
                         if got.get("error"):
                             auth_io.note_login_fail(peer)
@@ -2948,7 +2976,7 @@ class Handler(SimpleHTTPRequestHandler):
                         str(person.get("role") or "") == "finance"
                         and owner_auth_io.owner_gate_on()
                         and not owner_ok
-                        and not pinless
+                        and not open_seat
                     ):
                         auth_io.note_login_fail(peer)
                         self._json(403, {"error": "DL needs password or Google"})

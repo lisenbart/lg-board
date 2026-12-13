@@ -25,13 +25,21 @@ def canary_on() -> bool:
     return os.environ.get("LG_BOARD_CANARY", "").strip().lower() in _ON
 
 
+def published_on() -> bool:
+    """Cursor Apps / hosted canary — never pinless; Cursor identity opens seats."""
+    return os.environ.get("LG_BOARD_PUBLISHED", "").strip().lower() in _ON
+
+
 def pinless_on() -> bool:
     """Test-only: empty PIN opens Studio/Client seats.
 
-    Default ON for canary (solo front testing). Never on live.
-    Set LG_BOARD_PINLESS=0 to require PINs again on canary.
+    Default ON for local canary (solo front testing). Never on live.
+    Never on published hosts (use Cursor identity instead).
+    Set LG_BOARD_PINLESS=0 to require PINs again on local canary.
     """
     if not canary_on():
+        return False
+    if published_on():
         return False
     raw = os.environ.get("LG_BOARD_PINLESS", "").strip().lower()
     if raw in {"0", "false", "no", "off"}:

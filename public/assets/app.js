@@ -282,23 +282,28 @@ function phoneBoardOn() {
 function adoptVersionFeatures(pack) {
   if (!pack || typeof pack !== "object") return;
   const boot = bootFlags() || {};
-  // Canary always pinless for solo testing (even if an old server omits the flag).
   const canary = Boolean(pack.canary) || Boolean(boot.canary);
-  const pinless = Boolean(pack.pinless) || Boolean(boot.pinless) || canary;
+  const published = Boolean(pack.published) || Boolean(boot.published);
+  // Local canary pinless OR published Cursor-open (no board PIN form).
+  const pinless = Boolean(pack.pinless) || Boolean(boot.pinless);
+  const cursorOpen = Boolean(pack.cursorOpen) || Boolean(boot.cursorOpen) || published;
   state.features = {
     ...state.features,
     phoneBoard: Boolean(pack.phoneBoard),
     pinless,
     canary,
+    published,
+    cursorOpen,
   };
 }
 function isPinlessLogin() {
+  // UI: skip board PIN form for local pinless OR published Cursor-open.
   const boot = bootFlags();
-  if (boot?.pinless || boot?.canary) return true;
-  if (state.features?.pinless || state.features?.canary) return true;
-  // Local canary port — hard fallback when /api/version has not landed yet.
+  if (boot?.pinless || boot?.cursorOpen) return true;
+  if (state.features?.pinless || state.features?.cursorOpen) return true;
+  // Local canary port only (not published hostnames).
   const port = String(location.port || "");
-  return port === "43161";
+  return port === "43161" && !state.features?.published;
 }
 // Apply inlined canary boot immediately (before /api/version).
 if (bootFlags()) adoptVersionFeatures(bootFlags());
@@ -692,7 +697,7 @@ function enterStudio() {
 }
 function canDeskHop() {
   if (state.previewMode) return true;
-  // Canary pinless: hop any studio role without sign-out / PIN.
+  // Local pinless / published canary: hop any studio role without sign-out.
   if (isPinlessLogin() && !isClient() && !isHoursPage()) return true;
   if (String(state.session?.homeRole || "") === "finance") return true;
   return isFinance();
