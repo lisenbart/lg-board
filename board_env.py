@@ -25,6 +25,20 @@ def canary_on() -> bool:
     return os.environ.get("LG_BOARD_CANARY", "").strip().lower() in _ON
 
 
+def pinless_on() -> bool:
+    """Test-only: empty PIN opens Studio/Client seats.
+
+    Default ON for canary (solo front testing). Never on live.
+    Set LG_BOARD_PINLESS=0 to require PINs again on canary.
+    """
+    if not canary_on():
+        return False
+    raw = os.environ.get("LG_BOARD_PINLESS", "").strip().lower()
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    return True
+
+
 def phone_board() -> bool:
     """Opt-in redesigned phone task cards (vertical board). Off by default.
 

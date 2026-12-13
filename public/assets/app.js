@@ -278,7 +278,12 @@ function adoptVersionFeatures(pack) {
   state.features = {
     ...state.features,
     phoneBoard: Boolean(pack.phoneBoard),
+    pinless: Boolean(pack.pinless),
+    canary: Boolean(pack.canary),
   };
+}
+function isPinlessLogin() {
+  return Boolean(state.features?.pinless);
 }
 function navOpen() {
   return document.documentElement.classList.contains("nav-open");
@@ -1257,8 +1262,10 @@ function loginBackHome() {
 }
 function paintStudioSeats(roles, error) {
   const list = roles && roles.length ? roles : STUDIO_ROLES;
+  const pinless = isPinlessLogin();
   $("loginAccounts").innerHTML =
     `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
+    (pinless ? `<p class="login-lead-inline">Canary test — open any seat, no PIN</p>` : "") +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
     list
       .map(
@@ -1272,7 +1279,14 @@ function paintStudioSeats(roles, error) {
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const role = list.find((r) => r.role === el.dataset.role);
-      if (role) showStudioPin(role);
+      if (!role) return;
+      if (pinless) {
+        state.loginRole = role;
+        state.loginPin = "";
+        submitDoorLogin();
+        return;
+      }
+      showStudioPin(role);
     });
   });
 }
@@ -1282,10 +1296,15 @@ function showStudioRoster(error) {
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
-  $("loginLead").hidden = true;
-  $("loginLead").textContent = "";
+  $("loginLead").hidden = !isPinlessLogin();
+  $("loginLead").textContent = isPinlessLogin() ? "Canary test mode — no PIN" : "";
   $("loginTitle").textContent = "Studio";
   document.title = "Studio — Lisenbart Board";
+  // Ensure /api/version pinless flag is warm before seat clicks.
+  if (state.features?.pinless == null) {
+    loadOwnerAuthMeta().finally(() => paintStudioSeats(STUDIO_ROLES, error));
+    return;
+  }
   paintStudioSeats(STUDIO_ROLES, error);
 }
 let ownerAuthMeta = { gate: false, password: false, google: false, minPasswordLen: 10 };
@@ -1304,6 +1323,11 @@ async function loadOwnerAuthMeta() {
 function showStudioPin(role, error) {
   state.loginDoor = "studio";
   state.loginRole = role;
+  if (isPinlessLogin() && !error) {
+    state.loginPin = "";
+    submitDoorLogin();
+    return;
+  }
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
@@ -1392,9 +1416,47 @@ function showSeatPicker(seats) {
           </button>`;
       })
       .join("");
-  $("loginBack")?.addEventListener("click", () => showStudioPin(state.loginRole));
+  $("loginBack")?.addEventListener("click", () =>
+    isPinlessLogin() ? showStudioRoster() : showStudioPin(state.loginRole)
+  );
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => submitDoorLogin(el.dataset.seat));
+  });
+}
+function paintPinlessClientSeats(error) {
+  const pageClient = pathClientId();
+  const seats = pageClient
+    ? [{ id: pageClient, label: clientMeta(pageClient).label || pageClient }]
+    : liveClients().length
+      ? liveClients().map((c) => ({ id: c.id, label: c.label || c.id }))
+      : ["superplay", "playtika", "slotomania"].map((id) => ({
+          id,
+          label: clientMeta(id).label || id,
+        }));
+  $("loginTitle").textContent = "Client";
+  $("loginLead").hidden = false;
+  $("loginLead").textContent = "Canary test — pick a cabinet, no PIN";
+  document.title = "Client — Lisenbart Board";
+  $("loginAccounts").innerHTML =
+    `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
+    (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
+    seats
+      .map(
+        (c) =>
+          `<button type="button" class="login-seat" data-client="${escapeHtml(c.id)}">
+            <strong>${escapeHtml(c.label)}</strong>
+          </button>`
+      )
+      .join("");
+  $("loginBack")?.addEventListener("click", loginBackHome);
+  $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
+    el.addEventListener("click", () => {
+      const cid = el.dataset.client;
+      state.loginDoor = "client";
+      state.loginEmail = clientMeta(cid).label || cid;
+      state.loginPin = "";
+      submitDoorLogin();
+    });
   });
 }
 function showDoorForm(door, error) {
@@ -1407,7 +1469,23 @@ function showDoorForm(door, error) {
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
   $("loginLead").hidden = false;
+  if (door === "client" && isPinlessLogin()) {
+    const pageClient = pathClientId();
+    if (pageClient && !error) {
+      state.loginEmail = clientMeta(pageClient).label || pageClient;
+      state.loginPin = "";
+      submitDoorLogin();
+      return;
+    }
+    paintPinlessClientSeats(error);
+    return;
+  }
   if (door === "mirror") {
+    if (isPinlessLogin()) {
+      state.loginPin = "";
+      submitDoorLogin();
+      return;
+    }
     $("loginTitle").textContent = "Mirror desk";
     $("loginLead").textContent = "Studio PIN required — same as the live desk.";
     document.title = "Mirror desk";
@@ -1459,9 +1537,11 @@ function showDoorForm(door, error) {
 }
 async function submitDoorLogin(seatId) {
   const door = state.loginDoor || (isHoursPage() ? "client" : "studio");
-  if (!seatId && $("loginGo")?.disabled) return;
-  const pin = $("loginPin") ? $("loginPin").value : state.loginPin || "";
+  const pinless = isPinlessLogin();
+  if (!seatId && !pinless && $("loginGo")?.disabled) return;
+  const pin = pinless ? "" : $("loginPin") ? $("loginPin").value : state.loginPin || "";
   if (pin) state.loginPin = pin;
+  if (pinless) state.loginPin = "";
   const ownerPassword = $("loginOwnerPassword")?.value || "";
   const pageClient = pathClientId();
   const email = $("loginEmail")
@@ -3175,6 +3255,7 @@ function setIdleEnabled(el, on) {
 }
 
 function pinLooksReady(pin, door) {
+  if (isPinlessLogin()) return true;
   const got = String(pin || "").trim();
   if (door === "client") return got.length >= 4;
   if (door === "mirror" || door === "studio") return /^\d{4,8}$/.test(got);

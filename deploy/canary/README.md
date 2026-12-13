@@ -16,10 +16,13 @@
 
 ## Локально
 
-**PIN обов’язковий.** Canary читає `data/secrets/pins.json` або env `BOARD_PINS_JSON`.
+**PIN на canary за замовчуванням вимкнений (pinless)** — клік по ролі / клієнту
+відкриває seat без PIN (`LG_BOARD_PINLESS=1` у `run-local.sh`). Лише для соло-тестів;
+live ніколи не pinless. Повернути PIN: `LG_BOARD_PINLESS=0`.
+
+Fallback: canary читає `data/secrets/pins.json` або env `BOARD_PINS_JSON`.
 Файл не в git. На свіжій VM `prep_canary_desk.py` сам кладе **canary-local** PIN
-(див. `data/secrets/CANARY_PINS.txt`) — цього досить для локального логіну.
-Краще підставити live PIN з Mac, коли є:
+(див. `data/secrets/CANARY_PINS.txt`). Краще підставити live PIN з Mac, коли є:
 
 ```bash
 mkdir -p data/secrets
@@ -34,8 +37,8 @@ python3 tools/prep_canary_desk.py --from data/live-db.json
 bash deploy/canary/run-local.sh
 ```
 
-Відкрити **`http://127.0.0.1:43161/`** — звичайний логін Studio (Client / Studio PIN), як на live.
-`GET /api/version` → `"canary": true`.
+Відкрити **`http://127.0.0.1:43161/`** — Studio / Client без PIN (pinless).
+`GET /api/version` → `"canary": true`, `"pinless": true`.
 
 Сценарії (PIN з `data/secrets/pins.json`):
 

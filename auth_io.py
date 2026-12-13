@@ -246,13 +246,13 @@ def client_id_of_session(sess: dict | None) -> str:
     return client_io.of_email(sess.get("email") or "")
 
 
-def resolve_client_login(raw_login: str, pin: str) -> dict:
+def resolve_client_login(raw_login: str, pin: str, *, pinless: bool = False) -> dict:
     """Login must be SuperPlay or Slotomania. Each client has its own PIN."""
     cid = client_io.parse_login(raw_login)
     if not cid:
         return {"error": "wrong login or PIN"}
     email = client_io.email_of(cid)
-    if not pin_ok(email, str(pin or "")):
+    if not pinless and not pin_ok(email, str(pin or "")):
         return {"error": "wrong login or PIN"}
     return {
         "clientId": cid,
@@ -540,10 +540,34 @@ def pin_owner_roles(pin: str, people: list[dict] | None = None) -> tuple[str, ..
     return tuple(unlocked)
 
 
-def resolve_studio_login(people: list[dict], pin: str, door_role: str = "", seat_id: str | None = None) -> dict:
+def resolve_studio_login(
+    people: list[dict],
+    pin: str,
+    door_role: str = "",
+    seat_id: str | None = None,
+    *,
+    pinless: bool = False,
+) -> dict:
     """Sit the door you clicked, if this PIN ranks high enough to open it."""
-    rank = pin_rank(pin)
     door = str(door_role or "").strip()
+    if pinless and not str(pin or "").strip():
+        if not door:
+            return {"error": "pick a seat"}
+        matches = people_for_roles(people, (door,))
+        if not matches:
+            return {"error": "no seat for this login"}
+        if seat_id:
+            person = person_by_id(people, seat_id)
+            allowed = {str(p.get("id") or "") for p in matches}
+            if not person or str(person.get("id") or "") not in allowed:
+                return {"error": "wrong login or PIN"}
+            if str(person.get("role") or "") != door:
+                return {"error": "wrong login or PIN"}
+            return {"person": person}
+        if len(matches) == 1:
+            return {"person": matches[0]}
+        return {"needSeat": True, "seats": [seat_payload(p) for p in matches]}
+    rank = pin_rank(pin)
     if rank:
         unlocked = PIN_OPENS.get(rank, (rank,))
         if door:

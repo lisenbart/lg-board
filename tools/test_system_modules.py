@@ -195,6 +195,16 @@ def main() -> int:
     print("ok  client.visible", client.visible_ids())
     print("ok  front clients from registry (no CLIENTS mirror)")
     print("ok  pipeline without Drive strip; cabinet owns Drive band")
+    import board_env
+
+    assert callable(board_env.pinless_on)
+    # Live default: pinless never on unless canary.
+    assert board_env.pinless_on() is False or board_env.canary_on()
+    assert "pack[\"pinless\"]" in (ROOT / "server.py").read_text(encoding="utf-8") or 'pack["pinless"]' in (
+        ROOT / "server.py"
+    ).read_text(encoding="utf-8")
+    assert "isPinlessLogin" in js
+    print("ok  canary pinless login helpers")
     return 0
 
 
