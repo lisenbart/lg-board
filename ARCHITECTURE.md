@@ -44,8 +44,9 @@
 | **Finance** | `system.finance` | `finance_io`, `fop_io` acts, `playtika_bank` | snapshot, client-in, studio cost, payouts, invoices, FOP acts | редагування профілю людини |
 
 Контракти для desk:
-- Finance: **`system.finance.picture(db, month)`** → `/api/finance/snapshot` (калькулятор; rates з Client, люди з Employees, години з Work)
-- Direction billing default: `direction_io.client_rate` ← Client · Superplay (не окрема таблиця)
+- Finance: **`system.finance.picture(db, month)`** → `/api/finance/snapshot` (калькулятор)
+- Ставка картки: **`client.rate_of(client_id, direction)`** — у кожного клієнта свої умови. SuperPlay / Playtika / Slotomania — просто записи в Client, жоден не «основа модуля».
+- `direction_io.client_rate` — лише legacy meta-кнопки стола для клієнта SuperPlay (не глобальний default).
 - Увесь SYSTEM зріз: **`GET /api/system/registry`** → clients + employees + work cards
 
 ---
@@ -75,6 +76,6 @@
 
 1. ~~Зафіксувати модулі + `system/` фасади~~.
 2. ~~Finance / FOP / Playtika / Work / Employees / Client helpers → `system.*`~~.
-3. ~~Client / Employees / Work SoT reads; Finance `picture`; direction rates ← Client~~.
-4. Далі: глибше чистити `*_io` (paid flags із client_io → Finance-only storage helpers; front `CLIENTS` mirror).
+3. ~~SoT reads; Finance `picture`; bill rate = client of the card (not SuperPlay-as-default)~~.
+4. Далі: глибше чистити `*_io`; front `CLIENTS` mirror → registry.
 5. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника.

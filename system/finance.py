@@ -31,9 +31,9 @@ def picture(db: dict, month: str, nbu: dict | None = None) -> dict:
         "modules": ["client", "employees", "work", "finance"],
         "role": "calculator",
         "reads": {
-            "client": "rates, money terms, lines",
+            "client": "each client's rates, money terms, lines (never one client as default)",
             "employees": "pay rates, FOP flags, bank",
-            "work": "hours, assignees, SuperPlay + SL/PT lanes",
+            "work": "hours, assignees, per-client task lanes",
         },
         "writes": ["employeePaid", "crewPaid", "invoices", "fopActs", "playtikaBank"],
     }
@@ -45,6 +45,7 @@ playable_billing_mode = finance_io.playable_billing_mode
 superplay_playable_fixed = finance_io.superplay_playable_fixed
 slotomania_playables = finance_io.slotomania_playables
 hours_of = finance_io.hours_of
+bill_rate_for_task = finance_io.bill_rate_for_task
 
 # --- paid flags (studio payouts / crew) ----------------------------------
 
@@ -99,6 +100,7 @@ __all__ = [
     "superplay_playable_fixed",
     "slotomania_playables",
     "hours_of",
+    "bill_rate_for_task",
     "is_employee_paid",
     "employee_paid_key",
     "set_employee_paid",

@@ -39,8 +39,9 @@ SOFFICE_BINS = [
 ]
 NBU_URL = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&json"
 TAX_PCT = 0.06
-CLIENT_RATE = 35.0
-PLAYABLE_CLIENT_RATE = 40.0
+# Legacy Excel writers for the SuperPlay client only — SoT is client_io.rate_of(client_id, …).
+CLIENT_RATE = float(client_io.rate_of(client_io.SUPERPLAY, "mgx"))
+PLAYABLE_CLIENT_RATE = float(client_io.rate_of(client_io.SUPERPLAY, "playables"))
 MANAGER_RATE = 5.0
 PLAYABLE_MANAGER_RATE = 7.0
 DESIGNER_RATE = 15.0
@@ -658,6 +659,19 @@ def apply_bank_card_fixes(db: dict) -> bool:
     return dirty
 
 
+def bill_rate_for_task(task: dict | None, meta: dict | None = None) -> float:
+    """Client $/h for a Work card: always from that client's registry.
+
+    SuperPlay alone still honors old desk meta knobs (clientRateUsd /
+    playableClientRateUsd). Other clients never inherit SuperPlay rates.
+    """
+    direction = direction_io.of_task(task)
+    cid = client_io.of_task(task)
+    if client_io.is_superplay(task):
+        return float(direction_io.client_rate(direction, meta))
+    return float(client_io.rate_of(cid, direction))
+
+
 def _pay_row(person: dict, meta: dict | None = None) -> dict:
     return {
         "id": person.get("id"),
@@ -705,7 +719,8 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     by_line = []
     buckets = {}
     for dir_key, dir_label in ((direction_io.MGX, "MGX"), (direction_io.PLAYABLES, "Playable")):
-        rate = direction_io.client_rate(dir_key, meta)
+        # Seed empty SuperPlay line buckets from that client’s rates (finance_tasks are SuperPlay).
+        rate = client_io.rate_of(client_io.SUPERPLAY, dir_key)
         for line in direction_io.KNOWN_LINES:
             buckets[(dir_key, line)] = {
                 "direction": dir_key,
@@ -717,7 +732,7 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
                 "bill": 0.0,
                 "rate": rate,
             }
-    # SuperPlay MGX / Playables / Slotomania / Playtika kept apart for Employeers.
+    # Per-client Work lanes kept apart for Employeers.
     mgr_hours = {
         direction_io.MGX: 0.0,
         direction_io.PLAYABLES: 0.0,
@@ -733,7 +748,8 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     for t in tasks:
         direction = direction_io.of_task(t)
         line = client_io.line_of(t)
-        rate = direction_io.client_rate(direction, meta)
+        # Bill from the Client record on the card (meta override only for SuperPlay desk knobs).
+        rate = bill_rate_for_task(t, meta)
         if (direction, line) not in buckets:
             buckets[(direction, line)] = {
                 "direction": direction,
@@ -1044,6 +1060,7 @@ def snapshot(db: dict, month: str, nbu: dict | None = None) -> dict:
     return {
         "month": month,
         "hoursSource": hours_source,
+        # Desk summary fields for the SuperPlay client (not a global Client default).
         "clientRate": direction_io.client_rate(direction_io.MGX, meta),
         "playableClientRate": direction_io.client_rate(direction_io.PLAYABLES, meta),
         "taxPct": tax,

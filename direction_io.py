@@ -14,7 +14,8 @@ SLOTOMANIA_LABEL = "SLOTOMANIA Playables"
 PLAYTIKA_LABEL = "PLAYTIKA MGX"
 SHORT = {MGX: "MGX", PLAYABLES: "Playables"}
 DEPT = {MGX: "MGX", PLAYABLES: "Playables"}
-# Billing defaults for SuperPlay directions — derived from Client SPECS (not a parallel table).
+# Legacy desk knobs for the SuperPlay *client* (one Client record among many).
+# Prefer client_io.rate_of(client_id, direction) for any card — never treat SuperPlay as "the Client module".
 CLIENT_RATE = {
     MGX: float(client_io.rate_of(client_io.SUPERPLAY, MGX)),
     PLAYABLES: float(client_io.rate_of(client_io.SUPERPLAY, PLAYABLES)),
@@ -1091,7 +1092,11 @@ def is_mgx(task: dict | None) -> bool:
 
 
 def client_rate(direction: str, meta: dict | None = None) -> float:
-    """$/h for a SuperPlay direction. Meta override, else Client · Superplay SoT."""
+    """Legacy SuperPlay-board $/h from desk meta, else that client's registry rates.
+
+    Not a global Client default. Playtika / Slotomania / custom clients must use
+    ``client_io.rate_of(client_id, direction)`` for their own cards.
+    """
     meta = meta or {}
     d = norm_dir(direction)
     if d == PLAYABLES:

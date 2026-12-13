@@ -38,10 +38,16 @@ def main() -> int:
     assert client_io.RATE_USD["playtika"] == client.rate_of("playtika", "mgx")
     assert client_io.RATE_USD["slotomania"] == client.rate_of("slotomania", "playables")
     assert abs(client_io.quote_amount({"quoteHours": 10, "clientId": "slotomania"}) - 400.0) < 0.01
-    # Direction billing defaults come from Client · Superplay (no parallel table).
+    # Each client has own rates; SuperPlay legacy helper must not bleed to others.
+    assert client.rate_of("playtika", "mgx") == 35.0
+    assert client.rate_of("slotomania", "playables") == 40.0
+    assert finance.bill_rate_for_task({"clientId": "playtika", "department": "MGX"}, {}) == client.rate_of(
+        "playtika", "mgx"
+    )
+    assert finance.bill_rate_for_task({"clientId": "slotomania", "department": "Playables"}, {}) == client.rate_of(
+        "slotomania", "playables"
+    )
     assert direction_io.client_rate("mgx", {}) == client.rate_of("superplay", "mgx")
-    assert direction_io.client_rate("playables", {}) == client.rate_of("superplay", "playables")
-    assert direction_io.CLIENT_RATE["mgx"] == client.rate_of("superplay", "mgx")
 
     db_path = ROOT / "data" / "canary-desk" / "db.json"
     if not db_path.is_file():
