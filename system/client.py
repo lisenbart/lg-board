@@ -62,6 +62,9 @@ tasks_for = client_io.tasks_for
 line_of = client_io.line_of
 playtika_line = client_io.playtika_line
 playtika_line_from_name = client_io.playtika_line_from_name
+ensure_meta = client_io.ensure_meta
+sync_slotomania_quotes_from_drive = client_io.sync_slotomania_quotes_from_drive
+sync_slotomania_invoices_from_drive = client_io.sync_slotomania_invoices_from_drive
 
 __all__ = [
     "SUPERPLAY",
@@ -101,4 +104,7 @@ __all__ = [
     "line_of",
     "playtika_line",
     "playtika_line_from_name",
+    "ensure_meta",
+    "sync_slotomania_quotes_from_drive",
+    "sync_slotomania_invoices_from_drive",
 ]

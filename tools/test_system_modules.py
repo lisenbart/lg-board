@@ -19,11 +19,16 @@ def main() -> int:
     assert client.SUPERPLAY == "superplay"
     assert "month_end" in client.MONEY_KINDS
     assert callable(employees.person_by_id)
+    assert callable(employees.ensure_crew)
     assert callable(work.hours_of)
+    assert work.PLAYABLES == "playables"
+    assert callable(work.playable_can_set)
+    assert callable(work.write_playables_month)
     assert finance.snapshot is finance_io.snapshot
     assert callable(finance.issue_invoice)
     assert callable(finance.set_employee_paid)
     assert finance.playtika is not None
+    assert callable(client.sync_slotomania_quotes_from_drive)
 
     db_path = ROOT / "data" / "canary-desk" / "db.json"
     if not db_path.is_file():

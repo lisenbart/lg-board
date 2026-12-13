@@ -17,12 +17,15 @@ import fop_io
 # --- roster --------------------------------------------------------------
 
 ensure_people = client_io.ensure_people
+ensure_crew = direction_io.ensure_crew
 person_by_id = auth_io.person_by_id
 people_for_role = auth_io.people_for_role
 people_for_roles = auth_io.people_for_roles
 studio_roster = auth_io.studio_roster
 seat_payload = auth_io.seat_payload
 email_for_person = auth_io.email_for_person
+view_state = auth_io.view_state
+STUDIO_ROLE_IDS = auth_io.STUDIO_ROLE_IDS
 
 # --- directions / rates on the person ------------------------------------
 
@@ -63,12 +66,15 @@ pay_people = finance_io.pay_people
 
 __all__ = [
     "ensure_people",
+    "ensure_crew",
     "person_by_id",
     "people_for_role",
     "people_for_roles",
     "studio_roster",
     "seat_payload",
     "email_for_person",
+    "view_state",
+    "STUDIO_ROLE_IDS",
     "person_directions",
     "person_on",
     "person_rate_for",

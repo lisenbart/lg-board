@@ -14,11 +14,25 @@ import direction_io
 import finance_io
 import playables_io
 
+# --- direction / board constants -----------------------------------------
+
+MGX = direction_io.MGX
+PLAYABLES = direction_io.PLAYABLES
+DEPT = direction_io.DEPT
+DIRECTIONS = direction_io.DIRECTIONS
+PLAYTIKA_OPS_STATUSES = direction_io.PLAYTIKA_OPS_STATUSES
+PLAY_STATUS = direction_io.PLAY_STATUS
+PLAY_STATUS_BY_ROLE = direction_io.PLAY_STATUS_BY_ROLE
+PLAY_CREW = direction_io.PLAY_CREW
+HANDOFF_NOTIFY = direction_io.HANDOFF_NOTIFY
+
 # --- task identity / routing ---------------------------------------------
 
 of_task_client = client_io.of_task
 of_task_direction = direction_io.of_task
+of_name = direction_io.of_name
 line_of = client_io.line_of
+line_from_name = direction_io.line_from_name
 norm_dir = direction_io.norm_dir
 board_label = direction_io.board_label
 pack_direction = direction_io.pack_direction
@@ -29,12 +43,21 @@ tasks_for_client = client_io.tasks_for
 
 hours_of = finance_io.hours_of
 
-# --- status / pipeline labels --------------------------------------------
+# --- status / pipeline ---------------------------------------------------
 
 studio_status_label = direction_io.studio_status_label
 studio_monday_label = direction_io.studio_monday_label
 playable_norm_status = direction_io.playable_norm_status
 playable_status_receipt_label = direction_io.playable_status_receipt_label
+playable_can_set = direction_io.playable_can_set
+touch_playable_html = direction_io.touch_playable_html
+touch_link_stamps = direction_io.touch_link_stamps
+comment_loop_key = direction_io.comment_loop_key
+apply_client_note_bounce = direction_io.apply_client_note_bounce
+undo_client_note_bounce = direction_io.undo_client_note_bounce
+clear_playable_both_fix = direction_io.clear_playable_both_fix
+clear_playable_sequence_ready = direction_io.clear_playable_sequence_ready
+mark_playable_sequence_ready = direction_io.mark_playable_sequence_ready
 
 # --- seats / open parts --------------------------------------------------
 
@@ -42,6 +65,13 @@ on_playable_seat = direction_io.on_playable_seat
 playable_has_ad = direction_io.playable_has_ad
 playable_part_open = direction_io.playable_part_open
 task_part_open = direction_io.task_part_open
+playable_crew_ids = direction_io.playable_crew_ids
+playable_work_ids = direction_io.playable_work_ids
+playable_may_assign_dev = direction_io.playable_may_assign_dev
+playable_in_html = direction_io.playable_in_html
+playable_md_pending = direction_io.playable_md_pending
+playable_dev_delivered = direction_io.playable_dev_delivered
+playable_motion_id = direction_io.playable_motion_id
 
 # --- playable links / sequence -------------------------------------------
 
@@ -51,19 +81,39 @@ playable_art_url = direction_io.playable_art_url
 playable_sequence_url = direction_io.playable_sequence_url
 playable_sequence_ready = direction_io.playable_sequence_ready
 
-# --- repairs / ensure (seed + heal) --------------------------------------
+# --- repairs / ensure ----------------------------------------------------
 
 repair_task_lines = direction_io.repair_task_lines
 repair_task_departments = direction_io.repair_task_departments
 
-# playables_io holds pack/seat helpers used when creating/updating cards
-# Re-export the module for callers that need deeper pack ops during migration.
+# --- playables workbook mirror (Work disk helper, not SoT) ---------------
+
 playables = playables_io
+XLSX_PATH = playables_io.XLSX_PATH
+parse_workbook = playables_io.parse_workbook
+apply_to_db = playables_io.apply_to_db
+normalize_playable_seats = playables_io.normalize_playable_seats
+attach_studio_buffers = playables_io.attach_studio_buffers
+attach_studio_buffer = playables_io.attach_studio_buffer
+write_playables_month = playables_io.write_month
+rewrite_existing_name = playables_io.rewrite_existing_name
+ad_id = playables_io.ad_id
 
 __all__ = [
+    "MGX",
+    "PLAYABLES",
+    "DEPT",
+    "DIRECTIONS",
+    "PLAYTIKA_OPS_STATUSES",
+    "PLAY_STATUS",
+    "PLAY_STATUS_BY_ROLE",
+    "PLAY_CREW",
+    "HANDOFF_NOTIFY",
     "of_task_client",
     "of_task_direction",
+    "of_name",
     "line_of",
+    "line_from_name",
     "norm_dir",
     "board_label",
     "pack_direction",
@@ -74,10 +124,26 @@ __all__ = [
     "studio_monday_label",
     "playable_norm_status",
     "playable_status_receipt_label",
+    "playable_can_set",
+    "touch_playable_html",
+    "touch_link_stamps",
+    "comment_loop_key",
+    "apply_client_note_bounce",
+    "undo_client_note_bounce",
+    "clear_playable_both_fix",
+    "clear_playable_sequence_ready",
+    "mark_playable_sequence_ready",
     "on_playable_seat",
     "playable_has_ad",
     "playable_part_open",
     "task_part_open",
+    "playable_crew_ids",
+    "playable_work_ids",
+    "playable_may_assign_dev",
+    "playable_in_html",
+    "playable_md_pending",
+    "playable_dev_delivered",
+    "playable_motion_id",
     "playable_storyboard_url",
     "playable_html_url",
     "playable_art_url",
@@ -86,4 +152,13 @@ __all__ = [
     "repair_task_lines",
     "repair_task_departments",
     "playables",
+    "XLSX_PATH",
+    "parse_workbook",
+    "apply_to_db",
+    "normalize_playable_seats",
+    "attach_studio_buffers",
+    "attach_studio_buffer",
+    "write_playables_month",
+    "rewrite_existing_name",
+    "ad_id",
 ]

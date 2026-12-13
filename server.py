@@ -18,17 +18,14 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import auth_io
 import board_env
-import client_io
 import constructor_io
 import deploy_io
-import direction_io
 import drive_io
 import drive_sync
 import excel_io
 import mirror_io
 import notice_io
 import owner_auth_io
-import playables_io
 import push_io
 from system import client as sys_client
 from system import employees as sys_employees
@@ -41,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13b"
+BUILD = "2026-12-13c"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -177,9 +174,9 @@ def load_db() -> dict:
             mirror_io.restore_buffer_xlsx()
             mirror_io.sync_from_files(db)
         ym = (db.get("meta") or {}).get("month") or "2026-10"
-        if playables_io.XLSX_PATH.exists():
+        if sys_work.XLSX_PATH.exists():
             try:
-                playables_io.apply_to_db(db, playables_io.parse_workbook(playables_io.XLSX_PATH, ym), ym)
+                sys_work.apply_to_db(db, sys_work.parse_workbook(sys_work.XLSX_PATH, ym), ym)
             except Exception as e:
                 print(f"[playables] ingest: {e}", flush=True)
         _link_live_briefs(db)
@@ -196,31 +193,31 @@ def load_db() -> dict:
     # Employees module: bank/card heal + FOP profile ensure (SoT = people[])
     if sys_employees.apply_bank_card_fixes(db):
         dirty = True
-    if direction_io.ensure_crew(db):
+    if sys_employees.ensure_crew(db):
         dirty = True
     if sys_employees.ensure_fop_profiles(db):
         dirty = True
     ym = (db.get("meta") or {}).get("month") or "2026-10"
     # Seed Playables names once at process start. Never re-ingest on every
     # /api/tasks/update — that path used to clobber LP/DL status from the sheet.
-    if not _PLAYABLES_SEEDED and playables_io.XLSX_PATH.exists():
+    if not _PLAYABLES_SEEDED and sys_work.XLSX_PATH.exists():
         try:
-            parsed = playables_io.parse_workbook(playables_io.XLSX_PATH, ym)
-            stats = playables_io.apply_to_db(db, parsed, ym)
+            parsed = sys_work.parse_workbook(sys_work.XLSX_PATH, ym)
+            stats = sys_work.apply_to_db(db, parsed, ym)
             if stats.get("added") or stats.get("updated"):
                 dirty = True
         except Exception as e:
             print(f"[playables] ingest: {e}", flush=True)
         _PLAYABLES_SEEDED = True
-    if playables_io.normalize_playable_seats(db):
+    if sys_work.normalize_playable_seats(db):
         dirty = True
-    if playables_io.attach_studio_buffers(db):
+    if sys_work.attach_studio_buffers(db):
         dirty = True
     if excel_io.collapse_duplicate_tasks(db):
         dirty = True
-    if direction_io.repair_task_lines(db):
+    if sys_work.repair_task_lines(db):
         dirty = True
-    if direction_io.repair_task_departments(db):
+    if sys_work.repair_task_departments(db):
         dirty = True
     meta = db.setdefault("meta", {})
     before_bank = json.dumps(meta.get("playtikaBank") or {}, sort_keys=True)
@@ -246,9 +243,9 @@ def load_db() -> dict:
     if not _SLOTOMANIA_MONEY_SYNCED:
         money_dirty = False
         try:
-            if client_io.sync_slotomania_quotes_from_drive(db, force=True):
+            if sys_client.sync_slotomania_quotes_from_drive(db, force=True):
                 money_dirty = True
-            if client_io.sync_slotomania_invoices_from_drive(db, force=True):
+            if sys_client.sync_slotomania_invoices_from_drive(db, force=True):
                 money_dirty = True
         except Exception as e:
             print(f"[slotomania] money sync: {e}", flush=True)
@@ -516,7 +513,7 @@ def sync_excel(db: dict, month: str | None = None, calculator: bool = False) -> 
     ym = month or db.get("meta", {}).get("month") or "2026-10"
     excel_io.write_month(db, ym)
     try:
-        playables_io.write_month(db, ym)
+        sys_work.write_playables_month(db, ym)
     except Exception as e:
         print(f"[playables] write_month: {e}", flush=True)
     if calculator:
@@ -656,30 +653,30 @@ def _create_pack_then_excel(task_id: str, name: str, ym: str, line: str) -> None
                 print(f"[drive] create pack aborted (task gone): {name}", flush=True)
                 return
             snap = dict(live)
-            snap["clientId"] = client_io.of_task(snap)
+            snap["clientId"] = sys_client.of_task(snap)
             meta = dict(db.get("meta") or {})
             meta["month"] = ym
-            client_io.ensure_meta({"meta": meta})
+            sys_client.ensure_meta({"meta": meta})
         pack = drive_io.create_live_pack({"meta": meta}, name, ym, line, task=snap)
         with LOCK:
             db = load_db()
             task = next((t for t in db.get("tasks") or [] if t.get("id") == task_id), None)
             if task:
-                if client_io.is_slotomania(task):
+                if sys_client.is_slotomania(task):
                     task["line"] = "SL"
                     root = "Slotomania"
                     shown = drive_io.month_folder_name(ym)
-                elif client_io.is_playtika(task):
-                    derived = client_io.playtika_line(task.get("line") or line or "SGH")
+                elif sys_client.is_playtika(task):
+                    derived = sys_client.playtika_line(task.get("line") or line or "SGH")
                     task["line"] = derived
                     root = "PLAYTIKA"
                     shown = derived
                 else:
-                    derived = direction_io.line_from_name(name)
+                    derived = sys_work.line_from_name(name)
                     if derived:
                         task["line"] = derived
                     shown = derived or line
-                    root = "Playable" if direction_io.is_playables(task) else "Projects"
+                    root = "Playable" if sys_work.is_playables(task) else "Projects"
                 task["folderUrl"] = pack.get("folderUrl") or task.get("folderUrl") or ""
                 task["docUrl"] = pack.get("docUrl") or task.get("docUrl") or ""
                 if pack.get("folderUrl"):
@@ -714,7 +711,7 @@ def _rename_then_excel(old_name: str, task: dict, ym: str | None, brief: bool, m
             with _FILES_LOCK:
                 month = str(ym or (db.get("meta") or {}).get("month") or "2026-10")
                 excel_io.rewrite_existing_name(db, month, old_name, task)
-                playables_io.rewrite_existing_name(db, month, old_name, task)
+                sys_work.rewrite_existing_name(db, month, old_name, task)
         except Exception as e:
             print(f"[excel] rename {old_name}: {e}", flush=True)
     if brief:
@@ -808,15 +805,15 @@ def _parse_months(path: Path, months: list[str]) -> dict[str, dict]:
 
 def _refresh_playables(db: dict, months: list[str] | None = None) -> dict:
     empty = {"added": 0, "updated": 0, "matched": 0}
-    if not playables_io.XLSX_PATH.exists():
+    if not sys_work.XLSX_PATH.exists():
         return empty
     ym = str((db.get("meta") or {}).get("month") or "2026-10")
     out = dict(empty)
     for month in list(dict.fromkeys(months or [ym])):
-        parsed = playables_io.parse_workbook(playables_io.XLSX_PATH, month)
+        parsed = sys_work.parse_workbook(sys_work.XLSX_PATH, month)
         if not (parsed or {}).get("sheet"):
             continue
-        stats = playables_io.apply_to_db(db, parsed, month)
+        stats = sys_work.apply_to_db(db, parsed, month)
         out["added"] += int(stats.get("added") or 0)
         out["updated"] += int(stats.get("updated") or 0)
         out["matched"] += int(stats.get("matched") or 0)
@@ -859,7 +856,7 @@ def _ingest_stats(db: dict, ym: str, parsed: dict, before: set[str], before_sig:
                 "id": t.get("id"),
                 "name": str(t.get("name") or "").strip(),
                 "line": t.get("line") or "",
-                "clientId": client_io.of_task(t),
+                "clientId": sys_client.of_task(t),
                 "department": t.get("department") or "",
                 "month": t.get("month") or ym,
             }
@@ -898,7 +895,7 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
             live = by_id.get(spec.get("id"))
             if live is None:
                 # Spec without a live card must still carry clientId — otherwise packs fall into SuperPlay.
-                cid = client_io.resolve_client_id(
+                cid = sys_client.resolve_client_id(
                     spec.get("clientId") or "",
                     line=spec.get("line") or "",
                     name=name,
@@ -912,15 +909,15 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
                     "department": spec.get("department")
                     or (
                         "Playables"
-                        if cid == client_io.SLOTOMANIA
+                        if cid == sys_client.SLOTOMANIA
                         else "MGX"
-                        if cid == client_io.PLAYTIKA
-                        else direction_io.DEPT[direction_io.of_name(name)]
+                        if cid == sys_client.PLAYTIKA
+                        else sys_work.DEPT[sys_work.of_name(name)]
                     ),
                 }
             else:
                 live = dict(live)
-                live["clientId"] = client_io.of_task(live)
+                live["clientId"] = sys_client.of_task(live)
             pack = drive_io.create_live_pack(
                 meta_db,
                 name,
@@ -944,12 +941,12 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
             missing = not (task.get("folderUrl") and task.get("docUrl"))
             # Never run SuperPlay line_from_name over Playtika / Slotomania — Monday ids
             # become "DD", then playtika_line("DD") folds a JPT card into SGH.
-            if client_io.is_slotomania(task):
+            if sys_client.is_slotomania(task):
                 task["line"] = "SL"
-            elif client_io.is_playtika(task):
-                task["line"] = client_io.playtika_line(
+            elif sys_client.is_playtika(task):
+                task["line"] = sys_client.playtika_line(
                     task.get("line")
-                    or client_io.playtika_line_from_name(str(task.get("name") or ""))
+                    or sys_client.playtika_line_from_name(str(task.get("name") or ""))
                     or "SGH"
                 )
             else:
@@ -960,14 +957,14 @@ def fill_missing_packs(specs: list[dict], ym: str) -> dict:
             task["docUrl"] = pack.get("docUrl") or ""
             drive_io.apply_work_folder(task)
             if missing:
-                if client_io.is_slotomania(task):
+                if sys_client.is_slotomania(task):
                     root = "Slotomania"
                     shown = drive_io.month_folder_name(str(task.get("month") or ym))
-                elif client_io.is_playtika(task):
+                elif sys_client.is_playtika(task):
                     shown = task.get("line") or "SGH"
                     root = "PLAYTIKA"
                 else:
-                    root = "Playable" if direction_io.is_playables(task) else "Projects"
+                    root = "Playable" if sys_work.is_playables(task) else "Projects"
                     shown = task.get("line") or "DD"
                 task.setdefault("activity", []).append(
                     {
@@ -1196,7 +1193,7 @@ def _hours_num(raw, *, empty: float = 0.0) -> float:
 # LP/DL override includes Client (approve) — preferred path is still Send to client.
 MGX_OPS_STATUSES = {"new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"}
 # Playtika: no TL Check; Preview · Client + Finalize · MD for one-pass approve before rest.
-PLAYTIKA_OPS_STATUSES = set(direction_io.PLAYTIKA_OPS_STATUSES)
+PLAYTIKA_OPS_STATUSES = set(sys_work.PLAYTIKA_OPS_STATUSES)
 STATUS_BY_ROLE = {
     "designer": {"wip", "tlcheck"},
     "teamlead": {"wip", "revision", "tlcheck", "done"},
@@ -1210,7 +1207,7 @@ STATUS_BY_ROLE = {
 
 def task_link_url(task: dict | None) -> str:
     task = task or {}
-    keys = ("resultUrl", "htmlUrl", "storyboardUrl") if direction_io.is_playables(task) else ("resultUrl",)
+    keys = ("resultUrl", "htmlUrl", "storyboardUrl") if sys_work.is_playables(task) else ("resultUrl",)
     for key in keys:
         raw = str(task.get(key) or "").strip()
         if raw:
@@ -1264,9 +1261,9 @@ PING_ROLES = COMMENT_ROLES | {"designer", "art_director", "programmer"}
 
 def playable_mention_ids(task: dict, raw_to, actor_id: str = "") -> list[str]:
     """One filter for @ pings on Playables: seated crew only, no self."""
-    if not direction_io.is_playables(task):
+    if not sys_work.is_playables(task):
         return []
-    seated = set(direction_io.playable_crew_ids(task))
+    seated = set(sys_work.playable_crew_ids(task))
     actor = str(actor_id or "").strip()
     out: list[str] = []
     seen: set[str] = set()
@@ -1605,7 +1602,7 @@ def push_comment_to_drive(task: dict, comment: dict) -> str | None:
             return "Drive is not connected"
         try:
             idx = int(comment.get("driveIndex") or 0) or next_comment_index(task)
-            loop = direction_io.comment_loop_key(comment.get("loop"), task)
+            loop = sys_work.comment_loop_key(comment.get("loop"), task)
             slot = drive_io.ensure_comment_slot(task, idx, loop)
         except drive_io.DriveError as e:
             return str(e)
@@ -1642,17 +1639,17 @@ def push_comment_to_drive(task: dict, comment: dict) -> str | None:
 
 
 def is_sendable(task: dict) -> bool:
-    status = direction_io.playable_norm_status(task.get("studioStatus")) if direction_io.is_playables(task) else task.get("studioStatus")
-    if direction_io.is_playables(task):
+    status = sys_work.playable_norm_status(task.get("studioStatus")) if sys_work.is_playables(task) else task.get("studioStatus")
+    if sys_work.is_playables(task):
         story = str(task.get("storyboardUrl") or "").strip()
         result = str(task.get("resultUrl") or "").strip()
         html = str(task.get("htmlUrl") or "").strip()
         if status == "check":
-            if direction_io.playable_in_html(task):
+            if sys_work.playable_in_html(task):
                 # MD→DEV lands on Check before DEV finishes — not client-sendable yet.
-                if direction_io.playable_md_pending(task):
+                if sys_work.playable_md_pending(task):
                     return False
-                if str(task.get("programmerId") or "").strip() and not direction_io.playable_dev_delivered(task):
+                if str(task.get("programmerId") or "").strip() and not sys_work.playable_dev_delivered(task):
                     return False
                 link = result if result and result != story else html
                 return bool(link and link != story)
@@ -1667,7 +1664,7 @@ def task_month(data: dict, db: dict) -> str:
 
 
 def line_from_name(name: str) -> str:
-    return direction_io.line_from_name(name)
+    return sys_work.line_from_name(name)
 
 
 def parse_email(text: str) -> list[dict]:
@@ -1689,7 +1686,7 @@ def parse_email(text: str) -> list[dict]:
             continue
         if shift < 0:
             continue
-        playable = direction_io.of_name(name) == direction_io.PLAYABLES
+        playable = sys_work.of_name(name) == sys_work.PLAYABLES
         row = {
             "name": name,
             "line": line_from_name(name),
@@ -2173,7 +2170,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, **pack})
             return
         if path == "/api/roster":
-            self._json(200, auth_io.studio_roster([]))
+            self._json(200, sys_employees.studio_roster([]))
             return
         if path == "/api/drive/oauth/callback":
             qs = parse_qs(urlparse(self.path).query)
@@ -2218,12 +2215,12 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 people = db.get("people") or []
-                matches = auth_io.people_for_roles(people, ("finance",))
+                matches = sys_employees.people_for_roles(people, ("finance",))
                 if not matches:
                     self._redirect("/?door=studio&owner=noseat")
                     return
                 person = matches[0]
-                email = str(got.get("email") or auth_io.email_for_person(person))
+                email = str(got.get("email") or sys_employees.email_for_person(person))
                 seat = {
                     "id": person.get("id"),
                     "name": person.get("name") or "",
@@ -2240,7 +2237,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
-            self._json(200, {"session": sess, "state": auth_io.view_state(db, sess)})
+            self._json(200, {"session": sess, "state": sys_employees.view_state(db, sess)})
             return
         if path == "/api/push/key":
             sess = self._session()
@@ -2278,7 +2275,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
-            self._json(200, auth_io.view_state(db, sess))
+            self._json(200, sys_employees.view_state(db, sess))
             return
         if path == "/api/sync":
             sess = self._session()
@@ -2317,7 +2314,7 @@ class Handler(SimpleHTTPRequestHandler):
                 {
                     "unchanged": False,
                     "rev": rev,
-                    "state": auth_io.view_state(db, sess),
+                    "state": sys_employees.view_state(db, sess),
                     "presence": watchers,
                 },
             )
@@ -2337,11 +2334,11 @@ class Handler(SimpleHTTPRequestHandler):
                     month = str((peek_db().get("meta") or {}).get("month") or "2026-10")
             with LOCK:
                 db = peek_db()
-                cid = auth_io.client_id_of_session(sess) if auth_io.is_client_session(sess) else client_io.SUPERPLAY
+                cid = auth_io.client_id_of_session(sess) if auth_io.is_client_session(sess) else sys_client.SUPERPLAY
                 if not auth_io.is_client_session(sess):
                     asked = str((qs.get("client") or [""])[0] or "").strip()
                     if asked:
-                        cid = client_io.norm(asked)
+                        cid = sys_client.norm(asked)
                 projects_only = auth_io.is_client_session(sess)
                 snap = {
                     "meta": {"shiftHours": (db.get("meta") or {}).get("shiftHours") or 9},
@@ -2352,7 +2349,7 @@ class Handler(SimpleHTTPRequestHandler):
                             "month": t.get("month"),
                             "department": t.get("department"),
                             "direction": t.get("direction"),
-                            "clientId": client_io.of_task(t),
+                            "clientId": sys_client.of_task(t),
                             "studioStatus": t.get("studioStatus"),
                             "mondayStatus": t.get("mondayStatus"),
                             **(
@@ -2490,7 +2487,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             role = str(sess.get("role") or "")
             cid = auth_io.client_id_of_session(sess)
-            if role == "client" and cid != client_io.PLAYTIKA:
+            if role == "client" and cid != sys_client.PLAYTIKA:
                 self._json(403, {"error": "Playtika bank only"})
                 return
             if role not in {"client", "finance", "manager", "teamlead", "designer", "art_director", "programmer"}:
@@ -2766,7 +2763,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
             elif door == "studio":
                 role = str(data.get("role") or "").strip()
-                if role and role not in auth_io.STUDIO_ROLE_IDS:
+                if role and role not in sys_employees.STUDIO_ROLE_IDS:
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
@@ -2802,25 +2799,25 @@ class Handler(SimpleHTTPRequestHandler):
                 if door == "mirror":
                     person = next((p for p in people if p.get("role") == "manager"), None)
                     if not person:
-                        person = next((p for p in people if p.get("role") in auth_io.STUDIO_ROLE_IDS), None)
+                        person = next((p for p in people if p.get("role") in sys_employees.STUDIO_ROLE_IDS), None)
                     if not person:
                         self._json(400, {"error": "no seat for this login"})
                         return
-                    email = auth_io.email_for_person(person)
+                    email = sys_employees.email_for_person(person)
                     seat = {
                         "id": person.get("id"),
                         "name": person.get("name") or "Mirror",
                         "role": person.get("role") or "manager",
                     }
                 elif door == "client":
-                    cid = got.get("clientId") or client_io.SUPERPLAY
-                    email = client_io.email_of(cid)
+                    cid = got.get("clientId") or sys_client.SUPERPLAY
+                    email = sys_client.email_of(cid)
                     person = next(
                         (
                             p
                             for p in people
                             if p.get("role") == "client"
-                            and client_io.of_email(p.get("email") or "") == cid
+                            and sys_client.of_email(p.get("email") or "") == cid
                         ),
                         None,
                     )
@@ -2829,13 +2826,13 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                     seat = {
                         "id": person.get("id"),
-                        "name": person.get("name") or client_io.label(cid),
+                        "name": person.get("name") or sys_client.label(cid),
                         "role": "client",
                     }
                 elif door == "studio":
                     role = str(data.get("role") or "").strip()
                     if owner_ok and role == "finance":
-                        matches = auth_io.people_for_roles(people, ("finance",))
+                        matches = sys_employees.people_for_roles(people, ("finance",))
                         if not matches:
                             self._json(400, {"error": "no seat for this login"})
                             return
@@ -2869,7 +2866,7 @@ class Handler(SimpleHTTPRequestHandler):
                         auth_io.note_login_fail(peer)
                         self._json(403, {"error": "DL needs password or Google"})
                         return
-                    email = auth_io.email_for_person(person)
+                    email = sys_employees.email_for_person(person)
                     seat = {
                         "id": person.get("id"),
                         "name": person.get("name") or "",
@@ -2889,13 +2886,13 @@ class Handler(SimpleHTTPRequestHandler):
                         login=str(data.get("email") or ""),
                         ip=self._peer_ip(),
                         ua=self.headers.get("User-Agent") or "",
-                        client_id=auth_io.client_id_of_session(sess) or client_io.parse_login(data.get("email") or ""),
+                        client_id=auth_io.client_id_of_session(sess) or sys_client.parse_login(data.get("email") or ""),
                     )
                 cookie = auth_io.cookie_header(token, secure=self._cookie_secure())
                 payload = {
                     "ok": True,
                     "session": sess,
-                    "state": auth_io.view_state(db, sess),
+                    "state": sys_employees.view_state(db, sess),
                 }
             auth_io.clear_login_fails(peer)
             self._json(200, payload, cookie=cookie)
@@ -2945,7 +2942,7 @@ class Handler(SimpleHTTPRequestHandler):
                 payload = {
                     "ok": True,
                     "session": nxt,
-                    "state": auth_io.view_state(db, nxt),
+                    "state": sys_employees.view_state(db, nxt),
                 }
             self._json(200, payload)
             return
@@ -3029,7 +3026,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "id": t.get("id"),
                         "name": str(t.get("name") or "").strip(),
                         "line": t.get("line") or "",
-                        "clientId": client_io.of_task(t),
+                        "clientId": sys_client.of_task(t),
                         "department": t.get("department") or "",
                         "month": t.get("month") or month,
                     }
@@ -3425,7 +3422,7 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
-                cid = str(data.get("clientId") or client_io.SUPERPLAY).strip() or client_io.SUPERPLAY
+                cid = str(data.get("clientId") or sys_client.SUPERPLAY).strip() or sys_client.SUPERPLAY
                 direction = str(data.get("direction") or data.get("dir") or "").strip()
                 n = sys_finance.set_employee_paid(db, cid, month, person_id, paid, direction, utc_now())
                 if n:
@@ -3674,7 +3671,7 @@ class Handler(SimpleHTTPRequestHandler):
                     rate=r.get("rate")
                     or (
                         snap["playableClientRate"]
-                        if (r.get("direction") or "mgx") == direction_io.PLAYABLES
+                        if (r.get("direction") or "mgx") == sys_work.PLAYABLES
                         else snap["clientRate"]
                     ),
                 )
@@ -3789,27 +3786,27 @@ class Handler(SimpleHTTPRequestHandler):
                 undrop_name(db, name)
                 ym = str(data.get("month") or db.get("meta", {}).get("month") or "2026-10")
                 # Infer client from line/name when the payload forgot clientId — never dump SL/SGH into SuperPlay.
-                client_id = client_io.resolve_client_id(
+                client_id = sys_client.resolve_client_id(
                     data.get("clientId") or "",
                     line=data.get("line") or "",
                     name=name,
-                    default=client_io.SUPERPLAY,
+                    default=sys_client.SUPERPLAY,
                 )
                 line = drive_io.line_from_name(name)
-                direction = direction_io.norm_dir(
-                    data.get("direction") or data.get("department") or direction_io.of_name(name)
+                direction = sys_work.norm_dir(
+                    data.get("direction") or data.get("department") or sys_work.of_name(name)
                 )
                 # LINE-P- names are Playables even if LP created while MGX was selected.
-                if direction_io.of_name(name) == direction_io.PLAYABLES:
-                    direction = direction_io.PLAYABLES
-                if client_id == client_io.SLOTOMANIA:
+                if sys_work.of_name(name) == sys_work.PLAYABLES:
+                    direction = sys_work.PLAYABLES
+                if client_id == sys_client.SLOTOMANIA:
                     line = "SL"
-                    direction = direction_io.PLAYABLES
-                elif client_id == client_io.PLAYTIKA:
-                    direction = direction_io.MGX
+                    direction = sys_work.PLAYABLES
+                elif client_id == sys_client.PLAYTIKA:
+                    direction = sys_work.MGX
                     # Playtika lines are SGH / JPT (not SuperPlay DD/DX).
-                    line = client_io.playtika_line(
-                        data.get("line") or client_io.playtika_line_from_name(name) or "SGH"
+                    line = sys_client.playtika_line(
+                        data.get("line") or sys_client.playtika_line_from_name(name) or "SGH"
                     )
                 used = {str(t.get("id") or "") for t in db.get("tasks") or []}
                 n = 1
@@ -3820,7 +3817,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "id": f"t-new-{n}",
                     "name": name,
                     "line": line,
-                    "department": direction_io.DEPT[direction],
+                    "department": sys_work.DEPT[direction],
                     "clientId": client_id,
                     "game": game,
                     "shifts": 0,
@@ -4019,7 +4016,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 "at": utc_now(),
                                 "text": (
                                     f"From hours list: {row['hours']} h"
-                                    if direction_io.is_playables(existing) or direction_io.of_name(row["name"]) == direction_io.PLAYABLES
+                                    if sys_work.is_playables(existing) or sys_work.of_name(row["name"]) == sys_work.PLAYABLES
                                     else f"From shift list: {row['shifts']} shifts → {row['hours']} h"
                                 ),
                             }
@@ -4034,12 +4031,12 @@ class Handler(SimpleHTTPRequestHandler):
                     used.add(tid)
                     n += 1
                     game = "SettAI" if "SettAI" in row["name"] else ""
-                    dept = direction_io.of_name(row["name"])
+                    dept = sys_work.of_name(row["name"])
                     task = {
                         "id": tid,
                         "name": row["name"],
                         "line": row["line"],
-                        "department": direction_io.DEPT[dept],
+                        "department": sys_work.DEPT[dept],
                         "game": game,
                         "shifts": row["shifts"],
                         "hours": row["hours"],
@@ -4064,7 +4061,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 "at": utc_now(),
                                 "text": (
                                     f"From hours list: {row['hours']} h"
-                                    if dept == direction_io.PLAYABLES
+                                    if dept == sys_work.PLAYABLES
                                     else f"From shift list: {row['shifts']} shifts"
                                 ),
                             }
@@ -4125,32 +4122,32 @@ class Handler(SimpleHTTPRequestHandler):
                         continue
                     before = {"studioStatus": task.get("studioStatus"), "assigneeId": task.get("assigneeId")}
                     as_preview = bool(data.get("preview") or data.get("asPreview"))
-                    if direction_io.is_playables(task):
-                        st = direction_io.playable_norm_status(task.get("studioStatus"))
+                    if sys_work.is_playables(task):
+                        st = sys_work.playable_norm_status(task.get("studioStatus"))
                         # Check + art → Art · Client. Check + HTML (or Send · HTML) → HTML · Client.
-                        if st == "check" and not direction_io.playable_in_html(task):
+                        if st == "check" and not sys_work.playable_in_html(task):
                             task["studioStatus"] = "clientart"
-                            task["mondayStatus"] = direction_io.studio_monday_label(task, "clientart")
+                            task["mondayStatus"] = sys_work.studio_monday_label(task, "clientart")
                         else:
                             task["studioStatus"] = "approve"
-                            task["mondayStatus"] = direction_io.studio_monday_label(task, "approve")
+                            task["mondayStatus"] = sys_work.studio_monday_label(task, "approve")
                             task["playableHtml"] = True
-                        direction_io.touch_playable_html(task, prev=st)
+                        sys_work.touch_playable_html(task, prev=st)
                         sent_as = task["mondayStatus"]
-                    elif client_io.is_playtika(task) and as_preview:
+                    elif sys_client.is_playtika(task) and as_preview:
                         task["studioStatus"] = "preview"
-                        task["mondayStatus"] = direction_io.studio_monday_label(task, "preview")
+                        task["mondayStatus"] = sys_work.studio_monday_label(task, "preview")
                         sent_as = task["mondayStatus"]
                     else:
                         task["studioStatus"] = "approve"
-                        task["mondayStatus"] = direction_io.studio_monday_label(task, "approve")
+                        task["mondayStatus"] = sys_work.studio_monday_label(task, "approve")
                         sent_as = task["mondayStatus"]
                     task.setdefault("activity", []).append(
                         {
                             "at": utc_now(),
                             "text": (
                                 f"Sent preview: check it please + link → {sent_as}"
-                                if as_preview and client_io.is_playtika(task)
+                                if as_preview and sys_client.is_playtika(task)
                                 else f"Sent to client: check it please + link → {sent_as}"
                             ),
                         }
@@ -4206,13 +4203,13 @@ class Handler(SimpleHTTPRequestHandler):
                 nxt = data.get("studioStatus")
                 role = str(sess.get("role") or "")
                 actor = str(data.get("actorId") or "")
-                playable = direction_io.is_playables(task)
+                playable = sys_work.is_playables(task)
                 # Reject stale status writes before mutating — a slow Close / old tab
                 # must not clobber a fresher status (Playables Art/HTML or MGX).
                 if "fromStatus" in data and data.get("studioStatus") is not None:
                     if playable:
-                        expected = direction_io.playable_norm_status(data.get("fromStatus"))
-                        current = direction_io.playable_norm_status(before.get("studioStatus"))
+                        expected = sys_work.playable_norm_status(data.get("fromStatus"))
+                        current = sys_work.playable_norm_status(before.get("studioStatus"))
                     else:
                         expected = str(data.get("fromStatus") or "new")
                         current = str(before.get("studioStatus") or "new")
@@ -4224,11 +4221,11 @@ class Handler(SimpleHTTPRequestHandler):
                                 "error": "status changed on the desk — refresh and try again",
                                 "task": _clone(task),
                                 "acceptedStatus": task.get("studioStatus"),
-                                "state": auth_io.view_state(db, sess) if sess else db,
+                                "state": sys_employees.view_state(db, sess) if sess else db,
                             },
                         )
                         return
-                allowed = direction_io.PLAY_STATUS_BY_ROLE if playable else STATUS_BY_ROLE
+                allowed = sys_work.PLAY_STATUS_BY_ROLE if playable else STATUS_BY_ROLE
                 if role not in allowed:
                     self._json(403, {"error": "unknown role"})
                     return
@@ -4237,7 +4234,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 if role in {"designer", "art_director", "programmer"}:
                     mine = (
-                        direction_io.on_playable_seat(task, actor)
+                        sys_work.on_playable_seat(task, actor)
                         if playable
                         else actor
                         in {
@@ -4260,7 +4257,7 @@ class Handler(SimpleHTTPRequestHandler):
                 elif "assigneeId" in data and str(data.get("assigneeId") or "") != str(task.get("assigneeId") or ""):
                     # Playtika has no TL seat — LP/DL only. SuperPlay MGX: TL + LP/DL.
                     assign_ok = role in {"manager", "finance"} or (
-                        role == "teamlead" and not client_io.is_playtika(task)
+                        role == "teamlead" and not sys_client.is_playtika(task)
                     )
                     if not assign_ok:
                         self._json(
@@ -4268,7 +4265,7 @@ class Handler(SimpleHTTPRequestHandler):
                             {
                                 "error": (
                                     "only LP can assign on Playtika"
-                                    if client_io.is_playtika(task)
+                                    if sys_client.is_playtika(task)
                                     else "only TL or LP can assign"
                                 )
                             },
@@ -4281,17 +4278,17 @@ class Handler(SimpleHTTPRequestHandler):
                         trial["assigneeId"] = data.get("assigneeId")
                     if "studioStatus" in data:
                         trial["studioStatus"] = data.get("studioStatus")
-                    if wanted and wanted != str(task.get("programmerId") or "") and not direction_io.playable_may_assign_dev(trial, role):
+                    if wanted and wanted != str(task.get("programmerId") or "") and not sys_work.playable_may_assign_dev(trial, role):
                         self._json(403, {"error": "Assign DEV after Art ready"})
                         return
-                if playable and str(nxt or "") == direction_io.HANDOFF_NOTIFY:
+                if playable and str(nxt or "") == sys_work.HANDOFF_NOTIFY:
                     data.pop("studioStatus", None)
                     nxt = None
                 if playable and nxt and nxt != task.get("studioStatus"):
                     trial = dict(task)
                     if "sequenceUrl" in data:
                         trial["sequenceUrl"] = data.get("sequenceUrl")
-                    ok, err = direction_io.playable_can_set(role, trial, nxt, actor_id=actor)
+                    ok, err = sys_work.playable_can_set(role, trial, nxt, actor_id=actor)
                     if not ok:
                         self._json(403, {"error": err})
                         return
@@ -4309,10 +4306,10 @@ class Handler(SimpleHTTPRequestHandler):
                         trial["htmlUrl"] = data.get("htmlUrl")
                     if "resultUrl" in data:
                         trial["resultUrl"] = data.get("resultUrl")
-                    if not direction_io.playable_html_url(trial):
+                    if not sys_work.playable_html_url(trial):
                         self._json(400, {"error": "Paste the HTML link before HTML · Client"})
                         return
-                playtika_mgx = (not playable) and client_io.is_playtika(task)
+                playtika_mgx = (not playable) and sys_client.is_playtika(task)
                 def _status_err(code: int, error: str):
                     # Always return state so an optimistic Preview · Client chip cannot
                     # linger on the board until the next long-poll snaps it back to WIP.
@@ -4323,7 +4320,7 @@ class Handler(SimpleHTTPRequestHandler):
                             "error": error,
                             "task": _clone(task),
                             "acceptedStatus": task.get("studioStatus"),
-                            "state": auth_io.view_state(db, sess) if sess else db,
+                            "state": sys_employees.view_state(db, sess) if sess else db,
                         },
                     )
 
@@ -4385,7 +4382,7 @@ class Handler(SimpleHTTPRequestHandler):
                 md_send = (
                     playable
                     and role == "designer"
-                    and direction_io.playable_motion_id(task) == str(actor or "")
+                    and sys_work.playable_motion_id(task) == str(actor or "")
                     and str(nxt or "") == "check"
                     and nxt != task.get("studioStatus")
                 )
@@ -4434,7 +4431,7 @@ class Handler(SimpleHTTPRequestHandler):
                     story_after = task.get("storyboardUrl")
                     # HTML loop: need html/result (storyboard alone is art, not a build).
                     # Art loop: storyboard or result. Shared Drive pack may equal storyboard.
-                    html_loop = direction_io.playable_in_html(task) or direction_io.playable_norm_status(
+                    html_loop = sys_work.playable_in_html(task) or sys_work.playable_norm_status(
                         task.get("studioStatus")
                     ) in {"artready", "done", "approve"}
                     if html_loop:
@@ -4473,14 +4470,14 @@ class Handler(SimpleHTTPRequestHandler):
                     task["hours"] = round(hours, 1)
                     task["shifts"] = 0
                     data.pop("hours", None)
-                if client_io.is_playtika(task) and not playable:
+                if sys_client.is_playtika(task) and not playable:
                     # Playtika bank hours come from people on the card, not a Client field.
                     data.pop("hours", None)
                 if "shifts" in data:
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only manager or finance can edit time"})
                         return
-                    if client_io.is_playtika(task) and not playable:
+                    if sys_client.is_playtika(task) and not playable:
                         self._json(400, {"error": "Playtika uses hours, not shifts"})
                         return
                     try:
@@ -4538,12 +4535,12 @@ class Handler(SimpleHTTPRequestHandler):
                             return
                         pending_rename = old_name
                         task["name"] = new_name
-                        if client_io.is_slotomania(task):
+                        if sys_client.is_slotomania(task):
                             task["line"] = "SL"
-                        elif client_io.is_playtika(task):
-                            task["line"] = client_io.playtika_line(
+                        elif sys_client.is_playtika(task):
+                            task["line"] = sys_client.playtika_line(
                                 data.get("line")
-                                or client_io.playtika_line_from_name(new_name)
+                                or sys_client.playtika_line_from_name(new_name)
                                 or task.get("line")
                                 or "SGH"
                             )
@@ -4558,12 +4555,12 @@ class Handler(SimpleHTTPRequestHandler):
                     data.pop("storyboardUrl", None)
                     data.pop("sequenceReady", None)
                     seated_dev = role == "programmer" and str(task.get("programmerId") or "") == str(actor or "")
-                    seated_md = role == "designer" and direction_io.playable_motion_id(task) == str(actor or "")
+                    seated_md = role == "designer" and sys_work.playable_motion_id(task) == str(actor or "")
                     if "htmlUrl" in data and role not in OPS_ROLES and not seated_dev:
                         data.pop("htmlUrl", None)
                     if "sequenceUrl" in data and role not in OPS_ROLES and not seated_md:
                         data.pop("sequenceUrl", None)
-                    if role == "programmer" and not direction_io.playable_in_html(task):
+                    if role == "programmer" and not sys_work.playable_in_html(task):
                         data.pop("resultUrl", None)
                     if role not in {"finance", "manager", "teamlead"}:
                         for key in ("assigneeHours", "programmerHours", "motionHours", "producerHours"):
@@ -4602,7 +4599,7 @@ class Handler(SimpleHTTPRequestHandler):
                     data.pop("crewPaidAt", None)
                 if "poNumber" in data:
                     data["poNumber"] = str(data.get("poNumber") or "").strip()
-                if "assigneeHours" in data and client_io.is_playtika(task) and not playable:
+                if "assigneeHours" in data and sys_client.is_playtika(task) and not playable:
                     if role not in {"manager", "finance", "teamlead"}:
                         self._json(403, {"error": "only LP can set person hours"})
                         return
@@ -4618,7 +4615,7 @@ class Handler(SimpleHTTPRequestHandler):
                     data.pop("assigneeHours", None)
                 length_hours_touched = False
                 pending_length_rows = None
-                if "lengthHours" in data and client_io.is_playtika(task) and not playable:
+                if "lengthHours" in data and sys_client.is_playtika(task) and not playable:
                     if role not in {"manager", "finance"}:
                         self._json(403, {"error": "only LP can set length hours"})
                         return
@@ -4653,13 +4650,13 @@ class Handler(SimpleHTTPRequestHandler):
                 # Empty lengthHours: [] means "no breakdown, keep typed total" — never sum([]) → 0.
                 if (
                     not playable
-                    and client_io.is_playtika(task)
+                    and sys_client.is_playtika(task)
                     and excel_io.apply_length_roll_to_lead(task, pending_length_rows)
                 ):
                     data.pop("assigneeHours", None)
                 elif (
                     not playable
-                    and client_io.is_playtika(task)
+                    and sys_client.is_playtika(task)
                     and pending_length_rows is None
                     and "assigneeId" in data
                     and excel_io.length_rows_override_total(task.get("lengthHours") or [])
@@ -4670,7 +4667,7 @@ class Handler(SimpleHTTPRequestHandler):
                         excel_io.normalize_length_rows(task.get("lengthHours") or [])
                     )
                 if playable:
-                    task["assigneeId"] = playables_io.ad_id(task, db.get("people") or [])
+                    task["assigneeId"] = sys_work.ad_id(task, db.get("people") or [])
                 brief_changed = "brief" in data and str(task.get("brief") or "") != str(brief_before or "")
                 pending_brief = bool(
                     brief_changed
@@ -4700,7 +4697,7 @@ class Handler(SimpleHTTPRequestHandler):
                         help_rows.append(item)
                     who = str(task.get("assigneeId") or "")
                     given = sum(row["hours"] for row in help_rows if row["id"] != who)
-                    if not playable and client_io.is_playtika(task):
+                    if not playable and sys_client.is_playtika(task):
                         # Playtika helpers are not capped against a Client field.
                         pass
                     elif not playable:
@@ -4733,10 +4730,10 @@ class Handler(SimpleHTTPRequestHandler):
                     crew_ids |= {
                         p["id"]
                         for p in db.get("people") or []
-                        if p.get("role") in direction_io.PLAY_CREW
+                        if p.get("role") in sys_work.PLAY_CREW
                     }
                 excel_io.normalize_help(task, crew_ids)
-                if not playable and client_io.is_playtika(task):
+                if not playable and sys_client.is_playtika(task):
                     # Bank Used = sum of every MD (lengths roll into that MD).
                     task["hours"] = excel_io.client_hours(task)
                     task["shifts"] = 0
@@ -4751,26 +4748,26 @@ class Handler(SimpleHTTPRequestHandler):
                             self._json(400, {"error": "studio buffer must be 0 or more"})
                             return
                         task["studioBuffer"] = round(buf, 1)
-                    playables_io.attach_studio_buffer(task)
+                    sys_work.attach_studio_buffer(task)
                 if playable:
-                    st = direction_io.playable_norm_status(task.get("studioStatus"))
+                    st = sys_work.playable_norm_status(task.get("studioStatus"))
                     task["studioStatus"] = st
-                    if st in direction_io.PLAY_STATUS:
-                        task["mondayStatus"] = direction_io.studio_monday_label(task, st)
+                    if st in sys_work.PLAY_STATUS:
+                        task["mondayStatus"] = sys_work.studio_monday_label(task, st)
                     art_bounce = bool(data.get("artBounce")) and role in {"manager", "finance"}
                     md_wip = bool(data.get("mdWip")) and role in {"manager", "finance"}
                     html_wip = bool(data.get("htmlWip")) and role in {"manager", "finance"}
                     both_fix = bool(data.get("bothFix")) and role in {"manager", "finance"}
-                    if md_wip and st == "wip" and not direction_io.playable_motion_id(task):
+                    if md_wip and st == "wip" and not sys_work.playable_motion_id(task):
                         self._json(400, {"error": "assign MD in Who · hours first"})
                         return
-                    status_changed = direction_io.playable_norm_status(
+                    status_changed = sys_work.playable_norm_status(
                         before.get("studioStatus")
                     ) != st
                     # Who/hours/urgent saves must not re-derive Art↔HTML from a stale
                     # statusLog (LP often has the card open — that used to wipe HTML).
                     if art_bounce or html_wip or md_wip or both_fix or status_changed:
-                        direction_io.touch_playable_html(
+                        sys_work.touch_playable_html(
                             task,
                             prev=before.get("studioStatus"),
                             force_art=art_bounce and not both_fix,
@@ -4780,27 +4777,27 @@ class Handler(SimpleHTTPRequestHandler):
                     if both_fix and st == "revision":
                         task["playableHtml"] = True
                         task["playableBothFix"] = True
-                        if direction_io.playable_motion_id(task):
-                            direction_io.mark_playable_sequence_ready(task)
+                        if sys_work.playable_motion_id(task):
+                            sys_work.mark_playable_sequence_ready(task)
                         task["mondayStatus"] = "Need Fixing · Art/HTML"
                     elif md_wip and st == "wip":
                         task["playableHtml"] = True
-                        direction_io.clear_playable_sequence_ready(task)
+                        sys_work.clear_playable_sequence_ready(task)
                         # Fresh sequence required — stale URL must not unlock Send to DEV.
                         task["sequenceUrl"] = ""
                     elif html_wip and st in {"wip", "check", "revision"}:
                         task["playableHtml"] = True
                         if st == "wip":
-                            direction_io.mark_playable_sequence_ready(task)
+                            sys_work.mark_playable_sequence_ready(task)
                     if st == "revision" and (art_bounce or html_wip) and not both_fix:
-                        direction_io.clear_playable_both_fix(task)
-                        task["mondayStatus"] = direction_io.studio_monday_label(task, st)
+                        sys_work.clear_playable_both_fix(task)
+                        task["mondayStatus"] = sys_work.studio_monday_label(task, st)
                 elif nxt or task.get("studioStatus"):
                     # MGX / Playtika — same chip words as the board (no bare Done / Senior Approval).
-                    mon = direction_io.studio_monday_label(task, task.get("studioStatus"))
+                    mon = sys_work.studio_monday_label(task, task.get("studioStatus"))
                     if mon:
                         task["mondayStatus"] = mon
-                direction_io.touch_link_stamps(
+                sys_work.touch_link_stamps(
                     task,
                     before,
                     handed=bool(data.get("handed")),
@@ -4842,7 +4839,7 @@ class Handler(SimpleHTTPRequestHandler):
                     {
                         "task": _clone(task),
                         "acceptedStatus": task.get("studioStatus"),
-                        "state": auth_io.view_state(db, sess) if sess else db,
+                        "state": sys_employees.view_state(db, sess) if sess else db,
                         "drive": {"ok": True, "queued": bool(pending_rename or pending_brief)},
                     },
                 )
@@ -4893,7 +4890,7 @@ class Handler(SimpleHTTPRequestHandler):
                         "sequenceUrl": task.get("sequenceUrl"),
                         "sequenceReady": task.get("sequenceReady"),
                     }
-                    if direction_io.undo_client_note_bounce(task):
+                    if sys_work.undo_client_note_bounce(task):
                         notice_io.on_task_change(
                             db, task, before, str(data.get("actorId") or "")
                         )
@@ -4968,8 +4965,8 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json(400, {"error": comment})
                     return
                 comment["driveIndex"] = next_comment_index(task)
-                if direction_io.is_playables(task):
-                    comment["loop"] = direction_io.comment_loop_key(data.get("loop"), task)
+                if sys_work.is_playables(task):
+                    comment["loop"] = sys_work.comment_loop_key(data.get("loop"), task)
                 actor_id = str(data.get("actorId") or "").strip()
                 mention_ids = playable_mention_ids(task, data.get("toIds"), actor_id)
                 if mention_ids:
@@ -4987,10 +4984,10 @@ class Handler(SimpleHTTPRequestHandler):
                         "sequenceUrl": task.get("sequenceUrl"),
                         "sequenceReady": task.get("sequenceReady"),
                     }
-                    loop_now = direction_io.comment_loop_key(comment.get("loop"))
+                    loop_now = sys_work.comment_loop_key(comment.get("loop"))
                     force_both = loop_now == "both"
                     force_art = loop_now == "art"
-                    if direction_io.apply_client_note_bounce(
+                    if sys_work.apply_client_note_bounce(
                         task, role, force_art=force_art, force_both=force_both
                     ):
                         notice_io.on_task_change(
@@ -5009,7 +5006,7 @@ class Handler(SimpleHTTPRequestHandler):
                 preview = " ".join(str(comment.get("body") or "").split())[:140]
                 if not preview:
                     preview = "New note under the brief"
-                loop_key = direction_io.comment_loop_key(comment.get("loop"), task) if direction_io.is_playables(task) else ""
+                loop_key = sys_work.comment_loop_key(comment.get("loop"), task) if sys_work.is_playables(task) else ""
                 if loop_key == "both":
                     action_label = "Note · Art + HTML"
                 elif loop_key == "html":
@@ -5020,8 +5017,8 @@ class Handler(SimpleHTTPRequestHandler):
                     action_label = "Note"
                 # Wake the whole seated crew (AD+DEV+MD), not only the active loop seat.
                 comment_audience = None
-                if direction_io.is_playables(task):
-                    comment_audience = direction_io.playable_crew_ids(task) or direction_io.playable_work_ids(task) or None
+                if sys_work.is_playables(task):
+                    comment_audience = sys_work.playable_crew_ids(task) or sys_work.playable_work_ids(task) or None
                 notice_io.emit(
                     db,
                     "task.comment",
@@ -5063,7 +5060,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not task:
                     self._json(404, {"error": "not found"})
                     return
-                if not direction_io.is_playables(task):
+                if not sys_work.is_playables(task):
                     self._json(400, {"error": "@ ping is for Playables cards"})
                     return
                 actor_id = str(data.get("actorId") or "").strip()
@@ -5235,8 +5232,8 @@ class Handler(SimpleHTTPRequestHandler):
                     if "rates" in item and isinstance(item.get("rates"), dict):
                         rates = person.setdefault("rates", {})
                         for key, raw in item.get("rates").items():
-                            d = direction_io.norm_dir(key)
-                            if d not in direction_io.DIRECTIONS:
+                            d = sys_work.norm_dir(key)
+                            if d not in sys_work.DIRECTIONS:
                                 continue
                             try:
                                 rate = parse_money(raw)
@@ -5350,16 +5347,16 @@ class Handler(SimpleHTTPRequestHandler):
                     person["jobTitle"] = JOB_TITLES[job]
                 if job == "manager":
                     person["rateUsd"] = 5
-                    person["directions"] = [direction_io.MGX, direction_io.PLAYABLES]
-                    person["rates"] = {direction_io.MGX: 5, direction_io.PLAYABLES: 7}
+                    person["directions"] = [sys_work.MGX, sys_work.PLAYABLES]
+                    person["rates"] = {sys_work.MGX: 5, sys_work.PLAYABLES: 7}
                 elif job in {"designer", "teamlead"}:
                     person["rateUsd"] = 15
-                    person["directions"] = [direction_io.MGX]
-                    person["rates"] = {direction_io.MGX: 15}
+                    person["directions"] = [sys_work.MGX]
+                    person["rates"] = {sys_work.MGX: 15}
                 elif job in {"art_director", "programmer"}:
                     person["rateUsd"] = 15
-                    person["directions"] = [direction_io.PLAYABLES]
-                    person["rates"] = {direction_io.PLAYABLES: 15}
+                    person["directions"] = [sys_work.PLAYABLES]
+                    person["rates"] = {sys_work.PLAYABLES: 15}
                 db["people"].append(person)
                 save_db(db)
                 self._json(200, {"person": person, "state": auth_io.attach_pins(db)})
@@ -5466,12 +5463,12 @@ def _missing_playable_pack_specs(db: dict, ym: str) -> list[dict]:
     now = datetime.now(timezone.utc).strftime("%Y-%m")
     specs = []
     for task in db.get("tasks") or []:
-        if not direction_io.is_playables(task):
+        if not sys_work.is_playables(task):
             continue
-        if client_io.is_slotomania(task):
+        if sys_client.is_slotomania(task):
             continue
         month = str(task.get("month") or ym)
-        if direction_io.playable_norm_status(task.get("studioStatus")) == "closed":
+        if sys_work.playable_norm_status(task.get("studioStatus")) == "closed":
             continue
         name = str(task.get("name") or "").strip()
         if not name:
@@ -5482,8 +5479,8 @@ def _missing_playable_pack_specs(db: dict, ym: str) -> list[dict]:
         if has_folder and month != now:
             continue
         line = task.get("line")
-        if client_io.is_playtika(task):
-            line = client_io.line_of(task)
+        if sys_client.is_playtika(task):
+            line = sys_client.line_of(task)
         else:
             line = drive_io.line_from_name(name) or line
         specs.append(
@@ -5492,7 +5489,7 @@ def _missing_playable_pack_specs(db: dict, ym: str) -> list[dict]:
                 "name": name,
                 "line": line,
                 "month": month,
-                "clientId": client_io.of_task(task),
+                "clientId": sys_client.of_task(task),
                 "department": task.get("department") or "",
             }
         )

@@ -71,8 +71,8 @@
 ## 5. Наступні кроки
 
 1. ~~Зафіксувати модулі + `system/` фасади~~.
-2. ~~Finance / FOP / Playtika bank / cabinets list / paid stamps у `server.py` → `system.*`~~.
-3. Далі: Work + Employees API (статуси, people save) теж через фасади; Client task helpers.
-4. Прибрати дублі словників / legacy flags усередині модулів.
+2. ~~Finance / FOP / Playtika bank / cabinets / paid stamps → `system.*`~~.
+3. ~~Work (direction + playables) + Client task helpers + Employees roster/crew → `system.*`~~.
+4. Далі: auth/login лишається `auth_io` (двері сесії); чистити дублі всередині `*_io.py`.
 5. Звести Client registry (SPECS / CLIENTS / cabinets) → один SoT у Client.
 6. Фронт: нарізка зон — **чекаємо інструкцію власника**.
