@@ -147,11 +147,19 @@ def task_crew_ids(task: dict | None) -> set[str]:
     return {x for x in ids if x}
 
 
-def lead_can_see_task(person: dict | None, task: dict | None) -> bool:
-    """Team Lead visibility: scoped boards + their team (plus unassigned on those boards).
+def lead_can_see_task(person: dict | None, task: dict | None, db: dict | None = None) -> bool:
+    """Team Lead visibility.
 
-    Empty team and empty scopes → legacy (see everything) so current seats do not go blank.
+    Once meta.crewOn is set, each client board is its own crew (lead + members).
+    Before that, person.leadTeam / leadScopes apply, and both empty means see
+    everything so current seats do not go blank.
     """
+    if isinstance(db, dict):
+        from system import crew as sys_crew
+
+        meta = db.get("meta") if isinstance(db.get("meta"), dict) else {}
+        if sys_crew.crew_on(meta):
+            return sys_crew.lead_sees(person, task, meta)
     from system import employees as sys_employees
 
     team = set(sys_employees.lead_team(person))
@@ -175,7 +183,7 @@ def lead_can_see_task(person: dict | None, task: dict | None) -> bool:
 
 
 def tasks_for_lead(db: dict | None, person: dict | None, month: str = "") -> list[dict]:
-    return [t for t in month_tasks(db, month) if lead_can_see_task(person, t)]
+    return [t for t in month_tasks(db, month) if lead_can_see_task(person, t, db)]
 
 
 def finance_tasks(db: dict | None, month: str = "") -> list[dict]:

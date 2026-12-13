@@ -28,6 +28,7 @@ import notice_io
 import owner_auth_io
 import push_io
 from system import client as sys_client
+from system import crew as sys_crew
 from system import employees as sys_employees
 from system import finance as sys_finance
 from system import work as sys_work
@@ -38,7 +39,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13k"
+BUILD = "2026-12-13l"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -5215,6 +5216,27 @@ class Handler(SimpleHTTPRequestHandler):
                     },
                 )
                 return
+            if path == "/api/crew":
+                role = str(sess.get("role") or "")
+                if role not in sys_crew.EDITOR_ROLES:
+                    self._json(403, {"error": "only LP or DL can edit crew"})
+                    return
+                try:
+                    saved = sys_crew.apply(db, data.get("rows"))
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                save_db(db)
+                state = auth_io.attach_pins(db) if role == "finance" else auth_io.view_state(db, sess)
+                self._json(
+                    200,
+                    {
+                        "crews": saved,
+                        "crewOn": bool((db.get("meta") or {}).get("crewOn")),
+                        "state": state,
+                    },
+                )
+                return
             if path == "/api/people/update":
                 if sess.get("role") != "finance":
                     self._json(403, {"error": "only finance can edit the team"})
@@ -5324,14 +5346,18 @@ class Handler(SimpleHTTPRequestHandler):
                                 cur[key] = str(raw or "").strip()
                         person["fop"] = cur
                     if "leadTeam" in item or "leadScopes" in item:
-                        if str(person.get("role") or "") != "teamlead":
-                            self._json(400, {"error": "lead team/scopes only on Team Lead"})
-                            return
-                        sys_employees.set_lead_fields(
-                            person,
-                            team=item["leadTeam"] if "leadTeam" in item else None,
-                            scopes=item["leadScopes"] if "leadScopes" in item else None,
-                        )
+                        if (db.get("meta") or {}).get("crewOn"):
+                            # Crew is the source of truth once it has been saved.
+                            pass
+                        else:
+                            if str(person.get("role") or "") != "teamlead":
+                                self._json(400, {"error": "lead team/scopes only on Team Lead"})
+                                return
+                            sys_employees.set_lead_fields(
+                                person,
+                                team=item["leadTeam"] if "leadTeam" in item else None,
+                                scopes=item["leadScopes"] if "leadScopes" in item else None,
+                            )
                     if "pin" in item and item.get("pin") is not None:
                         err = sys_employees.set_person_pin(db.get("people") or [], person["id"], item.get("pin"))
                         if err:

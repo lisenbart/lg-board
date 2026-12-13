@@ -1064,7 +1064,7 @@ def view_state(db: dict, sess: dict | None) -> dict:
 
         pid = str(sess.get("personId") or sess.get("seatId") or "")
         lead = next((p for p in db.get("people") or [] if str(p.get("id") or "") == pid), None)
-        tasks = [t for t in tasks if lead_can_see_task(lead, t)]
+        tasks = [t for t in tasks if lead_can_see_task(lead, t, db)]
     out = dict(db)
     out.pop("pushSubs", None)
     out["people"] = people

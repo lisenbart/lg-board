@@ -634,6 +634,14 @@ def test_studio_clients_registry() -> None:
         and "cabinetsScope === \"all\") return \"clients\"" in js,
     )
     check(
+        "Crew is separate from Team pay",
+        'id="navCrew"' in html
+        and ">Crew<" in html
+        and "function renderCrew" in js
+        and "only LP or DL can edit crew" in (ROOT / "server.py").read_text(encoding="utf-8")
+        and 'data-studio-tab="crew"' in js,
+    )
+    check(
         "Client Finance has no Employees tab",
         '{ id: "employees", label: "Employees" }' not in js.split("function renderClose")[1].split("function payoutsClientSwitchHtml")[0],
     )

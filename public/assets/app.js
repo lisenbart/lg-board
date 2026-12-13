@@ -431,6 +431,7 @@ function canSeeClient(c) {
 function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Studio · Team";
+  if (state.view === "crew") return "Studio · Crew";
   if (state.view === "payouts") return "Studio · Payouts";
   if (state.view === "cabinets") {
     return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
@@ -998,6 +999,7 @@ async function switchPreviewSeat(personId) {
   ) {
     if (!isFinance()) state.view = "board";
   }
+  if (state.view === "crew" && !canOps()) state.view = "board";
   paintDeskHop();
   render();
 }
@@ -1767,13 +1769,34 @@ function canSeeDirection(dir) {
   if (p.role === "finance" || p.role === "client") return true;
   if (p.role === "teamlead") {
     const scopes = Array.isArray(p.leadScopes) ? p.leadScopes : [];
-    if (scopes.length) return scopes.some((s) => String(s.direction || s.dir || "") === dir);
+    if (crewOn() || scopes.length) {
+      return scopes.some((s) => String(s.direction || s.dir || "") === dir);
+    }
   }
   return personDirections(p).includes(dir);
 }
 
+function crewOn() {
+  return Boolean(state.db?.meta?.crewOn);
+}
+function crewRows() {
+  return Array.isArray(state.db?.meta?.crews) ? state.db.meta.crews : [];
+}
 function leadCanSeeTask(t) {
   const p = me();
+  if (crewOn()) {
+    const cid = clientOf(t);
+    const dir = isPlayables(t) ? "playables" : "mgx";
+    const row = crewRows().find(
+      (r) => String(r.leadId || "") === String(p?.id || "") && r.clientId === cid && r.direction === dir
+    );
+    if (!row) return false;
+    const members = (row.members || []).map(String);
+    if (!members.length) return true;
+    const ids = whoIds(t);
+    if (!ids.length) return true;
+    return ids.some((id) => members.includes(String(id)));
+  }
   const team = Array.isArray(p?.leadTeam) ? p.leadTeam.map(String) : [];
   const scopes = Array.isArray(p?.leadScopes) ? p.leadScopes : [];
   if (!team.length && !scopes.length) return true;
@@ -3472,6 +3495,7 @@ function renderBoardsNav() {
   const onBoard =
     state.view !== "close" &&
     state.view !== "team" &&
+    state.view !== "crew" &&
     state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "cabinets";
@@ -3515,8 +3539,14 @@ function renderBoardsNav() {
     .join("");
   setHtmlIfChanged(root, html);
   if (studio) {
-    studio.hidden = !isFinance();
+    const crewSeat = isFinance() || me().role === "manager";
+    studio.hidden = !crewSeat;
+    if ($("navCabinets")) $("navCabinets").hidden = !isFinance();
+    if ($("navTeam")) $("navTeam").hidden = !isFinance();
+    if ($("navPayouts")) $("navPayouts").hidden = !isFinance();
+    if ($("navCrew")) $("navCrew").hidden = !crewSeat;
     $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
+    $("navCrew")?.classList.toggle("active", crewSeat && state.view === "crew");
     $("navPayouts")?.classList.toggle("active", isFinance() && state.view === "payouts");
     $("navCabinets")?.classList.toggle(
       "active",
@@ -3537,6 +3567,7 @@ function openClientNav(btn) {
     if (
       state.view === "close" ||
       state.view === "team" ||
+      state.view === "crew" ||
       state.view === "payouts" ||
       state.view === "cabinets" ||
       state.view === "report" ||
@@ -3553,6 +3584,7 @@ function openClientNav(btn) {
     if (
       state.view === "close" ||
       state.view === "team" ||
+      state.view === "crew" ||
       state.view === "payouts" ||
       state.view === "cabinets" ||
       state.view === "report"
@@ -3906,6 +3938,7 @@ function renderPhoneBar() {
               ? state.view !== "close" &&
                 state.view !== "report" &&
                 state.view !== "team" &&
+                state.view !== "crew" &&
                 state.view !== "payouts" &&
                 state.view !== "inbox"
               : state.view === item.view;
@@ -3949,6 +3982,7 @@ function renderChrome() {
       isHoursView() ||
       state.view === "close" ||
       state.view === "team" ||
+      state.view === "crew" ||
       state.view === "payouts" ||
       state.view === "cabinets";
   }
@@ -3957,6 +3991,7 @@ function renderChrome() {
     monthSwitch.hidden =
       state.view === "cabinets" ||
       state.view === "team" ||
+      state.view === "crew" ||
       state.view === "payouts" ||
       state.view === "close" ||
       state.view === "guide";
@@ -3970,6 +4005,7 @@ function renderChrome() {
   const deskView =
     state.view !== "close" &&
     state.view !== "team" &&
+    state.view !== "crew" &&
     state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "inbox" &&
@@ -3993,12 +4029,14 @@ function renderChrome() {
   if (
     !isClient() &&
     !deskView &&
-    !["close", "team", "payouts", "report", "inbox", "cabinets"].includes(state.view)
+    !["close", "team", "crew", "payouts", "report", "inbox", "cabinets"].includes(state.view)
   ) {
     state.view = "board";
   }
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
   if (state.view === "payouts" && !isFinance()) state.view = "board";
+  if (state.view === "team" && !isFinance()) state.view = "board";
+  if (state.view === "crew" && !canOps()) state.view = "board";
   const views = $("views");
   if (tabs.length <= 1) {
     if (views) {
@@ -4045,6 +4083,7 @@ function renderToolbar() {
   if (!bar) return;
   if (
     state.view === "team" ||
+    state.view === "crew" ||
     state.view === "payouts" ||
     state.view === "cabinets" ||
     state.view === "close" ||
@@ -4274,7 +4313,7 @@ function renderPlaytikaBankPanel() {
   const desk =
     activeClientId() === "playtika" &&
     !isClient() &&
-    !["close", "team", "payouts", "guide", "report", "inbox"].includes(state.view);
+    !["close", "team", "crew", "payouts", "guide", "report", "inbox"].includes(state.view);
   if (!desk || !canEditPlaytikaBank() || !state.ptBankOpen) {
     panel.hidden = true;
     panel.innerHTML = "";
@@ -4358,6 +4397,7 @@ function renderKpis() {
   if (
     state.view === "close" ||
     state.view === "team" ||
+    state.view === "crew" ||
     state.view === "payouts" ||
     state.view === "cabinets" ||
     state.view === "guide" ||
@@ -6132,6 +6172,7 @@ function renderLoad() {
     isProgrammer() ||
     state.view === "close" ||
     state.view === "team" ||
+    state.view === "crew" ||
     state.view === "payouts" ||
     state.view === "cabinets" ||
     state.view === "excel" ||
@@ -7374,6 +7415,10 @@ function renderBoard() {
   }
   if (state.view === "team") {
     renderTeam();
+    return;
+  }
+  if (state.view === "crew") {
+    renderCrew();
     return;
   }
   if (state.view === "cabinets") {
@@ -10164,9 +10209,16 @@ function openPersonCard(personId) {
       </section>
       ${
         p.role === "teamlead"
-          ? `<section class="person-card-sec">
+          ? crewOn()
+            ? `<section class="person-card-sec">
         <h4>Team Lead</h4>
-        <p class="person-card-hint">Sees unassigned cards plus people on the boards you tick.</p>
+        <p class="person-card-hint">Crew owns who this lead sees. Pay and PIN stay on this card.</p>
+        <p class="person-card-hint">${escapeHtml(crewLeadSummary(p.id))}</p>
+        <button type="button" class="btn" id="pcOpenCrew">Edit in Crew</button>
+      </section>`
+            : `<section class="person-card-sec">
+        <h4>Team Lead</h4>
+        <p class="person-card-hint">Sees unassigned cards plus people on the boards you tick. After the first Crew save, edit the team there.</p>
         <div class="person-card-grid">
           <div class="span-2">
             <span class="person-card-label">Boards (client · direction)</span>
@@ -10239,6 +10291,10 @@ function openPersonCard(personId) {
   }
   bg.hidden = false;
   bg.classList.add("show");
+  $("pcOpenCrew")?.addEventListener("click", () => {
+    closePersonCard();
+    if (openStudioCrew()) render();
+  });
 }
 
 async function savePersonCard() {
@@ -10289,7 +10345,7 @@ async function savePersonCard() {
     },
   };
   if (jobEl) payload.job = String(jobEl.value || "").trim();
-  if (person(pid)?.role === "teamlead") {
+  if (!crewOn() && person(pid)?.role === "teamlead") {
     payload.leadTeam = [...($("pcLeadTeam")?.querySelectorAll("input:checked") || [])]
       .map((el) => el.dataset.pid)
       .filter(Boolean);
@@ -11139,6 +11195,7 @@ function previewCabinetWrite(payload, { archived } = {}) {
 
 function studioTab() {
   if (state.view === "team") return "team";
+  if (state.view === "crew") return "crew";
   if (state.view === "payouts") return "payouts";
   // Only the Clients hub (all cabinets) owns the Clients tab. A single-client
   // cabinet drill-down keeps the switcher but leaves Clients off.
@@ -11148,11 +11205,12 @@ function studioTab() {
 
 function studioTabsHtml() {
   const tab = studioTab();
-  return `<div class="ios-segment studio-tabs" role="tablist" aria-label="Studio">
-      <button type="button" class="ios-seg${tab === "clients" ? " is-on" : ""}" data-studio-tab="clients" role="tab" aria-selected="${tab === "clients"}"><span>Clients</span></button>
-      <button type="button" class="ios-seg${tab === "team" ? " is-on" : ""}" data-studio-tab="team" role="tab" aria-selected="${tab === "team"}"><span>Team</span></button>
-      <button type="button" class="ios-seg${tab === "payouts" ? " is-on" : ""}" data-studio-tab="payouts" role="tab" aria-selected="${tab === "payouts"}"><span>Payouts</span></button>
-    </div>`;
+  const clients = `<button type="button" class="ios-seg${tab === "clients" ? " is-on" : ""}" data-studio-tab="clients" role="tab" aria-selected="${tab === "clients"}"><span>Clients</span></button>`;
+  const team = `<button type="button" class="ios-seg${tab === "team" ? " is-on" : ""}" data-studio-tab="team" role="tab" aria-selected="${tab === "team"}"><span>Team</span></button>`;
+  const crew = `<button type="button" class="ios-seg${tab === "crew" ? " is-on" : ""}" data-studio-tab="crew" role="tab" aria-selected="${tab === "crew"}"><span>Crew</span></button>`;
+  const payouts = `<button type="button" class="ios-seg${tab === "payouts" ? " is-on" : ""}" data-studio-tab="payouts" role="tab" aria-selected="${tab === "payouts"}"><span>Payouts</span></button>`;
+  const parts = isFinance() ? [clients, team, crew, payouts] : [crew];
+  return `<div class="ios-segment studio-tabs" role="tablist" aria-label="Studio">${parts.join("")}</div>`;
 }
 
 function openStudioClientsHub() {
@@ -11172,6 +11230,13 @@ function openStudioTeam() {
   return true;
 }
 
+function openStudioCrew() {
+  if (!canOps()) return false;
+  if (state.view === "crew") return false;
+  state.view = "crew";
+  return true;
+}
+
 function openStudioPayouts() {
   if (state.view === "payouts") return false;
   state.view = "payouts";
@@ -11182,12 +11247,15 @@ function bindStudioTabs() {
   $("board")?.querySelectorAll("[data-studio-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.studioTab;
+      if (!isFinance() && next !== "crew") return;
       const changed =
         next === "team"
           ? openStudioTeam()
           : next === "payouts"
             ? openStudioPayouts()
-            : openStudioClientsHub();
+            : next === "crew"
+              ? openStudioCrew()
+              : openStudioClientsHub();
       if (changed) render();
     });
   });
@@ -11762,6 +11830,108 @@ function teamGroupSectionsHtml(people) {
 function studioPeople() {
   // Team = studio crew. Client portal logins are edited under Studio · Clients.
   return (state.db.people || []).filter((p) => p && p.role !== "client");
+}
+
+function crewRoleLabel(role) {
+  if (role === "designer") return "Motion design";
+  if (role === "art_director") return "Art Director";
+  if (role === "programmer") return "Programmer";
+  if (role === "teamlead") return "Team Lead";
+  return role || "";
+}
+
+function crewLeadSummary(pid) {
+  const rows = crewRows().filter((r) => String(r.leadId || "") === String(pid));
+  if (!rows.length) return "No crew yet.";
+  return rows
+    .map((r) => {
+      const c = clientMeta(r.clientId);
+      const d = clientDirections(c).find((x) => x.id === r.direction);
+      const names = (r.members || []).map((id) => person(id)?.name || id).join(", ") || "no people yet";
+      return `${c?.label || r.clientId} · ${d?.label || r.direction}: ${names}`;
+    })
+    .join(" · ");
+}
+
+function renderCrew() {
+  if (!canOps()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  const leads = (state.db?.people || []).filter((p) => p.role === "teamlead");
+  const performers = (state.db?.people || []).filter((p) =>
+    ["designer", "art_director", "programmer"].includes(p.role)
+  );
+  const boards = liveClients().flatMap((c) =>
+    clientDirections(c).map((d) => ({
+      client: c,
+      direction: d,
+      saved: crewRows().find((r) => r.clientId === c.id && r.direction === d.id) || {},
+    }))
+  );
+  const cards = boards.length
+    ? boards
+        .map(({ client, direction, saved }) => {
+          const leadId = String(saved.leadId || "");
+          const members = new Set((saved.members || []).map(String));
+          const leadOpts = [
+            `<option value="">No Team Lead</option>`,
+            ...leads.map(
+              (p) =>
+                `<option value="${escapeHtml(p.id)}"${p.id === leadId ? " selected" : ""}>${escapeHtml(p.name || p.id)}</option>`
+            ),
+          ].join("");
+          const people = performers.length
+            ? performers
+                .map(
+                  (p) =>
+                    `<label class="person-card-check"><input type="checkbox" data-pid="${escapeHtml(p.id)}"${members.has(p.id) ? " checked" : ""} /> ${escapeHtml(p.name || p.id)} · ${escapeHtml(crewRoleLabel(p.role))}</label>`
+                )
+                .join("")
+            : `<p class="crew-sub">No performers yet. DL adds them in Team.</p>`;
+          return `<article class="crew-board" data-crew-board data-cid="${escapeHtml(client.id)}" data-dir="${escapeHtml(direction.id)}">
+          <h3>${escapeHtml(client.label)} · ${escapeHtml(direction.label)}</h3>
+          <p class="crew-sub">${leadId ? "This lead sees the board." : "No lead on this board."}</p>
+          <label class="crew-lead">Team Lead
+            <select>${leadOpts}</select>
+          </label>
+          <div class="crew-members">${people}</div>
+        </article>`;
+        })
+        .join("")
+    : `<p class="team-hint">Add a client first, then assign a crew.</p>`;
+  const hint = crewOn()
+    ? "A lead sees that board: unassigned cards, and the people you tick. Nobody ticked means the whole board. A lead with no crew sees nothing."
+    : "Saving a lead or a person turns Team Lead visibility on. Until then, the checkboxes on the person card still apply.";
+  $("board").innerHTML = studioPageHtml({
+    body: `<div class="team-shell">
+      <p class="team-hint">One crew per client and direction. Rates, PIN, and FOP stay in Team.</p>
+      <p class="team-hint">${escapeHtml(hint)}</p>
+      <div class="crew-list">${cards}</div>
+      <div class="crew-actions"><button type="button" class="ios-btn ios-btn-primary" id="crewSave">Save crew</button></div>
+    </div>`,
+  });
+  bindStudioTabs();
+  $("crewSave")?.addEventListener("click", saveCrew);
+}
+
+async function saveCrew() {
+  if (!canOps()) return;
+  const rows = [...($("board")?.querySelectorAll("[data-crew-board]") || [])].map((el) => ({
+    clientId: el.dataset.cid,
+    direction: el.dataset.dir,
+    leadId: el.querySelector("select")?.value || "",
+    members: [...el.querySelectorAll("input:checked")].map((input) => input.dataset.pid).filter(Boolean),
+  }));
+  const out = await api("/api/crew", { rows });
+  if (out.error || !out.state) {
+    toast(out.error || "Could not save crew");
+    return;
+  }
+  applyState(out.state);
+  toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
+  render();
 }
 
 function renderTeam() {
@@ -15536,6 +15706,12 @@ $("navTeam")?.addEventListener("pointerup", (e) => {
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openStudioTeam()) render();
+});
+$("navCrew")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!canOps() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openStudioCrew()) render();
 });
 $("navPayouts")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;

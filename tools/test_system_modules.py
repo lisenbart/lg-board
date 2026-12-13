@@ -103,6 +103,59 @@ def main() -> int:
     assert work.lead_can_see_task(lead, unassigned)
     assert not work.lead_can_see_task(lead, other)
     assert not work.lead_can_see_task(lead, foreign)
+
+    from system import crew
+
+    assert crew.EDITOR_ROLES == frozenset({"finance", "manager"})
+    crew_db = {
+        "meta": {},
+        "people": [
+            {"id": "tl1", "role": "teamlead", "name": "Nastya"},
+            {"id": "tl2", "role": "teamlead", "name": "Other"},
+            {"id": "designer1", "role": "designer", "name": "MD"},
+            {"id": "designer9", "role": "designer", "name": "Other MD"},
+            {"id": "lp", "role": "manager", "name": "LP"},
+        ],
+        "tasks": [],
+    }
+    blank = crew.apply(crew_db, [])
+    assert blank == [] and not crew_db["meta"].get("crewOn")
+    try:
+        crew.apply(
+            crew_db,
+            [{"clientId": "playtika", "direction": "mgx", "leadId": "lp", "members": []}],
+        )
+        raise AssertionError("LP must not be a crew lead")
+    except ValueError:
+        pass
+    saved = crew.apply(
+        crew_db,
+        [
+            {
+                "clientId": "playtika",
+                "direction": "mgx",
+                "leadId": "tl1",
+                "members": ["designer1"],
+            }
+        ],
+    )
+    assert crew_db["meta"]["crewOn"] is True
+    assert saved[0]["leadId"] == "tl1" and saved[0]["members"] == ["designer1"]
+    tl1 = next(p for p in crew_db["people"] if p["id"] == "tl1")
+    assert tl1["leadScopes"] == [{"clientId": "playtika", "direction": "mgx"}]
+    assert tl1["leadTeam"] == ["designer1"]
+    # Per board: designer1 on Slotomania is not visible just because they sit on Playtika.
+    assert work.lead_can_see_task(tl1, mine, crew_db)
+    assert work.lead_can_see_task(tl1, unassigned, crew_db)
+    assert not work.lead_can_see_task(tl1, other, crew_db)
+    assert not work.lead_can_see_task(tl1, foreign, crew_db)
+    assert not work.lead_can_see_task({"id": "tl2", "role": "teamlead"}, mine, crew_db)
+    # Lead with no people ticked still sees the whole board.
+    crew.apply(
+        crew_db,
+        [{"clientId": "playtika", "direction": "mgx", "leadId": "tl1", "members": []}],
+    )
+    assert work.lead_can_see_task(tl1, other, crew_db)
     print("ok  system modules", MODULES)
     print("ok  finance.picture month", month, "clientIn", pic["clientIn"])
     print("ok  client.registry", ids)
