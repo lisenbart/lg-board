@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13j"
+BUILD = "2026-12-13k"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -4604,7 +4604,8 @@ class Handler(SimpleHTTPRequestHandler):
                     elif role != "finance":
                         data.pop("producerHours", None)
                         data.pop("studioBuffer", None)
-                if role not in OPS_ROLES:
+                # Quotes, PO, hour approval, invoices — DL only. LP may see status, not write it.
+                if role != "finance":
                     data.pop("poNumber", None)
                     data.pop("quoteStatus", None)
                     data.pop("quoteHours", None)
@@ -5173,30 +5174,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if path == "/api/playtika/bank":
                 role = str(sess.get("role") or "")
-                if role not in {"finance", "manager"}:
-                    self._json(403, {"error": "only LP or finance can edit the Playtika hour bank"})
+                if role != "finance":
+                    self._json(403, {"error": "only DL can edit Playtika quotes, invoices, and the hour bank"})
                     return
                 meta = db.setdefault("meta", {})
                 try:
                     if "orders" in data:
                         orders = list(data.get("orders") or [])
-                        # LP credits hours; only DL can stamp paid on a quote.
-                        if role != "finance":
-                            prev = {
-                                str(r.get("id") or ""): r
-                                for r in (meta.get("playtikaBank") or {}).get("orders") or []
-                                if isinstance(r, dict)
-                            }
-                            for row in orders:
-                                if not isinstance(row, dict):
-                                    continue
-                                old = prev.get(str(row.get("id") or ""))
-                                if old:
-                                    row["paid"] = bool(old.get("paid"))
-                                    row["paidAt"] = old.get("paidAt") or ""
-                                else:
-                                    row["paid"] = False
-                                    row["paidAt"] = ""
                         sys_finance.playtika.set_orders(
                             meta,
                             orders,

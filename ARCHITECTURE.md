@@ -78,6 +78,6 @@
 2. ~~Finance / FOP / Playtika / Work / Employees / Client helpers → `system.*`~~.
 3. ~~SoT + Finance `picture` + per-client rates + Work status maps + paid flags у Finance + dead helpers~~.
 4. Аудит: `python3 tools/audit_backend_system.py` (+ canary). Інфра-адаптери (`excel_io`, Drive, session `auth_io`) лишаються під капотом — це не доменні модулі.
-5. Playtika bank: Ordered = квота (робота стартує), Paid = сплачені години (штамп DL), Used/Left з тасків. $ лише DL.
+5. Playtika bank: Ordered = квота (робота стартує), Paid = сплачені години. Квоти, інвойси, оплати, $ — **лише DL**. LP/клієнт лише бачать години.
 6. Team Lead: `leadTeam` + `leadScopes` (клієнт · напрямок) на Employees; Work фільтрує картки команди + unassigned.
 7. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника (`CLIENTS` → registry).

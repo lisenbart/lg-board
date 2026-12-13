@@ -6547,7 +6547,7 @@ function playtikaBankKpisHtml(bank) {
 }
 
 function canEditPlaytikaBank() {
-  return isFinance() || canOps();
+  return isFinance();
 }
 
 function playtikaBankEditHtml(bank) {
@@ -11973,7 +11973,7 @@ function moneyChipHtml(t) {
   return `<span class="money-chip ${escapeHtml(key)}">${escapeHtml(label)}</span>`;
 }
 function slotomaniaMoneyHtml(t) {
-  if (!isSlotomania(t) || !canOps()) return "";
+  if (!isSlotomania(t) || !isFinance()) return "";
   const boardHours = Number(t.hours) || 0;
   const hours = Number(t.quoteHours) || 0;
   const amount = Number(t.quoteAmount) || hours * 40;
@@ -14370,10 +14370,10 @@ function openTask(id) {
     if (canMarkUrgent() && $("stUrgent")) {
       patch.urgent = $("stUrgent").value === "1";
     }
-    if (canOps() && $("stPoNumber")) {
+    if (isFinance() && $("stPoNumber")) {
       patch.poNumber = String($("stPoNumber").value || "").trim();
     }
-    if (canOps() && isSlotomania(t) && $("stQuoteHours")) {
+    if (isFinance() && isSlotomania(t) && $("stQuoteHours")) {
       const qh = parseShifts($("stQuoteHours").value);
       if ($("stQuoteHours").value && qh === null) {
         toast("Quote hours must be 0 or more");
@@ -14383,7 +14383,7 @@ function openTask(id) {
       patch.quoteAmount = roundHours(patch.quoteHours * 40);
       if (patch.quoteHours > 0 && !String(t.quoteStatus || "").trim()) patch.quoteStatus = "sent";
     }
-    if (canOps() && isSlotomania(t) && $("stHoursApproved")) {
+    if (isFinance() && isSlotomania(t) && $("stHoursApproved")) {
       patch.hoursApproved = Boolean($("stHoursApproved").checked);
     }
     if (studioStatus === "closed" || studioStatus === "cancelled") patch.urgent = false;
