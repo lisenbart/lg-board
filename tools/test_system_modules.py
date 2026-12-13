@@ -26,16 +26,22 @@ def main() -> int:
     assert callable(work.playable_can_set)
     assert callable(work.write_playables_month)
     assert finance.snapshot is finance_io.snapshot
+    assert callable(finance.picture)
     assert callable(finance.issue_invoice)
     assert callable(finance.set_employee_paid)
     assert finance.playtika is not None
     assert callable(client.sync_slotomania_quotes_from_drive)
     # Client SoT: RATE_USD derived from SPECS; registry merges builtins.
     import client_io
+    import direction_io
 
     assert client_io.RATE_USD["playtika"] == client.rate_of("playtika", "mgx")
     assert client_io.RATE_USD["slotomania"] == client.rate_of("slotomania", "playables")
     assert abs(client_io.quote_amount({"quoteHours": 10, "clientId": "slotomania"}) - 400.0) < 0.01
+    # Direction billing defaults come from Client · Superplay (no parallel table).
+    assert direction_io.client_rate("mgx", {}) == client.rate_of("superplay", "mgx")
+    assert direction_io.client_rate("playables", {}) == client.rate_of("superplay", "playables")
+    assert direction_io.CLIENT_RATE["mgx"] == client.rate_of("superplay", "mgx")
 
     db_path = ROOT / "data" / "canary-desk" / "db.json"
     if not db_path.is_file():
@@ -46,6 +52,9 @@ def main() -> int:
     assert isinstance(snap, dict), type(snap)
     for key in ("byClient", "payroll", "employeePaid", "clientIn", "month"):
         assert key in snap, key
+    pic = finance.picture(db, month)
+    assert pic.get("system", {}).get("role") == "calculator"
+    assert pic["clientIn"] == snap["clientIn"] and pic["empl"] == snap["empl"]
     reg = client.registry(db, include_archived=False)
     ids = [r["id"] for r in reg]
     assert ids[:3] == ["superplay", "playtika", "slotomania"], ids
@@ -55,11 +64,13 @@ def main() -> int:
     assert not any(p["role"] == "client" for p in people)
     cards = [work.task_card(t) for t in work.month_tasks(db, month)]
     assert all("clientId" in c and "direction" in c and "hours" in c for c in cards[:5] or [{"clientId":"","direction":"","hours":0}])
+    ft = work.finance_tasks(db, month)
+    assert all(client.is_superplay(t) for t in ft)
     print("ok  system modules", MODULES)
-    print("ok  finance.snapshot month", month, "keys", sorted(snap.keys())[:12])
+    print("ok  finance.picture month", month, "clientIn", pic["clientIn"])
     print("ok  client.registry", ids)
     print("ok  employees.roster", len(people), "roles", sorted({p["role"] for p in people}))
-    print("ok  work.month_tasks", len(cards))
+    print("ok  work.month_tasks", len(cards), "finance_tasks", len(ft))
     print("ok  client.visible", client.visible_ids())
     return 0
 

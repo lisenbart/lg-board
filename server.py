@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13e"
+BUILD = "2026-12-13f"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2437,8 +2437,8 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
             try:
-                # Finance module: month picture from Client + Employees + Work
-                snap = sys_finance.snapshot(db, month)
+                # Finance calculator picture (reads Client + Employees + Work SoT)
+                snap = sys_finance.picture(db, month)
             except FileNotFoundError as e:
                 self._json(409, {"error": str(e)})
                 return

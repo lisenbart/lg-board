@@ -126,6 +126,14 @@ def month_tasks(
     return out
 
 
+def finance_tasks(db: dict | None, month: str = "") -> list[dict]:
+    """SuperPlay Work cards that feed Finance.snapshot (SL/PT have own lanes)."""
+    import excel_io
+
+    ym = str(month or (db or {}).get("meta", {}).get("month") or "").strip()
+    return list(excel_io.tasks_for_finance(db if isinstance(db, dict) else {}, ym))
+
+
 def task_card(task: dict | None) -> dict:
     """Compact Work card projection (status / who / hours) for APIs."""
     t = task if isinstance(task, dict) else {}
@@ -211,5 +219,6 @@ __all__ = [
     "rewrite_existing_name",
     "ad_id",
     "month_tasks",
+    "finance_tasks",
     "task_card",
 ]

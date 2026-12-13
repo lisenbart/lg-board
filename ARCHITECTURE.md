@@ -44,7 +44,8 @@
 | **Finance** | `system.finance` | `finance_io`, `fop_io` acts, `playtika_bank` | snapshot, client-in, studio cost, payouts, invoices, FOP acts | редагування профілю людини |
 
 Контракти для desk:
-- Finance: **`system.finance.snapshot(db, month)`** → `/api/finance/snapshot`
+- Finance: **`system.finance.picture(db, month)`** → `/api/finance/snapshot` (калькулятор; rates з Client, люди з Employees, години з Work)
+- Direction billing default: `direction_io.client_rate` ← Client · Superplay (не окрема таблиця)
 - Увесь SYSTEM зріз: **`GET /api/system/registry`** → clients + employees + work cards
 
 ---
@@ -74,6 +75,6 @@
 
 1. ~~Зафіксувати модулі + `system/` фасади~~.
 2. ~~Finance / FOP / Playtika / Work / Employees / Client helpers → `system.*`~~.
-3. ~~Client SoT: `registry` / `spec`; Employees: `roster`; Work: `month_tasks` / `task_card`; `/api/system/registry`~~.
-4. Далі: глибше чистити дублі в `*_io.py`; Finance snapshot лише читає Employees/Work/Client SoT.
-5. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника (`CLIENTS` у app.js → registry).
+3. ~~Client / Employees / Work SoT reads; Finance `picture`; direction rates ← Client~~.
+4. Далі: глибше чистити `*_io` (paid flags із client_io → Finance-only storage helpers; front `CLIENTS` mirror).
+5. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника.

@@ -14,7 +14,11 @@ SLOTOMANIA_LABEL = "SLOTOMANIA Playables"
 PLAYTIKA_LABEL = "PLAYTIKA MGX"
 SHORT = {MGX: "MGX", PLAYABLES: "Playables"}
 DEPT = {MGX: "MGX", PLAYABLES: "Playables"}
-CLIENT_RATE = {MGX: 35.0, PLAYABLES: 40.0}
+# Billing defaults for SuperPlay directions — derived from Client SPECS (not a parallel table).
+CLIENT_RATE = {
+    MGX: float(client_io.rate_of(client_io.SUPERPLAY, MGX)),
+    PLAYABLES: float(client_io.rate_of(client_io.SUPERPLAY, PLAYABLES)),
+}
 MGX_LINES = ("DX", "DD")
 PLAYABLE_LINES = ("DX", "DD", "DS", "DM")
 KNOWN_LINES = ("DX", "DD", "DS", "DM")
@@ -1087,13 +1091,15 @@ def is_mgx(task: dict | None) -> bool:
 
 
 def client_rate(direction: str, meta: dict | None = None) -> float:
+    """$/h for a SuperPlay direction. Meta override, else Client · Superplay SoT."""
     meta = meta or {}
-    if norm_dir(direction) == PLAYABLES:
+    d = norm_dir(direction)
+    if d == PLAYABLES:
         raw = meta.get("playableClientRateUsd")
-        fallback = CLIENT_RATE[PLAYABLES]
+        fallback = float(client_io.rate_of(client_io.SUPERPLAY, PLAYABLES))
     else:
         raw = meta.get("clientRateUsd")
-        fallback = CLIENT_RATE[MGX]
+        fallback = float(client_io.rate_of(client_io.SUPERPLAY, MGX))
     try:
         n = float(raw)
         return n if n > 0 else fallback

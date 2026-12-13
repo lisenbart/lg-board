@@ -19,6 +19,26 @@ import playtika_bank
 snapshot = finance_io.snapshot
 fetch_nbu = finance_io.fetch_nbu
 
+
+def picture(db: dict, month: str, nbu: dict | None = None) -> dict:
+    """Finance month picture: snapshot + which SYSTEM modules it read.
+
+    Calculator only — Client terms, Employees rates/FOP, Work hours/who.
+    Extra ``system`` key is additive; existing desk fields stay unchanged.
+    """
+    snap = dict(snapshot(db, month, nbu=nbu) or {})
+    snap["system"] = {
+        "modules": ["client", "employees", "work", "finance"],
+        "role": "calculator",
+        "reads": {
+            "client": "rates, money terms, lines",
+            "employees": "pay rates, FOP flags, bank",
+            "work": "hours, assignees, SuperPlay + SL/PT lanes",
+        },
+        "writes": ["employeePaid", "crewPaid", "invoices", "fopActs", "playtikaBank"],
+    }
+    return snap
+
 # --- billing mode helpers (derived from Work + Client rules) -------------
 
 playable_billing_mode = finance_io.playable_billing_mode
@@ -73,6 +93,7 @@ playtika = playtika_bank
 
 __all__ = [
     "snapshot",
+    "picture",
     "fetch_nbu",
     "playable_billing_mode",
     "superplay_playable_fixed",
