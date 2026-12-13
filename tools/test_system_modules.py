@@ -204,6 +204,9 @@ def main() -> int:
         ROOT / "server.py"
     ).read_text(encoding="utf-8")
     assert "isPinlessLogin" in js
+    assert "bootFlags" in js
+    assert "_serve_desk_html" in (ROOT / "server.py").read_text(encoding="utf-8")
+    assert "skip pack fill and Playtika repair" in (ROOT / "server.py").read_text(encoding="utf-8")
     print("ok  canary pinless login helpers")
     return 0
 

@@ -249,12 +249,18 @@ function isTunnelHost() {
     host.endsWith(".trycloudflare.com") ||
     host.endsWith(".ngrok-free.app") ||
     host.endsWith(".ngrok.io") ||
-    host.endsWith(".loca.lt")
+    host.endsWith(".loca.lt") ||
+    host.endsWith(".cursorvm-manager.com") ||
+    host.endsWith(".cursor.com")
   );
 }
 function isCursorAppHost() {
   const host = String(location.hostname || "");
   return host.endsWith(".apps.grok.bot") || host.endsWith(".grok.bot");
+}
+function bootFlags() {
+  const pack = window.__LG;
+  return pack && typeof pack === "object" ? pack : null;
 }
 function apiAlive() {
   return window.__lgStudioApi === true;
@@ -275,9 +281,10 @@ function phoneBoardOn() {
 }
 function adoptVersionFeatures(pack) {
   if (!pack || typeof pack !== "object") return;
+  const boot = bootFlags() || {};
   // Canary always pinless for solo testing (even if an old server omits the flag).
-  const canary = Boolean(pack.canary);
-  const pinless = Boolean(pack.pinless) || canary;
+  const canary = Boolean(pack.canary) || Boolean(boot.canary);
+  const pinless = Boolean(pack.pinless) || Boolean(boot.pinless) || canary;
   state.features = {
     ...state.features,
     phoneBoard: Boolean(pack.phoneBoard),
@@ -286,12 +293,15 @@ function adoptVersionFeatures(pack) {
   };
 }
 function isPinlessLogin() {
-  if (state.features?.pinless) return true;
-  if (state.features?.canary) return true;
+  const boot = bootFlags();
+  if (boot?.pinless || boot?.canary) return true;
+  if (state.features?.pinless || state.features?.canary) return true;
   // Local canary port — hard fallback when /api/version has not landed yet.
   const port = String(location.port || "");
   return port === "43161";
 }
+// Apply inlined canary boot immediately (before /api/version).
+if (bootFlags()) adoptVersionFeatures(bootFlags());
 function navOpen() {
   return document.documentElement.classList.contains("nav-open");
 }
@@ -9184,6 +9194,12 @@ function financeFromApi(snap) {
 
 function ensureDriveStatus() {
   if (!isFinance() || !isStudioHost()) return;
+  // Canary: Drive is disconnected — do not probe / re-render (felt like a freeze).
+  if (isPinlessLogin() || state.features?.canary) {
+    state.drive = state.drive || { connected: false };
+    state.driveLoading = false;
+    return;
+  }
   if (state.drive || state.driveLoading) return;
   state.driveLoading = true;
   fetch("/api/drive/status", { credentials: "same-origin" })

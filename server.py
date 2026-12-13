@@ -39,7 +39,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13p"
+BUILD = "2026-12-13q"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -1993,6 +1993,49 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Set-Cookie", cookie)
         self.end_headers()
 
+    def _serve_desk_html(self) -> None:
+        """Serve index.html with canary pinless boot flags inlined (no race on /api/version)."""
+        html_path = PUBLIC / "index.html"
+        try:
+            text = html_path.read_text(encoding="utf-8")
+        except OSError:
+            self.send_error(404, "index missing")
+            return
+        if board_env.canary_on() or board_env.pinless_on():
+            boot = (
+                "<script>"
+                f"window.__LG={{canary:true,pinless:true,build:{json.dumps(BUILD)}}};"
+                "document.documentElement.classList.add('studio-host');"
+                "</script>"
+            )
+            if "</head>" in text:
+                text = text.replace("</head>", boot + "\n</head>", 1)
+            else:
+                text = boot + text
+            # Skip Google Fonts on canary — external fetch was stalling first paint.
+            text = text.replace(
+                '<link rel="preconnect" href="https://fonts.googleapis.com" />',
+                "",
+            )
+            text = text.replace(
+                '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+                "",
+            )
+            text = text.replace(
+                '<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet" />',
+                "",
+            )
+        data = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            return
+
     def _public_origin(self) -> str:
         proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
         if proto not in {"http", "https"}:
@@ -2144,8 +2187,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.path = "/constructor/index.html"
             return SimpleHTTPRequestHandler.do_GET(self)
         if path in {"/superplay", "/superplay/", "/playtika", "/playtika/", "/slotomania", "/slotomania/"}:
-            self.path = "/index.html"
-            return SimpleHTTPRequestHandler.do_GET(self)
+            return self._serve_desk_html()
         if path == "/health":
             self._json(200, {"ok": True, "build": BUILD})
             return
@@ -2634,8 +2676,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        if path == "/":
-            self.path = "/index.html"
+        if path in {"/", "/index.html"}:
+            return self._serve_desk_html()
         return SimpleHTTPRequestHandler.do_GET(self)
 
     def do_POST(self) -> None:
@@ -5640,8 +5682,11 @@ def main() -> None:
         save_db(db)
     auth_io.ensure_pins()
     start_excel_watch()
-    if board_env.mirror_on():
-        print("[mirror] Drive writes off; skip pack fill and Playtika repair", flush=True)
+    # Mirror + canary: no Drive pack fill / SGH repair — those hang for minutes
+    # when service-account JSON is missing and make the desk feel frozen.
+    if board_env.mirror_on() or board_env.canary_on():
+        kind = "canary" if board_env.canary_on() else "mirror"
+        print(f"[{kind}] Drive writes off; skip pack fill and Playtika repair", flush=True)
     else:
         if missing_packs:
             _spawn(fill_missing_packs, missing_packs, datetime.now(timezone.utc).strftime("%Y-%m"))

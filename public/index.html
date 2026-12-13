@@ -29,7 +29,12 @@
         host.endsWith(".ngrok-free.app") ||
         host.endsWith(".ngrok.io") ||
         host.endsWith(".loca.lt") ||
-        /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+        host.endsWith(".cursorvm-manager.com") ||
+        host.endsWith(".cursor.com") ||
+        host.endsWith(".apps.grok.bot") ||
+        host.endsWith(".grok.bot") ||
+        /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+        (window.__LG && (window.__LG.canary || window.__LG.pinless))
       ) {
         document.documentElement.classList.add("studio-host");
       }
@@ -258,6 +263,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=17"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=485"></script>
+  <script src="assets/app.js?v=486"></script>
 </body>
 </html>
