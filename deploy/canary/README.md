@@ -16,9 +16,10 @@
 
 ## Локально
 
-**PIN обов’язковий.** Canary читає ті самі секрети, що live: `data/secrets/pins.json`
-або env `BOARD_PINS_JSON`. Без цього логін завжди `wrong login or PIN`.
-Файл не в git — скопіюй з live desk на Mac:
+**PIN обов’язковий.** Canary читає `data/secrets/pins.json` або env `BOARD_PINS_JSON`.
+Файл не в git. На свіжій VM `prep_canary_desk.py` сам кладе **canary-local** PIN
+(див. `data/secrets/CANARY_PINS.txt`) — цього досить для локального логіну.
+Краще підставити live PIN з Mac, коли є:
 
 ```bash
 mkdir -p data/secrets

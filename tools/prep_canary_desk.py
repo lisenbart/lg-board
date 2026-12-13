@@ -63,15 +63,41 @@ def main() -> int:
     print(f"canary desk ready: {dest.relative_to(ROOT)} ({len(db.get('tasks') or [])} tasks)")
     pins = ROOT / "data" / "secrets" / "pins.json"
     env_pins = bool((__import__("os").environ.get("BOARD_PINS_JSON") or "").strip())
-    if not pins.exists() and not env_pins:
-        print(
-            "WARNING: no PINs — login will fail.\n"
-            "  Put live pins at data/secrets/pins.json (gitignored), or set BOARD_PINS_JSON.\n"
-            "  Example copy from your Mac live desk:\n"
-            "    cp ~/lg-board/data/secrets/pins.json data/secrets/pins.json",
-            file=sys.stderr,
-        )
-        return 2
+    if pins.exists() or env_pins:
+        return 0
+    # Cloud / fresh VM: no live pins and no BOARD_PINS_JSON. Bootstrap canary-only
+    # credentials into the gitignored secrets dir so Studio login works locally.
+    # These are NOT live desk PINs — replace with a copy from Mac/VPS when you have one.
+    pins.parent.mkdir(parents=True, exist_ok=True)
+    canary_pins = {
+        "finance": "9101",
+        "manager": "9102",
+        "teamlead": "9103",
+        "designer": "9104",
+        "art_director": "9104",
+        "programmer": "9104",
+        "client": "9105",
+        "superplay@lg-board": "9105",
+        "playtika@lg-board": "9106",
+        "slotomania@lg-board": "9107",
+    }
+    pins.write_text(json.dumps(canary_pins, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    pins.chmod(0o600)
+    note = pins.parent / "CANARY_PINS.txt"
+    note.write_text(
+        "Canary-local Studio PINs (gitignored). Not the live board.\n"
+        "DL 9101 · LP 9102 · TL 9103 · MD/AD/DEV 9104\n"
+        "Client SuperPlay 9105 · Playtika 9106 · Slotomania 9107\n"
+        "Replace with live pins when available:\n"
+        "  cp ~/lg-board/data/secrets/pins.json data/secrets/pins.json\n",
+        encoding="utf-8",
+    )
+    print(
+        "bootstrapped canary-local PINs → data/secrets/pins.json\n"
+        "  DL 9101 · LP 9102 · TL 9103 · team 9104 · clients 9105–9107\n"
+        "  (not live — see data/secrets/CANARY_PINS.txt)",
+        file=sys.stderr,
+    )
     return 0
 
 

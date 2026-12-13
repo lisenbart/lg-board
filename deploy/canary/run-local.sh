@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-# prep may exit 2 when PINs are missing — still allow start, but warn loudly
+# prep bootstraps canary-local PINs into data/secrets/ when live pins are absent
 set +e
 python3 tools/prep_canary_desk.py
 prep_rc=$?
@@ -15,7 +15,7 @@ if [[ "$prep_rc" -eq 1 ]]; then
 fi
 if [[ ! -f "$ROOT/data/secrets/pins.json" && -z "${BOARD_PINS_JSON:-}" ]]; then
   echo "ERROR: no data/secrets/pins.json and BOARD_PINS_JSON is empty — Studio PIN login will fail." >&2
-  echo "Copy pins from live: cp ~/lg-board/data/secrets/pins.json data/secrets/pins.json" >&2
+  echo "prep_canary_desk.py should have bootstrapped canary-local pins; re-run it." >&2
   exit 1
 fi
 
