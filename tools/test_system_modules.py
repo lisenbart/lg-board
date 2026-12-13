@@ -180,6 +180,11 @@ def main() -> int:
     assert "/api/system/registry" in js
     assert "never sticky October" in js
     assert '["October", d.october]' not in js
+    # Pipeline stays Work UI — Drive strip is Cabinet / Finance / Payouts only.
+    assert "Pipeline = Work UI" in js
+    assert "driveBand = scopeAll ? \"\" : driveStrip()" in js or "driveBand = scopeAll ? '' : driveStrip()" in js
+    html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+    assert 'id="monthLabel">October' not in html
     src = (ROOT / "client_io.py").read_text(encoding="utf-8")
     assert "no hardcoded CLIENTS mirror" in src
     print("ok  system modules", MODULES)
@@ -189,6 +194,7 @@ def main() -> int:
     print("ok  work.month_tasks", len(cards), "finance_tasks", len(ft))
     print("ok  client.visible", client.visible_ids())
     print("ok  front clients from registry (no CLIENTS mirror)")
+    print("ok  pipeline without Drive strip; cabinet owns Drive band")
     return 0
 
 

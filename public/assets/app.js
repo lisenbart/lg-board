@@ -4217,6 +4217,8 @@ function renderToolbar() {
     }
   }
   const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
+  // Pipeline = Work UI: keep Create / Send / search. Drive strip lives on
+  // Studio · Cabinet / Finance / Payouts — not as a dashboard band above the board.
   const drive = liveMonthDriveUrl();
   const html = isExecView()
     ? `
@@ -4224,7 +4226,6 @@ function renderToolbar() {
       ${searchHtml()}
     `
     : `
-      ${isFinance() ? driveStrip() : ""}
       ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
@@ -11809,13 +11810,17 @@ function paintCabinetsView() {
         </div>
       </div>`
     : "";
-  const body = `${ownerLock}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
+  // Single-client cabinet owns Drive links (board SoT + attached Drive).
+  // Hub (all cabinets) stays list-only — no Drive dashboard strip.
+  const driveBand = scopeAll ? "" : driveStrip();
+  const body = `${driveBand}${ownerLock}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
   const actions = `
           ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
           <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
           ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
   $("board").innerHTML = studioPageHtml({ actions, body });
   bindStudioTabs();
+  if (driveBand) bindDriveButtons();
   loadOwnerAuthMeta().then((meta) => {
     if (state.view !== "cabinets") return;
     const hint = $("ownerLock")?.querySelector(".ios-secondary");
