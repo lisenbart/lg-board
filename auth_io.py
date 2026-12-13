@@ -1022,7 +1022,9 @@ def client_state(db: dict, sess: dict | None = None) -> dict:
         "clientId": cid,
     }
     if show_hours:
-        out["playtikaBank"] = playtika_bank.snapshot(db, str(meta.get("month") or ""))
+        out["playtikaBank"] = playtika_bank.hours_public(
+            playtika_bank.snapshot(db, str(meta.get("month") or ""))
+        )
     return out
 
 
@@ -1057,6 +1059,12 @@ def view_state(db: dict, sess: dict | None) -> dict:
         if "crewPaid" in row:
             row["crewPaid"] = bool(row.get("crewPaid"))
         tasks.append(row)
+    if str(sess.get("role") or "") == "teamlead":
+        from system.work import lead_can_see_task
+
+        pid = str(sess.get("personId") or sess.get("seatId") or "")
+        lead = next((p for p in db.get("people") or [] if str(p.get("id") or "") == pid), None)
+        tasks = [t for t in tasks if lead_can_see_task(lead, t)]
     out = dict(db)
     out.pop("pushSubs", None)
     out["people"] = people

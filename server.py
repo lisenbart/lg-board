@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13i"
+BUILD = "2026-12-13j"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2529,6 +2529,8 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
                 snap = sys_finance.playtika.snapshot(db, month)
+            if role != "finance":
+                snap = sys_finance.playtika.hours_public(snap)
             self._json(200, snap)
             return
         if path == "/api/finance/invoices":
@@ -5177,9 +5179,27 @@ class Handler(SimpleHTTPRequestHandler):
                 meta = db.setdefault("meta", {})
                 try:
                     if "orders" in data:
+                        orders = list(data.get("orders") or [])
+                        # LP credits hours; only DL can stamp paid on a quote.
+                        if role != "finance":
+                            prev = {
+                                str(r.get("id") or ""): r
+                                for r in (meta.get("playtikaBank") or {}).get("orders") or []
+                                if isinstance(r, dict)
+                            }
+                            for row in orders:
+                                if not isinstance(row, dict):
+                                    continue
+                                old = prev.get(str(row.get("id") or ""))
+                                if old:
+                                    row["paid"] = bool(old.get("paid"))
+                                    row["paidAt"] = old.get("paidAt") or ""
+                                else:
+                                    row["paid"] = False
+                                    row["paidAt"] = ""
                         sys_finance.playtika.set_orders(
                             meta,
-                            data.get("orders") or [],
+                            orders,
                             warn_below=data.get("warnBelow"),
                         )
                     elif "hours" in data:
@@ -5200,10 +5220,13 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 save_db(db)
                 month = data.get("month") or meta.get("month") or ""
+                snap = sys_finance.playtika.snapshot(db, month)
+                if role != "finance":
+                    snap = sys_finance.playtika.hours_public(snap)
                 self._json(
                     200,
                     {
-                        "playtikaBank": sys_finance.playtika.snapshot(db, month),
+                        "playtikaBank": snap,
                         "state": db,
                     },
                 )
@@ -5316,6 +5339,15 @@ class Handler(SimpleHTTPRequestHandler):
                             else:
                                 cur[key] = str(raw or "").strip()
                         person["fop"] = cur
+                    if "leadTeam" in item or "leadScopes" in item:
+                        if str(person.get("role") or "") != "teamlead":
+                            self._json(400, {"error": "lead team/scopes only on Team Lead"})
+                            return
+                        sys_employees.set_lead_fields(
+                            person,
+                            team=item["leadTeam"] if "leadTeam" in item else None,
+                            scopes=item["leadScopes"] if "leadScopes" in item else None,
+                        )
                     if "pin" in item and item.get("pin") is not None:
                         err = sys_employees.set_person_pin(db.get("people") or [], person["id"], item.get("pin"))
                         if err:

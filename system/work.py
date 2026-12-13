@@ -129,6 +129,55 @@ def month_tasks(
     return [t for t in rows if isinstance(t, dict) and of_task_client(t) == want_client]
 
 
+def task_crew_ids(task: dict | None) -> set[str]:
+    """Who sits on a Work card (assignee / help / playable seats)."""
+    t = task if isinstance(task, dict) else {}
+    ids: set[str] = set()
+    for key in ("assigneeId", "artistId", "motionId", "programmerId"):
+        pid = str(t.get(key) or "").strip()
+        if pid:
+            ids.add(pid)
+    for row in t.get("help") or []:
+        if isinstance(row, dict):
+            pid = str(row.get("id") or "").strip()
+            if pid:
+                ids.add(pid)
+        elif row:
+            ids.add(str(row).strip())
+    return {x for x in ids if x}
+
+
+def lead_can_see_task(person: dict | None, task: dict | None) -> bool:
+    """Team Lead visibility: scoped boards + their team (plus unassigned on those boards).
+
+    Empty team and empty scopes → legacy (see everything) so current seats do not go blank.
+    """
+    from system import employees as sys_employees
+
+    team = set(sys_employees.lead_team(person))
+    scopes = sys_employees.lead_scopes(person)
+    if not team and not scopes:
+        return True
+    t = task if isinstance(task, dict) else {}
+    cid = of_task_client(t)
+    direction = of_task_direction(t)
+    on_board = True
+    if scopes:
+        on_board = any(s.get("clientId") == cid and s.get("direction") == direction for s in scopes)
+        if not on_board:
+            return False
+    crew = task_crew_ids(t)
+    if not team:
+        return True
+    if not crew:
+        return True
+    return bool(crew & team)
+
+
+def tasks_for_lead(db: dict | None, person: dict | None, month: str = "") -> list[dict]:
+    return [t for t in month_tasks(db, month) if lead_can_see_task(person, t)]
+
+
 def finance_tasks(db: dict | None, month: str = "") -> list[dict]:
     """SuperPlay Work cards that feed Finance.snapshot (SL/PT have own lanes)."""
     import excel_io
@@ -230,6 +279,9 @@ __all__ = [
     "rewrite_existing_name",
     "ad_id",
     "month_tasks",
+    "task_crew_ids",
+    "lead_can_see_task",
+    "tasks_for_lead",
     "finance_tasks",
     "task_card",
 ]

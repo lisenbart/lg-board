@@ -10,6 +10,15 @@ import excel_io
 WARN_BELOW = 40.0
 
 
+def _row_paid(row: dict | None) -> bool:
+    raw = (row or {}).get("paid")
+    if raw is True:
+        return True
+    if raw is False or raw is None:
+        return False
+    return str(raw).strip().lower() in {"1", "true", "yes", "paid"}
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -42,6 +51,8 @@ def ensure(meta: dict | None) -> dict:
                 "hours": 400.0,
                 "note": "New order 400h",
                 "kind": "order",
+                "paid": False,
+                "paidAt": "",
             },
         ]
     warn = bank.get("warnBelow")
@@ -59,14 +70,17 @@ def ensure(meta: dict | None) -> dict:
             continue
         if hours < 0:
             hours = 0.0
+        kind = str(row.get("kind") or "order").strip() or "order"
         cleaned.append(
             {
                 "id": str(row.get("id") or f"pb-{len(cleaned)+1}"),
                 "at": str(row.get("at") or _utc_now()),
                 "hours": _round_h(hours),
                 "note": str(row.get("note") or "").strip(),
-                "kind": str(row.get("kind") or "order").strip() or "order",
+                "kind": kind,
                 "invoice": str(row.get("invoice") or "").strip(),
+                "paid": _row_paid(row) if kind != "carry" else False,
+                "paidAt": str(row.get("paidAt") or "").strip() if kind != "carry" and _row_paid(row) else "",
             }
         )
     if not any(r.get("kind") == "carry" for r in cleaned):
@@ -79,6 +93,8 @@ def ensure(meta: dict | None) -> dict:
                 "note": "Carry left from previous order — set when known",
                 "kind": "carry",
                 "invoice": "",
+                "paid": False,
+                "paidAt": "",
             },
         )
     out = {"orders": cleaned, "warnBelow": _round_h(max(0.0, warn_below))}
@@ -121,6 +137,8 @@ def snapshot(db: dict, month: str = "") -> dict[str, Any]:
                     "hours": 400.0,
                     "note": "New order 400h",
                     "kind": "order",
+                    "paid": False,
+                    "paidAt": "",
                 },
             ],
             "warnBelow": WARN_BELOW,
@@ -135,20 +153,73 @@ def snapshot(db: dict, month: str = "") -> dict[str, Any]:
     used_month = used_hours(db, month) if month else used_all
     left = _round_h(ordered - used_all)
     warn = float(bank.get("warnBelow") or WARN_BELOW)
+    paid_hours = _round_h(
+        sum(
+            float(r.get("hours") or 0)
+            for r in rows
+            if str(r.get("kind") or "") != "carry" and _row_paid(r)
+        )
+    )
+    unpaid_hours = _round_h(max(0.0, order_hours - paid_hours))
+    rate = float(client_io.rate_of(client_io.PLAYTIKA, "mgx"))
     return {
         "clientId": client_io.PLAYTIKA,
         "orders": rows,
         "carry": carry,
         "orderHours": order_hours,
         "ordered": ordered,
+        "paidHours": paid_hours,
+        "unpaidHours": unpaid_hours,
         "used": used_all,
         "usedMonth": used_month,
         "left": left,
         "warnBelow": warn,
         "low": left <= warn,
         "month": str(month or ""),
-        "rate": client_io.rate_of(client_io.PLAYTIKA, "mgx"),
+        "rate": rate,
+        "orderedUsd": round(ordered * rate, 2),
+        "paidUsd": round(paid_hours * rate, 2),
+        "unpaidUsd": round(unpaid_hours * rate, 2),
     }
+
+
+def hours_public(snap: dict | None) -> dict:
+    """Hours picture for Client / LP. No $/rate."""
+    s = snap if isinstance(snap, dict) else {}
+    keep = (
+        "clientId",
+        "orders",
+        "carry",
+        "orderHours",
+        "ordered",
+        "paidHours",
+        "unpaidHours",
+        "used",
+        "usedMonth",
+        "left",
+        "warnBelow",
+        "low",
+        "month",
+    )
+    out = {k: s.get(k) for k in keep}
+    # Orders may still carry invoice notes; drop USD-adjacent fields from rows.
+    rows = []
+    for row in out.get("orders") or []:
+        if not isinstance(row, dict):
+            continue
+        rows.append(
+            {
+                "id": row.get("id"),
+                "at": row.get("at"),
+                "hours": row.get("hours"),
+                "note": row.get("note"),
+                "kind": row.get("kind"),
+                "paid": _row_paid(row),
+                "paidAt": row.get("paidAt") or "",
+            }
+        )
+    out["orders"] = rows
+    return out
 
 
 def set_orders(meta: dict, orders: list, warn_below: float | None = None) -> dict:
@@ -164,6 +235,7 @@ def set_orders(meta: dict, orders: list, warn_below: float | None = None) -> dic
         if hours < 0:
             raise ValueError("order hours must be 0 or more")
         kind = str(row.get("kind") or "order").strip() or "order"
+        paid = _row_paid(row) if kind != "carry" else False
         rows.append(
             {
                 "id": str(row.get("id") or f"pb-{len(rows)+1}"),
@@ -172,6 +244,8 @@ def set_orders(meta: dict, orders: list, warn_below: float | None = None) -> dic
                 "note": str(row.get("note") or "").strip(),
                 "kind": kind,
                 "invoice": str(row.get("invoice") or "").strip(),
+                "paid": paid,
+                "paidAt": str(row.get("paidAt") or "").strip() or (_utc_now() if paid else ""),
             }
         )
     # Carry (leftover from previous order) must always exist — accidental delete restores it at 0.
@@ -215,6 +289,8 @@ def add_order(
         "note": str(note or "").strip(),
         "kind": str(kind or "order").strip() or "order",
         "invoice": str(invoice or "").strip(),
+        "paid": False,
+        "paidAt": "",
     }
     bank.setdefault("orders", []).append(row)
     meta["playtikaBank"] = bank

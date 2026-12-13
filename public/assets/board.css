@@ -2285,6 +2285,26 @@ body.col-resizing * { cursor: col-resize !important; }
   color: var(--muted);
   font-size: 12px;
 }
+.person-card-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pc-lead-scopes,
+.pc-lead-team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 6px;
+}
+.pt-bank-paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
 .person-card-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

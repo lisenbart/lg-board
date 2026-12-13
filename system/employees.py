@@ -123,8 +123,58 @@ def roster(db: dict | None, *, heal: bool = True) -> list[dict]:
                 },
             }
         )
+        rows[-1]["leadTeam"] = list(lead_team(person))
+        rows[-1]["leadScopes"] = list(lead_scopes(person))
     rows.sort(key=lambda r: (auth_io.ROLE_SEAT_ORDER.get(r["role"], 9), r["payOrder"], r["name"].lower()))
     return rows
+
+
+LEAD_TEAM_ROLES = frozenset({"designer", "art_director", "programmer"})
+
+
+def lead_team(person: dict | None) -> list[str]:
+    """People this Team Lead supervises (performer ids)."""
+    raw = (person or {}).get("leadTeam")
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    seen = set()
+    for item in raw:
+        pid = str(item or "").strip()
+        if not pid or pid in seen:
+            continue
+        seen.add(pid)
+        out.append(pid)
+    return out
+
+
+def lead_scopes(person: dict | None) -> list[dict]:
+    """Boards this Team Lead owns: {clientId, direction}."""
+    raw = (person or {}).get("leadScopes")
+    if not isinstance(raw, list):
+        return []
+    out: list[dict] = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        cid = client_io.norm(item.get("clientId") or item.get("client") or "")
+        direction = direction_io.norm_dir(item.get("direction") or item.get("dir") or "")
+        if not cid or direction not in direction_io.DIRECTIONS:
+            continue
+        key = (cid, direction)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"clientId": cid, "direction": direction})
+    return out
+
+
+def set_lead_fields(person: dict, *, team=None, scopes=None) -> None:
+    if team is not None:
+        person["leadTeam"] = lead_team({"leadTeam": team})
+    if scopes is not None:
+        person["leadScopes"] = lead_scopes({"leadScopes": scopes})
 
 
 __all__ = [
@@ -140,6 +190,10 @@ __all__ = [
     "view_state",
     "STUDIO_ROLE_IDS",
     "roster",
+    "LEAD_TEAM_ROLES",
+    "lead_team",
+    "lead_scopes",
+    "set_lead_fields",
     "person_directions",
     "person_on",
     "person_rate_for",

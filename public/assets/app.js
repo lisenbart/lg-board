@@ -1765,7 +1765,30 @@ function canSeeDirection(dir) {
   const p = me();
   if (!p) return dir === "playables" || dir === "mgx";
   if (p.role === "finance" || p.role === "client") return true;
+  if (p.role === "teamlead") {
+    const scopes = Array.isArray(p.leadScopes) ? p.leadScopes : [];
+    if (scopes.length) return scopes.some((s) => String(s.direction || s.dir || "") === dir);
+  }
   return personDirections(p).includes(dir);
+}
+
+function leadCanSeeTask(t) {
+  const p = me();
+  const team = Array.isArray(p?.leadTeam) ? p.leadTeam.map(String) : [];
+  const scopes = Array.isArray(p?.leadScopes) ? p.leadScopes : [];
+  if (!team.length && !scopes.length) return true;
+  const cid = clientOf(t);
+  const dir = isPlayables(t) ? "playables" : "mgx";
+  if (
+    scopes.length &&
+    !scopes.some((s) => String(s.clientId || s.client || "") === cid && String(s.direction || s.dir || "") === dir)
+  ) {
+    return false;
+  }
+  if (!team.length) return true;
+  const ids = whoIds(t);
+  if (!ids.length) return true;
+  return ids.some((id) => team.includes(String(id)));
 }
 function setDirection(dir) {
   const next = dir === "playables" ? "playables" : "mgx";
@@ -3310,6 +3333,7 @@ function visibleTasks() {
     if (q && !`${t.name} ${t.brief}`.toLowerCase().includes(q)) return false;
     if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
     if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+    if (isTeamLead() && !leadCanSeeTask(t)) return false;
     if (!isPerformer() && state.designerFilter) {
       if (state.designerFilter === "done") {
         if (!isDoneKpiStatus(t)) return false;
@@ -4311,6 +4335,15 @@ function playtikaBankTopKpisHtml(bank) {
     extraClass: `is-bank${low}`,
     attrs: press,
     title: "Hour bank",
+  })}${kpiChipHtml({
+    id: "kpiPtPaid",
+    value: fmtReportNum(bank.paidHours != null ? bank.paidHours : 0, 1),
+    label: "Paid",
+    on: open,
+    pressable: canEditPlaytikaBank(),
+    extraClass: `is-bank${low}`,
+    attrs: press,
+    title: "Quoted hours already paid",
   })}${used}${left}`;
 }
 
@@ -6470,20 +6503,31 @@ function playtikaBankSnap(month = state.month) {
     allPt.filter((t) => String(t.month || "") === String(month || "")).reduce((s, t) => s + hoursOf(t), 0)
   );
   const left = roundHours(ordered - used);
+  const paidHours = roundHours(
+    orders
+      .filter((row) => String(row.kind || "") !== "carry" && row.paid)
+      .reduce((s, row) => s + (Number(row.hours) || 0), 0)
+  );
+  const unpaidHours = roundHours(Math.max(0, orderHours - paidHours));
   const warnBelow = Number(bank.warnBelow);
   const warn = Number.isFinite(warnBelow) ? warnBelow : 40;
+  const rate = isFinance() ? 35 : 0;
   return {
     orders,
     carry,
     orderHours,
     ordered,
+    paidHours,
+    unpaidHours,
     used,
     usedMonth,
     left,
     warnBelow: warn,
     low: left <= warn,
     month: month || "",
-    rate: 35,
+    rate,
+    paidUsd: isFinance() ? roundHours(paidHours * 35) : undefined,
+    unpaidUsd: isFinance() ? roundHours(unpaidHours * 35) : undefined,
   };
 }
 
@@ -6495,6 +6539,7 @@ function playtikaBankKpisHtml(bank) {
   return `<div class="pt-bank${low}">
       <div class="kpi"><b>${fmtReportNum(carry, 1)}</b><span>Carry</span></div>
       <div class="kpi"><b>${fmtReportNum(orderHours, 1)}</b><span>Orders</span></div>
+      <div class="kpi"><b>${fmtReportNum(bank.paidHours != null ? bank.paidHours : 0, 1)}</b><span>Paid</span></div>
       <div class="kpi"><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></div>
       <div class="kpi"><b>${fmtReportNum(bank.usedMonth, 1)}</b><span>This month</span></div>
       <div class="kpi pt-bank-left"><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></div>
@@ -6531,6 +6576,11 @@ function playtikaBankEditHtml(bank) {
         </select>
         ${
           carry
+            ? ""
+            : `<label class="pt-bank-paid"><input type="checkbox" class="pt-bank-paid-cb" ${row.paid ? "checked" : ""} ${isFinance() ? "" : "disabled"} /> Paid</label>`
+        }
+        ${
+          carry
             ? `<span class="pt-bank-keep" title="Carry stays — put leftover hours here">·</span>`
             : `<button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>`
         }
@@ -6539,7 +6589,9 @@ function playtikaBankEditHtml(bank) {
     .join("");
   return `<section class="pt-bank-edit group">
       <h3>Hour bank</h3>
-      ${surfaceNoteHtml(`Carry = leftover from the previous Playtika order (cannot delete). New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).`)}
+      ${surfaceNoteHtml(
+        `Work starts when the client asks for a quote (Orders). Paid = that quote has been paid — DL stamps it. Used / Left come from board hours. Money stays on Finance (DL).`
+      )}
       <div id="ptBankRows">${rows}</div>
       <div class="pt-bank-actions">
         <button type="button" class="btn ghost" id="ptBankAdd">Add credit</button>
@@ -6568,6 +6620,8 @@ function readPlaytikaBankOrders() {
       note: String(row.querySelector(".pt-bank-note")?.value || "").trim(),
       kind,
       invoice: prev.invoice || "",
+      paid: Boolean(row.querySelector(".pt-bank-paid-cb")?.checked),
+      paidAt: prev.paidAt || "",
     };
   });
 }
@@ -6589,6 +6643,7 @@ function bindPlaytikaBankEdit() {
           <option value="carry">Carry</option>
           <option value="order" selected>Order</option>
         </select>
+        <label class="pt-bank-paid"><input type="checkbox" class="pt-bank-paid-cb" ${isFinance() ? "" : "disabled"} /> Paid</label>
         <button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>
       </div>`
     );
@@ -10107,6 +10162,43 @@ function openPersonCard(personId) {
           <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
         </div>
       </section>
+      ${
+        p.role === "teamlead"
+          ? `<section class="person-card-sec">
+        <h4>Team Lead</h4>
+        <p class="person-card-hint">Sees unassigned cards plus people on the boards you tick.</p>
+        <div class="person-card-grid">
+          <div class="span-2">
+            <span class="person-card-label">Boards (client · direction)</span>
+            <div class="pc-lead-scopes" id="pcLeadScopes">
+              ${liveClients()
+                .flatMap((c) =>
+                  clientDirections(c).map((d) => {
+                    const on = (p.leadScopes || []).some(
+                      (s) => String(s.clientId || "") === c.id && String(s.direction || "") === d.id
+                    );
+                    return `<label class="person-card-check"><input type="checkbox" data-cid="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}"${on ? " checked" : ""} /> ${escapeHtml(c.label)} · ${escapeHtml(d.label)}</label>`;
+                  })
+                )
+                .join("")}
+            </div>
+          </div>
+          <div class="span-2">
+            <span class="person-card-label">Team</span>
+            <div class="pc-lead-team" id="pcLeadTeam">
+              ${(state.db?.people || [])
+                .filter((row) => ["designer", "art_director", "programmer"].includes(row.role))
+                .map((row) => {
+                  const on = (p.leadTeam || []).includes(row.id);
+                  return `<label class="person-card-check"><input type="checkbox" data-pid="${escapeHtml(row.id)}"${on ? " checked" : ""} /> ${escapeHtml(row.name || row.id)} · ${escapeHtml(row.role)}</label>`;
+                })
+                .join("")}
+            </div>
+          </div>
+        </div>
+      </section>`
+          : ""
+      }
       <section class="person-card-sec">
         <h4>Pay</h4>
         <div class="person-card-grid">
@@ -10197,6 +10289,15 @@ async function savePersonCard() {
     },
   };
   if (jobEl) payload.job = String(jobEl.value || "").trim();
+  if (person(pid)?.role === "teamlead") {
+    payload.leadTeam = [...($("pcLeadTeam")?.querySelectorAll("input:checked") || [])]
+      .map((el) => el.dataset.pid)
+      .filter(Boolean);
+    payload.leadScopes = [...($("pcLeadScopes")?.querySelectorAll("input:checked") || [])].map((el) => ({
+      clientId: el.dataset.cid,
+      direction: el.dataset.dir,
+    }));
+  }
   if (parsedPin.pin) payload.pin = parsedPin.pin;
   const out = await api("/api/people/update", { role: me().role, people: [payload] });
   if (out.error || !out.state) {

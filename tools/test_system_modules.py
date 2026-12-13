@@ -72,6 +72,37 @@ def main() -> int:
     assert all("clientId" in c and "direction" in c and "hours" in c for c in cards[:5] or [{"clientId":"","direction":"","hours":0}])
     ft = work.finance_tasks(db, month)
     assert all(client.is_superplay(t) for t in ft)
+
+    import playtika_bank
+
+    bank_db = {
+        "meta": {"month": "2026-11", "shiftHours": 9},
+        "people": [],
+        "tasks": [
+            {"name": "PT-A", "clientId": "playtika", "month": "2026-11", "hours": 10, "department": "MGX"}
+        ],
+    }
+    playtika_bank.ensure(bank_db["meta"])
+    bank_db["meta"]["playtikaBank"]["orders"][1]["paid"] = True
+    bsnap = playtika_bank.snapshot(bank_db, "2026-11")
+    assert bsnap["paidHours"] == 400 and bsnap["unpaidHours"] == 0, bsnap
+    pub = playtika_bank.hours_public(bsnap)
+    assert "rate" not in pub and "paidUsd" not in pub and pub["paidHours"] == 400
+
+    lead = {
+        "id": "tl1",
+        "role": "teamlead",
+        "leadTeam": ["designer1"],
+        "leadScopes": [{"clientId": "playtika", "direction": "mgx"}],
+    }
+    mine = {"clientId": "playtika", "department": "MGX", "assigneeId": "designer1"}
+    other = {"clientId": "playtika", "department": "MGX", "assigneeId": "designer9"}
+    unassigned = {"clientId": "playtika", "department": "MGX"}
+    foreign = {"clientId": "slotomania", "department": "Playables", "assigneeId": "designer1"}
+    assert work.lead_can_see_task(lead, mine)
+    assert work.lead_can_see_task(lead, unassigned)
+    assert not work.lead_can_see_task(lead, other)
+    assert not work.lead_can_see_task(lead, foreign)
     print("ok  system modules", MODULES)
     print("ok  finance.picture month", month, "clientIn", pic["clientIn"])
     print("ok  client.registry", ids)
