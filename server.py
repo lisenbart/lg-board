@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13c"
+BUILD = "2026-12-13d"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -185,6 +185,8 @@ def load_db() -> dict:
         _PLAYABLES_SEEDED = True
         return db
     db = _read_db_file()
+    # Client SoT: SPECS + meta.clientCabinets must be loaded before Work/Finance.
+    sys_client.load_cabinets(db)
     dirty = notice_io.ensure(db)
     if read_rev(db) < 1:
         dirty = True
@@ -458,6 +460,7 @@ def combat_status() -> dict:
             "modules": ["client", "employees", "work", "finance"],
             "workUi": "pipeline",
             "clientCabinets": len(sys_client.visible_ids()),
+            "clientBuiltin": list(sys_client.BUILTIN_IDS),
             "workDirs": sorted({sys_work.norm_dir(d) for d in ("mgx", "playables")}),
         },
         "backup": latest_backup(),
@@ -2446,8 +2449,35 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
-                sys_client.load_cabinets(db)
-            self._json(200, {"ok": True, "cabinets": sys_client.cabinet_list(), "moneyKinds": list(sys_client.MONEY_KINDS)})
+                rows = sys_client.registry(db, include_archived=True)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "cabinets": sys_client.cabinet_list(),
+                    "registry": rows,
+                    "moneyKinds": list(sys_client.MONEY_KINDS),
+                },
+            )
+            return
+        if path == "/api/system/registry":
+            # Backend Client SoT for the desk (and future front). Studio only.
+            if not studio:
+                self._json(401, {"error": "sign in"})
+                return
+            with LOCK:
+                db = peek_db()
+                clients = sys_client.registry(db, include_archived=False)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "modules": ["client", "employees", "work", "finance"],
+                    "workUi": "pipeline",
+                    "clients": clients,
+                    "boards": sys_client.boards(),
+                },
+            )
             return
         if path == "/api/constructor/sample":
             # Committed seed only. No PIN, no live db.json, no Drive URLs.

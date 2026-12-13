@@ -15,14 +15,18 @@ import client_io
 SUPERPLAY = client_io.SUPERPLAY
 PLAYTIKA = client_io.PLAYTIKA
 SLOTOMANIA = client_io.SLOTOMANIA
+CLIENTS = client_io.CLIENTS
+BUILTIN_IDS = client_io.BUILTIN_IDS
 MONEY_KINDS = client_io.MONEY_KINDS
 
 # --- registry / cabinets -------------------------------------------------
+# SoT read: registry(db) = SPECS + meta.clientCabinets. spec(id) = one row.
 
 load_cabinets = client_io.load_cabinets
 known_ids = client_io.known_ids
 visible_ids = client_io.visible_ids
 boards = client_io.boards
+registry = client_io.registry
 cabinet_list = client_io.cabinet_list
 save_cabinet = client_io.save_cabinet
 set_cabinet_archived = client_io.set_cabinet_archived
@@ -70,11 +74,14 @@ __all__ = [
     "SUPERPLAY",
     "PLAYTIKA",
     "SLOTOMANIA",
+    "CLIENTS",
+    "BUILTIN_IDS",
     "MONEY_KINDS",
     "load_cabinets",
     "known_ids",
     "visible_ids",
     "boards",
+    "registry",
     "cabinet_list",
     "save_cabinet",
     "set_cabinet_archived",

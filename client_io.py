@@ -9,7 +9,10 @@ from datetime import datetime, timezone
 SUPERPLAY = "superplay"
 PLAYTIKA = "playtika"
 SLOTOMANIA = "slotomania"
+# Builtin client ids — seed SPECS. Live overlays / custom clients live in
+# db.meta.clientCabinets. Read path is always spec() / registry(), never SPECS alone.
 CLIENTS = (SUPERPLAY, PLAYTIKA, SLOTOMANIA)
+BUILTIN_IDS = CLIENTS
 LABELS = {SUPERPLAY: "SuperPlay", PLAYTIKA: "Playtika", SLOTOMANIA: "Slotomania"}
 EMAILS = {
     SUPERPLAY: "superplay@lg-board",
@@ -17,10 +20,10 @@ EMAILS = {
     SLOTOMANIA: "slotomania@lg-board",
 }
 PATHS = {SUPERPLAY: "/superplay", PLAYTIKA: "/playtika", SLOTOMANIA: "/slotomania"}
-RATE_USD = {SUPERPLAY: 40.0, PLAYTIKA: 35.0, SLOTOMANIA: 40.0}
 
-# One record per client. Mirror id/directions in public/assets/app.js CLIENTS.
-# Playtika MGX is month-end at $35 (Sergey). Slotomania stays Playables quote/PO.
+# One record per builtin client. Custom cabinets merge on top via load_cabinets + spec().
+# Front CLIENTS in app.js is a temporary mirror until the desk reads /api/system/registry.
+# Playtika MGX is prepaid hours at $35. Slotomania stays Playables quote/PO.
 SPECS = {
     SUPERPLAY: {
         "id": SUPERPLAY,
@@ -66,6 +69,27 @@ SPECS = {
         "excelKind": "hours",
     },
 }
+
+
+def _primary_rate(row: dict) -> float:
+    """One fallback $/h per client (prefer playables, else first rate in SPECS)."""
+    rates = (row or {}).get("rates") or {}
+    for key in ("playables", "mgx"):
+        if key in rates:
+            try:
+                return float(rates[key])
+            except (TypeError, ValueError):
+                continue
+    for raw in rates.values():
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            continue
+    return 40.0
+
+
+# Derived from SPECS so RATE_USD cannot drift from the Client registry.
+RATE_USD = {cid: _primary_rate(SPECS[cid]) for cid in CLIENTS}
 
 # Live overlays from db.meta.clientCabinets (DL Finance Client cabinet).
 _CABINETS: dict[str, dict] = {}
@@ -459,31 +483,72 @@ def boards() -> list[dict]:
     return out
 
 
-def cabinet_list() -> list[dict]:
-    """DL Finance Client cabinet: every client including archived."""
+def registry(db: dict | None = None, *, include_archived: bool = True) -> list[dict]:
+    """SYSTEM · Client SoT read: builtin SPECS + db.meta.clientCabinets overlays.
+
+    Always call load_cabinets(db) first when db is provided. Each row is the
+    merged spec the rest of the backend should trust (rates, money, directions).
+    """
+    if db is not None:
+        load_cabinets(db)
     ids = list(CLIENTS) + [cid for cid in sorted(_CABINETS) if cid not in CLIENTS]
-    rows = []
+    rows: list[dict] = []
     for cid in ids:
         item = spec(cid)
         overlay = _CABINETS.get(cid) or {}
+        archived = bool(item.get("archived") or overlay.get("archived"))
+        if archived and not include_archived:
+            continue
         rows.append(
             {
                 "id": cid,
                 "label": item.get("label") or cid,
-                "archived": bool(item.get("archived") or overlay.get("archived")),
+                "archived": archived,
                 "builtin": cid in CLIENTS,
                 "money": item.get("money") or "month_end",
                 "directions": list(item.get("directions") or ()),
                 "rates": dict(item.get("rates") or {}),
                 "lines": {k: list(v) for k, v in (item.get("lines") or {}).items()},
                 "lineDefault": dict(item.get("lineDefault") or {}),
+                "boardLabel": dict(item.get("boardLabel") or {}),
                 "driveRoot": item.get("driveRoot") or "",
                 "driveDocs": item.get("driveDocs") or "",
                 "driveCalc": item.get("driveCalc") or "",
+                "driveLines": dict(item.get("driveLines") or {}),
                 "login": item.get("login") or item.get("label") or cid,
                 "pin": item.get("pin") or pin_default(cid) or "",
                 "excelKind": item.get("excelKind") or "hours",
                 "aliases": list(item.get("aliases") or []),
+                "path": path_of(cid),
+                "email": email_of(cid),
+            }
+        )
+    return rows
+
+
+def cabinet_list() -> list[dict]:
+    """DL Finance Client cabinet: every client including archived."""
+    # Thin wrapper — SoT builder is registry().
+    rows = []
+    for row in registry(include_archived=True):
+        rows.append(
+            {
+                "id": row["id"],
+                "label": row["label"],
+                "archived": row["archived"],
+                "builtin": row["builtin"],
+                "money": row["money"],
+                "directions": row["directions"],
+                "rates": row["rates"],
+                "lines": row["lines"],
+                "lineDefault": row["lineDefault"],
+                "driveRoot": row["driveRoot"],
+                "driveDocs": row["driveDocs"],
+                "driveCalc": row["driveCalc"],
+                "login": row["login"],
+                "pin": row["pin"],
+                "excelKind": row["excelKind"],
+                "aliases": row["aliases"],
             }
         )
     return rows
@@ -881,7 +946,8 @@ def quote_amount(task: dict | None) -> float:
     if n:
         return round(n, 2)
     hours = quote_hours(task)
-    return round(hours * RATE_USD[SLOTOMANIA], 2) if hours else 0.0
+    # Client SoT: rate from registry (Slotomania playables), not a parallel constant.
+    return round(hours * rate_of(SLOTOMANIA, "playables"), 2) if hours else 0.0
 
 
 def po_number(task: dict | None) -> str:

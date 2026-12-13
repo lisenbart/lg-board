@@ -37,7 +37,7 @@ import re
 from datetime import datetime, timezone
 
 import board_env
-import client_io
+from system import client as client_io
 import direction_io
 
 # Ukrainian names on the track: Кабінет, Замовлення, Місця, Конвеєр, Поля, Оновлення.

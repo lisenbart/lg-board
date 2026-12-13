@@ -38,7 +38,7 @@
 
 | Модуль | Фасад | Під капотом | Володіє | Не володіє |
 |--------|-------|-------------|---------|------------|
-| **Client** | `system.client` | `client_io` | кабінети, умови $ нам, ставки, portal seats | таски, профілі людей, totals |
+| **Client** | `system.client` | `client_io` | кабінети, умови $ нам, ставки, portal seats; SoT read = `registry(db)` / `spec(id)` (SPECS + `meta.clientCabinets`) | таски, профілі людей, totals |
 | **Employees** | `system.employees` | `auth_io` (PIN), people[], `fop_io.profile`, rates | людина: роль, банк, FOP-профіль, ставка | акти/інвойси (це Finance) |
 | **Work** | `system.work` | `direction_io`, `playables_io`, tasks[] | картки, статуси, who, години на картці | умови клієнта, payroll totals |
 | **Finance** | `system.finance` | `finance_io`, `fop_io` acts, `playtika_bank` | snapshot, client-in, studio cost, payouts, invoices, FOP acts | редагування профілю людини |
@@ -71,8 +71,7 @@
 ## 5. Наступні кроки
 
 1. ~~Зафіксувати модулі + `system/` фасади~~.
-2. ~~Finance / FOP / Playtika bank / cabinets / paid stamps → `system.*`~~.
-3. ~~Work (direction + playables) + Client task helpers + Employees roster/crew → `system.*`~~.
-4. Далі: auth/login лишається `auth_io` (двері сесії); чистити дублі всередині `*_io.py`.
-5. Звести Client registry (SPECS / CLIENTS / cabinets) → один SoT у Client.
-6. Фронт: нарізка зон — **чекаємо інструкцію власника**.
+2. ~~Finance / FOP / Playtika / Work / Employees / Client helpers → `system.*`~~.
+3. ~~Client SoT read: `registry(db)` / `spec(id)`; RATE_USD з SPECS; `/api/system/registry`~~.
+4. Далі: прибрати дублі всередині `*_io.py`; front `CLIENTS` у `app.js` → читати registry (коли нарізка фронту).
+5. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника.
