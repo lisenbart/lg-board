@@ -4217,10 +4217,10 @@ function renderChrome() {
     tabs.push({ id: "excel", label: "Excel" });
     tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
   }
-  // Legacy Ready to send tab → Pipeline + KPI filter.
+  // Legacy Ready to send tab → Pipeline (To Client KPI removed).
   if (state.view === "ready") {
     state.view = "board";
-    if (canOps()) state.designerFilter = "readySend";
+    if (state.designerFilter === "readySend") state.designerFilter = null;
   }
   if (
     !isClient() &&
@@ -4270,7 +4270,6 @@ function bindToolbarActions() {
     $("emailModal").classList.add("show");
     refreshEmailGo();
   });
-  $("btnExport")?.addEventListener("click", exportMonday);
   $("btnClientLink")?.addEventListener("click", copyClientPage);
   bindDriveButtons();
 }
@@ -4315,15 +4314,8 @@ function renderToolbar() {
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
   }
-  if (canOps()) {
-    for (const id of [...state.selected]) {
-      const t = state.db.tasks.find((x) => x.id === id);
-      if (!isSendable(t)) state.selected.delete(id);
-    }
-  }
-  const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
-  // Pipeline = Work UI: keep Create / Send / search. Drive strip lives on
-  // Studio · Cabinet / Finance / Payouts — not as a dashboard band above the board.
+  // Pipeline = Work UI: Create / Shift email / Drive / search / client cabinet link.
+  // Ready-task copy + Client status live on the card (no Monday bulk Send).
   const drive = liveMonthDriveUrl();
   const html = isExecView()
     ? `
@@ -4334,9 +4326,8 @@ function renderToolbar() {
       ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
-      <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
       ${searchHtml()}
-      <button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>
+      ${canOps() ? `<button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>` : ""}
     `;
   if (setHtmlIfChanged(bar, html)) bindToolbarActions();
 }
@@ -4621,10 +4612,9 @@ function renderKpis() {
   const month = monthTasks();
   const hours = month.reduce((s, t) => s + deskHours(t), 0);
   const doneCount = month.filter((t) => isDoneKpiStatus(t)).length;
-  const sendCount = month.filter((t) => isReadySendStatus(t)).length;
   const doneOn = canOps() && state.designerFilter === "done";
-  const sendOn = canOps() && state.designerFilter === "readySend";
-  const sendLabel = readySendKpiLabel();
+  // Drop stale To Client filter — chip is gone.
+  if (state.designerFilter === "readySend") state.designerFilter = null;
   const doneKpi = canOps()
     ? kpiChipHtml({
         id: "kpiDone",
@@ -4635,32 +4625,16 @@ function renderKpis() {
         title: "Filter: Closed only",
       })
     : kpiChipHtml({ value: String(doneCount), label: "Done" });
-  const sendKpi = canOps()
-    ? kpiChipHtml({
-        id: "kpiReadySend",
-        value: String(sendCount),
-        label: sendLabel,
-        on: sendOn,
-        pressable: true,
-        title: "Filter: ready to Send to client",
-      })
-    : "";
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
-  // Compact strip: projects · hours · To Client · Done (+ bank chips).
+  // Compact strip: projects · hours · Done (+ Playtika bank chips).
   $("kpis").innerHTML = `<div class="kpi-strip" role="group" aria-label="Month summary">
     ${kpiChipHtml({ value: String(month.length), label: "projects" })}
     ${kpiChipHtml({ value: `${hours.toFixed(1)} h`, label: "hours" })}
-    ${sendKpi}
     ${doneKpi}
     ${bank ? playtikaBankTopKpisHtml(bank) : ""}
   </div>`;
   $("kpiDone")?.addEventListener("click", () => {
     state.designerFilter = state.designerFilter === "done" ? null : "done";
-    if (state.view === "excel" || state.view === "guide") state.view = "board";
-    render();
-  });
-  $("kpiReadySend")?.addEventListener("click", () => {
-    state.designerFilter = state.designerFilter === "readySend" ? null : "readySend";
     if (state.view === "excel" || state.view === "guide") state.view = "board";
     render();
   });
@@ -7650,10 +7624,7 @@ function renderBoard() {
   const moneyHead = moneyCols
     ? `<div class="cell cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
     : "";
-  const frozenHead =
-    mode === "ops"
-      ? `<div class="frozen"><div class="cell">Line</div><div class="cell"></div><div class="cell">Project</div></div>`
-      : `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
+  const frozenHead = `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
   const head = `<div class="cols ${mode}${moneyCls}">
       ${frozenHead}
       <div class="meta">
@@ -7684,11 +7655,9 @@ function renderBoard() {
           : `<div class="cell empty" style="padding:12px 16px">${
               isPerformer()
                 ? `Nothing assigned in ${monthLabel(state.month)}`
-                : state.designerFilter === "readySend"
-                  ? `Nothing To Client in ${monthLabel(state.month)} — need status + result link for Send to client`
-                  : state.designerFilter === "done"
-                    ? `No Closed projects in ${monthLabel(state.month)}`
-                    : `No projects in ${monthLabel(state.month)}`
+                : state.designerFilter === "done"
+                  ? `No Closed projects in ${monthLabel(state.month)}`
+                  : `No projects in ${monthLabel(state.month)}`
             }</div>`
       }
     </section>`;
@@ -7701,16 +7670,6 @@ function renderBoard() {
   });
   bindStatusPop($("board"));
   bindWhoPop($("board"));
-  $("board").querySelectorAll(".chk").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const id = el.dataset.id;
-      if (el.checked) state.selected.add(id);
-      else state.selected.delete(id);
-      el.closest(".row")?.classList.toggle("selected", el.checked);
-      renderToolbar();
-    });
-  });
   bindSplitter($("board").querySelector(".group"));
   bindTimeEdits();
 }
@@ -7954,8 +7913,6 @@ function statusPillClass(t) {
 }
 function rowHtml(t, mode, gap) {
   const st = STATUS[t.studioStatus] || STATUS.new;
-  const sendable = isSendable(t);
-  const checked = sendable && state.selected.has(t.id) ? "checked" : "";
   const gapCls = gap ? " status-gap" : "";
   const brief = t.docUrl
     ? `<a class="linkish" href="${escapeHtml(t.docUrl)}" target="_blank" rel="noreferrer">Brief</a>`
@@ -7966,12 +7923,6 @@ function rowHtml(t, mode, gap) {
   const result = resultHref
     ? `<a class="linkish" href="${escapeHtml(resultHref)}" target="_blank" rel="noreferrer">Link</a>`
     : `<span class="empty">paste</span>`;
-  const pick =
-    mode === "ops"
-      ? sendable
-        ? `<input class="chk" data-id="${t.id}" type="checkbox" ${checked} />`
-        : ""
-      : "";
   const flag = urgentMark(t);
   const nameTitle = escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name);
   const line = taskLine(t) || t.line || "";
@@ -7980,21 +7931,14 @@ function rowHtml(t, mode, gap) {
   const moneyCells = moneyCols
     ? `<div class="cell cell-quote">${quoteCellHtml(t)}</div><div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
     : "";
-  const frozen =
-    mode === "ops"
-      ? `<div class="frozen">
-          <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
-          <div class="cell">${pick}</div>
-          <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
-        </div>`
-      : `<div class="frozen">
+  const frozen = `<div class="frozen">
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
   // Money markers live in Dead Line | Quote | Invoiced | Paid — not inside Status.
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
-    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
+    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
