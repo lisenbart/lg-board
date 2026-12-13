@@ -16153,8 +16153,8 @@ probeStudioApi()
           return;
         }
       } catch (_) {}
-      if (isCursorAppHost()) {
-        await openStaticPreview();
+      if (isCursorAppHost() || bootFlags()?.published || bootFlags()?.cursorOpen) {
+        showLogin();
         return;
       }
       showLogin();

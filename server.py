@@ -40,7 +40,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13r"
+BUILD = "2026-12-13s"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -2205,7 +2205,12 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "build": BUILD})
             return
         if path == "/api/version":
-            self._json(200, combat_status())
+            pack = combat_status()
+            if not self._session():
+                pack.pop("boardDriveBackup", None)
+                backup = pack.get("backup") if isinstance(pack.get("backup"), dict) else {}
+                pack["backup"] = {"ok": bool(backup.get("ok"))}
+            self._json(200, pack)
             return
         if path == "/api/tasks/video/progress":
             sess = self._session()
@@ -2223,6 +2228,9 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, **pack})
             return
         if path == "/api/roster":
+            if not self._session():
+                self._json(401, {"error": "sign in"})
+                return
             self._json(200, sys_employees.studio_roster([]))
             return
         if path == "/api/drive/oauth/callback":
@@ -2538,7 +2546,10 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         if path == "/api/constructor/sample":
-            # Committed seed only. No PIN, no live db.json, no Drive URLs.
+            # Seed sample still carries designer names. Desk session only.
+            if not self._session():
+                self._json(401, {"error": "sign in"})
+                return
             self._json(200, constructor_io.sample_pack())
             return
         if path == "/api/constructor":
@@ -2689,6 +2700,11 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if path in {"/assets/preview-state.json", "/constructor/sample.json"}:
+            # Baked board dump: names and Drive folder ids. Desk session only.
+            if not self._session():
+                self._json(401, {"error": "sign in"})
+                return
         if path in {"/", "/index.html"}:
             return self._serve_desk_html()
         return SimpleHTTPRequestHandler.do_GET(self)
@@ -2900,6 +2916,20 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json(403, {"error": "wrong login or PIN"})
                     return
                 elif open_seat and role == "finance":
+                    # Local pinless canary: owner of the VM. Published: only the
+                    # Cursor owner email may open DL. Other signed-in viewers may
+                    # pick LP / crew seats.
+                    if pinless or cursor_identity_io.is_owner(cursor_person):
+                        owner_ok = True
+                    else:
+                        auth_io.note_login_fail(peer)
+                        self._json(403, {"error": "DL is the owner seat"})
+                        return
+                if (
+                    board_env.published_on()
+                    and cursor_identity_io.is_owner(cursor_person)
+                ):
+                    # Owner may start on LP / crew and hop back to DL.
                     owner_ok = True
             else:
                 auth_io.note_login_fail(peer)
@@ -2972,15 +3002,13 @@ class Handler(SimpleHTTPRequestHandler):
                         self._json(400, {"error": "no seat for this login"})
                         return
                     # Belt: never land a finance seat via crew PIN when owner gate is on.
-                    if (
-                        str(person.get("role") or "") == "finance"
-                        and owner_auth_io.owner_gate_on()
-                        and not owner_ok
-                        and not open_seat
-                    ):
-                        auth_io.note_login_fail(peer)
-                        self._json(403, {"error": "DL needs password or Google"})
-                        return
+                    if str(person.get("role") or "") == "finance" and not owner_ok:
+                        if board_env.published_on() or (
+                            owner_auth_io.owner_gate_on() and not open_seat
+                        ):
+                            auth_io.note_login_fail(peer)
+                            self._json(403, {"error": "DL is the owner seat"})
+                            return
                     email = sys_employees.email_for_person(person)
                     seat = {
                         "id": person.get("id"),

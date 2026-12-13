@@ -348,35 +348,45 @@ def write_pins(pins: dict) -> None:
     _save_pins(_normalize_pins_dict(pins))
 
 
+def _login_wait(key: str, limit: int, now: float) -> str:
+    hits = [t for t in _LOGIN_FAILS.get(key, []) if now - t < max(LOGIN_WINDOW_SEC, LOGIN_LOCKOUT_SEC)]
+    _LOGIN_FAILS[key] = hits
+    if len(hits) < limit:
+        return ""
+    oldest = hits[-limit]
+    wait = int(LOGIN_LOCKOUT_SEC - (now - oldest)) + 1
+    if wait <= 0:
+        return ""
+    return f"too many attempts — wait {wait}s"
+
+
 def login_blocked(ip: str) -> str:
-    """Return a lockout message when this IP must wait, else empty."""
+    """Return a lockout message when this IP or the process must wait."""
     key = str(ip or "").strip() or "unknown"
     now = time.monotonic()
     with _LOGIN_LOCK:
-        hits = [t for t in _LOGIN_FAILS.get(key, []) if now - t < max(LOGIN_WINDOW_SEC, LOGIN_LOCKOUT_SEC)]
-        _LOGIN_FAILS[key] = hits
-        if len(hits) < LOGIN_MAX_FAILS:
-            return ""
-        oldest = hits[-LOGIN_MAX_FAILS]
-        wait = int(LOGIN_LOCKOUT_SEC - (now - oldest)) + 1
-        if wait <= 0:
-            return ""
-        return f"too many attempts — wait {wait}s"
+        ip_wait = _login_wait(key, LOGIN_MAX_FAILS, now)
+        if ip_wait:
+            return ip_wait
+        # Shared counter so rotating source IPs cannot enumerate studio PINs.
+        return _login_wait("global", LOGIN_MAX_FAILS * 4, now)
 
 
 def note_login_fail(ip: str) -> None:
     key = str(ip or "").strip() or "unknown"
     now = time.monotonic()
     with _LOGIN_LOCK:
-        hits = [t for t in _LOGIN_FAILS.get(key, []) if now - t < max(LOGIN_WINDOW_SEC, LOGIN_LOCKOUT_SEC)]
-        hits.append(now)
-        _LOGIN_FAILS[key] = hits[-40:]
+        for slot in (key, "global"):
+            hits = [t for t in _LOGIN_FAILS.get(slot, []) if now - t < max(LOGIN_WINDOW_SEC, LOGIN_LOCKOUT_SEC)]
+            hits.append(now)
+            _LOGIN_FAILS[slot] = hits[-80:]
 
 
 def clear_login_fails(ip: str) -> None:
     key = str(ip or "").strip() or "unknown"
     with _LOGIN_LOCK:
         _LOGIN_FAILS.pop(key, None)
+        # Leave the global bucket: one success must not wipe a guessing run.
 
 
 def _save_pins(pins: dict) -> None:
@@ -749,6 +759,9 @@ def create_session(email: str, seat: dict, *, owner_auth: bool = False) -> str:
         row["homeSeatId"] = str(seat.get("id") or "")
     if owner_auth:
         row["ownerAuth"] = True
+        row["homeRole"] = "finance"
+        if not row.get("homeSeatId"):
+            row["homeSeatId"] = str(seat.get("id") or "")
     cid = client_io.of_email(email)
     if cid:
         row["clientId"] = cid
@@ -817,6 +830,15 @@ def hop_seat(token: str, people: list[dict], seat_id: str) -> tuple[dict | None,
     role = str(person.get("role") or "")
     if role == "client" or role not in STUDIO_ROLE_IDS:
         return None, "studio seats only"
+    # Published host: only a DL / owner session may hop into finance.
+    try:
+        import board_env
+
+        published = bool(board_env.published_on())
+    except Exception:
+        published = False
+    if published and role == "finance" and not finance_can_hop(row):
+        return None, "DL seat is for the board owner"
     rows = _sessions()
     cur = dict(rows.get(token) or row)
     if not cur.get("homeRole"):

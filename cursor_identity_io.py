@@ -84,6 +84,21 @@ def verify_token(token: str) -> dict[str, Any]:
     }
 
 
+# Cursor / board owner emails that may open the DL seat on the published app.
+OWNER_EMAILS = {
+    "dmytro@lisenbart.games",
+    "lisenbart.games@gmail.com",
+    "lisenbart@gmail.com",
+}
+
+
+def is_owner(person: dict[str, Any] | None) -> bool:
+    if not person or person.get("kind") != "person":
+        return False
+    email = str(person.get("email") or "").strip().lower()
+    return bool(email) and email in OWNER_EMAILS
+
+
 def person_from_headers(headers) -> dict[str, Any] | None:
     """Verified Cursor person from request headers, or None."""
     token = _header_get(headers, _HEADER_V2) or _header_get(headers, _HEADER_V1)
