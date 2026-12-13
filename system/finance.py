@@ -1,0 +1,108 @@
+"""SYSTEM · Finance — client-in, studio cost, payouts, invoices, FOP acts.
+
+Reads Client terms, Employees profiles/rates, and Work hours/tasks.
+Writes money flags (employeePaid, crewPaid), invoice files, FOP acts.
+
+Does not own: person profile edits (Employees), task status pipeline (Work),
+cabinet terms (Client).
+"""
+
+from __future__ import annotations
+
+import client_io
+import finance_io
+import fop_io
+import playtika_bank
+
+# --- month picture (main contract for the desk) --------------------------
+
+snapshot = finance_io.snapshot
+fetch_nbu = finance_io.fetch_nbu
+
+# --- billing mode helpers (derived from Work + Client rules) -------------
+
+playable_billing_mode = finance_io.playable_billing_mode
+superplay_playable_fixed = finance_io.superplay_playable_fixed
+slotomania_playables = finance_io.slotomania_playables
+hours_of = finance_io.hours_of
+
+# --- paid flags (studio payouts / crew) ----------------------------------
+
+is_employee_paid = client_io.is_employee_paid
+employee_paid_key = client_io.employee_paid_key
+set_person_crew_paid = client_io.set_person_crew_paid
+person_crew_paid = client_io.person_crew_paid
+crew_paid_people = client_io.crew_paid_people
+
+# --- invoices ------------------------------------------------------------
+
+list_invoices = finance_io.list_invoices
+resolve_invoice_file = finance_io.resolve_invoice_file
+build_invoice = finance_io.build_invoice
+clone_invoice = finance_io.clone_invoice
+invoice_destinations = finance_io.invoice_destinations
+write_month = finance_io.write_month
+write_playable_month = finance_io.write_playable_month
+write_slotomania_month = finance_io.write_slotomania_month
+pdf_engine = finance_io.pdf_engine
+CALC_PATH = finance_io.CALC_PATH
+PLAY_CALC_PATH = finance_io.PLAY_CALC_PATH
+SLOTO_CALC_PATH = finance_io.SLOTO_CALC_PATH
+
+# --- FOP acts (money documents; profile SoT stays Employees) -------------
+
+fop_pct = fop_io.fop_pct
+with_fop = fop_io.with_fop
+fop_tax = fop_io.fop_tax
+acts_list = fop_io.acts_list
+list_open_packs = fop_io.list_open_packs
+build_act = fop_io.build_act
+set_act_status = fop_io.set_act_status
+delete_act = fop_io.delete_act
+resolve_act_file = fop_io.resolve_act_file
+push_act_to_drive = fop_io.push_act_to_drive
+person_act_summary = fop_io.person_act_summary
+suggest_act_date = fop_io.suggest_act_date
+
+# --- Playtika hour bank (client prepaid ledger) --------------------------
+
+playtika = playtika_bank
+
+__all__ = [
+    "snapshot",
+    "fetch_nbu",
+    "playable_billing_mode",
+    "superplay_playable_fixed",
+    "slotomania_playables",
+    "hours_of",
+    "is_employee_paid",
+    "employee_paid_key",
+    "set_person_crew_paid",
+    "person_crew_paid",
+    "crew_paid_people",
+    "list_invoices",
+    "resolve_invoice_file",
+    "build_invoice",
+    "clone_invoice",
+    "invoice_destinations",
+    "write_month",
+    "write_playable_month",
+    "write_slotomania_month",
+    "pdf_engine",
+    "CALC_PATH",
+    "PLAY_CALC_PATH",
+    "SLOTO_CALC_PATH",
+    "fop_pct",
+    "with_fop",
+    "fop_tax",
+    "acts_list",
+    "list_open_packs",
+    "build_act",
+    "set_act_status",
+    "delete_act",
+    "resolve_act_file",
+    "push_act_to_drive",
+    "person_act_summary",
+    "suggest_act_date",
+    "playtika",
+]

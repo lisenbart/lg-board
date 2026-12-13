@@ -33,6 +33,10 @@ import owner_auth_io
 import playables_io
 import playtika_bank
 import push_io
+from system import client as sys_client
+from system import employees as sys_employees
+from system import finance as sys_finance
+from system import work as sys_work
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
@@ -40,7 +44,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-11a"
+BUILD = "2026-12-13a"
 LOCK = threading.Lock()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
@@ -192,11 +196,12 @@ def load_db() -> dict:
         dirty = True
     if drive_sync.apply_meta(db):
         dirty = True
-    if finance_io.apply_bank_card_fixes(db):
+    # Employees module: bank/card heal + FOP profile ensure (SoT = people[])
+    if sys_employees.apply_bank_card_fixes(db):
         dirty = True
     if direction_io.ensure_crew(db):
         dirty = True
-    if fop_io.ensure_profiles(db):
+    if sys_employees.ensure_fop_profiles(db):
         dirty = True
     ym = (db.get("meta") or {}).get("month") or "2026-10"
     # Seed Playables names once at process start. Never re-ingest on every
@@ -445,15 +450,22 @@ def latest_backup() -> dict:
 
 
 def combat_status() -> dict:
-    pdf = finance_io.pdf_engine()
+    pdf = sys_finance.pdf_engine()
     pack = {
         "ok": True,
         "build": BUILD,
         "drive": drive_sync.connected(),
         "pdf": pdf,
         "excel": excel_io.XLSX_PATH.exists(),
-        "calculator": finance_io.CALC_PATH.exists(),
-        "playableCalculator": finance_io.PLAY_CALC_PATH.exists(),
+        "calculator": sys_finance.CALC_PATH.exists(),
+        "playableCalculator": sys_finance.PLAY_CALC_PATH.exists(),
+        # SYSTEM module map (backend). Pipeline on the front is Work UI.
+        "system": {
+            "modules": ["client", "employees", "work", "finance"],
+            "workUi": "pipeline",
+            "clientCabinets": len(sys_client.visible_ids()),
+            "workDirs": sorted({sys_work.norm_dir(d) for d in ("mgx", "playables")}),
+        },
         "backup": latest_backup(),
         "boardDriveBackup": {
             "folder": drive_sync.folder_url(drive_sync.board_backup_folder_id())
@@ -2426,7 +2438,8 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 db = peek_db()
             try:
-                snap = finance_io.snapshot(db, month)
+                # Finance module: month picture from Client + Employees + Work
+                snap = sys_finance.snapshot(db, month)
             except FileNotFoundError as e:
                 self._json(409, {"error": str(e)})
                 return
@@ -2439,8 +2452,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
-                client_io.load_cabinets(db)
-            self._json(200, {"ok": True, "cabinets": client_io.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
+                sys_client.load_cabinets(db)
+            self._json(200, {"ok": True, "cabinets": sys_client.cabinet_list(), "moneyKinds": list(client_io.MONEY_KINDS)})
             return
         if path == "/api/constructor/sample":
             # Committed seed only. No PIN, no live db.json, no Drive URLs.
@@ -2471,7 +2484,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             qs = parse_qs(urlparse(self.path).query)
             force = (qs.get("refresh") or [""])[0] in {"1", "true", "yes"}
-            self._json(200, finance_io.fetch_nbu(force=force))
+            self._json(200, sys_finance.fetch_nbu(force=force))
             return
         if path == "/api/playtika/bank":
             sess = self._session()
@@ -3396,7 +3409,7 @@ class Handler(SimpleHTTPRequestHandler):
                     save_db(db)
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
                 try:
-                    snap = finance_io.snapshot(db, month)
+                    snap = sys_finance.snapshot(db, month)
                 except FileNotFoundError as e:
                     self._json(409, {"error": str(e)})
                     return
@@ -3421,7 +3434,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if n:
                     save_db(db)
                 try:
-                    snap = finance_io.snapshot(db, month)
+                    snap = sys_finance.snapshot(db, month)
                 except FileNotFoundError as e:
                     self._json(409, {"error": str(e)})
                     return
@@ -3437,8 +3450,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
-                fop_io.ensure_profiles(db)
-                summary = fop_io.person_act_summary(db, person_id)
+                sys_employees.ensure_fop_profiles(db)
+                summary = sys_finance.person_act_summary(db, person_id)
             self._json(200, {"ok": True, **summary})
             return
         if path == "/api/fop/act/draft":

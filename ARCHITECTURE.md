@@ -1,92 +1,49 @@
-# LG Board — архітектура (як є → системність)
+# LG Board — SYSTEM (backend first)
 
-> **Це карта поточного борду**, не новий продукт і не greenfield UI.
-> Мета: укласти те, що вже є, у блоки як у Monday (workspace / board / item / people / automations), щоб далі підлаштовувати клієнтів конфігом, а не форком.
->
-> Cursor: не вигадуй паралельний desk. Зміни лише з власником. Canary = той самий UI.
-
----
-
-## 1. Два генеральні модулі (ментальна модель власника)
-
-```
- CLIENT                         STUDIO
- умови · портал · $ in          Team · Accounting · (частка DL)
-        \                         /
-         \______ PIPELINE ______/
-              задачі · статуси · who · години на картці
-```
-
-- **Client** — зовнішнє: кабінет клієнта, умови оплати нам, тонкий портал годин/статусів.
-- **Pipeline** — між ними: дошки напрямів, картки, статуси, призначення, notes.
-- **Studio** — внутрішнє: люди (Team), виплати/акти, інвойси/PO/bank, маржа DL.
-
-Пояснювальні слова Accounting / Employees / DL — **шари всередині Studio**, не окремі топ-продукти.
-
-Аналог Monday (орієнтир, не клон):
-
-| Monday | У нас зараз |
-|--------|-------------|
-| Workspace | Client / Cabinet |
-| Board | Дошка клієнт × напрям (MGX / Playables) |
-| Item | Task (картка) |
-| Columns / status | Статуси + who + години + money chips |
-| Users / teams | Team (`people[]`, PIN, ролі) |
-| Automations / notifs | `notice_io` + push + переходи статусів |
-| Dashboards | Hours / Finance views (DL) |
+> Один desk на фронті. Спочатку лад у **бекенд-модулях**.  
+> Як нарізати зони на фронті — окремо, коли власник скаже.  
+> Canary = той самий UI + окрема db. Live / `studio` — лише після «переносимо».
 
 ---
 
-## 2. Модулі поточного desk (інвентар)
+## 1. Модель
 
-### A. Client (кабінет)
+```
+ BACK END = SYSTEM                    FRONT = один desk
+ ┌─────────────────────┐              ┌──────────────────────┐
+ │ Client              │   транслює   │ Pipeline  (= Work UI)│
+ │ Employees           │ ──────────►  │ Studio / Client views│
+ │ Work                │              │ (нарізка зон — пізніше)
+ │ Finance             │ ◄──────────  │ редагування          │
+ └─────────────────────┘              └──────────────────────┘
+```
 
-| Що в UI зараз | Дані / код |
-|---------------|------------|
-| Sidebar група клієнта | `client_io.SPECS` + `meta.clientCabinets` + `CLIENTS` у `app.js` |
-| Studio · Clients | CRUD кабінетів, money model, rates, login/PIN |
-| `/superplay` `/playtika` `/slotomania` | Client portal — години/статуси без ставок студії |
-| Умови $ нам | `SPECS.rates` / `money` (`month_end`, `prepaid_hours`, `quote_po`) + Fixed DM як виняток Playables |
+Потік:
 
-**Системність (ціль без нового UI):** один реєстр клієнтів у даних; front лише читає. Імена клієнтів і ставки — у конфігу, поступово геть з `if client == …`.
+1. Люди працюють у Pipeline / Studio (фронт).
+2. SYSTEM зберігає (Client · Employees · Work).
+3. **Finance** на бекенді рахує з Client + Employees + Work.
+4. Фронт лише показує результат.
 
-### B. Pipeline (робота)
+**Pipeline — не окремий бекенд-модуль.** Це UI поверх **Work**.
 
-| Що в UI зараз | Дані / код |
-|---------------|------------|
-| Boards MGX / Playables | `tasks[]`, `direction_io` статуси |
-| Картка: brief, Drive, notes/@, who, години | поля на `task` (+ help hours) |
-| Create task / Shift email / Send | `server.py` + Drive packs |
-| Queue (phone) | той самий `view=board`, інший chrome |
-| Notices / For you / Pings | `notice_io`, `push_io` |
+Назви модулів (зафіксовано): **Client · Employees · Work · Finance**.
 
-**Системність:** Board = клієнт×напрям×workflow; Item = task; години на item лишаються, поки окремо не винесемо assignments **міграцією**, не окремим lab.
+---
 
-### C. Studio · Team (люди)
+## 2. Модулі SYSTEM
 
-| Що в UI зараз | Дані / код |
-|---------------|------------|
-| Studio · Team | roster, Person card |
-| PIN / роль / банк / FOP | `people[]` + `data/secrets/pins.json`; FOP у `people.fop` |
-| Ставки людині | `rateUsd`, `rates{mgx,playables}`, `fop.rateUsd` |
+Код входу: пакет `system/` (фасади над існуючими `*_io.py`).  
+Старі файли лишаються під капотом; новий код і server entry points йдуть через `system.*`.
 
-**SoT профілю = Team.** Finance лише читає / Copy / Act.
+| Модуль | Фасад | Під капотом | Володіє | Не володіє |
+|--------|-------|-------------|---------|------------|
+| **Client** | `system.client` | `client_io` | кабінети, умови $ нам, ставки, portal seats | таски, профілі людей, totals |
+| **Employees** | `system.employees` | `auth_io` (PIN), people[], `fop_io.profile`, rates | людина: роль, банк, FOP-профіль, ставка | акти/інвойси (це Finance) |
+| **Work** | `system.work` | `direction_io`, `playables_io`, tasks[] | картки, статуси, who, години на картці | умови клієнта, payroll totals |
+| **Finance** | `system.finance` | `finance_io`, `fop_io` acts, `playtika_bank` | snapshot, client-in, studio cost, payouts, invoices, FOP acts | редагування профілю людини |
 
-### D. Studio · Accounting (гроші)
-
-| Шар | Де в UI | Дані |
-|-----|---------|------|
-| Client money (нам) | Під клієнтом → **Finance** → вкладки Client (+ Playtika bank, SL quote/PO) і Studio (cost/ledger) | `finance_io.snapshot`, invoices, `playtikaBank` |
-| Payouts людям | **Studio · Payouts** (sidebar + studio tabs); перемикач клієнта на сторінці | `employeePaid`, `crewPaid*`, FOP acts `fop_io` |
-
-**Системність:**  
-- під клієнтом — лише **client money** (і studio cost цього кабінету);  
-- **payouts / FOP acts** — студійний шар, не вкладка всередині Finance клієнта;  
-- профіль людини не живе у Finance (SoT = Team).
-
-### E. Інфраструктура (не топ-модулі)
-
-Login doors · Desk hop · Excel tab (дзеркало файлу) · Guides · Constructor lab (`/constructor`, лише експеримент) · Deploy webhook · Drive backup.
+Головний контракт Finance для desk: **`system.finance.snapshot(db, month)`** → `/api/finance/snapshot`.
 
 ---
 
@@ -94,27 +51,27 @@ Login doors · Desk hop · Excel tab (дзеркало файлу) · Guides · 
 
 | Що | Де |
 |----|----|
-| Стан місяця / tasks / people / meta | `data/db.json` (canary: `data/canary-desk/db.json`) |
+| Місяць / tasks / people / meta | `data/db.json` (canary: `data/canary-desk/db.json`) |
 | PIN | `data/secrets/pins.json` |
 | Drive folder ids | `data/drive_roots.json` |
-| Excel / калькулятори / акти | диск + Drive = **дзеркала**, не SoT |
+| Excel / калькулятори / акти на диску | дзеркала, не SoT |
 
 ---
 
 ## 4. Правила змін
 
-1. Canary (`bash deploy/canary/run-local.sh` → `:43161`) = **той самий борд**, своя db. Live / `studio` — лише коли власник сказав.
-2. Не створювати паралельний UI «нової структури». Словник Client / Pipeline / Studio — для голови й рефактору **існуючих** екранів.
-3. Новий клієнт у ідеалі = конфіг кабінету (умови + дошки), не копіпаста SuperPlay.
-4. Playtika prepaid і Slotomania quote/PO — явні exception-режими всередині Client money, не ламати під «як усі».
-5. Документ Клода ARCHITECTURE v3 — **чернетка цілі**; цей файл — **карта правди**. Розбіжність → питати власника.
+1. Бекенд-модулі спочатку; фронтові зони — коли власник скаже як різати.
+2. Canary (`bash deploy/canary/run-local.sh` → `:43161`). Не пушити в `studio` без команди.
+3. Новий клієнт → конфіг Client, не форк SuperPlay.
+4. Playtika prepaid і Slotomania quote/PO — exception-режими всередині Client/Finance, не ламати під «як усі».
+5. Employees = SoT профілю. Finance лише читає / Copy / Act.
 
 ---
 
-## 5. Наступні кроки впорядкування (без greenfield)
+## 5. Наступні кроки
 
-1. ~~Зафіксувати словник~~ · ~~розрізати Finance vs Studio · Payouts~~ (у desk SPA; перевірка лише на canary).
-2. Працювати далі на **canary**; на live / `studio` — лише коли власник сказав.
-3. Звести реєстр клієнтів (SPECS/CLIENTS/cabinets) → один SoT.
-4. Прибрати мертве (legacy flags, дублі словників статусів).
-5. Глибші міграції схеми (`assignments` тощо) — лише якщо власник скаже «роби».
+1. ~~Зафіксувати модулі + `system/` фасади~~.
+2. Поступово переводити `server.py` API на `system.*` (без зміни поведінки).
+3. Прибрати дублі словників / legacy flags усередині модулів.
+4. Звести Client registry (SPECS / CLIENTS / cabinets) → один SoT у Client.
+5. Фронт: нарізка зон — **чекаємо інструкцію власника**.
