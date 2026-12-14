@@ -82,6 +82,7 @@ playable_md_pending = direction_io.playable_md_pending
 playable_dev_delivered = direction_io.playable_dev_delivered
 playable_motion_id = direction_io.playable_motion_id
 playable_sfx_work = direction_io.playable_sfx_work
+playable_sfx_actor = direction_io.playable_sfx_actor
 _status_before = direction_io._status_before
 
 # --- playable links / sequence -------------------------------------------
@@ -272,6 +273,7 @@ __all__ = [
     "playable_dev_delivered",
     "playable_motion_id",
     "playable_sfx_work",
+    "playable_sfx_actor",
     "_status_before",
     "playable_storyboard_url",
     "playable_html_url",
