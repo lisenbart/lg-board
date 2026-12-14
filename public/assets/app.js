@@ -6782,8 +6782,10 @@ function playtikaBankTile(opts) {
   const { key, label, value, edit, used } = opts;
   const low = key === "left" && opts.low ? " is-low" : "";
   const num = fmtReportNum(Number(value) || 0, 1);
+  const raw = String(Number(value) || 0);
+  // text + inputmode: number inputs keep a leading 0 and fight caret/select.
   const body = edit
-    ? `<input class="pt-bank-tile-input" id="ptBank${escapeHtml(key[0].toUpperCase() + key.slice(1))}" type="number" min="0" step="0.1" value="${Number(value) || 0}" inputmode="decimal" aria-label="${escapeHtml(label)}" />`
+    ? `<input class="pt-bank-tile-input" id="ptBank${escapeHtml(key[0].toUpperCase() + key.slice(1))}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(raw)}" aria-label="${escapeHtml(label)}" />`
     : `<b data-pt-bank="${escapeHtml(key)}">${num}</b>`;
   return `<div class="pt-bank-tile${edit ? " is-edit" : ""}${low}${used ? " is-used" : ""}" data-tile="${escapeHtml(key)}">
       <span class="pt-bank-tile-label">${escapeHtml(label)}</span>
@@ -6829,11 +6831,26 @@ function playtikaBankKpisHtml(bank) {
   return playtikaBankBlockHtml(bank);
 }
 
+function parseBankHoursInput(raw) {
+  const s = String(raw ?? "").trim().replace(",", ".");
+  if (s === "" || s === "." || s === "-") return null; // still typing
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return roundHours(n);
+}
+
 function readPlaytikaBankHours() {
   const root = $("ptBankPanel") || $("board");
-  const carry = roundHours(String(root?.querySelector("#ptBankCarry")?.value || "0").replace(",", "."));
-  const orders = roundHours(String(root?.querySelector("#ptBankOrders")?.value || "0").replace(",", "."));
-  return { carry: carry || 0, orders: orders || 0 };
+  const carryRaw = root?.querySelector("#ptBankCarry")?.value;
+  const ordersRaw = root?.querySelector("#ptBankOrders")?.value;
+  const carry = parseBankHoursInput(carryRaw);
+  const orders = parseBankHoursInput(ordersRaw);
+  // Empty-while-typing → treat as 0 only for live Total/Left math.
+  return {
+    carry: carry == null ? 0 : carry,
+    orders: orders == null ? 0 : orders,
+    ready: carry != null && orders != null,
+  };
 }
 
 function refreshPlaytikaBankTiles() {
@@ -6852,6 +6869,12 @@ function refreshPlaytikaBankTiles() {
   set("left", left);
   root.classList.toggle("is-low", left <= warn);
   root.querySelector('[data-tile="left"]')?.classList.toggle("is-low", left <= warn);
+}
+
+function normalizeBankHoursInput(input) {
+  if (!input) return;
+  const n = parseBankHoursInput(input.value);
+  input.value = String(n == null ? 0 : n);
 }
 
 function readPlaytikaBankOrders() {
@@ -6886,13 +6909,16 @@ function readPlaytikaBankOrders() {
   ];
 }
 
-let ptBankSaveTimer = 0;
 let ptBankSaveSeq = 0;
 
 async function savePlaytikaBankQuiet() {
   if (!canEditPlaytikaBank()) return;
   const root = $("ptBankPanel")?.querySelector(".pt-bank-block") || $("board")?.querySelector(".pt-bank-block");
-  const warnBelow = Number(root?.dataset.warn) || 40;
+  if (!root) return;
+  // Never save mid-keystroke / empty field — wait until both cells parse.
+  const live = readPlaytikaBankHours();
+  if (!live.ready) return;
+  const warnBelow = Number(root.dataset.warn) || 40;
   const orders = readPlaytikaBankOrders();
   const seq = ++ptBankSaveSeq;
   const out = await api("/api/playtika/bank", {
@@ -6906,7 +6932,7 @@ async function savePlaytikaBankQuiet() {
     toast(out.error);
     return;
   }
-  // Keep focus — patch state, do not re-render the page.
+  // Patch state only — do not re-render (would wipe the inputs / steal focus).
   if (out.state) state.db = out.state;
   else if (out.playtikaBank && state.db?.meta) {
     state.db.meta.playtikaBank = {
@@ -6914,15 +6940,6 @@ async function savePlaytikaBankQuiet() {
       warnBelow: out.playtikaBank.warnBelow,
     };
   }
-  refreshPlaytikaBankTiles();
-}
-
-function schedulePlaytikaBankSave() {
-  refreshPlaytikaBankTiles();
-  clearTimeout(ptBankSaveTimer);
-  ptBankSaveTimer = setTimeout(() => {
-    savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
-  }, 350);
 }
 
 function bindPlaytikaBankEdit() {
@@ -6931,12 +6948,33 @@ function bindPlaytikaBankEdit() {
   if (!box || box.dataset.bound) return;
   box.dataset.bound = "1";
   box.querySelectorAll(".pt-bank-tile-input").forEach((input) => {
-    input.addEventListener("input", schedulePlaytikaBankSave);
-    input.addEventListener("change", () => {
-      clearTimeout(ptBankSaveTimer);
+    // Live calculator only while typing; persist on blur.
+    input.addEventListener("input", refreshPlaytikaBankTiles);
+    input.addEventListener("focus", () => {
+      // Defer select so the click caret does not land after a leading 0.
+      requestAnimationFrame(() => {
+        try {
+          input.select();
+        } catch {
+          /* ignore */
+        }
+      });
+    });
+    input.addEventListener("mouseup", (e) => {
+      // Keep focus-select from being cleared by mouseup (avoids typing 0400 after 0).
+      e.preventDefault();
+    });
+    input.addEventListener("blur", () => {
+      normalizeBankHoursInput(input);
+      refreshPlaytikaBankTiles();
       savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
     });
-    input.addEventListener("focus", () => input.select());
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        input.blur();
+      }
+    });
   });
   box.addEventListener("click", (e) => {
     const tile = e.target.closest(".pt-bank-tile.is-edit");
