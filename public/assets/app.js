@@ -181,6 +181,7 @@ const state = {
   teamPins: {},
   teamOpenId: "",
   teamGroupFilter: "all",
+  teamQuery: "",
   cabinetsScope: "client",
   cabinetsStatusFilter: "active",
   cabinetList: null,
@@ -12202,38 +12203,37 @@ function teamPersonRowHtml(p) {
     </button>`;
 }
 
-function teamGroupSectionsHtml(people) {
+function teamPeopleFiltered(people) {
   const filter = state.teamGroupFilter || "all";
-  const byRole = new Map();
-  for (const p of people) {
-    const role = p.role || "designer";
-    if (!byRole.has(role)) byRole.set(role, []);
-    byRole.get(role).push(p);
+  const q = String(state.teamQuery || "")
+    .trim()
+    .toLowerCase();
+  let rows = people.slice();
+  if (filter !== "all") rows = rows.filter((p) => (p.role || "") === filter);
+  if (q) {
+    rows = rows.filter((p) => {
+      const hay = `${displayName(p)} ${p.name || ""} ${p.role || ""} ${jobMeta(p).code || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
   }
-  for (const rows of byRole.values()) {
-    rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
+  rows.sort((a, b) => {
+    const ra = TEAM_GROUPS.findIndex((g) => g.id === a.role);
+    const rb = TEAM_GROUPS.findIndex((g) => g.id === b.role);
+    const oa = ra < 0 ? 99 : ra;
+    const ob = rb < 0 ? 99 : rb;
+    if (oa !== ob) return oa - ob;
+    return String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" });
+  });
+  return rows;
+}
+
+function teamListHtml(people) {
+  const rows = teamPeopleFiltered(people);
+  if (!rows.length) {
+    return `<p class="team-empty-hint">${people.length ? "No match." : "No one here yet."}</p>`;
   }
-  const groups = TEAM_GROUPS.filter((g) => filter === "all" || g.id === filter);
-  const orphanRoles = [...byRole.keys()].filter((role) => !TEAM_GROUPS.some((g) => g.id === role));
-  const section = (id, label, rows) => {
-    if (!rows.length && filter === "all") return "";
-    if (!rows.length) {
-      return `<section class="team-section" data-role="${escapeHtml(id)}">
-        <p class="ios-section-label">${escapeHtml(label)}</p>
-        <p class="team-empty-hint">No one here yet.</p>
-      </section>`;
-    }
-    return `<section class="team-section" data-role="${escapeHtml(id)}">
-        <p class="ios-section-label">${escapeHtml(label)} · ${rows.length}</p>
-        <div class="team-people">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>
-      </section>`;
-  };
-  const blocks = groups.map((g) => section(g.id, g.label, byRole.get(g.id) || [])).join("");
-  const orphanBlocks =
-    filter === "all"
-      ? orphanRoles.map((role) => section(role, ROLE_LABEL[role] || role, byRole.get(role) || [])).join("")
-      : "";
-  return `<div class="team-board">${blocks}${orphanBlocks}</div>`;
+  // One dense list — find person → open pay card. No role-section card grid.
+  return `<div class="team-people is-list">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>`;
 }
 
 function studioPeople() {
@@ -12262,79 +12262,128 @@ function crewLeadSummary(pid) {
     .join(" · ");
 }
 
+function crewMemberColsHtml(performers, members) {
+  const roles = [
+    { id: "designer", label: "MD" },
+    { id: "art_director", label: "AD" },
+    { id: "programmer", label: "DEV" },
+  ];
+  if (!performers.length) {
+    return `<p class="crew-empty">No performers in Team yet.</p>`;
+  }
+  return `<div class="crew-mem-cols">${roles
+    .map((role) => {
+      const rows = performers.filter((p) => p.role === role.id);
+      if (!rows.length) {
+        return `<div class="crew-mem-col" data-role="${escapeHtml(role.id)}">
+          <span class="crew-mem-h">${escapeHtml(role.label)}</span>
+          <span class="crew-empty">—</span>
+        </div>`;
+      }
+      return `<div class="crew-mem-col" data-role="${escapeHtml(role.id)}">
+        <span class="crew-mem-h">${escapeHtml(role.label)}</span>
+        ${rows
+          .map(
+            (p) =>
+              `<label class="crew-mem-item"><input type="checkbox" data-pid="${escapeHtml(p.id)}"${members.has(p.id) ? " checked" : ""} /> <span>${escapeHtml(p.name || p.id)}</span></label>`
+          )
+          .join("")}
+      </div>`;
+    })
+    .join("")}</div>`;
+}
+
 function renderCrew() {
   if (!canOps()) {
     state.view = "board";
     render();
     return;
   }
+  // One client at a time: Direction | TL | Members (MD/AD/DEV). Eye stays on one row.
+  const cid = activeClientId();
+  const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
   const leads = (state.db?.people || []).filter((p) => p.role === "teamlead");
   const performers = (state.db?.people || []).filter((p) =>
     ["designer", "art_director", "programmer"].includes(p.role)
   );
-  const boards = liveClients().flatMap((c) =>
-    clientDirections(c).map((d) => ({
-      client: c,
-      direction: d,
-      saved: crewRows().find((r) => r.clientId === c.id && r.direction === d.id) || {},
-    }))
-  );
-  const cards = boards.length
-    ? boards
-        .map(({ client, direction, saved }) => {
+  const dirs = clientDirections(client);
+  const rows = dirs.length
+    ? dirs
+        .map((direction) => {
+          const saved = crewRows().find((r) => r.clientId === cid && r.direction === direction.id) || {};
           const leadId = String(saved.leadId || "");
           const members = new Set((saved.members || []).map(String));
           const leadOpts = [
-            `<option value="">No Team Lead</option>`,
+            `<option value="">—</option>`,
             ...leads.map(
               (p) =>
                 `<option value="${escapeHtml(p.id)}"${p.id === leadId ? " selected" : ""}>${escapeHtml(p.name || p.id)}</option>`
             ),
           ].join("");
-          const people = performers.length
-            ? performers
-                .map(
-                  (p) =>
-                    `<label class="person-card-check"><input type="checkbox" data-pid="${escapeHtml(p.id)}"${members.has(p.id) ? " checked" : ""} /> ${escapeHtml(p.name || p.id)} · ${escapeHtml(crewRoleLabel(p.role))}</label>`
-                )
-                .join("")
-            : `<p class="crew-sub">No performers yet. DL adds them in Team.</p>`;
-          return `<article class="crew-board" data-crew-board data-cid="${escapeHtml(client.id)}" data-dir="${escapeHtml(direction.id)}">
-          <h3>${escapeHtml(client.label)} · ${escapeHtml(direction.label)}</h3>
-          <label class="crew-lead">Team Lead
-            <select>${leadOpts}</select>
-          </label>
-          <div class="crew-members">${people}</div>
-        </article>`;
+          return `<tr class="crew-row" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}">
+            <th scope="row" class="crew-dir">${escapeHtml(direction.label)}</th>
+            <td class="crew-tl"><select class="crew-tl-select" aria-label="Team Lead">${leadOpts}</select></td>
+            <td class="crew-mem">${crewMemberColsHtml(performers, members)}</td>
+          </tr>`;
         })
         .join("")
-    : `<p class="ios-empty">Add a client first, then assign a crew.</p>`;
+    : "";
+  const table = rows
+    ? `<div class="crew-table-wrap">
+        <table class="crew-table">
+          <thead><tr><th>Direction</th><th>TL</th><th>Members</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`
+    : `<p class="ios-empty">${client?.label ? "No boards for this client." : "Add a client first."}</p>`;
   $("board").innerHTML = studioPageHtml({
-    body: `<div class="team-shell">
-      <div class="crew-list">${cards}</div>
-      <div class="crew-actions"><button type="button" class="ios-btn ios-btn-primary" id="crewSave">Save crew</button></div>
+    body: `<div class="team-shell crew-shell">
+      ${moneyClientSwitchHtml("Client for crew")}
+      ${table}
     </div>`,
   });
   bindCabinetSectionTabs();
-  $("crewSave")?.addEventListener("click", saveCrew);
+  bindMoneyClientSwitch("crew");
+  bindCrewAutosave();
 }
 
-async function saveCrew() {
+let crewSaveTimer = 0;
+function bindCrewAutosave() {
+  const root = $("board")?.querySelector(".crew-shell");
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = "1";
+  const kick = () => {
+    clearTimeout(crewSaveTimer);
+    crewSaveTimer = setTimeout(() => {
+      saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
+    }, 280);
+  };
+  root.addEventListener("change", kick);
+}
+
+async function saveCrew(opts = {}) {
   if (!canOps()) return;
-  const rows = [...($("board")?.querySelectorAll("[data-crew-board]") || [])].map((el) => ({
+  const quiet = Boolean(opts.quiet);
+  const cid = activeClientId();
+  const edited = [...($("board")?.querySelectorAll("[data-crew-board]") || [])].map((el) => ({
     clientId: el.dataset.cid,
     direction: el.dataset.dir,
     leadId: el.querySelector("select")?.value || "",
-    members: [...el.querySelectorAll("input:checked")].map((input) => input.dataset.pid).filter(Boolean),
+    members: [...el.querySelectorAll("input[data-pid]:checked")].map((input) => input.dataset.pid).filter(Boolean),
   }));
+  // Page shows one client — keep other clients' crew rows intact.
+  const kept = crewRows().filter((r) => String(r.clientId || "") !== String(cid));
+  const rows = [...kept, ...edited];
   const out = await api("/api/crew", { rows });
   if (out.error || !out.state) {
     toast(out.error || "Could not save crew");
     return;
   }
   applyState(out.state);
-  toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
-  render();
+  if (!quiet) {
+    toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
+    render();
+  }
 }
 
 function renderTeam() {
@@ -12345,6 +12394,7 @@ function renderTeam() {
   }
   const people = [...studioPeople()];
   const filter = state.teamGroupFilter || "all";
+  const q = String(state.teamQuery || "");
   const chips = [
     `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
     ...TEAM_GROUPS.map((g) => {
@@ -12352,18 +12402,34 @@ function renderTeam() {
       return `<button type="button" class="team-chip${filter === g.id ? " is-on" : ""}" data-team-group="${escapeHtml(g.id)}">${escapeHtml(g.label)}${n ? ` · ${n}` : ""}</button>`;
     }),
   ].join("");
+  const actions = `<div class="team-add">
+      <select class="ios-select" id="addJob" aria-label="Role">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+      <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
+    </div>`;
   const body = `
       <div class="team-shell">
-        <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
-        ${teamGroupSectionsHtml(people)}
-        <div class="team-add">
-          <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-          <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
+        <div class="team-toolbar">
+          <input class="team-search ios-input" id="teamSearch" type="search" placeholder="Search" value="${escapeHtml(q)}" autocomplete="off" />
+          <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
         </div>
+        ${teamListHtml(people)}
       </div>
       `;
-  $("board").innerHTML = studioPageHtml({ body });
+  $("board").innerHTML = studioPageHtml({ body, actions });
   bindCabinetSectionTabs();
+  const search = $("teamSearch");
+  search?.addEventListener("input", () => {
+    state.teamQuery = search.value || "";
+    const listHost = $("board")?.querySelector(".team-shell");
+    const next = teamListHtml(studioPeople());
+    const old = listHost?.querySelector(".team-people, .team-empty-hint");
+    if (!listHost) return;
+    if (old) old.outerHTML = next;
+    else listHost.insertAdjacentHTML("beforeend", next);
+    listHost.querySelectorAll("[data-open-person]").forEach((btn) => {
+      btn.addEventListener("click", () => openPersonCard(btn.dataset.openPerson));
+    });
+  });
   $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.teamGroupFilter = btn.dataset.teamGroup || "all";
