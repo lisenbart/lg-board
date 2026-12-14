@@ -4953,9 +4953,7 @@ html.phone-ui .ios-footnote {
 }
 .pt-bank-empty { margin: 0 0 8px; font-size: 13px; }
 .pt-bank-carry-row {
-  display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 8px;
+  display: flex;
   align-items: end;
   margin: 0 0 4px;
 }
@@ -4964,12 +4962,22 @@ html.phone-ui .ios-footnote {
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
+  width: 120px;
 }
 .pt-bank-carry-h input,
 .pt-bank-row .pt-bank-hours,
-.pt-bank-row .pt-bank-note,
-.pt-bank-carry-row .pt-bank-note {
+.pt-bank-row .pt-bank-note {
   width: 100%;
+}
+.pt-bank-order-head {
+  display: grid;
+  grid-template-columns: 88px 1fr auto 36px;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 .pt-bank-row {
   display: grid;
@@ -4988,7 +4996,7 @@ html.phone-ui .ios-footnote {
 .pt-bank-warn { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
 .pt-bank-warn input { width: 64px; }
 @media (max-width: 720px) {
-  .pt-bank-carry-row { grid-template-columns: 1fr; }
+  .pt-bank-order-head { display: none; }
   .pt-bank-row { grid-template-columns: 1fr 1fr; }
   .pt-bank-row .pt-bank-note { grid-column: 1 / -1; }
   .pt-bank-op { display: none; }
