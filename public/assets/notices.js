@@ -145,6 +145,15 @@
       skipActor: true,
       channels: ["portal"],
     },
+    "task.sfxin": {
+      label: "SFX in",
+      title: "{name}",
+      detail: "SFX in · sound ready in Sounds — put into HTML",
+      mark: "sfxin",
+      audience: {},
+      skipActor: true,
+      channels: ["portal"],
+    },
     "task.closed": {
       label: "Closed",
       title: "{name}",
