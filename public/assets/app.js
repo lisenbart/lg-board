@@ -6591,25 +6591,6 @@ function stampParts(d) {
   }).format(at);
   return { date, time, city: viewerCity(zone), zone };
 }
-let hoursStampTimer = 0;
-function paintHoursStamp() {
-  const el = $("spStamp");
-  if (!el) return false;
-  const { date, time, city } = stampParts();
-  el.innerHTML = `<b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span>`;
-  return true;
-}
-function startHoursStamp() {
-  paintHoursStamp();
-  clearInterval(hoursStampTimer);
-  hoursStampTimer = setInterval(() => {
-    if (!paintHoursStamp()) clearInterval(hoursStampTimer);
-  }, 1000);
-}
-function hoursStampKpi() {
-  const { date, time, city } = stampParts();
-  return `<div class="kpi sp-stamp" id="spStamp"><b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span></div>`;
-}
 function hoursXlsxName(res) {
   const raw = res.headers.get("Content-Disposition") || "";
   const m = raw.match(/filename="([^"]+)"/i);
@@ -6866,9 +6847,6 @@ function playtikaBankEditHtml(bank) {
     .join("");
   return `<section class="pt-bank-edit group">
       <h3>Hour bank</h3>
-      ${surfaceNoteHtml(
-        `Work starts when the client asks for a quote (Orders). Paid = that quote has been paid — DL stamps it. Used / Left come from board hours. Money stays on Finance (DL).`
-      )}
       <div id="ptBankRows">${rows}</div>
       <div class="pt-bank-actions">
         <button type="button" class="btn ghost" id="ptBankAdd">Add credit</button>
@@ -6961,6 +6939,7 @@ function bindPlaytikaBankEdit() {
 }
 
 function renderClientReport() {
+  // Hours = projects + hours for client invoice / bank check. Not a second Money calculator.
   // SuperPlay / Slotomania clients see names only. Playtika sees hours + prepaid bank.
   const ptClient = isClient() && activeClientId() === "playtika";
   const hideHours = isClient() && !ptClient;
@@ -6969,7 +6948,7 @@ function renderClientReport() {
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
   if (hideHours && state.hoursDone && !doneCount) state.hoursDone = false;
   const scoped = hideHours && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
-  // Money · Hours has no Search project — show the full month list.
+  // Full month list — no Search strip on Hours.
   const tasks = reportSortedTasks(scoped);
   const year = String(state.month || "").slice(0, 4) || "2026";
   const wrapDlHours = (inner) => {
@@ -7169,13 +7148,10 @@ function renderClientReport() {
     ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
     : "";
   const bankBlock = bank ? playtikaBankKpisHtml(bank) : "";
+  // KPIs = scan filters only. No live clock. Playtika “this month” lives on the bank strip.
   const topKpis = hideHours
-    ? `${hoursStampKpi()}${dirKpis}${clientDoneKpi}`
-    : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}${
-        bank
-          ? hoursKpiHtml(`${fmtReportNum(bank.usedMonth, 1)} h`, "this month")
-          : ""
-      }${hoursStampKpi()}`;
+    ? `${dirKpis}${clientDoneKpi}`
+    : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}`;
   $("board").innerHTML = wrapDlHours(`
     <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}">
       ${bankBlock}
@@ -7208,7 +7184,6 @@ function renderClientReport() {
     state.hoursDone = !state.hoursDone;
     render();
   });
-  startHoursStamp();
   bindHoursDownload();
   if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
 }
