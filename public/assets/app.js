@@ -6789,121 +6789,96 @@ function playtikaBankSnap(month = state.month) {
   };
 }
 
-function playtikaBankLedgerHtml(bank) {
-  if (!bank) return "";
-  const carry = bank.carry != null ? bank.carry : 0;
-  const orderHours = bank.orderHours != null ? bank.orderHours : bank.ordered;
-  const paid = bank.paidHours != null ? bank.paidHours : 0;
-  const unpaid = Math.max(0, roundHours(orderHours - paid));
-  const paidLine =
-    orderHours > 0
-      ? `<small class="pt-bank-sub">paid ${fmtReportNum(paid, 1)} · unpaid ${fmtReportNum(unpaid, 1)}</small>`
-      : "";
-  const monthLine =
-    bank.usedMonth != null
-      ? `<small class="pt-bank-sub">this month ${fmtReportNum(bank.usedMonth, 1)}</small>`
-      : "";
-  return `<div class="pt-bank-ledger" aria-label="Carry plus Orders minus Used equals Left">
-      <div class="pt-bank-term">
-        <b>${fmtReportNum(carry, 1)}</b>
-        <span>Carry</span>
-      </div>
-      <span class="pt-bank-op" aria-hidden="true">+</span>
-      <div class="pt-bank-term">
-        <b>${fmtReportNum(orderHours, 1)}</b>
-        <span>Orders</span>
-        ${paidLine}
-      </div>
-      <span class="pt-bank-op" aria-hidden="true">−</span>
-      <div class="pt-bank-term">
-        <b>${fmtReportNum(bank.used, 1)}</b>
-        <span>Used</span>
-        ${monthLine}
-      </div>
-      <span class="pt-bank-op" aria-hidden="true">=</span>
-      <div class="pt-bank-term pt-bank-left">
-        <b>${fmtReportNum(bank.left, 1)}</b>
-        <span>${bank.low ? "Left · order more" : "Left"}</span>
-      </div>
-    </div>`;
-}
-
-function playtikaBankKpisHtml(bank) {
-  // Legacy name — Hours / Month use the equation ledger, not a flat 6-chip strip.
-  return playtikaBankLedgerHtml(bank);
-}
-
 function canEditPlaytikaBank() {
   return isFinance();
 }
 
 function playtikaOrderNote(row) {
-  // Drop old instructional carry essays if they leaked into order notes.
   const note = String(row?.note || "").trim();
   if (/set when known/i.test(note) || /^Carry left from previous/i.test(note)) return "";
   return note;
 }
 
 function playtikaOrderRowHtml(row = {}, i = 0) {
-  return `<div class="pt-bank-row" data-i="${i}" data-kind="order">
-      <input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(row.hours) || 0}" aria-label="Order hours" />
-      <input class="pt-bank-note" type="text" value="${escapeHtml(playtikaOrderNote(row))}" placeholder="PO / note" aria-label="Order note" />
-      <label class="pt-bank-paid"><input type="checkbox" class="pt-bank-paid-cb" ${row.paid ? "checked" : ""} ${isFinance() ? "" : "disabled"} /> Paid</label>
-      <button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>
-    </div>`;
+  const edit = canEditPlaytikaBank();
+  if (!edit) {
+    return `<tr class="pt-bank-row" data-kind="order">
+      <td class="num">${fmtReportNum(Number(row.hours) || 0, 1)}</td>
+      <td>${escapeHtml(playtikaOrderNote(row) || "—")}</td>
+      <td>${row.paid ? "Paid" : "—"}</td>
+    </tr>`;
+  }
+  return `<tr class="pt-bank-row" data-i="${i}" data-kind="order">
+      <td><input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(row.hours) || 0}" aria-label="Order hours" /></td>
+      <td><input class="pt-bank-note" type="text" value="${escapeHtml(playtikaOrderNote(row))}" placeholder="PO" aria-label="PO" /></td>
+      <td><label class="pt-bank-paid"><input type="checkbox" class="pt-bank-paid-cb" ${row.paid ? "checked" : ""} /> Paid</label></td>
+      <td><button type="button" class="btn ghost pt-bank-del" title="Remove">×</button></td>
+    </tr>`;
 }
 
-function playtikaBankEditHtml(bank) {
-  if (!canEditPlaytikaBank() || !bank) return "";
-  const orders = Array.isArray(bank.orders) ? bank.orders : [];
-  const carryRow = orders.find((row) => row.kind === "carry") || {
-    id: "pb-carry",
-    hours: 0,
-    note: "",
-    kind: "carry",
-  };
-  const orderRows = orders.filter((row) => row.kind !== "carry");
-  const body = orderRows.map((row, i) => playtikaOrderRowHtml(row, i)).join("");
-  // Carry = leftover hours only. No note field — the old “set when known” line was noise.
-  return `<div class="pt-bank-edit">
-      <div class="pt-bank-carry-row" data-kind="carry">
-        <label class="pt-bank-carry-h">Carry (h)
-          <input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(carryRow.hours) || 0}" aria-label="Carry hours" />
-        </label>
-      </div>
-      <p class="pt-bank-orders-label">Orders</p>
-      <div class="pt-bank-order-head" aria-hidden="true"><span>Hours</span><span>PO / note</span><span>Paid</span><span></span></div>
-      <div id="ptBankRows">${body}</div>
-      <div class="pt-bank-actions">
-        <button type="button" class="btn ghost" id="ptBankAdd">Add order</button>
-        <label class="pt-bank-warn">Warn below
-          <input id="ptBankWarn" type="number" min="0" step="1" value="${Number(bank.warnBelow) || 40}" />
-          h
-        </label>
-        <button type="button" class="btn primary" id="ptBankSave">Save bank</button>
-      </div>
-    </div>`;
-}
-
+/** One compact Hour bank: table (Carry + Orders) + Used/Left. No essays. */
 function playtikaBankBlockHtml(bank) {
   if (!bank) return "";
+  const edit = canEditPlaytikaBank();
   const low = bank.low ? " is-low" : "";
-  const edit = canEditPlaytikaBank() ? playtikaBankEditHtml(bank) : "";
-  return `<section class="pt-bank-block${low}">
+  const orders = Array.isArray(bank.orders) ? bank.orders : [];
+  const carryRow = orders.find((row) => row.kind === "carry") || { hours: 0, kind: "carry" };
+  const orderRows = orders.filter((row) => row.kind !== "carry");
+  const carryCell = edit
+    ? `<input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(carryRow.hours) || 0}" aria-label="Carry hours" />`
+    : fmtReportNum(Number(carryRow.hours) || bank.carry || 0, 1);
+  const delCol = edit ? "<th></th>" : "";
+  const carryDel = edit ? "<td></td>" : "";
+  const body = orderRows.map((row, i) => playtikaOrderRowHtml(row, i)).join("");
+  const actions = edit
+    ? `<div class="pt-bank-actions">
+        <button type="button" class="btn ghost" id="ptBankAdd">Add order</button>
+        <label class="pt-bank-warn">Warn <input id="ptBankWarn" type="number" min="0" step="1" value="${Number(bank.warnBelow) || 40}" /> h</label>
+        <button type="button" class="btn primary" id="ptBankSave">Save</button>
+      </div>`
+    : "";
+  return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}">
       <header class="pt-bank-head">
         <h3>Hour bank</h3>
-        <span class="pt-bank-eq">Carry + Orders − Used = Left</span>
+        <div class="pt-bank-totals">
+          <span>Used <b>${fmtReportNum(bank.used, 1)}</b></span>
+          <span>Month <b>${fmtReportNum(bank.usedMonth, 1)}</b></span>
+          <span class="pt-bank-left">Left <b>${fmtReportNum(bank.left, 1)}</b></span>
+        </div>
       </header>
-      ${playtikaBankLedgerHtml(bank)}
-      ${edit}
+      <div class="pt-bank-edit">
+        <table class="pt-bank-table">
+          <thead><tr><th class="num">Hours</th><th></th><th>Paid</th>${delCol}</tr></thead>
+          <tbody id="ptBankRows">
+            <tr class="pt-bank-carry-row" data-kind="carry">
+              <td class="num">${carryCell}</td>
+              <td>Carry</td>
+              <td></td>
+              ${carryDel}
+            </tr>
+            ${body}
+          </tbody>
+        </table>
+        ${actions}
+      </div>
     </section>`;
 }
 
+function playtikaBankEditHtml(bank) {
+  // Pipeline KPI panel — same compact block, edit mode.
+  return playtikaBankBlockHtml(bank);
+}
+
+function playtikaBankKpisHtml(bank) {
+  return playtikaBankBlockHtml(bank);
+}
+
 function readPlaytikaBankOrders() {
+  const root = $("ptBankPanel") || $("board");
   const snapOrders = playtikaBankSnap().orders || [];
   const prevCarry = snapOrders.find((o) => o.kind === "carry") || {};
-  const carryEl = $("board")?.querySelector(".pt-bank-carry-row") || $("ptBankPanel")?.querySelector(".pt-bank-carry-row");
-  const carryHours = roundHours(String(carryEl?.querySelector(".pt-bank-hours")?.value || "").replace(",", "."));
+  const carryEl = root?.querySelector(".pt-bank-carry-row");
+  const carryHours = roundHours(String(carryEl?.querySelector(".pt-bank-hours")?.value || carryEl?.querySelector("td.num")?.textContent || "").replace(",", "."));
   const carry = {
     id: prevCarry.id || "pb-carry",
     at: prevCarry.at || new Date().toISOString(),
@@ -6914,7 +6889,7 @@ function readPlaytikaBankOrders() {
     paid: false,
     paidAt: "",
   };
-  const orderEls = [...($("ptBankRows")?.querySelectorAll(".pt-bank-row") || [])];
+  const orderEls = [...(root?.querySelectorAll("#ptBankRows tr.pt-bank-row") || [])];
   const prevOrders = snapOrders.filter((o) => o.kind !== "carry");
   const orders = orderEls.map((row, i) => {
     const hours = roundHours(String(row.querySelector(".pt-bank-hours")?.value || "").replace(",", "."));
@@ -6941,18 +6916,14 @@ function bindPlaytikaBankEdit() {
   $("ptBankAdd")?.addEventListener("click", () => {
     const wrap = $("ptBankRows");
     if (!wrap) return;
-    wrap.querySelector(".pt-bank-empty")?.remove();
-    wrap.insertAdjacentHTML("beforeend", playtikaOrderRowHtml({ hours: 400, note: "" }, wrap.children.length));
+    wrap.insertAdjacentHTML("beforeend", playtikaOrderRowHtml({ hours: 400, note: "" }, wrap.querySelectorAll("tr.pt-bank-row").length));
   });
   box.addEventListener("click", (e) => {
     const btn = e.target.closest(".pt-bank-del");
     if (!btn) return;
-    const row = btn.closest(".pt-bank-row");
-    if (row?.dataset.kind === "carry") {
-      toast("Carry stays — set leftover hours there");
-      return;
-    }
-    row?.remove();
+    const row = btn.closest("tr.pt-bank-row");
+    if (!row || row.dataset.kind === "carry") return;
+    row.remove();
   });
   $("ptBankSave")?.addEventListener("click", async () => {
     const orders = readPlaytikaBankOrders();
@@ -9634,24 +9605,20 @@ function renderMonthHowIn(fin) {
     if (!(books.clientIn || packCount || mgx.clientIn || hourlyPlay.clientIn)) {
       return "";
     }
-    return `<details class="month-how" open>
-      <summary>Where CLIENT IN comes from</summary>
+    return `<div class="month-how">
       <div class="fin-kpis">
         <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX · hours × $35</span></div>
         <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>Playables · × $${playRate}</span></div>
         <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
         <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL</span></div>
       </div>
-    </details>`;
+    </div>`;
   }
   const group = financeClient(fin);
   if (!(group.projects || (group.byLine || []).length || group.clientIn)) {
     return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
   }
-  return `<details class="month-how" open>
-      <summary>Where CLIENT IN comes from</summary>
-      ${renderClientGroup(group, fin, { quiet: true })}
-    </details>`;
+  return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true })}</div>`;
 }
 
 function renderClient(fin) {
@@ -9758,11 +9725,9 @@ function studioBooks(group, fin) {
   const studio = group.studio != null ? Number(group.studio) : afterTax - empl;
   return { clientIn, afterTax, empl, studio };
 }
-/** Progressive help — collapsed by default; hidden entirely on phone-ui via CSS. */
-function surfaceNoteHtml(innerHtml) {
-  const body = String(innerHtml || "").trim();
-  if (!body) return "";
-  return `<details class="surface-note"><summary>How this is counted</summary><div class="surface-note-body">${body}</div></details>`;
+/** Instructional essays off — labels/layout must carry the meaning. */
+function surfaceNoteHtml(_innerHtml) {
+  return "";
 }
 
 function renderStudioGroup(group, fin) {
@@ -10510,13 +10475,11 @@ function openPersonCard(personId) {
           ? crewOn()
             ? `<section class="person-card-sec">
         <h4>Team Lead</h4>
-        <p class="person-card-hint">Crew owns who this lead sees. Pay and PIN stay on this card.</p>
-        <p class="person-card-hint">${escapeHtml(crewLeadSummary(p.id))}</p>
+        <p class="person-card-meta">${escapeHtml(crewLeadSummary(p.id))}</p>
         <button type="button" class="btn" id="pcOpenCrew">Edit in Crew</button>
       </section>`
             : `<section class="person-card-sec">
         <h4>Team Lead</h4>
-        <p class="person-card-hint">Sees unassigned cards plus people on the boards you tick. After the first Crew save, edit the team there.</p>
         <div class="person-card-grid">
           <div class="span-2">
             <span class="person-card-label">Boards (client · direction)</span>
@@ -10842,7 +10805,6 @@ async function openFopActModal(personId) {
       <div class="fop-act-toolbar">
         <label class="fop-date">Act date
           <input type="date" id="fopActDate" value="${escapeHtml(defaultDate)}" />
-          <small class="fop-date-hint">Suggested payout day (15th after pack months). Period on the act = pack months, not forever from 09.12.</small>
         </label>
         <div class="fop-act-toolbar-right">
           <span class="fop-act-sel" id="fopActSelCount"></span>
@@ -12207,7 +12169,7 @@ function teamGroupSectionsHtml(people) {
     if (!rows.length) {
       return `<section class="team-section" data-role="${escapeHtml(id)}">
         <p class="ios-section-label">${escapeHtml(label)}</p>
-        <p class="team-empty-hint">No one here yet — add below.</p>
+        <p class="team-empty-hint">No one here yet.</p>
       </section>`;
     }
     return `<section class="team-section" data-role="${escapeHtml(id)}">
@@ -12549,12 +12511,12 @@ function slotomaniaMoneyHtml(t) {
   const amountHint = hours
     ? `quoted ${hours} h × $40 = $${amount}`
     : boardHours
-      ? `board ${boardHours} h — set quote hours, then Approve`
-      : "quote PDF in Drive lights Quoted; then set hours + Approve";
+      ? `board ${boardHours} h`
+      : "";
+  const moneyLine = [status, amountHint, invMeta].filter(Boolean).join(" · ");
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
-      <p class="status-hint">${escapeHtml(status)} · ${escapeHtml(amountHint)}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
-      ${surfaceNoteHtml("Flow: Quote (Drive folder) → Approve hours → PO → Invoiced. Name invoices like the quote file.")}
+      ${moneyLine ? `<p class="status-hint">${escapeHtml(moneyLine)}</p>` : ""}
       ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stQuoteHours">Quote hours</label>
