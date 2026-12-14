@@ -10,6 +10,7 @@ const STATUS = {
   approve: { label: "Client", cls: "status-approve", order: 9 },
   preview: { label: "Preview · Client", cls: "status-preview", order: 8 },
   finalize: { label: "Finalize · MD", cls: "status-finalize", order: 5 },
+  sfx: { label: "Add SFX", cls: "status-sfx", order: 9.5 },
   closed: { label: "Closed", cls: "status-closed", order: 10 },
   paused: { label: "On Pause", cls: "status-paused", order: 11 },
   cancelled: { label: "Cancelled", cls: "status-cancelled", order: 12 },
@@ -92,6 +93,7 @@ const PLAY_OPS_STATUSES = [
   "artready",
   "done",
   "approve",
+  "sfx",
   "closed",
   "paused",
   "cancelled",
@@ -2796,6 +2798,8 @@ function statusText(key, t) {
     }
     if (playKey === "check") {
       if (playableInHtml(t)) {
+        // After Add SFX → Send to LP, chip is HTML · LP again (not WIP · DEV).
+        if (playableStatusFrom(t) === "sfx") return "HTML · LP";
         // MD→DEV (or DEV not handed yet): ball is with DEV, not LP.
         if (String(t.programmerId || "").trim() && !playableDevDelivered(t)) return "WIP · DEV";
         return "HTML · LP";
@@ -2809,6 +2813,7 @@ function statusText(key, t) {
     }
     if (playKey === "clientart") return "Art · Client";
     if (playKey === "artready") return "to DEV";
+    if (playKey === "sfx") return "Add SFX";
     return STATUS[playKey]?.label || STATUS[key]?.label || key;
   }
   if (key === "new" || key === "quote") return "Ready to Start";
@@ -2834,6 +2839,8 @@ function isSendable(t) {
     const st = playableStatusKey(t);
     if (st === "check") {
       if (playableInHtml(t)) {
+        // After Add SFX, AD Send to LP is HTML · LP again — LP may Send to client.
+        if (playableStatusFrom(t) === "sfx") return Boolean(hrefOf(playableHtmlUrl(t)));
         // MD→DEV Check waits on DEV — LP must not Send to client yet.
         if (playableMdPending(t)) return false;
         if (String(t.programmerId || "").trim() && !playableDevDelivered(t)) return false;
@@ -2851,7 +2858,12 @@ function canPasteResult(t) {
   if (!t) return false;
   if (isPlayables(t)) {
     if (isProgrammer() && String(t.programmerId || "") === String(me().id) && playableInHtml(t)) return true;
-    if (isArtDirector() && playableAdId(t) === me().id && !playableInHtml(t)) return true;
+    if (isArtDirector() && playableAdId(t) === me().id) {
+      if (!playableInHtml(t)) return true;
+      // SuperPlay Add SFX: AD updates the playable after HTML · Client.
+      const st = playableStatusKey(t);
+      if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return true;
+    }
     return false;
   }
   return t.assigneeId === me().id && (isDesigner() || isTeamLead());
@@ -5705,6 +5717,20 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
     if (st === "cancelled") return { tone: "ok", title: "Cancelled", body: "LP / DL stopped this playable. Hours stay if logged." };
     if (st === "paused") return { tone: "wait", title: "On Pause", body: "Waiting. LP / DL resumes when the project is back." };
     if (st === "approve") return { tone: "ok", title: "Sent to client", body: "LP already sent the HTML. Nothing else on this card." };
+    if (st === "sfx") {
+      return {
+        tone: "do",
+        title: "Add SFX",
+        body: "Client ok'd the playable. Add sound, update the link if needed, then Send to LP → HTML · LP.",
+      };
+    }
+    if (st === "wip" && playableStatusFrom(t) === "sfx") {
+      return {
+        tone: "do",
+        title: "WIP · SFX",
+        body: "Finish sound, update the link if needed, then Send to LP.",
+      };
+    }
     if (st === "artready") return { tone: "wait", title: "to DEV", body: "" };
     if (st === "done") return { tone: "wait", title: "Waiting for LP", body: "" };
     if (playableBothFix(t) && !playableAdDelivered(t)) {
@@ -5789,7 +5815,15 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
   if (st === "closed") return { tone: "ok", title: "Closed", body: "Client accepted. Hours stay on this month." };
   if (st === "cancelled") return { tone: "ok", title: "Cancelled", body: "Project stopped. Reopen with Ready to Start if it comes back." };
   if (st === "paused") return { tone: "wait", title: "On Pause", body: "Parked for now. Resume with Ready to Start or WIP when it moves again." };
-  if (st === "approve") return { tone: "ok", title: "Already sent", body: "HTML is with the client. Mark Closed when they accept. Need Fixing if they bounce it." };
+  if (st === "approve") return { tone: "ok", title: "Already sent", body: "HTML is with the client. Mark Closed when they accept. Need Fixing if they bounce it. SuperPlay: Add SFX when sound is still needed (Anna)." };
+  if (st === "sfx") {
+    const ad = person(playableAdId(t));
+    return {
+      tone: "wait",
+      title: "Add SFX",
+      body: `${ad ? displayName(ad) : "AD"} adds sound, then Send to LP → Check / HTML · Client again.`,
+    };
+  }
   if (st === "done" && hasResult) {
     return {
       tone: "do",
@@ -7026,7 +7060,8 @@ function renderGuide() {
           ${statusCard("check", "Art · LP", "Art · LP", "Хто: AD здав · м’яч у LP", "Сторіборд зданий. LP на чіпі: Art · Client, або Need Fixing · Art.")}
           ${statusCard("check", "HTML · LP", "HTML · LP", "Хто: DEV здав · м’яч у LP", "HTML зданий. LP на чіпі: Send · HTML / HTML · Client, або Need Fixing · HTML.")}
           ${statusCard("sentart", "Art · Client", "Art · Client", "Хто: уже в клієнта по арту", "Відбили → Need Fixing · Art. Прийняли → to DEV.")}
-          ${statusCard("senthtml", "HTML · Client", "HTML · Client", "Хто: уже в клієнта по HTML", "Відбили → Need Fixing · HTML. Прийняли → Closed.")}
+          ${statusCard("senthtml", "HTML · Client", "HTML · Client", "Хто: уже в клієнта по HTML", "Відбили → Need Fixing · HTML. SuperPlay: прийняли зі звуком → Closed; без звуку → Add SFX (Анна).")}
+          ${statusCard("sfx", "Add SFX", "Add SFX", "Хто: лише SuperPlay · ставить LP · робить AD (Анна)", "Клієнт ок по HTML. Анна додає звук → Send to LP → знову HTML · LP / HTML · Client. Slotomania цього чіпа немає.")}
           ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Хто: ставить LP · править AD", "Відбій борду. AD новий лінк → знову Art · LP. Не плутай з Need Fixing · HTML.")}
           ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Хто: ставить LP · править DEV (або MD)", "Відбій HTML. DEV править білд; сіквенція — спочатку MD → Send to DEV.")}
           ${statusCard("artok", "to DEV", "to DEV", "Хто: лише LP після апруву арту · далі DEV", "Борд прийнято. DEV ставить WIP · DEV → Send to LP.")}
@@ -7110,7 +7145,7 @@ function renderGuide() {
       </div>
       <div class="guide-block">
         <h3>Пайплайн</h3>
-        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.`)}
+        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed. Без Add SFX — це лише SuperPlay.`)}
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву. Quote / PO на картці. Садить AD і DEV. Вставляє Drive-папку.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
@@ -7165,7 +7200,7 @@ function renderGuide() {
       </div>
       <div class="guide-block">
         <h3>Пайплайн · Playables</h3>
-        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed.`)}
+        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → (Add SFX → HTML · LP / HTML · Client) → Closed.`)}
         <ol class="guide-pipe">
           ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV.`, "ready", "Ready to Start")}
           ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
@@ -7173,7 +7208,7 @@ function renderGuide() {
           ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — DEV бере картку.`, "artok", "to DEV")}
           ${pipeStep("5", "DEV", "Programmer", "Збирає HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
           ${pipeStep("6", "LP", "Line Producer", "Приймає / шле HTML", `З HTML · LP: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, або ${ui("HTML · Client")}.`, "done", "Send · HTML")}
-          ${pipeStep("7", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій HTML → ${ui("Need Fixing · HTML")}.`, "closed", "Closed")}
+          ${pipeStep("7", "LP", "Line Producer", "SFX або Closed", `Якщо потрібен звук — ${ui("Add SFX")} (Анна). Інакше ${ui("Closed")}. Після SFX знову Check / ${ui("HTML · Client")}.`, "sfx", "Add SFX")}
         </ol>
       </div>`;
     const mgxBlocks = `
@@ -7216,8 +7251,9 @@ function renderGuide() {
             `MGX: WIP → лінк → TL Check.`,
             `Playables: Sequence → Send to DEV.`,
           ])}
-          ${card("art_director", "AD", "Art Director", "Анна, Юля", [
+          ${card("art_director", "AD", "Art Director", "Анна (SFX) · Юля (арт)", [
             `${ui("WIP · Art")} → Send to LP → Art · LP.`,
+            `Після ${ui("Add SFX")}: звук → Send to LP → знову HTML · LP / HTML · Client (Анна).`,
           ])}
           ${card("programmer", "DEV", "Programmer", "Богдан", [
             `WIP · DEV → Send to LP → HTML · LP.`,
@@ -7500,16 +7536,20 @@ function statusMark(t) {
       tlcheck: { cls: "tlcheck", label: "TL Check", title },
       check: {
         cls:
-          isPlayables(t) && html && String(t.programmerId || "").trim() && !playableDevDelivered(t)
-            ? "htmlwip"
-            : isPlayables(t) && !html && playableAdId(t) && !playableAdDelivered(t)
-              ? "wip"
-              : "check",
+          isPlayables(t) && html && playableStatusFrom(t) === "sfx"
+            ? "check"
+            : isPlayables(t) && html && String(t.programmerId || "").trim() && !playableDevDelivered(t)
+              ? "htmlwip"
+              : isPlayables(t) && !html && playableAdId(t) && !playableAdDelivered(t)
+                ? "wip"
+                : "check",
         label: isPlayables(t)
           ? html
-            ? String(t.programmerId || "").trim() && !playableDevDelivered(t)
-              ? "WIP · DEV"
-              : "HTML · LP"
+            ? playableStatusFrom(t) === "sfx"
+              ? "HTML · LP"
+              : String(t.programmerId || "").trim() && !playableDevDelivered(t)
+                ? "WIP · DEV"
+                : "HTML · LP"
             : playableAdId(t) && !playableAdDelivered(t)
               ? "WIP · Art"
               : "Art · LP"
@@ -7524,6 +7564,7 @@ function statusMark(t) {
       approve: { cls: isPlayables(t) ? "senthtml" : "appr", label: isPlayables(t) ? "HTML · Client" : "Client", title },
       preview: { cls: "preview", label: "Preview · Client", title },
       finalize: { cls: "finalize", label: "Finalize · MD", title },
+      sfx: { cls: "sfx", label: "Add SFX", title },
       closed: { cls: "closed", label: "Closed", title },
       paused: { cls: "paused", label: "On Pause", title },
       cancelled: { cls: "cancelled", label: "Cancelled", title },
@@ -7566,6 +7607,7 @@ function statusTonePill(tone) {
     preview: "status-preview",
     final: "status-finalize",
     finalize: "status-finalize",
+    sfx: "status-sfx",
     closed: "status-closed",
     paused: "status-paused",
     cancelled: "status-cancelled",
@@ -7652,9 +7694,20 @@ function playableStatusKey(t) {
   const st = t?.studioStatus || "new";
   if (st === "finalart" || st === "build") return "artready";
   if (
-    ["new", "wip", "check", "revision", "clientart", "artready", "done", "approve", "closed", "paused", "cancelled"].includes(
-      st
-    )
+    [
+      "new",
+      "wip",
+      "check",
+      "revision",
+      "clientart",
+      "artready",
+      "done",
+      "approve",
+      "sfx",
+      "closed",
+      "paused",
+      "cancelled",
+    ].includes(st)
   )
     return st;
   if (st === "storyboard" || st === "tlcheck") return "check";
@@ -7760,6 +7813,7 @@ function playableTurnRole(t) {
   const ad = playableAdId(t);
   const dev = String(t.programmerId || "").trim();
   if (st === "closed" || st === "approve" || st === "clientart" || st === "paused" || st === "cancelled") return "";
+  if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return ad ? "art_director" : "manager";
   if (html) {
     if (playableMdPending(t)) return "designer";
     if (st === "done") return "manager";
@@ -7767,6 +7821,7 @@ function playableTurnRole(t) {
       return "art_director";
     }
     if (st === "revision") return dev ? "programmer" : "manager";
+    if (st === "check" && playableStatusFrom(t) === "sfx") return "manager";
     if (st === "artready" || st === "wip" || st === "new" || st === "check") {
       if (playableDevDelivered(t)) return "manager";
       return dev ? "programmer" : "manager";
@@ -7791,6 +7846,7 @@ function playablePartOpen(t, role, personId) {
   const actor = String(personId || "");
   if (role === "art_director") {
     if (playableAdId(t) !== actor) return false;
+    if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return true;
     if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "wip", "check"].includes(st)) return true;
     if (playableInHtml(t) || ["approve", "clientart", "artready", "done"].includes(st)) return false;
     return ["new", "wip", "revision", "check"].includes(st);
@@ -7844,6 +7900,8 @@ function playableHandoffStatus(role, t) {
   const st = playableStatusKey(t);
   const html = playableInHtml(t);
   if (role === "art_director") {
+    if (st === "sfx") return "check";
+    if (st === "wip" && playableStatusFrom(t) === "sfx") return "check";
     if (html && !playableBothFix(t)) return "";
     if (["new", "wip", "revision"].includes(st)) return "check";
     if (playableAdDelivered(t)) return "";
@@ -7871,6 +7929,7 @@ function playableNextStatuses(role, t) {
     return PLAY_OPS_STATUSES.slice();
   }
   if (role === "art_director") {
+    if (st === "sfx") return ["wip"];
     if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "check", "wip"].includes(st)) {
       return st === "wip" ? [] : ["wip"];
     }
@@ -7900,7 +7959,8 @@ function playableNextStatuses(role, t) {
 }
 function playableLpChoices(t) {
   // LP / DL ops override: full Playables grid (order is fixed in openStatusPop).
-  return PLAY_OPS_STATUSES.slice();
+  // Add SFX is SuperPlay-only — Slotomania keeps the old HTML · Client → Closed path.
+  return PLAY_OPS_STATUSES.filter((key) => key !== "sfx" || clientOf(t) === "superplay");
 }
 function playableLpPopLayout() {
   // Pipeline order, Art|HTML pairs side by side. Fixed-size chips — no stretch.
@@ -7922,6 +7982,7 @@ function playableLpPopLayout() {
       { key: "clientart", label: "Art · Client" },
       { key: "approve", label: "HTML · Client" },
     ],
+    [{ key: "sfx", label: "Add SFX" }],
     [
       { key: "revision", label: "Need Fixing · Art", artBounce: true },
       { key: "revision", label: "Need Fixing · HTML", htmlWip: true },
@@ -7998,8 +8059,9 @@ function statusPopWaitReason(t) {
     if (["closed", "paused", "cancelled"].includes(st)) return "Only LP / DL can leave this status.";
   }
   if (role === "art_director" && playableAdId(t) === id) {
-    if (playableInHtml(t) && !playableBothFix(t)) return "HTML loop — AD status is with LP / DEV.";
     const st = playableStatusKey(t);
+    if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return "";
+    if (playableInHtml(t) && !playableBothFix(t)) return "HTML loop — AD status is with LP / DEV.";
     if (["approve", "clientart", "closed", "paused", "cancelled", "done", "artready"].includes(st)) {
       return "Only LP / DL moves this status from here.";
     }

@@ -136,6 +136,15 @@
       skipActor: true,
       channels: ["portal"],
     },
+    "task.sfx": {
+      label: "Add SFX",
+      title: "{name}",
+      detail: "Add SFX · sound on the playable",
+      mark: "sfx",
+      audience: { assignee: true },
+      skipActor: true,
+      channels: ["portal"],
+    },
     "task.closed": {
       label: "Closed",
       title: "{name}",
@@ -345,7 +354,11 @@
       }
       if (newS === "approve") {
         emit(db, "task.sent", { actorId, task });
-        ack(db, actorId, { taskId: task.id, kinds: ["task.ready", "task.check", "task.preview"] });
+        ack(db, actorId, { taskId: task.id, kinds: ["task.ready", "task.check", "task.preview", "task.sfx"] });
+      }
+      if (newS === "sfx") {
+        emit(db, "task.sfx", { actorId, task });
+        ack(db, actorId, { taskId: task.id, kinds: ["task.sent", "task.ready", "task.check"] });
       }
       if (newS === "preview") {
         emit(db, "task.preview", { actorId, task });
@@ -357,9 +370,9 @@
       }
       if (newS === "closed") {
         emit(db, "task.closed", { actorId, task });
-        ack(db, actorId, { taskId: task.id, kinds: ["task.sent", "task.ready"] });
+        ack(db, actorId, { taskId: task.id, kinds: ["task.sent", "task.ready", "task.sfx"] });
       }
-      if (newS === "wip" && ["tlcheck", "done", "approve", "check", "artready", "clientart"].includes(oldS)) {
+      if (newS === "wip" && ["tlcheck", "done", "approve", "check", "artready", "clientart", "sfx"].includes(oldS)) {
         emit(db, "task.wip", { actorId, task });
       }
     }

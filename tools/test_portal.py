@@ -3652,6 +3652,71 @@ def test_playable_card_pipeline() -> None:
         direction_io.playable_norm_status("finalart") == "artready",
     )
 
+    # SuperPlay Add SFX: after HTML · Client, LP parks sound with AD; AD returns to Check / HTML · Client.
+    sfx_sp = {
+        "department": "Playables",
+        "clientId": "superplay",
+        "studioStatus": "approve",
+        "assigneeId": "artdir1",
+        "programmerId": "programmer1",
+        "playableHtml": True,
+        "htmlUrl": "https://play.example/sfx",
+        "resultUrl": "https://play.example/sfx",
+    }
+    check("LP can set Add SFX on SuperPlay", direction_io.playable_can_set("manager", sfx_sp, "sfx")[0])
+    check(
+        "AD cannot set Add SFX",
+        not direction_io.playable_can_set("art_director", sfx_sp, "sfx", actor_id="artdir1")[0],
+    )
+    sfx_sl = {**sfx_sp, "clientId": "slotomania", "line": "SL"}
+    check(
+        "Add SFX blocked on Slotomania",
+        not direction_io.playable_can_set("manager", sfx_sl, "sfx")[0],
+    )
+    sfx_card = {
+        **sfx_sp,
+        "studioStatus": "sfx",
+        "statusLog": [{"from": "approve", "to": "sfx", "label": "Add SFX"}],
+    }
+    check("Add SFX is Anna's turn", direction_io.playable_turn_role(sfx_card) == "art_director")
+    check("Add SFX offers WIP · Art for sound", direction_io.playable_next_statuses("art_director", sfx_card) == ["wip"])
+    check(
+        "Add SFX hands Check to LP even with HTML",
+        direction_io.playable_handoff_status("art_director", sfx_card) == "check",
+    )
+    check(
+        "AD can Send to LP from Add SFX",
+        direction_io.playable_can_set("art_director", sfx_card, "check", actor_id="artdir1")[0],
+    )
+    sfx_wip = {
+        **sfx_card,
+        "studioStatus": "wip",
+        "statusLog": [
+            {"from": "approve", "to": "sfx", "label": "Add SFX"},
+            {"from": "sfx", "to": "wip", "label": "WIP · Art"},
+        ],
+    }
+    check("WIP after Add SFX stays AD", direction_io.playable_turn_role(sfx_wip) == "art_director")
+    check(
+        "WIP after Add SFX still hands Check",
+        direction_io.playable_handoff_status("art_director", sfx_wip) == "check",
+    )
+    sfx_back = {
+        **sfx_card,
+        "studioStatus": "check",
+        "handedToLp": True,
+        "handedBy": "artdir1",
+        "statusLog": [
+            {"from": "approve", "to": "sfx", "label": "Add SFX"},
+            {"from": "sfx", "to": "check", "label": "HTML · LP"},
+        ],
+    }
+    check("After SFX Send to LP turn is LP", direction_io.playable_turn_role(sfx_back) == "manager")
+    check("After SFX Send to LP chip is HTML · LP", direction_io.playable_status_receipt_label(sfx_back, "check") == "HTML · LP")
+    check("After SFX Send to LP is sendable", server.is_sendable(sfx_back))
+    check("Add SFX in PLAY_STATUS", '"sfx": "Add SFX"' in Path("direction_io.py").read_text(encoding="utf-8"))
+    check("Add SFX notice kind", "task.sfx" in Path("notice_io.py").read_text(encoding="utf-8"))
+
     bounced = {"studioStatus": "clientart", "assigneeId": "artdir1"}
     check(
         "LP Sent bounce or approve board",
@@ -3857,10 +3922,20 @@ def test_playable_card_pipeline() -> None:
     check("DEV split is on the playable seat", direction_io.on_playable_seat(split, "programmer2"))
     js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
+    check(
+        "Add SFX in PLAY_OPS UI",
+        '"sfx"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0],
+    )
+    check(
+        "Add SFX on LP pop",
+        'label: "Add SFX"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0],
+    )
+    check("Add SFX pill color", "--st-sfx:" in css and ".status-sfx" in css)
     check("card uses next-step Playables statuses", "function playableNextStatuses" in js and "function playableStatusActions" in js)
     check("Playables assign is LP/DL", "function canAssignPlayable" in js and "play ? canAssignPlayable() : canAssign()" in js)
     check("LP seats DEV from Ready", "function canAssignPlayable" in js and "playable_may_assign_dev" in (ROOT / "direction_io.py").read_text(encoding="utf-8"))
     guide_fn = js.split("function renderGuide")[1].split("function renderBoard")[0]
+    check("Add SFX in SuperPlay guide", "Add SFX" in guide_fn and "Анна" in guide_fn)
     check(
         "SuperPlay guide page has MGX and Playables; order follows open board",
         "Статуси · MGX" in guide_fn
@@ -3914,7 +3989,11 @@ def test_playable_card_pipeline() -> None:
     )
     check("DEV HTML paste is owner-only", "isProgrammer() && String(t.programmerId || \"\") === String(me().id) && playableInHtml(t)" in js)
     check("DEV can paste HTML before Art ready", 'id: "stHtml"' in js and "function canPasteHtmlDraft" in js)
-    check("AD can paste a storyboard link", "isArtDirector() && playableAdId(t) === me().id && !playableInHtml(t)" in js)
+    check(
+        "AD can paste a storyboard link",
+        "isArtDirector() && playableAdId(t) === me().id" in js
+        and "if (!playableInHtml(t)) return true;" in js.split("function canPasteResult")[1].split("function canPasteHtmlDraft")[0],
+    )
     check("Send to LP sits in the card footer", 'id="handOff"' in js and "Send to LP" in js)
     check(
         "AD/DEV have no Playables status chips on the card",
@@ -4043,11 +4122,11 @@ def test_playable_card_pipeline() -> None:
         and ".status-cancelled { background: var(--st-cancelled);" in css
         and '"paused"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
         and '"cancelled"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
-        and "PLAY_OPS_STATUSES.slice()" in js.split("function playableLpChoices")[1].split("function playableLpPopLayout")[0],
+        and "PLAY_OPS_STATUSES.filter" in js.split("function playableLpChoices")[1].split("function playableLpPopLayout")[0],
     )
     check(
         "LP/DL can set any Playables status including Sent",
-        "PLAY_OPS_STATUSES.slice()" in js.split("function playableLpChoices")[1].split("function playableLpPopLayout")[0]
+        "PLAY_OPS_STATUSES.filter" in js.split("function playableLpChoices")[1].split("function playableLpPopLayout")[0]
         and "function playableLpPopLayout" in js
         and '"approve"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
         and '"clientart"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]

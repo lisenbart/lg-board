@@ -47,6 +47,7 @@
   --st-client-html: #6d28d9;  /* HTML · Client */
   --st-preview: #8b5cf6;      /* Preview · Client (Playtika) */
   --st-finalize: #5b4cdb;     /* Finalize · MD (same family as to DEV) */
+  --st-sfx: #0f766e;          /* Add SFX · SuperPlay AD sound pass */
   --st-closed: #16a34a;
   --st-paused: #8b88ac;
   --st-cancelled: #171717;
@@ -64,6 +65,7 @@
   --st-client-html-border: #5b21b6;
   --st-preview-border: #7c3aed;
   --st-finalize-border: #4a3cc0;
+  --st-sfx-border: #0d5f59;
   --st-closed-border: #15803d;
   --st-paused-border: #6f6d8c;
   --st-cancelled-border: #000;
@@ -1024,6 +1026,7 @@ button.notice-chip.status-pop-btn:hover {
 .notice-sent, .notice-appr { background: var(--st-client); color: #fff; }
 .notice-preview { background: var(--st-preview); color: #fff; }
 .notice-finalize { background: var(--st-finalize); color: #fff; }
+.notice-sfx { background: var(--st-sfx); color: #fff; }
 .notice-closed { background: var(--st-closed); color: #fff; }
 .notice-board { background: #e0f0ff; color: #0059b3; }
 .notice-art { background: var(--st-client); color: #fff; }
@@ -2426,6 +2429,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .drawer .meta .status-approve,
 .drawer .meta .status-preview,
 .drawer .meta .status-finalize,
+.drawer .meta .status-sfx,
 .drawer .meta .status-sentart,
 .drawer .meta .status-senthtml,
 .drawer .meta .status-finalart,
@@ -3449,6 +3453,7 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-appr { background: var(--st-client); color: #fff; border-color: var(--st-client-border); }
 .status-btn.is-on.st-preview { background: var(--st-preview); color: #fff; border-color: var(--st-preview-border); }
 .status-btn.is-on.st-finalize { background: var(--st-finalize); color: #fff; border-color: var(--st-finalize-border); }
+.status-btn.is-on.st-sfx { background: var(--st-sfx); color: #fff; border-color: var(--st-sfx-border); }
 .status-btn.is-on.st-closed { background: var(--st-closed); color: #fff; border-color: var(--st-closed-border); }
 .status-btn.is-on.st-quote { background: #eef0f5; color: #4b5563; border-color: #c5cad8; }
 .status-btn.is-on.st-check {
@@ -4234,6 +4239,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .status-approve,
 .status-preview,
 .status-finalize,
+.status-sfx,
 .status-sentart,
 .status-senthtml,
 .status-finalart,
@@ -4268,6 +4274,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .pill.status-approve,
 .pill.status-preview,
 .pill.status-finalize,
+.pill.status-sfx,
 .pill.status-sentart,
 .pill.status-senthtml,
 .pill.status-finalart,
@@ -4298,6 +4305,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .row .cell > .pill.status-approve,
 .row .cell > .pill.status-preview,
 .row .cell > .pill.status-finalize,
+.row .cell > .pill.status-sfx,
 .row .cell > .pill.status-sentart,
 .row .cell > .pill.status-senthtml,
 .row .cell > .pill.status-finalart,
@@ -4347,6 +4355,7 @@ a.pack-work:hover { background: #e2e4ec; }
 .status-approve { background: var(--st-client); }
 .status-preview { background: var(--st-preview); }
 .status-finalize { background: var(--st-finalize); }
+.status-sfx { background: var(--st-sfx); }
 .status-sentart { background: var(--st-client); }
 .status-senthtml { background: var(--st-client-html); }
 .status-finalart { background: var(--st-todev); }
@@ -6035,6 +6044,7 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   html:not(.hours-host) .drawer .meta .pill.status-approve,
   html:not(.hours-host) .drawer .meta .pill.status-preview,
   html:not(.hours-host) .drawer .meta .pill.status-finalize,
+  html:not(.hours-host) .drawer .meta .pill.status-sfx,
   html:not(.hours-host) .drawer .meta .pill.status-sentart,
   html:not(.hours-host) .drawer .meta .pill.status-senthtml,
   html:not(.hours-host) .drawer .meta .pill.status-finalart,
