@@ -9919,7 +9919,7 @@ function employeeInDirection(row, dir) {
 }
 function employeePaidBtn(personId, dir, paid) {
   const on = Boolean(paid);
-  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-paid="${on ? "0" : "1"}" title="${on ? "Click to undo" : "Mark paid"}">${on ? "Paid" : "Mark paid"}</button>`;
+  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-paid="${on ? "0" : "1"}" title="${on ? "Click to undo" : "Still to pay"}">${on ? "Paid" : "To pay"}</button>`;
 }
 function employeePayRow(row, dir, fin) {
   const hours = employeeDirHours(row, dir);
@@ -10148,7 +10148,7 @@ function slCrewRow(row, opts = {}) {
             <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
           </div>`;
   const paidCell = canToggle
-    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Mark paid"}">${personPaid ? "Paid" : "Mark paid"}</button>`
+    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Still to pay"}">${personPaid ? "Paid" : "To pay"}</button>`
     : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "To pay"}</span>`;
   return `<tr class="fin-pay-row" data-id="${p.id}" data-dir="slotomania" data-hours="${hours}" data-fallback="${fallback}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
@@ -10210,7 +10210,7 @@ function renderSlotomaniaEmployees(fin) {
           </div>
           <div class="sl-pack-actions">
             <button type="button" class="btn ghost" id="slPackClear">Clear</button>
-            <button type="button" class="btn primary" id="slPackPaid">Mark pack paid</button>
+            <button type="button" class="btn primary" id="slPackPaid">To pay</button>
           </div>
         </header>
         ${slCrewTable(packPeople, packEmpl, packEmpl * fin.fx, { rateInput: false, canTogglePaid: false })}
@@ -10239,7 +10239,7 @@ function renderSlotomaniaEmployees(fin) {
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
               : status === "due"
-                ? `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark all paid</button>`
+                ? `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">To pay</button>`
                 : `<span class="sl-wait-note">Not in this payout until hours are approved</span>`;
           return `<article class="sl-playable is-${status}" data-id="${escapeHtml(pack.id)}" data-status="${status}">
         <header class="sl-play-h">
@@ -10819,7 +10819,7 @@ async function openFopActModal(personId) {
                 : next === "pending_payment"
                   ? "Signed"
                   : next === "paid"
-                    ? "Mark paid"
+                    ? "To pay"
                     : "";
             const drive = act.driveUrl
               ? `<a class="btn ghost" href="${escapeHtml(act.driveUrl)}" target="_blank" rel="noopener">Drive</a>`
