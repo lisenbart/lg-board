@@ -568,9 +568,7 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   border-bottom: 1px solid var(--line);
 }
 .toolbar:empty {
-  display: block;
-  min-height: 10px;
-  padding: 0 20px;
+  display: none;
 }
 .btn {
   border: 0; border-radius: 4px; padding: 6px 10px; cursor: pointer;

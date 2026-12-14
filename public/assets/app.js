@@ -4307,24 +4307,22 @@ function renderToolbar() {
     state.view === "cabinets" ||
     state.view === "close" ||
     state.view === "guide" ||
-    state.view === "inbox"
+    state.view === "inbox" ||
+    state.view === "report"
   ) {
+    // Money · Hours / Finance / Payouts: no Search project strip (empty bar was a leftover line).
     if (bar.innerHTML) {
       bar.innerHTML = "";
       delete bar.dataset.htmlFinger;
     }
     return;
   }
-  if (isPhone() && state.view !== "report") {
+  if (isPhone()) {
     const html = `
       ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
       ${searchHtml()}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
-    return;
-  }
-  if (state.view === "report") {
-    if (setHtmlIfChanged(bar, searchHtml())) bindToolbarActions();
     return;
   }
   if (state.view === "excel") {
@@ -6974,14 +6972,12 @@ function renderClientReport() {
   const ptClient = isClient() && activeClientId() === "playtika";
   const hideHours = isClient() && !ptClient;
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
-  const q = searchQuery();
   const all = monthTasks({ all: true });
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
   if (hideHours && state.hoursDone && !doneCount) state.hoursDone = false;
   const scoped = hideHours && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
-  const tasks = reportSortedTasks(
-    scoped.filter((t) => !q || String(t.name || "").toLowerCase().includes(q))
-  );
+  // Money · Hours has no Search project — show the full month list.
+  const tasks = reportSortedTasks(scoped);
   const year = String(state.month || "").slice(0, 4) || "2026";
   const wrapDlHours = (inner) => {
     if (!(isFinance() && !isClient())) return inner;
