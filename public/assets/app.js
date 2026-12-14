@@ -4286,12 +4286,7 @@ function bindToolbarActions() {
   $("btnCreateTask")?.addEventListener("click", openCreateTask);
   $("btnEmail")?.addEventListener("click", () => {
     const title = $("emailModal")?.querySelector("h3");
-    const lead = $("emailModal")?.querySelector("p");
     if (title) title.textContent = "Shift list";
-    if (lead) {
-      lead.innerHTML =
-        "One project per line. Creates the card, Drive folder, empty brief, and hours. Dash, space, or <code>|</code> before the hours — <code>shift</code> / <code>SHFT</code> / <code>SHIFT</code> all work.";
-    }
     $("emailModal").classList.add("show");
     refreshEmailGo();
   });
@@ -4384,20 +4379,10 @@ function openCreateTask() {
   const cid = activeClientId();
   const sl = cid === "slotomania";
   const pt = cid === "playtika";
-  const lead = $("createTaskLead");
   const name = $("createTaskName");
   const now = calendarMonth();
   fillMonthSelect($("createTaskMonth"), now);
   refreshCreateMonthHint();
-  if (lead) {
-    lead.textContent = sl
-      ? "Project name as the game (Coin Cruiser, Battle Sheep). Card lands on Slotomania Playables. Quote and PO sit on the card after the client approves hours."
-      : pt
-        ? "Playtika MGX · SGH (default). Paste the Monday id (13580276486). If SGH_RD already has that folder, the board reuses it and links the existing brief Doc — never creates a second Doc, never wipes the brief. Files already in the folder are linked, not re-uploaded."
-        : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
-    const note = $("createTaskLeadNote");
-    if (note) note.open = false;
-  }
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "13580276486" : "DS-P-060_MergeSolitaire";
   $("createTaskModal").classList.add("show");
   refreshCreateGo();

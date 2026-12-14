@@ -4521,29 +4521,11 @@ a.pack-work:hover { background: #e2e4ec; }
   line-height: 1.35;
 }
 .fin-dir-block .fin-sl-note { max-width: 52ch; margin: 0 0 var(--space-2); }
-/* Progressive help — never an always-on essay in the first viewport. */
-.surface-note {
-  margin: 0 0 var(--space-2);
-  max-width: 52ch;
-  border: 0;
-  padding: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.35;
+/* Instructional essays off — layout/labels carry meaning. */
+.surface-note,
+.fin-sl-note {
+  display: none !important;
 }
-.surface-note > summary {
-  cursor: pointer;
-  list-style: none;
-  color: var(--blue);
-  font-size: 12px;
-  font-weight: 650;
-  user-select: none;
-}
-.surface-note > summary::-webkit-details-marker { display: none; }
-.surface-note-body { margin-top: var(--space-1); }
-.surface-note-body p { margin: 0; }
-html.phone-ui .fin-sl-note,
-html.phone-ui .surface-note,
 html.phone-ui .guide-notes,
 html.phone-ui .ios-footnote {
   display: none !important;

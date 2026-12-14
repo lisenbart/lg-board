@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/board.css?v=341" />
+  <link rel="stylesheet" href="assets/board.css?v=342" />
   <script>
     (function () {
       const host = location.hostname;
@@ -166,10 +166,6 @@
     <div class="modal">
       <form id="createTaskForm">
         <h3>Create task</h3>
-        <details class="surface-note" id="createTaskLeadNote">
-          <summary>How this works</summary>
-          <div class="surface-note-body" id="createTaskLead"></div>
-        </details>
         <input id="createTaskName" type="text" autocomplete="off" spellcheck="false" placeholder="DS-P-060_MergeSolitaire" />
         <p class="create-month-hint" id="createTaskMonthHint"></p>
         <details class="create-month-more" id="createTaskMonthMore">
@@ -202,10 +198,6 @@
   <div class="modal-bg" id="emailModal">
     <div class="modal">
       <h3>Shift list</h3>
-      <details class="surface-note">
-        <summary>How this works</summary>
-        <div class="surface-note-body">One project per line. Creates the card, Drive folder, empty brief, and hours. Dash, space, or <code>|</code> before the hours — <code>shift</code> / <code>SHFT</code> / <code>SHIFT</code> all work.</div>
-      </details>
       <textarea id="emailText" placeholder="DX-V-135-036_ASODreams_UA_DX-VEO-059-001_EN_30s- 0.3 shift&#10;DX-UGC-118-014_FamilyHoliday_V3_DX-VEO-063-001_EN_45s 0.3 shift&#10;DX-V-135-034_ASODreams_UA_DX-VEO-061-001_EN_30s - 0.3 SHIFT"></textarea>
       <p class="login-err" id="emailErr"></p>
       <p class="create-wait" id="emailWait" hidden>Writing Drive folders, briefs, and Excel hours…</p>
@@ -263,6 +255,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=511"></script>
+  <script src="assets/app.js?v=512"></script>
 </body>
 </html>
