@@ -2056,6 +2056,20 @@ body.col-resizing * { cursor: col-resize !important; }
   max-width: 560px;
   margin: 0 auto;
 }
+.cab-shell {
+  max-width: 640px;
+}
+.cab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.month-invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
 .crew-shell {
   max-width: 960px;
 }

@@ -5141,7 +5141,6 @@ async function deleteCardVideo(videoId) {
   $("drawer")?.querySelector(`[data-video-id="${CSS.escape(videoId)}"]`)?.remove();
   const grid = $("drawer")?.querySelector(".notes-files");
   if (grid && !grid.childElementCount) grid.remove();
-  toast("File removed");
 }
 function bindCardVideoButtons(root = $("drawer")) {
   root?.querySelectorAll("[data-del-video]").forEach((btn) => {
@@ -9487,7 +9486,7 @@ function renderClose() {
     render();
     return;
   }
-  // Money · Month = CLIENT IN → tax → crew → studio. No Drive / essays / invoice CTAs.
+  // Money · Month = CLIENT IN → tax → crew → studio + invoice actions when relevant.
   ensureNbu();
   ensureExcelHours();
   ensureFinanceSnapshot();
@@ -9503,6 +9502,7 @@ function renderClose() {
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("close");
   bindStudioPay();
+  bindMonthInvoiceActions();
 }
 
 function renderPayouts() {
@@ -9569,6 +9569,32 @@ function financeClient(fin) {
   };
 }
 
+function monthInvoiceActionsHtml(group, fin) {
+  if (!group) return "";
+  if (group.id === "superplay" || isSpInvoiceBooks()) {
+    const fixed = isSpInvoiceBooks() ? spFixed(fin) || {} : null;
+    const lines = group.byLine || [];
+    const hasWork = fixed
+      ? Boolean(fixed.books?.clientIn || fixed.packCount || fixed.mgx?.clientIn || fixed.hourlyPlay?.clientIn || (fixed.packs || []).length)
+      : lines.some((row) => row.hours);
+    return `<div class="month-invoice-actions">
+      <button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
+      <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
+      <button type="button" class="btn primary" id="btnCreateInvoices"${hasWork ? "" : " disabled"}>Create SuperPlay invoices</button>
+    </div>`;
+  }
+  if (group.id === "playtika") {
+    const root = clientMeta("playtika").driveRoot || "";
+    const calc = clientMeta("playtika").driveCalc || "";
+    if (!root && !calc) return "";
+    return `<div class="month-invoice-actions">
+      ${root ? `<a class="btn" href="${escapeHtml(root)}" target="_blank" rel="noreferrer">Open Playtika Drive</a>` : ""}
+      ${calc ? `<a class="btn" href="${escapeHtml(calc)}" target="_blank" rel="noreferrer">Open CALC</a>` : ""}
+    </div>`;
+  }
+  return "";
+}
+
 function renderClientGroup(group, fin, opts = {}) {
   const quiet = Boolean(opts.quiet);
   const quote = group.money === "quote_po";
@@ -9580,37 +9606,16 @@ function renderClientGroup(group, fin, opts = {}) {
     ? `<td class="num hide-sm">${group.quotedHours ? hoursLabel(group.quotedHours) : "—"}</td>
             <td class="num hide-sm">${group.quotedIn ? usd(group.quotedIn) : "—"}</td>`
     : "";
-  const actions = quiet
-    ? ""
-    : group.id === "superplay"
-      ? `<button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
-              <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
-              <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
-      : group.id === "playtika"
-        ? `<a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
-              <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
-        : "";
-  const help = quiet
-    ? ""
-    : group.id === "playtika"
-      ? surfaceNoteHtml(
-          "Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.",
-        )
-      : group.id === "slotomania"
-        ? surfaceNoteHtml(
-            "CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then send to Accounting.",
-          )
-        : "";
+  // Invoice/Drive actions sit under the table via monthInvoiceActionsHtml — not in the foot cell.
   const shiftsHead = hideShifts ? "" : `<th class="num hide-sm">Shifts</th>`;
   const shiftsFoot = hideShifts ? "" : `<td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>`;
   return `
     <section class="group fin-card">
       ${quiet ? "" : `<h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>`}
-      ${help}
       <div class="fin-scroll">
         <table class="fin-table">
-          <thead><tr><th>Line</th><th class="num">Projects</th>${shiftsHead}<th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th><th class="hide-sm"></th></tr></thead>
-          <tbody>${lineRows || `<tr><td colspan="8" class="muted">No hours this month.</td></tr>`}</tbody>
+          <thead><tr><th>Line</th><th class="num">Projects</th>${shiftsHead}<th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th></tr></thead>
+          <tbody>${lineRows || `<tr><td colspan="7" class="muted">No hours this month.</td></tr>`}</tbody>
           <tfoot><tr>
             <td>${escapeHtml((group.label || "").toUpperCase())}</td>
             <td class="num">${group.projects || 0}</td>
@@ -9620,14 +9625,14 @@ function renderClientGroup(group, fin, opts = {}) {
             <td class="num">${usd(group.clientIn || 0)}</td>
             ${quoteFoot}
             <td class="hide-sm"></td>
-            <td class="fin-foot-actions hide-sm">${actions}</td>
           </tr></tfoot>
         </table>
       </div>
+      ${opts.invoices ? monthInvoiceActionsHtml(group, fin) : ""}
     </section>`;
 }
 
-/** Month calculator: compact “how CLIENT IN is built” — no Drive, bank edit, or invoice CTAs. */
+/** Month calculator: how CLIENT IN is built + invoice/Drive actions. */
 function renderMonthHowIn(fin) {
   if (isSpInvoiceBooks()) {
     const fixed = spFixed(fin) || {};
@@ -9646,13 +9651,65 @@ function renderMonthHowIn(fin) {
         <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
         <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL</span></div>
       </div>
+      ${monthInvoiceActionsHtml({ id: "superplay" }, fin)}
     </div>`;
   }
   const group = financeClient(fin);
   if (!(group.projects || (group.byLine || []).length || group.clientIn)) {
     return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
   }
-  return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true })}</div>`;
+  return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true, invoices: true })}</div>`;
+}
+
+function bindMonthInvoiceActions() {
+  $("btnCreateInvoices")?.addEventListener("click", () => createMonthInvoices());
+  $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
+  $("btnOpenFolderPlay")?.addEventListener("click", () => openInvoiceFolder("playables"));
+}
+
+function openDriveFolder(url) {
+  const href = String(url || "").trim();
+  if (!href) return false;
+  window.open(href, "_blank", "noopener,noreferrer");
+  return true;
+}
+
+async function openInvoiceFolder(direction) {
+  const dir = direction === "playables" ? "playables" : "mgx";
+  const out = await api("/api/finance/invoice/reveal", { month: state.month, role: me().role, direction: dir });
+  const url = dir === "playables" ? out.playableFolderUrl || out.folderUrl : out.folderUrl;
+  const path = dir === "playables" ? out.playableFolderPath || out.folderPath : out.folderPath;
+  if (out.error || !url) {
+    toast(out.error || "Could not open the Drive invoice folder");
+    return;
+  }
+  openDriveFolder(url);
+}
+
+async function createMonthInvoices() {
+  const btn = $("btnCreateInvoices");
+  if (btn?.classList.contains("is-busy")) return;
+  setBusy(btn, true, "Writing Word + PDF to Drive…");
+  let out = {};
+  try {
+    out = await api("/api/finance/invoice", {
+      line: "ALL",
+      month: state.month,
+      role: me().role,
+      nbuRate: nbuRate(),
+    });
+  } finally {
+    setBusy(btn, false);
+  }
+  if (out.error || !out.ok) {
+    toast(out.error || "Could not create the invoices");
+    return;
+  }
+  const n = (out.drive?.uploaded || out.files || []).length;
+  if (out.folderUrl) openDriveFolder(out.folderUrl);
+  if (out.playableFolderUrl) openDriveFolder(out.playableFolderUrl);
+  const pdfNote = out.pdfReady ? "" : ` · ${out.pdfError || "PDF skipped"}`;
+  toast(`Created ${n} files in Drive${pdfNote}`);
 }
 
 function studioBooks(group, fin) {
@@ -9800,7 +9857,6 @@ async function saveTaxPct(opts = {}) {
     return;
   }
   applyState(out.state);
-  if (!opts.silent) toast(`Tax ${taxPercent(fraction)}%`);
 }
 
 function payCopy(row) {
@@ -10559,7 +10615,6 @@ async function savePersonCard() {
     return;
   }
   applyState(out.state);
-  toast("Person card saved · Excel mirror queued");
   closePersonCard();
   render();
 }
@@ -10941,8 +10996,6 @@ async function stampCrewPaid(ids, paid) {
     state.finApiMonth = state.month;
   }
   render();
-  const n = list.length;
-  toast(paid ? (n === 1 ? "Marked paid" : `Pack paid · ${n} playables`) : "Paid cleared");
 }
 
 async function stampPersonCrewPaid(taskId, personId, paid) {
@@ -10966,9 +11019,6 @@ async function stampPersonCrewPaid(taskId, personId, paid) {
     state.finApiMonth = state.month;
   }
   render();
-  const live = (out.snapshot?.slPlayables || []).find((p) => p.id === tid);
-  if (paid && live?.crewPaid) toast("All paid · playable Paid");
-  else toast(paid ? "Paid" : "Paid cleared");
 }
 
 async function stampEmployeePaid(personId, dir, paid) {
@@ -10992,7 +11042,6 @@ async function stampEmployeePaid(personId, dir, paid) {
     state.finApiMonth = state.month;
   }
   render();
-  toast(paid ? "Paid" : "Paid cleared");
 }
 
 function ensureNbu() {
@@ -11025,7 +11074,6 @@ async function saveNbuRate(opts = {}) {
   }
   state.nbu = { rate, date: "", source: "manual" };
   applyState(out.state);
-  if (!opts.silent) toast(`NBU ${rate} ₴ / $`);
 }
 
 async function saveEmployeeRates(opts = {}) {
@@ -11067,7 +11115,6 @@ async function saveEmployeeRates(opts = {}) {
     return;
   }
   applyState(out.state);
-  if (!opts.silent) toast("Pay rates saved");
 }
 
 function displayName(p) {
@@ -11607,10 +11654,8 @@ function cabinetAddCardHtml() {
         <div class="ios-hero-icon" aria-hidden="true">+</div>
         <div class="ios-hero-text">
           <h3>New client</h3>
-          <p>Creates a client cabinet in the side menu (login + PIN live here, not in Team)</p>
         </div>
       </div>
-      <p class="ios-section-label">Basics</p>
       <div class="ios-group">
         ${cabinetFieldRow("Name", `<input class="cab-new-label ios-input" value="${escapeHtml(draft.label || "")}" placeholder="Client name" autocomplete="off" />`)}
         ${cabinetFieldRow(
@@ -11706,7 +11751,6 @@ function bindCabinetCards() {
         if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
         if (!state.previewMode) await refreshClientRegistry({ quiet: true });
-        toast(state.previewMode ? "Saved in preview" : "Saved");
         renderCabinets();
         renderBoardsNav();
       } finally {
@@ -11735,7 +11779,6 @@ function bindCabinetCards() {
         if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
         if (!state.previewMode) await refreshClientRegistry({ quiet: true });
-        toast(archived ? "Archived" : "Restored");
         renderCabinets();
         renderBoardsNav();
       } finally {
@@ -11823,7 +11866,6 @@ function bindCabinetAddForm() {
       state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
       state.cabinetsFocusId = out.cabinet?.id || "";
       if (state.cabinetsFocusId) state.cabinetsExpanded[state.cabinetsFocusId] = true;
-      toast(state.previewMode ? "Cabinet added in preview" : "Cabinet added");
       renderCabinets();
       renderBoardsNav();
     } finally {
@@ -11834,48 +11876,58 @@ function bindCabinetAddForm() {
 
 function paintCabinetsView() {
   if (!isFinance() || state.view !== "cabinets") return;
-  const scopeAll = state.cabinetsScope === "all";
-  const cid = activeClientId();
+  // Settings · Clients always uses the hub list (one client path was leftover chrome).
+  state.cabinetsScope = "all";
   const rows = state.cabinetList || [];
-  const scoped = scopeAll ? rows : rows.filter((row) => row.id === cid);
   const status = state.cabinetsStatusFilter || "active";
-  const visible = scoped.filter((row) => {
+  const filterOpen = Boolean(state.cabinetsFilterOpen);
+  const visible = rows.filter((row) => {
     if (status === "active") return !row.archived;
     if (status === "archived") return Boolean(row.archived);
     return true;
   });
-  const nActive = scoped.filter((row) => !row.archived).length;
-  const nArchived = scoped.filter((row) => row.archived).length;
+  const nActive = rows.filter((row) => !row.archived).length;
+  const nArchived = rows.filter((row) => row.archived).length;
   const list = visible.length
     ? visible
         .map((row) =>
           cabinetCardHtml(row, {
-            collapsed: scopeAll ? !state.cabinetsExpanded[row.id] : false,
+            collapsed: !state.cabinetsExpanded[row.id],
           })
         )
         .join("")
-    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
-  const filters = scopeAll
-    ? `<div class="team-filters cab-filters" role="toolbar" aria-label="Filter cabinets">
-        <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>
-        <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>
-        <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
-      </div>`
-    : "";
-  // Single-client cabinet owns Drive links (board SoT + attached Drive).
-  // Hub (all cabinets) stays list-only — no Drive dashboard strip.
-  // DL password / lock does not belong on Client — login owns that.
-  const driveBand = scopeAll ? "" : driveStrip();
-  const body = `${driveBand}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
-  const actions = `
-          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
-          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
-  $("board").innerHTML = studioPageHtml({ actions, body });
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : "No cabinets yet."}</div>`;
+  const filterChips = [
+    `<button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>`,
+    `<button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>`,
+    `<button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${rows.length}</button>`,
+  ].join("");
+  // Top: Add · Filter. Below: add form (if open) + client cards. Drive lives on each card.
+  const body = `<div class="team-shell cab-shell">
+      <div class="team-add-row cab-add-row">
+        <button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>
+        <div class="team-filter-wrap">
+          <button type="button" class="btn ghost" id="cabFilterBtn" aria-expanded="${filterOpen ? "true" : "false"}">Filter${status !== "active" ? " · on" : ""}</button>
+          <div class="team-filter-pop" id="cabFilterPop"${filterOpen ? "" : " hidden"}>${filterChips}</div>
+        </div>
+      </div>
+      ${status !== "archived" ? cabinetAddCardHtml() : ""}
+      <div class="cab-list">${list}</div>
+    </div>`;
+  $("board").innerHTML = studioPageHtml({ body });
   bindCabinetSectionTabs();
-  if (driveBand) bindDriveButtons();
+  $("cabFilterBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.cabinetsFilterOpen = !state.cabinetsFilterOpen;
+    const pop = $("cabFilterPop");
+    const btn = $("cabFilterBtn");
+    if (pop) pop.hidden = !state.cabinetsFilterOpen;
+    if (btn) btn.setAttribute("aria-expanded", state.cabinetsFilterOpen ? "true" : "false");
+  });
   $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
+      state.cabinetsFilterOpen = false;
       paintCabinetsView();
     });
   });
@@ -11888,11 +11940,6 @@ function paintCabinetsView() {
     focus?.classList.add("is-flash");
     setTimeout(() => focus?.classList.remove("is-flash"), 1600);
   }
-  $("cabOpenAll")?.addEventListener("click", () => {
-    state.cabinetsScope = "all";
-    state.cabinetList = null;
-    renderCabinets();
-  });
 }
 
 function renderCabinets() {
@@ -12505,7 +12552,6 @@ function renderTeam() {
       return;
     }
     applyState(out.state);
-    toast("Person added");
     const added = (out.person && out.person.id) || (out.state.people || []).slice().reverse().find((p) => p.role === job)?.id;
     if (added) openPersonCard(added);
   };
@@ -13962,7 +14008,6 @@ function openTask(id) {
       }
       mentionPicked.clear();
       applyState(out.state, { render: reopen !== false });
-      toast("Ping sent");
       if (reopen) openTask(t.id);
       else if ($("stComment")) $("stComment").value = "";
       return true;
@@ -14003,8 +14048,7 @@ function openTask(id) {
             ? "Need Fixing · HTML · note on the card"
             : "Need Fixing · Art · note on the card"
       );
-    } else if (toIds.length) toast("Note added · pinged");
-    else toast("Note added · Comments folder");
+    }
     if (reopen) openTask(t.id);
     else {
       if ($("stComment")) $("stComment").value = "";
@@ -14068,12 +14112,10 @@ function openTask(id) {
       }
       applyState(ping.state, { render: false });
       briefMentions.picked.clear();
-      toast("Brief saved · pinged");
       openTask(t.id);
       return;
     }
     briefMentions.picked.clear();
-    toast("Brief saved");
   });
   $("stCommentFiles")?.addEventListener("change", async (e) => {
     await addCommentFiles([...e.target.files]);
@@ -14411,8 +14453,6 @@ function openTask(id) {
     await runPool(jobs, 3, async (job) => {
       if (await addCardDriveFile(job)) ok += 1;
     });
-    if (ok === 1) toast("File added");
-    else if (ok > 1) toast(`${ok} files added`);
   }
   $("stComment")?.addEventListener("paste", async (e) => {
     const files = [];
@@ -14548,7 +14588,6 @@ function openTask(id) {
       (el) => !el.classList.contains("notes-num") && !el.classList.contains("notes-loop") && !el.classList.contains("notes-ping-to")
     );
     if (when) when.textContent = `${commentWhen(updated.editedAt || updated.at)}${updated.editedAt ? " · edited" : ""}`;
-    toast(Array.isArray(updated.notifyIds) && updated.notifyIds.length ? "Note updated · pinged" : "Note updated");
   }
   $("drawer")?.querySelectorAll(".notes-edit").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -15395,18 +15434,16 @@ async function updateTask(id, patch, opts = {}) {
     return false;
   }
   applyState(out.state);
+  // No echo toast for status/save — the UI already shows the result.
+  // Keep only Drive failure / rename / explicit opts.toast.
   if (opts.quiet) {
-    /* pipeline steppers save without a toast so the row stays put */
+    /* pipeline steppers stay quiet */
   } else if (out.drive && out.drive.ok === false && patch.brief != null) {
     toast(out.drive.error || "Saved on the board, not on Drive");
   } else if (out.drive?.rename?.renamed) {
     toast("Renamed on the board, Drive folder, and brief Doc");
   } else if (opts.toast) {
     toast(opts.toast);
-  } else if (wantedStatus != null && live) {
-    toast(statusText(gotStatus || wantedStatus, live));
-  } else {
-    toast("Saved");
   }
   if (opts.close) {
     closeDrawer({ force: true });
@@ -15486,7 +15523,6 @@ async function sendToClient(ids, opts = {}) {
   applyState(out.state);
   const pack = (out.exported || []).map((row) => row.reply).join("\n\n");
   await copyForClient(pack);
-  if (preview) toast("Preview · Client");
 }
 async function exportMonday() {
   await sendToClient([...state.selected]);
