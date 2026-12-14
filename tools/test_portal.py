@@ -5233,10 +5233,13 @@ def test_board_hole_regressions() -> None:
         and "st === \"revision\" && !String(t?.sequenceUrl" not in js,
     )
     check(
-        "status pop never opens the card on phone status chip",
+        "status pop never opens the card on status chip",
         "statusPopWaitReason" in js
         and "[data-status-pop], [data-who-pop], .phone-status" in js
-        and "Seated wait states" in js,
+        and ".cell-status,.phone-status" in js
+        and "never a dead span that opens the card" in js
+        and "No next step from this status for your role." in js
+        and "Always a status control" in js.split("function canUseStatusPop")[1].split("function statusActionLabel")[0],
     )
     check(
         "board-pop handoffs send fromStatus",

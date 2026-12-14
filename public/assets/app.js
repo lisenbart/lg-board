@@ -3609,9 +3609,8 @@ function phoneCardHtml(t) {
   const flag = urgentMark(t);
   const cue = clientCue(t);
   const pillCls = statusPillClass(t);
-  const chip = canUseStatusPop(t)
-    ? `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`
-    : `<span class="pill ${pillCls} phone-status" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
+  // Status chip only opens the status pop — never a dead span that opens the card.
+  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
   // Scan order: status · name → my turn cue → due/hours/note. Who stays as faces.
   const job = cardJob(t);
   const turn = isBoardActive(t) && job?.title ? String(job.title) : "";
@@ -3635,9 +3634,7 @@ function phoneBoardCardHtml(t) {
   const job = cardJob(t);
   const next = job?.title ? String(job.title) : "";
   const pillCls = statusPillClass(t);
-  const chip = canUseStatusPop(t)
-    ? `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`
-    : `<span class="pill ${pillCls} phone-status" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
+  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
   const dueCls = due.cls && due.cls !== "none" ? ` is-due-${escapeHtml(due.cls)}` : "";
   const bits = [
     line ? `<span class="phone-board-line pill line-${escapeHtml(line)}">${escapeHtml(line)}</span>` : "",
@@ -7399,7 +7396,8 @@ function renderBoard() {
 
   $("board").querySelectorAll(".row").forEach((el) => {
     el.addEventListener("click", (e) => {
-      if (e.target.closest("input,select,a,button,.num-step,.col-splitter,[data-status-pop]")) return;
+      // Status / who chips never open the card — even when the role has no next step.
+      if (e.target.closest("input,select,a,button,.num-step,.col-splitter,[data-status-pop],[data-who-pop],.cell-status,.phone-status")) return;
       openTask(el.dataset.id);
     });
   });
@@ -7720,7 +7718,7 @@ function rowHtml(t, mode, gap) {
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
-        <div class="cell cell-status">${canUseStatusPop(t) ? `<button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${statusMoney}</div>
+        <div class="cell cell-status"><button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${statusMoney}</div>
         <div class="cell">${brief}</div>
         <div class="cell">${result}</div>
         <div class="cell">${whoCell(t)}</div>
@@ -8149,7 +8147,9 @@ function statusPopWaitReason(t) {
   return "";
 }
 function canUseStatusPop(t) {
-  return statusPopChoices(t).length > 0 || Boolean(statusPopWaitReason(t));
+  // Always a status control. Empty next-step still opens the sheet (wait / no-step),
+  // never falls through to open the task card.
+  return Boolean(t);
 }
 function statusActionLabel(t, key) {
   // Handoff action = Send to LP; board state after that = Sent to LP (never bare Done on Playtika).
@@ -8649,14 +8649,16 @@ async function pickStatusFromPop(t, key, opts) {
   }
 }
 function openStatusPop(t) {
-  if (!t || !canUseStatusPop(t)) return;
+  if (!t) return;
   closeWhoPop();
   const bg = $("statusPopBg");
   const grid = $("statusPopGrid");
   const now = $("statusPopNow");
   if (!bg || !grid) return;
   const keys = statusPopChoices(t);
-  const wait = statusPopWaitReason(t);
+  const wait =
+    statusPopWaitReason(t) ||
+    (keys.length ? "" : "No next step from this status for your role.");
   if (now) {
     if (wait) {
       now.hidden = false;
@@ -8706,16 +8708,7 @@ function openStatusPop(t) {
   } else {
     keys.forEach((key) => paint(key, statusPopLabel(t, key)));
   }
-  if (!grid.children.length) {
-    // Seated wait states: still open the sheet with the reason — never fall through to open card.
-    if (wait) {
-      if (window.Feel) Feel.open(bg);
-      else bg.classList.add("show");
-      return;
-    }
-    toast("No next step from this status");
-    return;
-  }
+  // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
 }
@@ -12959,7 +12952,7 @@ function openTask(id) {
       }
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${hoursOf(t)} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}${canUseStatusPop(t) ? `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>` : `<span id="stMetaStatus" class="pill ${statusPillClass(t)}">${statusText(t.studioStatus || "new", t)}</span>`}${moneyChipHtml(t)}</div>
+    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${hoursOf(t)} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">
