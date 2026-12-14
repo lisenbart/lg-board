@@ -6778,79 +6778,56 @@ function canEditPlaytikaBank() {
   return isFinance();
 }
 
-function playtikaOrderNote(row) {
-  const note = String(row?.note || "").trim();
-  if (/set when known/i.test(note) || /^Carry left from previous/i.test(note)) return "";
-  return note;
+function playtikaBankTile(opts) {
+  const { key, label, value, edit, used } = opts;
+  const low = key === "left" && opts.low ? " is-low" : "";
+  const num = fmtReportNum(Number(value) || 0, 1);
+  const body = edit
+    ? `<input class="pt-bank-tile-input" id="ptBank${escapeHtml(key[0].toUpperCase() + key.slice(1))}" type="number" min="0" step="0.1" value="${Number(value) || 0}" inputmode="decimal" aria-label="${escapeHtml(label)}" />`
+    : `<b data-pt-bank="${escapeHtml(key)}">${num}</b>`;
+  return `<div class="pt-bank-tile${edit ? " is-edit" : ""}${low}${used ? " is-used" : ""}" data-tile="${escapeHtml(key)}">
+      <span class="pt-bank-tile-label">${escapeHtml(label)}</span>
+      ${body}
+    </div>`;
 }
 
-function playtikaOrderRowHtml(row = {}, i = 0) {
-  const edit = canEditPlaytikaBank();
-  if (!edit) {
-    return `<tr class="pt-bank-row" data-kind="order">
-      <td class="num">${fmtReportNum(Number(row.hours) || 0, 1)}</td>
-      <td>${escapeHtml(playtikaOrderNote(row) || "—")}</td>
-      <td>${row.paid ? "Paid" : "—"}</td>
-    </tr>`;
-  }
-  return `<tr class="pt-bank-row" data-i="${i}" data-kind="order">
-      <td><input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(row.hours) || 0}" aria-label="Order hours" /></td>
-      <td><input class="pt-bank-note" type="text" value="${escapeHtml(playtikaOrderNote(row))}" placeholder="PO" aria-label="PO" /></td>
-      <td><label class="pt-bank-paid"><input type="checkbox" class="pt-bank-paid-cb" ${row.paid ? "checked" : ""} /> Paid</label></td>
-      <td><button type="button" class="btn ghost pt-bank-del" title="Remove">×</button></td>
-    </tr>`;
-}
-
-/** One compact Hour bank: table (Carry + Orders) + Used/Left. No essays. */
+/**
+ * Hour bank (Playtika prepaid): five tiles.
+ * Carry + Orders = Total; Total − Used = Left.
+ * DL edits Carry (leftover from old orders) and Orders (new client hours).
+ * Used comes from board projects across months.
+ */
 function playtikaBankBlockHtml(bank) {
   if (!bank) return "";
   const edit = canEditPlaytikaBank();
+  const carry = Number(bank.carry) || 0;
+  const orderHours =
+    bank.orderHours != null ? Number(bank.orderHours) || 0 : Math.max(0, roundHours((Number(bank.ordered) || 0) - carry));
+  const total = roundHours(carry + orderHours);
+  const used = Number(bank.used) || 0;
+  const left = Number(bank.left) || 0;
   const low = bank.low ? " is-low" : "";
-  const orders = Array.isArray(bank.orders) ? bank.orders : [];
-  const carryRow = orders.find((row) => row.kind === "carry") || { hours: 0, kind: "carry" };
-  const orderRows = orders.filter((row) => row.kind !== "carry");
-  const carryCell = edit
-    ? `<input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(carryRow.hours) || 0}" aria-label="Carry hours" />`
-    : fmtReportNum(Number(carryRow.hours) || bank.carry || 0, 1);
-  const delCol = edit ? "<th></th>" : "";
-  const carryDel = edit ? "<td></td>" : "";
-  const body = orderRows.map((row, i) => playtikaOrderRowHtml(row, i)).join("");
+  const warn = Number(bank.warnBelow) || 40;
   const actions = edit
     ? `<div class="pt-bank-actions">
-        <button type="button" class="btn ghost" id="ptBankAdd">Add order</button>
-        <label class="pt-bank-warn">Warn <input id="ptBankWarn" type="number" min="0" step="1" value="${Number(bank.warnBelow) || 40}" /> h</label>
+        <input type="hidden" id="ptBankWarn" value="${warn}" />
         <button type="button" class="btn primary" id="ptBankSave">Save</button>
       </div>`
     : "";
-  return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}">
-      <header class="pt-bank-head">
-        <h3>Hour bank</h3>
-        <div class="pt-bank-totals">
-          <span>Used <b>${fmtReportNum(bank.used, 1)}</b></span>
-          <span>Month <b>${fmtReportNum(bank.usedMonth, 1)}</b></span>
-          <span class="pt-bank-left">Left <b>${fmtReportNum(bank.left, 1)}</b></span>
-        </div>
-      </header>
-      <div class="pt-bank-edit">
-        <table class="pt-bank-table">
-          <thead><tr><th class="num">Hours</th><th></th><th>Paid</th>${delCol}</tr></thead>
-          <tbody id="ptBankRows">
-            <tr class="pt-bank-carry-row" data-kind="carry">
-              <td class="num">${carryCell}</td>
-              <td>Carry</td>
-              <td></td>
-              ${carryDel}
-            </tr>
-            ${body}
-          </tbody>
-        </table>
-        ${actions}
+  return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}" data-used="${used}" data-warn="${warn}">
+      <header class="pt-bank-head"><h3>Hour bank</h3></header>
+      <div class="pt-bank-edit pt-bank-tiles">
+        ${playtikaBankTile({ key: "carry", label: "Carry", value: carry, edit })}
+        ${playtikaBankTile({ key: "orders", label: "Orders", value: orderHours, edit })}
+        ${playtikaBankTile({ key: "total", label: "Total", value: total, edit: false })}
+        ${playtikaBankTile({ key: "used", label: "Used", value: used, edit: false, used: true })}
+        ${playtikaBankTile({ key: "left", label: "Left", value: left, edit: false, low: bank.low })}
       </div>
+      ${actions}
     </section>`;
 }
 
 function playtikaBankEditHtml(bank) {
-  // Pipeline KPI panel — same compact block, edit mode.
   return playtikaBankBlockHtml(bank);
 }
 
@@ -6858,39 +6835,61 @@ function playtikaBankKpisHtml(bank) {
   return playtikaBankBlockHtml(bank);
 }
 
-function readPlaytikaBankOrders() {
+function readPlaytikaBankHours() {
   const root = $("ptBankPanel") || $("board");
+  const carry = roundHours(String(root?.querySelector("#ptBankCarry")?.value || "0").replace(",", "."));
+  const orders = roundHours(String(root?.querySelector("#ptBankOrders")?.value || "0").replace(",", "."));
+  return { carry: carry || 0, orders: orders || 0 };
+}
+
+function refreshPlaytikaBankTiles() {
+  const root = $("ptBankPanel")?.querySelector(".pt-bank-block") || $("board")?.querySelector(".pt-bank-block");
+  if (!root) return;
+  const { carry, orders } = readPlaytikaBankHours();
+  const total = roundHours(carry + orders);
+  const used = roundHours(Number(root.dataset.used) || 0);
+  const warn = Number(root.dataset.warn) || 40;
+  const left = roundHours(total - used);
+  const set = (key, n) => {
+    const el = root.querySelector(`[data-pt-bank="${key}"]`);
+    if (el) el.textContent = fmtReportNum(n, 1);
+  };
+  set("total", total);
+  set("left", left);
+  root.classList.toggle("is-low", left <= warn);
+  root.querySelector('[data-tile="left"]')?.classList.toggle("is-low", left <= warn);
+}
+
+function readPlaytikaBankOrders() {
   const snapOrders = playtikaBankSnap().orders || [];
   const prevCarry = snapOrders.find((o) => o.kind === "carry") || {};
-  const carryEl = root?.querySelector(".pt-bank-carry-row");
-  const carryHours = roundHours(String(carryEl?.querySelector(".pt-bank-hours")?.value || carryEl?.querySelector("td.num")?.textContent || "").replace(",", "."));
-  const carry = {
-    id: prevCarry.id || "pb-carry",
-    at: prevCarry.at || new Date().toISOString(),
-    hours: carryHours || 0,
-    note: "",
-    kind: "carry",
-    invoice: "",
-    paid: false,
-    paidAt: "",
-  };
-  const orderEls = [...(root?.querySelectorAll("#ptBankRows tr.pt-bank-row") || [])];
   const prevOrders = snapOrders.filter((o) => o.kind !== "carry");
-  const orders = orderEls.map((row, i) => {
-    const hours = roundHours(String(row.querySelector(".pt-bank-hours")?.value || "").replace(",", "."));
-    const prev = prevOrders[i] || {};
-    return {
-      id: prev.id || `pb-${i + 1}`,
-      at: prev.at || new Date().toISOString(),
-      hours: hours || 0,
-      note: String(row.querySelector(".pt-bank-note")?.value || "").trim(),
-      kind: "order",
-      invoice: prev.invoice || "",
-      paid: Boolean(row.querySelector(".pt-bank-paid-cb")?.checked),
-      paidAt: prev.paidAt || "",
-    };
-  });
-  return [carry, ...orders];
+  const { carry, orders } = readPlaytikaBankHours();
+  // One Orders number = client new hours pool (multi-month). Keep first order meta.
+  const head = prevOrders[0] || {};
+  const orderRow = {
+    id: head.id || "pb-1",
+    at: head.at || new Date().toISOString(),
+    hours: orders,
+    note: String(head.note || "").trim(),
+    kind: "order",
+    invoice: head.invoice || "",
+    paid: Boolean(head.paid),
+    paidAt: head.paidAt || "",
+  };
+  return [
+    {
+      id: prevCarry.id || "pb-carry",
+      at: prevCarry.at || new Date().toISOString(),
+      hours: carry,
+      note: "",
+      kind: "carry",
+      invoice: "",
+      paid: false,
+      paidAt: "",
+    },
+    ...(orders > 0 ? [orderRow] : []),
+  ];
 }
 
 function bindPlaytikaBankEdit() {
@@ -6898,17 +6897,15 @@ function bindPlaytikaBankEdit() {
     $("ptBankPanel")?.querySelector(".pt-bank-edit") || $("board")?.querySelector(".pt-bank-edit");
   if (!box || box.dataset.bound) return;
   box.dataset.bound = "1";
-  $("ptBankAdd")?.addEventListener("click", () => {
-    const wrap = $("ptBankRows");
-    if (!wrap) return;
-    wrap.insertAdjacentHTML("beforeend", playtikaOrderRowHtml({ hours: 400, note: "" }, wrap.querySelectorAll("tr.pt-bank-row").length));
+  box.querySelectorAll(".pt-bank-tile-input").forEach((input) => {
+    input.addEventListener("input", refreshPlaytikaBankTiles);
+    input.addEventListener("focus", () => input.select());
   });
+  // Tap tile focuses its input (click-to-edit feel).
   box.addEventListener("click", (e) => {
-    const btn = e.target.closest(".pt-bank-del");
-    if (!btn) return;
-    const row = btn.closest("tr.pt-bank-row");
-    if (!row || row.dataset.kind === "carry") return;
-    row.remove();
+    const tile = e.target.closest(".pt-bank-tile.is-edit");
+    if (!tile || e.target.closest("input")) return;
+    tile.querySelector("input")?.focus();
   });
   $("ptBankSave")?.addEventListener("click", async () => {
     const orders = readPlaytikaBankOrders();
@@ -6930,7 +6927,7 @@ function bindPlaytikaBankEdit() {
         warnBelow: out.playtikaBank.warnBelow,
       };
     }
-    toast("Playtika hour bank saved");
+    toast("Hour bank saved");
     render();
   });
 }
