@@ -3679,7 +3679,7 @@ def test_playable_card_pipeline() -> None:
         "statusLog": [{"from": "approve", "to": "sfx", "label": "Add SFX"}],
     }
     check("Add SFX is Anna's turn", direction_io.playable_turn_role(sfx_card) == "art_director")
-    check("Add SFX offers WIP · Art for sound", direction_io.playable_next_statuses("art_director", sfx_card) == ["wip"])
+    check("Add SFX offers WIP · SFX for sound", direction_io.playable_next_statuses("art_director", sfx_card) == ["wip"])
     check(
         "Add SFX hands Check to LP even with HTML",
         direction_io.playable_handoff_status("art_director", sfx_card) == "check",
@@ -3714,6 +3714,23 @@ def test_playable_card_pipeline() -> None:
     check("After SFX Send to LP turn is LP", direction_io.playable_turn_role(sfx_back) == "manager")
     check("After SFX Send to LP chip is HTML · LP", direction_io.playable_status_receipt_label(sfx_back, "check") == "HTML · LP")
     check("After SFX Send to LP is sendable", server.is_sendable(sfx_back))
+    check("Add SFX stays in HTML loop", direction_io.playable_in_html(sfx_card) is True)
+    direction_io.touch_playable_html(sfx_card, prev="approve")
+    check("touch Add SFX keeps playableHtml", sfx_card.get("playableHtml") is True)
+    sfx_wip_touch = {
+        **sfx_card,
+        "studioStatus": "wip",
+        "statusLog": [
+            {"from": "approve", "to": "sfx", "label": "Add SFX"},
+            {"from": "sfx", "to": "wip", "label": "WIP · SFX"},
+        ],
+    }
+    direction_io.touch_playable_html(sfx_wip_touch, prev="sfx")
+    check("WIP after Add SFX keeps HTML loop", sfx_wip_touch.get("playableHtml") is True)
+    check(
+        "WIP · SFX receipt label",
+        direction_io.playable_status_receipt_label(sfx_wip_touch, "wip") == "WIP · SFX",
+    )
     check("Add SFX in PLAY_STATUS", '"sfx": "Add SFX"' in Path("direction_io.py").read_text(encoding="utf-8"))
     check("Add SFX notice kind", "task.sfx" in Path("notice_io.py").read_text(encoding="utf-8"))
 
@@ -3996,8 +4013,15 @@ def test_playable_card_pipeline() -> None:
     )
     check("Send to LP sits in the card footer", 'id="handOff"' in js and "Send to LP" in js)
     check(
-        "AD/DEV have no Playables status chips on the card",
-        "return [];" in js.split("function playableStatusActions")[1].split("function statusPopChoices")[0],
+        "AD/DEV/MD get in-card Playables status chips when seated",
+        "playableNextStatuses(role, task)" in js.split("function playableStatusActions")[1].split("function statusPopChoices")[0]
+        and "playableHandoffStatus(role, task)" in js.split("function playableStatusActions")[1].split("function statusPopChoices")[0]
+        and "job.body ?" in js,
+    )
+    check(
+        "AD sees HTML field on Add SFX",
+        'st === "sfx"' in js.split("function showResultField")[1].split("function fillDrivePackIfMissing")[0]
+        and 'playableStatusFrom(t) === "sfx"' in js.split("function showResultField")[1].split("function fillDrivePackIfMissing")[0],
     )
     check("LP next step is a status pop", "function openStatusPop" in js and "function playableLpChoices" in js and "data-status-pop" in js)
     check(

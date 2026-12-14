@@ -281,6 +281,8 @@ def playable_status_receipt_label(task: dict | None, st) -> str:
     if key == "wip":
         if playable_md_pending(snap):
             return "WIP · MD"
+        if _status_before(snap, key) == "sfx":
+            return "WIP · SFX"
         return "WIP · DEV" if html else "WIP · Art"
     if key == "check":
         if html:
@@ -369,7 +371,7 @@ def on_playable_seat(task: dict | None, actor_id: str) -> bool:
 
 
 ART_LOOP = {"new", "clientart"}
-HTML_HANDOFF = {"artready", "done", "approve"}
+HTML_HANDOFF = {"artready", "done", "approve", "sfx"}
 
 
 def _same_playable_link(a, b) -> bool:
@@ -731,7 +733,7 @@ def playable_in_html(task: dict | None) -> bool:
         return True
     if st in ART_LOOP:
         return False
-    if st in HTML_HANDOFF:
+    if st in HTML_HANDOFF or st == "sfx":
         return True
     if st in {"wip", "revision"}:
         # LP/DL chips set playableHtml explicitly (Need Fixing · HTML / · Art).
@@ -792,11 +794,16 @@ def touch_playable_html(
         if (
             bool(task.get("playableHtml"))
             or prev_st in HTML_HANDOFF
+            or prev_st == "sfx"
             or (not playable_has_ad(task) and bool(str(task.get("programmerId") or "").strip()))
         ):
             task["playableHtml"] = True
         return
     if st == "paused":
+        return
+    # Add SFX sits after HTML · Client — keep the HTML loop so AD can paste/update sound.
+    if st == "sfx":
+        task["playableHtml"] = True
         return
     if st in ART_LOOP or st in {"closed", "cancelled"}:
         if task.get("playableHtml"):

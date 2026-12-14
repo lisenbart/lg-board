@@ -2794,6 +2794,8 @@ function statusText(key, t) {
     if (playKey === "done") return "Send · HTML";
     if (playKey === "wip") {
       if (playableMdPending(t)) return "WIP · MD";
+      // After Add SFX, AD works sound — not DEV HTML build.
+      if (playableStatusFrom(t) === "sfx") return "WIP · SFX";
       return playableInHtml(t) ? "WIP · DEV" : "WIP · Art";
     }
     if (playKey === "check") {
@@ -2862,7 +2864,8 @@ function canPasteResult(t) {
       if (!playableInHtml(t)) return true;
       // SuperPlay Add SFX: AD updates the playable after HTML · Client.
       const st = playableStatusKey(t);
-      if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return true;
+      const sfxPaste = st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx");
+      if (sfxPaste) return true;
     }
     return false;
   }
@@ -5721,14 +5724,14 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
       return {
         tone: "do",
         title: "Add SFX",
-        body: "Client ok'd the playable. Add sound, update the link if needed, then Send to LP → HTML · LP.",
+        body: "1) Update the HTML link if the build changed. 2) Optional: WIP · SFX while you work. 3) Send to LP when sound is in.",
       };
     }
     if (st === "wip" && playableStatusFrom(t) === "sfx") {
       return {
         tone: "do",
         title: "WIP · SFX",
-        body: "Finish sound, update the link if needed, then Send to LP.",
+        body: "Finish sound, paste the HTML link if it changed, then Send to LP.",
       };
     }
     if (st === "artready") return { tone: "wait", title: "to DEV", body: "" };
@@ -5885,12 +5888,18 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
   return { tone: "wait", title: "In progress", body: name };
 }
 function showResultField(t) {
-  if (taskLinkUrl(t) || String(t.storyboardUrl || "").trim()) return true;
+  const hasLink = Boolean(taskLinkUrl(t) || String(t.storyboardUrl || "").trim());
+  if (hasLink) return true;
   if (isPlayables(t)) {
     if (canOps()) return true;
     if (isProgrammer() && String(t.programmerId || "") === String(me().id)) return true;
     if (isDesigner() && String(t.motionId || "") === String(me().id)) return true;
-    if (isArtDirector() && playableAdId(t) === me().id && (!playableInHtml(t) || playableBothFix(t))) return true;
+    if (isArtDirector() && playableAdId(t) === me().id) {
+      const st = playableStatusKey(t);
+      // Add SFX / WIP · SFX: AD must see HTML even before a link exists.
+      if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return true;
+      if (!playableInHtml(t) || playableBothFix(t)) return true;
+    }
     return false;
   }
   if (t.assigneeId === me().id && (isDesigner() || isTeamLead())) return true;
@@ -7766,7 +7775,8 @@ function playableInHtml(t) {
   }
   if (devOnly && st !== "clientart") return true;
   if (["new", "clientart"].includes(st)) return false;
-  if (["artready", "done", "approve"].includes(st)) return true;
+  // Add SFX is after HTML · Client — always the HTML loop for AD sound work.
+  if (["artready", "done", "approve", "sfx"].includes(st)) return true;
   if (st === "wip" || st === "revision") {
     // Explicit LP/DL chip (htmlWip / artBounce) wins over status-log history.
     if (t?.playableHtml === false) return false;
@@ -7774,7 +7784,7 @@ function playableInHtml(t) {
     const prev = playableStatusFrom(t);
     if (prev === "check") return Boolean(devOnly);
     if (["new", "clientart", "closed"].includes(prev)) return false;
-    if (["artready", "done", "approve"].includes(prev)) return true;
+    if (["artready", "done", "approve", "sfx"].includes(prev)) return true;
   }
   if (t?.playableHtml) return true;
   return false;
@@ -8000,7 +8010,23 @@ function playableLpPopLayout() {
   ];
 }
 function playableStatusActions(task) {
-  return [];
+  // Seated AD / DEV / MD get in-card status chips (same as status pop) so the
+  // next step is obvious — especially Add SFX → WIP · SFX / Send to LP.
+  if (!task || canOps()) return [];
+  const role = me().role;
+  if (role === "art_director" && playableAdId(task) !== me().id) return [];
+  if (role === "programmer" && String(task.programmerId || "") !== String(me().id)) return [];
+  if (role === "designer" && String(task.motionId || "") !== String(me().id)) return [];
+  if (!["art_director", "programmer", "designer"].includes(role)) return [];
+  const keys = [];
+  const add = (key) => {
+    if (!key || keys.includes(key)) return;
+    keys.push(key);
+  };
+  playableNextStatuses(role, task).forEach(add);
+  const hand = playableHandoffStatus(role, task);
+  if (hand && (hand === "notify" || hand !== playableStatusKey(task) || handoffLeavesStatus(task, hand))) add(hand);
+  return keys;
 }
 function statusPopChoices(t) {
   if (!t) return [];
@@ -8017,7 +8043,9 @@ function statusPopChoices(t) {
       return keys;
     }
     const role = me().role;
-    if (role === "art_director" && playableAdId(t) !== me().id) return [];
+    if (role === "art_director" && playableAdId(t) !== me().id) {
+      return [];
+    }
     if (role === "programmer" && String(t.programmerId || "") !== String(me().id)) return [];
     if (role === "designer" && String(t.motionId || "") !== String(me().id)) return [];
     playableNextStatuses(role, t).forEach(add);
@@ -8089,6 +8117,8 @@ function statusActionLabel(t, key) {
   if (key === "check" && !canOps() && hand === "check") return handoffLabel(t) || "Send to LP";
   if (key === "tlcheck" && !canOps()) return "Send to TL";
   if (key === "done" && isPlaytika(t) && !isPlayables(t) && !canOps()) return "Send to LP";
+  // Probe label for WIP · SFX when AD leaves Add SFX (statusText needs from=sfx on the card).
+  if (key === "wip" && isPlayables(t) && playableStatusKey(t) === "sfx") return "WIP · SFX";
   return statusText(key, t);
 }
 function statusPopLabel(t, key) {
@@ -12869,6 +12899,7 @@ function openTask(id) {
       ${jobBadgeHtml(me())}
       <div>
         <strong>${escapeHtml(job.title)}</strong>
+        ${job.body ? `<p>${escapeHtml(job.body)}</p>` : ""}
         ${clientCue(t) && job.tone === "fix" ? `<p class="client-cue">${escapeHtml(clientCue(t))}</p>` : ""}
       </div>
     </div>
