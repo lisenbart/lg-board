@@ -1585,7 +1585,8 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
   background: #fff;
 }
 .frozen > .cell { min-width: 0; }
-.cols.ops .frozen, .row.ops .frozen { grid-template-columns: 40px 28px minmax(0, 1fr); }
+/* Line (40) + Project — same two tracks for ops/exec (old 28px checkbox track removed). */
+.cols.ops .frozen, .row.ops .frozen,
 .cols.exec .frozen, .row.exec .frozen { grid-template-columns: 40px minmax(0, 1fr); }
 .cell-quote,
 .cell-invoiced,
