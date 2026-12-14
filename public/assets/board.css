@@ -301,17 +301,28 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   box-shadow: inset 3px 0 0 #8b91b3;
 }
 #studioNav .nav-label { padding-top: 4px; }
-.money-page .studio-head {
+.money-page .studio-head,
+.hours-page .studio-head {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.money-page .money-clients {
+.money-page .money-clients,
+.hours-page .money-clients {
   margin: 0;
 }
 .cab-section-tabs {
   flex: 1;
   min-width: 0;
+}
+.studio-page .cab-section-tabs {
+  max-width: 340px;
+}
+.ios-page-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 .card-watch {
   margin: 0 16px 10px;
