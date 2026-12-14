@@ -12323,6 +12323,7 @@ function renderCrew() {
         })
         .join("")}</div>`
     : `<p class="ios-empty">${client?.label ? "No boards for this client." : "Add a client first."}</p>`;
+  const keep = crewAddSession ? { ...crewAddSession } : null;
   $("board").innerHTML = studioPageHtml({
     body: `<div class="team-shell crew-shell">
       ${moneyClientSwitchHtml("Client for crew")}
@@ -12342,10 +12343,71 @@ function renderCrew() {
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("crew");
   bindCrewBoard();
+  if (keep?.cid && keep?.dir) {
+    openCrewAddPop(keep.cid, keep.dir);
+    if (keep.seat) paintCrewAddPeople(keep.seat);
+  }
+}
+
+let crewAddSession = null; // { cid, dir, seat }
+let crewSavePending = 0;
+let crewSaveQueue = Promise.resolve();
+
+function crewUiBusy() {
+  const pop = $("crewAddPop");
+  return crewSavePending > 0 || Boolean(crewAddSession) || Boolean(pop && !pop.hidden);
+}
+
+function patchLocalCrewRow(cid, dir, leadId, members) {
+  if (!state.db) return null;
+  if (!state.db.meta) state.db.meta = {};
+  const next = {
+    clientId: String(cid || ""),
+    direction: String(dir || ""),
+    leadId: String(leadId || ""),
+    members: [...(members || [])].map(String).filter(Boolean),
+  };
+  const kept = crewRows().filter(
+    (r) => !(String(r.clientId || "") === next.clientId && String(r.direction || "") === next.direction)
+  );
+  state.db.meta.crews = [...kept, next];
+  if (next.leadId || next.members.length) state.db.meta.crewOn = true;
+  return next;
+}
+
+function paintCrewCard(card, saved) {
+  if (!card) return;
+  const leadId = String(saved?.leadId || "");
+  const members = [...(saved?.members || [])].map(String).filter(Boolean);
+  const memKey = members.join(",");
+  if (card.dataset.lead === leadId && card.dataset.members === memKey && card.querySelector(".crew-chips, .crew-empty")) {
+    return;
+  }
+  card.dataset.lead = leadId;
+  card.dataset.members = memKey;
+  const host = card.querySelector(".crew-chips, .crew-empty");
+  const html = crewDirectionChipsHtml({ leadId, members });
+  if (host) host.outerHTML = html;
+  else card.insertAdjacentHTML("beforeend", html);
+}
+
+function refreshCrewCardsFromState() {
+  const root = $("board")?.querySelector(".crew-shell");
+  if (!root || state.view !== "crew") return;
+  for (const card of root.querySelectorAll("[data-crew-board]")) {
+    const saved =
+      crewRows().find(
+        (r) =>
+          String(r.clientId || "") === String(card.dataset.cid || "") &&
+          String(r.direction || "") === String(card.dataset.dir || "")
+      ) || {};
+    paintCrewCard(card, saved);
+  }
 }
 
 function closeCrewAddPop() {
   const pop = $("crewAddPop");
+  crewAddSession = null;
   if (!pop) return;
   pop.hidden = true;
   delete pop.dataset.cid;
@@ -12357,7 +12419,10 @@ function paintCrewAddSeats() {
   const body = $("crewAddBody");
   const title = $("crewAddTitle");
   const back = $("crewAddBack");
+  const pop = $("crewAddPop");
   if (!body) return;
+  if (pop) delete pop.dataset.seat;
+  if (crewAddSession) crewAddSession.seat = null;
   if (title) title.textContent = "Seat";
   if (back) back.hidden = true;
   body.innerHTML = `<div class="crew-seat-grid">${CREW_SEATS.map(
@@ -12375,7 +12440,7 @@ function refreshCrewAddApplyBtn() {
   const btn = $("crewAddApply");
   if (!btn) return;
   const n = crewAddSelectedIds().length;
-  const seat = CREW_SEATS.find((s) => s.id === $("crewAddPop")?.dataset.seat);
+  const seat = CREW_SEATS.find((s) => s.id === ($("crewAddPop")?.dataset.seat || crewAddSession?.seat));
   const multi = seat && seat.id !== "teamlead";
   btn.disabled = n < 1;
   btn.textContent = n < 1 ? "Add" : multi && n > 1 ? `Add · ${n}` : "Add";
@@ -12389,18 +12454,17 @@ function paintCrewAddPeople(seatId) {
   if (!body || !pop) return;
   const seat = CREW_SEATS.find((s) => s.id === seatId) || CREW_SEATS[0];
   pop.dataset.seat = seat.id;
+  if (crewAddSession) crewAddSession.seat = seat.id;
   if (title) title.textContent = seat.label;
   if (back) back.hidden = false;
-  const card = $("board")?.querySelector(
-    `[data-crew-board][data-cid="${CSS.escape(pop.dataset.cid || "")}"][data-dir="${CSS.escape(pop.dataset.dir || "")}"]`
-  );
-  const leadId = String(card?.dataset.lead || "");
-  const members = String(card?.dataset.members || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const cid = pop.dataset.cid || crewAddSession?.cid || "";
+  const dir = pop.dataset.dir || crewAddSession?.dir || "";
+  const saved =
+    crewRows().find((r) => String(r.clientId || "") === String(cid) && String(r.direction || "") === String(dir)) ||
+    {};
+  const leadId = String(saved.leadId || "");
+  const members = (saved.members || []).map(String);
   const taken = new Set([leadId, ...members].filter(Boolean));
-  // TL can be replaced; MD/AD/DEV skip people already on this direction.
   const pool = (state.db?.people || []).filter((p) => {
     if (p.role !== seat.role) return false;
     if (seat.id === "teamlead") return true;
@@ -12409,11 +12473,11 @@ function paintCrewAddPeople(seatId) {
   const multi = seat.id !== "teamlead";
   body.innerHTML = pool.length
     ? `<div class="crew-people-pick" data-crew-multi="${multi ? "1" : "0"}">${pool
-          .map((p) => {
-            const on = seat.id === "teamlead" && p.id === leadId;
-            return `<button type="button" class="crew-person-btn${on ? " is-on" : ""}" data-crew-toggle="${escapeHtml(p.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(p.name || p.id)}</button>`;
-          })
-          .join("")}</div>
+        .map((p) => {
+          const on = seat.id === "teamlead" && p.id === leadId;
+          return `<button type="button" class="crew-person-btn${on ? " is-on" : ""}" data-crew-toggle="${escapeHtml(p.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(p.name || p.id)}</button>`;
+        })
+        .join("")}</div>
         <div class="crew-add-foot">
           <button type="button" class="btn primary" id="crewAddApply" data-crew-apply disabled>Add</button>
         </div>`
@@ -12424,17 +12488,17 @@ function paintCrewAddPeople(seatId) {
 function openCrewAddPop(cid, dir) {
   const pop = $("crewAddPop");
   if (!pop) return;
-  pop.dataset.cid = cid;
-  pop.dataset.dir = dir;
+  crewAddSession = { cid: String(cid || ""), dir: String(dir || ""), seat: null };
+  pop.dataset.cid = crewAddSession.cid;
+  pop.dataset.dir = crewAddSession.dir;
   delete pop.dataset.seat;
   pop.hidden = false;
   paintCrewAddSeats();
 }
 
 function toggleCrewPerson(btn) {
-  const pop = $("crewAddPop");
   const multi = $("crewAddBody")?.querySelector(".crew-people-pick")?.dataset.crewMulti === "1";
-  if (!btn || !pop) return;
+  if (!btn) return;
   if (!multi) {
     $("crewAddBody")?.querySelectorAll("[data-crew-toggle].is-on").forEach((el) => {
       if (el !== btn) {
@@ -12451,42 +12515,41 @@ function toggleCrewPerson(btn) {
 
 function applyCrewPicks() {
   const pop = $("crewAddPop");
-  if (!pop) return;
-  const cid = pop.dataset.cid;
-  const dir = pop.dataset.dir;
-  const seat = pop.dataset.seat;
+  if (!pop || pop.dataset.crewApplying === "1") return;
+  const cid = pop.dataset.cid || crewAddSession?.cid;
+  const dir = pop.dataset.dir || crewAddSession?.dir;
+  const seat = pop.dataset.seat || crewAddSession?.seat;
   const ids = crewAddSelectedIds();
-  const card = $("board")?.querySelector(
-    `[data-crew-board][data-cid="${CSS.escape(cid || "")}"][data-dir="${CSS.escape(dir || "")}"]`
-  );
-  if (!card || !seat || !ids.length) return;
-  let leadId = String(card.dataset.lead || "");
-  let members = String(card.dataset.members || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (seat === "teamlead") {
-    leadId = ids[0] || "";
-  } else {
-    for (const id of ids) {
-      if (!members.includes(id)) members = [...members, id];
+  if (!cid || !dir || !seat || !ids.length) return;
+  pop.dataset.crewApplying = "1";
+  try {
+    const saved =
+      crewRows().find((r) => String(r.clientId || "") === String(cid) && String(r.direction || "") === String(dir)) ||
+      {};
+    let leadId = String(saved.leadId || "");
+    let members = (saved.members || []).map(String);
+    if (seat === "teamlead") leadId = ids[0] || "";
+    else {
+      for (const id of ids) {
+        if (!members.includes(id)) members = [...members, id];
+      }
     }
+    const next = patchLocalCrewRow(cid, dir, leadId, members);
+    const card = $("board")?.querySelector(
+      `[data-crew-board][data-cid="${CSS.escape(cid)}"][data-dir="${CSS.escape(dir)}"]`
+    );
+    paintCrewCard(card, next);
+    paintCrewAddSeats();
+    saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
+  } finally {
+    delete pop.dataset.crewApplying;
   }
-  card.dataset.lead = leadId;
-  card.dataset.members = members.join(",");
-  const saved = { leadId, members };
-  const chips = card.querySelector(".crew-chips, .crew-empty");
-  const next = crewDirectionChipsHtml(saved);
-  if (chips) chips.outerHTML = next;
-  else card.insertAdjacentHTML("beforeend", next);
-  // Stay open — back to seats for the next role.
-  delete pop.dataset.seat;
-  paintCrewAddSeats();
-  saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
 }
 
 function removeCrewChip(card, removeKey) {
   if (!card) return;
+  const cid = card.dataset.cid;
+  const dir = card.dataset.dir;
   let leadId = String(card.dataset.lead || "");
   let members = String(card.dataset.members || "")
     .split(",")
@@ -12494,12 +12557,8 @@ function removeCrewChip(card, removeKey) {
     .filter(Boolean);
   if (removeKey === "teamlead") leadId = "";
   else members = members.filter((id) => id !== removeKey);
-  card.dataset.lead = leadId;
-  card.dataset.members = members.join(",");
-  const chips = card.querySelector(".crew-chips, .crew-empty");
-  const next = crewDirectionChipsHtml({ leadId, members });
-  if (chips) chips.outerHTML = next;
-  else card.insertAdjacentHTML("beforeend", next);
+  const next = patchLocalCrewRow(cid, dir, leadId, members);
+  paintCrewCard(card, next);
   saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
 }
 
@@ -12526,7 +12585,6 @@ function bindCrewBoard() {
     }
     const pop = $("crewAddPop");
     if (pop && !pop.hidden) {
-      // Backdrop / × only — never close while picking seat → person.
       if (e.target === pop || e.target.id === "crewAddClose") {
         closeCrewAddPop();
         return;
@@ -12534,7 +12592,6 @@ function bindCrewBoard() {
       if (e.target.closest(".crew-add-panel")) {
         e.stopPropagation();
         if (e.target.id === "crewAddBack" || e.target.closest("#crewAddBack")) {
-          delete pop.dataset.seat;
           paintCrewAddSeats();
           return;
         }
@@ -12556,32 +12613,43 @@ function bindCrewBoard() {
   });
 }
 
-async function saveCrew(opts = {}) {
+function saveCrew(opts = {}) {
+  const run = () => saveCrewNow(opts);
+  crewSaveQueue = crewSaveQueue.then(run, run);
+  return crewSaveQueue;
+}
+
+async function saveCrewNow(opts = {}) {
   if (!canOps()) return;
   const quiet = Boolean(opts.quiet);
-  const cid = activeClientId();
-  const edited = [...($("board")?.querySelectorAll("[data-crew-board]") || [])].map((el) => ({
-    clientId: el.dataset.cid,
-    direction: el.dataset.dir,
-    leadId: String(el.dataset.lead || ""),
-    members: String(el.dataset.members || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  }));
-  // Page shows one client — keep other clients' crew rows intact.
-  const kept = crewRows().filter((r) => String(r.clientId || "") !== String(cid));
-  const rows = [...kept, ...edited];
-  const out = await api("/api/crew", { rows });
-  if (out.error || !out.state) {
-    toast(out.error || "Could not save crew");
-    return;
-  }
-  // Keep DOM as-is on quiet autosave — full render flashes chips and kills the Add popup.
-  applyState(out.state, { render: false });
-  if (!quiet) {
-    toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
-    render();
+  crewSavePending++;
+  try {
+    // Source of truth is optimistic local crews — not a DOM scrape mid-sync.
+    const rows = crewRows().map((r) => ({
+      clientId: r.clientId,
+      direction: r.direction,
+      leadId: String(r.leadId || ""),
+      members: [...(r.members || [])].map(String).filter(Boolean),
+    }));
+    const out = await api("/api/crew", { rows });
+    if (out.error || !out.state) {
+      toast(out.error || "Could not save crew");
+      return;
+    }
+    // Keep optimistic crews if Add+ is open or another save is already queued.
+    const popOpen = Boolean(crewAddSession) || Boolean($("crewAddPop") && !$("crewAddPop").hidden);
+    const hold = popOpen || crewSavePending > 1
+      ? crewRows().map((r) => ({ ...r, members: [...(r.members || [])] }))
+      : null;
+    applyState(out.state, { render: false });
+    if (hold && state.db?.meta) state.db.meta.crews = hold;
+    else if (state.view === "crew") refreshCrewCardsFromState();
+    if (!quiet && !popOpen && crewSavePending <= 1) {
+      toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
+      render();
+    }
+  } finally {
+    crewSavePending = Math.max(0, crewSavePending - 1);
   }
 }
 
@@ -15997,7 +16065,20 @@ function applyRemoteState(db) {
   const dirty = cardIsDirty();
   const before = unreadCount();
   const prev = drawerOpen ? state.db?.tasks?.find((row) => row.id === openId) : null;
-  applyState(db);
+  // Crew page: never full-remount on live sync — that flashes chips and kills Add+.
+  if (state.view === "crew") {
+    const holdCrews = crewUiBusy() ? crewRows().map((r) => ({ ...r, members: [...(r.members || [])] })) : null;
+    const holdOn = crewUiBusy() ? state.db?.meta?.crewOn : null;
+    applyState(db, { render: false });
+    if (holdCrews && state.db?.meta) {
+      state.db.meta.crews = holdCrews;
+      if (holdOn != null) state.db.meta.crewOn = holdOn;
+    } else {
+      refreshCrewCardsFromState();
+    }
+  } else {
+    applyState(db);
+  }
   if (unreadCount() > before) pingNewNotice();
   if (!drawerOpen) return;
   const still = (db.tasks || []).some((row) => row.id === openId);
