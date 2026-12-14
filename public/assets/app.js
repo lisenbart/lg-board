@@ -8727,7 +8727,7 @@ async function pickStatusFromPop(t, key, opts) {
         fromStatus: t.studioStatus || "new",
         note: `${me().name} sent the sequence to DEV`,
       },
-      { toast: "Sent to DEV" },
+      { quiet: true },
     );
     return;
   }
@@ -8779,9 +8779,7 @@ async function pickStatusFromPop(t, key, opts) {
         ...patch,
         note: toTl ? `${me().name} handed the file to TL` : `${me().name} handed the link to LP`,
       },
-      {
-        toast: toTl ? "Sent to TL" : "Sent to LP",
-      },
+      { quiet: true },
     );
     return;
   }
@@ -8855,10 +8853,11 @@ async function pickStatusFromPop(t, key, opts) {
     }
     render();
   }
+  // No success toast — the board/card pill already shows the new status.
   const ok = await updateTask(
     t.id,
     { ...patch, note: `${me().name} set ${label}` },
-    { toast: label },
+    { quiet: true },
   );
   // Failed save with no state in the body left the optimistic Preview · Client chip up
   // until the next poll restored WIP · MD — felt like the status "auto-changed".
@@ -14901,7 +14900,9 @@ function openTask(id) {
         { ...patch, note: handNote },
         {
           close: !fromChip && !noteDraft(),
-          toast: handed ? (toTl ? "Sent to TL" : "Sent to LP") : "",
+          // Chip / status move: pill already shows the new state — no echo popup.
+          quiet: fromChip || statusMoving || handed,
+          toast: "Saved",
         },
       );
       if (!fromChip && noteDraft()) toast("Card saved. OK still sends the note.");
