@@ -4752,7 +4752,8 @@ function quoteCellHtml(t) {
         ? `Quote ${t.quoteNumber}`
         : "Quote sent"
     : "No quote file in Drive · SLOTOMANIA/quote yet";
-  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">Quote</span>`;
+  // OFF/ON labels differ — color alone is not enough (To Quote vs Quoted).
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Quoted" : "To Quote"}</span>`;
 }
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -4765,7 +4766,7 @@ function invoiceCellHtml(t) {
       ? `Invoice ${t.invoiceNumber}`
       : "Invoice on Drive"
     : "No invoice file on Drive yet";
-  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" title="${escapeHtml(title)}">Invoiced</span>`;
+  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Invoiced" : "To invoice"}</span>`;
 }
 function crewPayCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -4778,7 +4779,7 @@ function crewPayCellHtml(t) {
   if (st === "paid") {
     return `<span class="crew-pay-chip paid" title="Crew fully paid">Paid</span>`;
   }
-  return `<span class="crew-pay-chip unpaid" title="Crew not paid yet">Paid</span>`;
+  return `<span class="crew-pay-chip unpaid" title="Crew not paid yet">Unpaid</span>`;
 }
 function whoFaceHtml(id) {
   const p = person(id);
@@ -9918,7 +9919,7 @@ function employeeInDirection(row, dir) {
 }
 function employeePaidBtn(personId, dir, paid) {
   const on = Boolean(paid);
-  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-paid="${on ? "0" : "1"}" title="${on ? "Undo paid" : "Mark paid"}">${on ? "Paid" : "Paid"}</button>`;
+  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-paid="${on ? "0" : "1"}" title="${on ? "Click to undo" : "Mark paid"}">${on ? "Paid" : "Mark paid"}</button>`;
 }
 function employeePayRow(row, dir, fin) {
   const hours = employeeDirHours(row, dir);
@@ -10147,8 +10148,8 @@ function slCrewRow(row, opts = {}) {
             <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
           </div>`;
   const paidCell = canToggle
-    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Undo paid" : "Mark paid"}">Paid</button>`
-    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">Paid</span>`;
+    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Mark paid"}">${personPaid ? "Paid" : "Mark paid"}</button>`
+    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "Unpaid"}</span>`;
   return `<tr class="fin-pay-row" data-id="${p.id}" data-dir="slotomania" data-hours="${hours}" data-fallback="${fallback}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
@@ -10229,11 +10230,11 @@ function renderSlotomaniaEmployees(fin) {
           if (pack.quoteAmount) quoteBits.push(usd(pack.quoteAmount));
           if (pack.moneyLabel) quoteBits.push(pack.moneyLabel);
           quoteBits.push(`board ${hoursLabel(pack.hours || 0)}`);
-          // Paid marker: pale green = not paid yet, green = fully paid. Waiting stays Waiting.
+          // Waiting / Unpaid / Paid — text carries state, color only reinforces.
           const payChip =
             status === "waiting"
               ? `<span class="sl-pay-chip waiting">Waiting</span>`
-              : `<span class="sl-pay-chip ${status === "paid" ? "paid" : "unpaid"}">Paid</span>`;
+              : `<span class="sl-pay-chip ${status === "paid" ? "paid" : "unpaid"}">${status === "paid" ? "Paid" : "Unpaid"}</span>`;
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
