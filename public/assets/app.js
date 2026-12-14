@@ -196,7 +196,6 @@ const state = {
   commitCard: null,
   session: null,
   features: { phoneBoard: false },
-  finTab: "client",
   nbu: null,
   invoiceFolder: null,
   excelMonth: null,
@@ -3653,9 +3652,6 @@ function isReadySendStatus(t) {
   }
   return t.studioStatus === "done" && Boolean(String(t.resultUrl || "").trim());
 }
-function readySendKpiLabel() {
-  return "To Client";
-}
 function isBoardMetaFilter(id) {
   return id === "done" || id === "readySend" || id === "unassigned";
 }
@@ -4146,7 +4142,7 @@ function renderPhoneBar() {
   ];
   if (isFinance()) {
     items.push({ view: "report", label: "Hours" });
-    items.push({ view: "close", label: "Finance" });
+    items.push({ view: "close", label: "Money" });
   }
   setHtmlIfChanged(
     bar,
@@ -4161,6 +4157,7 @@ function renderPhoneBar() {
                 state.view !== "team" &&
                 state.view !== "crew" &&
                 state.view !== "payouts" &&
+                state.view !== "cabinets" &&
                 state.view !== "inbox"
               : state.view === item.view;
         const count =
@@ -4210,12 +4207,12 @@ function renderChrome() {
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
+    // Money · Month/Payouts and Hours are month-scoped — keep the switch.
+    // Settings (Clients/Team/Crew) and Guide are not.
     monthSwitch.hidden =
       state.view === "cabinets" ||
       state.view === "team" ||
       state.view === "crew" ||
-      state.view === "payouts" ||
-      state.view === "close" ||
       state.view === "guide";
   }
   renderBoardsNav();
@@ -4712,10 +4709,6 @@ function personPayBits(p) {
 function showBoardMoneyCols() {
   // Money columns stay with DL/LP — billing + crew pay, not the floor pipeline.
   return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
-}
-/** @deprecated use showBoardMoneyCols */
-function showBoardCrewPaidCol() {
-  return showBoardMoneyCols();
 }
 function quoteCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -9494,8 +9487,7 @@ function renderClose() {
     render();
     return;
   }
-  // Money · Month = old calculator doc: CLIENT IN → tax → crew → studio. No Drive / essays / invoice CTAs.
-  state.finTab = "studio";
+  // Money · Month = CLIENT IN → tax → crew → studio. No Drive / essays / invoice CTAs.
   ensureNbu();
   ensureExcelHours();
   ensureFinanceSnapshot();
@@ -9511,16 +9503,6 @@ function renderClose() {
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("close");
   bindStudioPay();
-}
-
-function payoutsClientSwitchHtml() {
-  const cid = activeClientId();
-  return `<div class="ios-segment payouts-clients" role="tablist" aria-label="Client for payouts">${liveClients()
-    .map(
-      (c) =>
-        `<button type="button" class="ios-seg${c.id === cid ? " is-on" : ""}" data-payouts-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === cid}"><span>${escapeHtml(c.label)}</span></button>`
-    )
-    .join("")}</div>`;
 }
 
 function renderPayouts() {
@@ -9671,103 +9653,6 @@ function renderMonthHowIn(fin) {
     return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
   }
   return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true })}</div>`;
-}
-
-function renderClient(fin) {
-  if (isSpInvoiceBooks()) return renderSuperPlayClient(fin);
-  const group = financeClient(fin);
-  const empty = !(group.projects || (group.byLine || []).length);
-  const bank = group.id === "playtika" ? playtikaBankSnap(fin.month) : null;
-  if (empty) {
-    return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>
-      ${bank ? playtikaBankBlockHtml(bank) : ""}`;
-  }
-  const rateNote =
-    group.id === "slotomania"
-      ? "board hours × $40"
-      : group.id === "playtika"
-        ? "prepaid bank · board hours × $35"
-        : "MGX $35 / Playable $40";
-  return `
-    <div class="fin-kpis">
-      <div class="kpi"><b>${group.projects || 0}</b><span>projects · ${escapeHtml(group.label)}</span></div>
-      <div class="kpi"><b>${hoursLabel(group.hours || 0)}</b><span>hours · ${rateNote}</span></div>
-      <div class="kpi"><b>${usd(group.clientIn || 0)}</b><span>CLIENT IN</span></div>
-      <div class="kpi"><b>${usd(group.studio || 0)}</b><span>STUDIO</span></div>
-    </div>
-    ${renderClientGroup(group, fin)}
-    ${bank ? playtikaBankBlockHtml(bank) : ""}`;
-}
-
-function renderSuperPlayClient(fin) {
-  const fixed = spFixed(fin) || {};
-  const books = fixed.books || {};
-  const packs = fixed.packs || [];
-  const mgx = fixed.mgx || {};
-  const hourlyPlay = fixed.hourlyPlay || {};
-  const playRate = Number(hourlyPlay.rate) || 40;
-  const packCount = fixed.packCount || packs.length || 0;
-  const packRows = packs
-    .map((pack) => {
-      const seats = (pack.people || []).map((s) => s.seat).filter(Boolean).join(" · ");
-      return `<tr>
-        <td><span class="pill dep-playables">${escapeHtml(pack.name || pack.id)}</span></td>
-        <td class="num hide-sm">${escapeHtml(pack.line || "DM")}</td>
-        <td class="num">${hoursLabel(pack.hours || 0)}</td>
-        <td class="num"><b>${usd(pack.clientIn || SP_FIXED_CLIENT)}</b></td>
-        <td class="muted hide-sm">${escapeHtml(seats)}</td>
-      </tr>`;
-    })
-    .join("");
-  const empty = !packs.length && !(mgx.projects || mgx.clientIn) && !(hourlyPlay.projects || hourlyPlay.clientIn);
-  if (empty) {
-    return `<div class="fin-empty">No SuperPlay hours in ${escapeHtml(fin.month)}.</div>`;
-  }
-  const actions = `<button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
-              <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
-              <button type="button" class="btn primary" id="btnCreateInvoices">Create SuperPlay invoices</button>`;
-  return `
-    <div class="fin-kpis">
-      <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX · hours × $35</span></div>
-      <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>Playables hourly · × $${playRate}</span></div>
-      <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
-      <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL CLIENT IN</span></div>
-    </div>
-    ${surfaceNoteHtml(`Same split as invoices: MGX hourly · all Playables except DM (hourly) · DM packs at $1100. From ${escapeHtml(fixed.from || SP_FIXED_FROM)} only DM is fixed.`)}
-    <section class="group fin-card">
-      <h3 class="fin-client-h">1 · MGX (hourly)</h3>
-      <div class="fin-kpis fin-kpis-inline">
-        <div class="kpi"><b>${mgx.projects || 0}</b><span>projects</span></div>
-        <div class="kpi"><b>${hoursLabel(mgx.hours || 0)}</b><span>hours × $35</span></div>
-        <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>CLIENT IN · invoice</span></div>
-      </div>
-    </section>
-    <section class="group fin-card">
-      <h3 class="fin-client-h">2 · Playables · Hourly (all except DM)</h3>
-      ${surfaceNoteHtml(`DS / DD / DX — and any early DM before ${escapeHtml(fixed.from || SP_FIXED_FROM)} — hours × $${playRate}. This is the non-DM Playables invoice.`)}
-      <div class="fin-kpis fin-kpis-inline">
-        <div class="kpi"><b>${hourlyPlay.projects || 0}</b><span>projects</span></div>
-        <div class="kpi"><b>${hoursLabel(hourlyPlay.hours || 0)}</b><span>hours × $${playRate}</span></div>
-        <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>CLIENT IN · invoice</span></div>
-      </div>
-    </section>
-    <section class="group fin-card">
-      <h3 class="fin-client-h">3 · Playables · Fixed DM</h3>
-      ${surfaceNoteHtml(`${packCount} pack(s) × $1100 = ${usd(fixed.clientIn || 0)}. Separate DM invoice. Crew seats: LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h.`)}
-      <div class="fin-scroll">
-        <table class="fin-table">
-          <thead><tr><th>Playable</th><th class="num hide-sm">Line</th><th class="num">Hours</th><th class="num">CLIENT IN</th><th class="hide-sm">Seats</th></tr></thead>
-          <tbody>${packRows || `<tr><td colspan="5" class="muted">No DM fixed packs this month.</td></tr>`}</tbody>
-          <tfoot><tr>
-            <td>DM INVOICE</td>
-            <td class="hide-sm"></td>
-            <td class="num">${hoursLabel(packs.reduce((s, p) => s + (Number(p.hours) || 0), 0))}</td>
-            <td class="num"><b>${usd(fixed.clientIn || 0)}</b></td>
-            <td class="fin-foot-actions hide-sm">${actions}</td>
-          </tr></tfoot>
-        </table>
-      </div>
-    </section>`;
 }
 
 function studioBooks(group, fin) {
@@ -11123,59 +11008,6 @@ function ensureNbu() {
     .catch(() => {});
 }
 
-function monthFolderName(ym) {
-  const [y, m] = String(ym || "").split("-").map(Number);
-  if (!y || !m) return "";
-  const name = new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long" });
-  return `${String(m).padStart(2, "0")}_${name}`;
-}
-
-function openDriveFolder(url) {
-  const href = String(url || "").trim();
-  if (!href) return false;
-  window.open(href, "_blank", "noopener,noreferrer");
-  return true;
-}
-
-async function openInvoiceFolder(direction) {
-  const dir = direction === "playables" ? "playables" : "mgx";
-  const out = await api("/api/finance/invoice/reveal", { month: state.month, role: me().role, direction: dir });
-  const url = dir === "playables" ? out.playableFolderUrl || out.folderUrl : out.folderUrl;
-  const path = dir === "playables" ? out.playableFolderPath || out.folderPath : out.folderPath;
-  if (out.error || !url) {
-    toast(out.error || "Could not open the Drive invoice folder");
-    return;
-  }
-  openDriveFolder(url);
-  toast(`Opened ${path || (dir === "playables" ? "the Playable invoice folder" : "the MGX invoice folder")}`);
-}
-
-async function createMonthInvoices() {
-  const btn = $("btnCreateInvoices");
-  if (btn?.classList.contains("is-busy")) return;
-  setBusy(btn, true, "Writing Word + PDF to Drive…");
-  let out = {};
-  try {
-    out = await api("/api/finance/invoice", {
-      line: "ALL",
-      month: state.month,
-      role: me().role,
-      nbuRate: nbuRate(),
-    });
-  } finally {
-    setBusy(btn, false);
-  }
-  if (out.error || !out.ok) {
-    toast(out.error || "Could not create the invoices");
-    return;
-  }
-  const n = (out.drive?.uploaded || out.files || []).length;
-  const pdfNote = out.pdfReady ? "" : ` · ${out.pdfError || "PDF skipped"}`;
-  if (out.folderUrl) openDriveFolder(out.folderUrl);
-  if (out.playableFolderUrl) openDriveFolder(out.playableFolderUrl);
-  toast(`Created ${n} files in Drive${pdfNote}`);
-}
-
 async function saveNbuRate(opts = {}) {
   const rate = parseRate($("finNbu")?.value);
   if (rate === null || rate === false || rate <= 0) {
@@ -11238,34 +11070,9 @@ async function saveEmployeeRates(opts = {}) {
   if (!opts.silent) toast("Pay rates saved");
 }
 
-function captureTeamDrafts() {
-  $("board")?.querySelectorAll(".team-row").forEach((row) => {
-    const id = row.dataset.id;
-    const input = row.querySelector(".team-name");
-    if (input) state.teamDrafts[id] = input.value;
-    const pin = row.querySelector(".team-pin");
-    if (pin) state.teamPins[id] = pin.value;
-  });
-}
-
 function displayName(p) {
   const draft = state.teamDrafts[p.id];
   return draft !== undefined ? draft : p.name;
-}
-
-function crewJobSelect(p) {
-  if (p.role !== "designer" && p.role !== "teamlead") {
-    return `<span class="team-role-static">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(jobMeta(p).title)}</span></span>`;
-  }
-  return `<select class="team-job ios-select" aria-label="Role">
-      <option value="designer" ${p.role === "designer" ? "selected" : ""}>Motion design</option>
-      <option value="teamlead" ${p.role === "teamlead" ? "selected" : ""}>Team Lead</option>
-    </select>`;
-}
-
-function teamPinValue(p) {
-  const draft = state.teamPins[p.id];
-  return draft !== undefined ? draft : p.pin || "";
 }
 
 function parseTeamPin(raw) {
@@ -11273,66 +11080,6 @@ function parseTeamPin(raw) {
   if (!pin) return { pin: "", error: "" };
   if (!/^\d{4,8}$/.test(pin)) return { pin: "", error: "PIN must be 4–8 digits" };
   return { pin, error: "" };
-}
-
-function teamRowPayload(row) {
-  const id = row?.dataset.id;
-  const name = String(row?.querySelector(".team-name")?.value || "").trim();
-  const job = row?.querySelector(".team-job")?.value || "";
-  const parsed = parseTeamPin(row?.querySelector(".team-pin")?.value);
-  const payload = { id, name };
-  if (job) payload.job = job;
-  if (parsed.error) payload.pinError = parsed.error;
-  else if (parsed.pin) payload.pin = parsed.pin;
-  return payload;
-}
-
-function teamRowDirty(row) {
-  const id = row?.dataset.id;
-  const person = (state.db.people || []).find((p) => p.id === id);
-  if (!person) return false;
-  const name = String(row.querySelector(".team-name")?.value || "").trim();
-  const pin = String(row.querySelector(".team-pin")?.value || "").trim();
-  const jobEl = row.querySelector(".team-job");
-  if (name !== displayName(person)) return true;
-  if (pin !== String(person.pin || "").trim()) return true;
-  if (jobEl && jobEl.value !== person.role) return true;
-  return false;
-}
-
-function refreshTeamSaves() {
-  let any = false;
-  $("board")?.querySelectorAll(".team-row").forEach((row) => {
-    const dirty = teamRowDirty(row);
-    any = any || dirty;
-    setIdleEnabled(row.querySelector(".team-save"), dirty);
-  });
-  setIdleEnabled($("saveAllNames"), any);
-}
-
-async function flushTeamNames() {
-  captureTeamDrafts();
-  const people = [...($("board")?.querySelectorAll(".team-row") || [])]
-    .filter((row) => teamRowDirty(row))
-    .map((row) => teamRowPayload(row))
-    .filter((p) => p.id && p.name);
-  const bad = people.find((p) => p.pinError);
-  if (bad) return { error: bad.pinError };
-  if (!people.length) return { state: state.db };
-  const out = await api("/api/people/update", { people, role: me().role });
-  if (out.error || !out.state) return out;
-  for (const p of people) {
-    delete state.teamDrafts[p.id];
-    delete state.teamPins[p.id];
-  }
-  applyState(out.state);
-  return out;
-}
-
-function moneyKindLabel(kind) {
-  if (kind === "prepaid_hours") return "Prepaid hours bank";
-  if (kind === "quote_po") return "Quote → PO → invoice";
-  return "Month-end invoice";
 }
 
 function moneyKindShort(kind) {
@@ -11601,8 +11348,6 @@ function openStudioHours() {
 
 function openStudioFinance() {
   if (!isFinance()) return false;
-  // Money · Month = calculator (ledger). Always land on studio books, not nested Client tab.
-  state.finTab = "studio";
   if (state.view === "close") return false;
   state.view = "close";
   return true;
@@ -12830,11 +12575,6 @@ async function confirmDeletePerson() {
       return;
     }
     reassignTo = raw === "__none__" ? "" : raw;
-  }
-  const flushed = await flushTeamNames();
-  if (flushed.error) {
-    toast(flushed.error);
-    return;
   }
   const payload = { id, role: me().role, actorId: me().id };
   if (held.length) payload.reassignTo = reassignTo;

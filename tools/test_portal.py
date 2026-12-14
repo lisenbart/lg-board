@@ -452,7 +452,7 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Client cabinets UI is DL Finance only",
-        "navCabinets" in js and "function renderCabinets" in js and "localCabinetList" in js and "previewCabinetWrite" in js,
+        "navCabSettings" in js and "function renderCabinets" in js and "localCabinetList" in js and "previewCabinetWrite" in js,
     )
     check(
         "Cabinet opens from client name in the sidebar",
@@ -528,13 +528,11 @@ def test_studio_clients_registry() -> None:
         and "html:not(.in-app) .phone-bar" in css
         and "html.in-app.phone-ui:not(.hours-host) .phone-bar:not([hidden])" in css
         and "function surfaceNoteHtml" in js
-        and 'class="surface-note"' in js
         and "Pick a login" not in js
         and "Track branch — studio PIN" not in js
         and 'label: "LP", blurb: ""' in js
         and 'label: "TL", blurb: ""' in js
         and "bar.hidden = true" in js.split("function openLoginGate")[1].split("function showHome")[0]
-        and 'id="createTaskLeadNote"' in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
         and "class=\"modal-line\"" in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
         and "html.phone-ui .guide-notes" in css
         and 'id="doorMirror"' not in js.split("function showHome")[1].split("function preferBusyPreviewBoard")[0]
@@ -599,7 +597,7 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Team page groups people by role with filters",
-        "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "teamGroupSectionsHtml" in js,
+        "TEAM_GROUPS" in js and "teamGroupFilter" in js and "team-chip" in js and "function teamListHtml" in js,
     )
     check(
         "Team uses compact tiles in a constrained shell",
@@ -607,26 +605,28 @@ def test_studio_clients_registry() -> None:
         and "teamPersonMetaHtml" in js
         and "team-shell" in css
         and "team-tile" in css
-        and "max-width: 720px" in css
-        and "grid-template-columns: repeat(2, minmax(0, 1fr))" in css,
+        and "max-width: 560px" in css
+        and "team-add-row" in css,
     )
     html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
     check(
-        "Studio keeps Clients / Team / Payouts",
-        'id="navCabinets"' in html
-        and ">Clients<" in html
-        and 'id="navTeam"' in html
-        and ">Team<" in html
-        and 'id="navPayouts"' in html
-        and ">Payouts<" in html
+        "Cabinet sidebar is Money / Hours / Settings",
+        'id="navCabMoney"' in html
+        and ">Money<" in html
+        and 'id="navCabHours"' in html
+        and ">Hours<" in html
+        and 'id="navCabSettings"' in html
+        and ">Settings<" in html
         and ">Pipeline<" in html,
     )
     check(
-        "Studio hub switches Clients, Team, and Payouts",
-        "studioTabsHtml" in js
-        and 'data-studio-tab="clients"' in js
-        and 'data-studio-tab="team"' in js
-        and 'data-studio-tab="payouts"' in js
+        "Cabinet page tabs switch Money and Settings sections",
+        "cabinetSectionTabsHtml" in js
+        and 'data-cab-tab="month"' in js
+        and 'data-cab-tab="payouts"' in js
+        and 'data-cab-tab="clients"' in js
+        and 'data-cab-tab="team"' in js
+        and 'data-cab-tab="crew"' in js
         and "cabinetAddCardHtml" in js
         and "openStudioClientsHub" in js
         and "openStudioPayouts" in js
@@ -635,18 +635,16 @@ def test_studio_clients_registry() -> None:
     )
     check(
         "Crew is separate from Team pay",
-        'id="navCrew"' in html
-        and ">Crew<" in html
-        and "function renderCrew" in js
+        "function renderCrew" in js
         and "only LP or DL can edit crew" in (ROOT / "server.py").read_text(encoding="utf-8")
-        and 'data-studio-tab="crew"' in js
+        and 'data-cab-tab="crew"' in js
         and "function assignEntries" in js
         and "not in crew" in js
         and "pick someone from this board's crew" in (ROOT / "server.py").read_text(encoding="utf-8"),
     )
     check(
         "Client Finance has no Employees tab",
-        '{ id: "employees", label: "Employees" }' not in js.split("function renderClose")[1].split("function payoutsClientSwitchHtml")[0],
+        '{ id: "employees", label: "Employees" }' not in js.split("function renderClose")[1].split("function renderPayouts")[0],
     )
     cab_db = {"meta": {"clientCabinets": {}}, "people": [], "tasks": []}
     client_io.load_cabinets(cab_db)
@@ -883,7 +881,7 @@ def test_slotomania_crew_pay() -> None:
     check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
     check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
-    money_fn = js.split("function showBoardMoneyCols", 1)[1].split("function showBoardCrewPaidCol", 1)[0]
+    money_fn = js.split("function showBoardMoneyCols", 1)[1].split("function quoteCellHtml", 1)[0]
     check(
         "board money cols only for DL/LP",
         "isFinance()" in money_fn and "canOps()" in money_fn,

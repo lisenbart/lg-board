@@ -2051,7 +2051,6 @@ body.col-resizing * { cursor: col-resize !important; }
   font-size: 12px;
   min-width: 132px;
 }
-.team-hint { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
 .team-shell {
   width: 100%;
   max-width: 560px;
@@ -2214,11 +2213,6 @@ body.col-resizing * { cursor: col-resize !important; }
   border-color: #0f172a;
   background: #0f172a;
   color: #fff;
-}
-.crew-add-hint {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--muted);
 }
 .crew-add-foot {
   margin-top: 12px;
@@ -2558,14 +2552,6 @@ body.col-resizing * { cursor: col-resize !important; }
   flex-wrap: wrap;
   gap: 8px 14px;
   margin-top: 6px;
-}
-.pt-bank-paid {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
 }
 .person-card-grid {
   display: grid;
@@ -4172,15 +4158,6 @@ a.pack-work:hover { background: #e2e4ec; }
   min-height: 40px;
   padding: 6px 8px;
 }
-.team-add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-.studio-head .team-add .ios-select {
-  min-width: 140px;
-}
 .team-tile {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
@@ -4261,17 +4238,6 @@ a.pack-work:hover { background: #e2e4ec; }
   margin: 0;
   font-size: 13px;
   color: var(--ios-secondary);
-}
-.team-add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  max-width: 420px;
-}
-.team-add .ios-select {
-  flex: 1 1 180px;
-  min-width: 0;
 }
 .del-projects {
   max-height: 180px;
