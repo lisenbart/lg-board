@@ -622,11 +622,12 @@ def test_studio_clients_registry() -> None:
     check(
         "Cabinet page tabs switch Money and Settings sections",
         "cabinetSectionTabsHtml" in js
-        and 'data-cab-tab="month"' in js
-        and 'data-cab-tab="payouts"' in js
-        and 'data-cab-tab="clients"' in js
-        and 'data-cab-tab="team"' in js
-        and 'data-cab-tab="crew"' in js
+        and 'data-cab-tab="${id}"' in js
+        and 'seg("month", "Month")' in js
+        and 'seg("payouts", "Payouts")' in js
+        and 'seg("clients", "Clients")' in js
+        and 'seg("team", "Team")' in js
+        and 'seg("crew", "Crew")' in js
         and "cabinetAddCardHtml" in js
         and "openStudioClientsHub" in js
         and "openStudioPayouts" in js
@@ -637,7 +638,7 @@ def test_studio_clients_registry() -> None:
         "Crew is separate from Team pay",
         "function renderCrew" in js
         and "only LP or DL can edit crew" in (ROOT / "server.py").read_text(encoding="utf-8")
-        and 'data-cab-tab="crew"' in js
+        and 'seg("crew", "Crew")' in js
         and "function assignEntries" in js
         and "not in crew" in js
         and "pick someone from this board's crew" in (ROOT / "server.py").read_text(encoding="utf-8"),
