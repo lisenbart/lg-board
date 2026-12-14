@@ -3652,7 +3652,7 @@ def test_playable_card_pipeline() -> None:
         direction_io.playable_norm_status("finalart") == "artready",
     )
 
-    # SuperPlay Add SFX: after HTML · Client, LP parks sound with AD; AD returns to Check / HTML · Client.
+    # SuperPlay Add SFX → WIP · SFX → SFX in (DEV signal). Sounds folder — no AD link paste.
     sfx_sp = {
         "department": "Playables",
         "clientId": "superplay",
@@ -3681,39 +3681,61 @@ def test_playable_card_pipeline() -> None:
     check("Add SFX is Anna's turn", direction_io.playable_turn_role(sfx_card) == "art_director")
     check("Add SFX offers WIP · SFX for sound", direction_io.playable_next_statuses("art_director", sfx_card) == ["wip"])
     check(
-        "Add SFX hands Check to LP even with HTML",
-        direction_io.playable_handoff_status("art_director", sfx_card) == "check",
+        "Add SFX hands SFX in for DEV",
+        direction_io.playable_handoff_status("art_director", sfx_card) == "sfxin",
     )
     check(
-        "AD can Send to LP from Add SFX",
-        direction_io.playable_can_set("art_director", sfx_card, "check", actor_id="artdir1")[0],
+        "AD can set SFX in from Add SFX",
+        direction_io.playable_can_set("art_director", sfx_card, "sfxin", actor_id="artdir1")[0],
+    )
+    check(
+        "DEV cannot set SFX in",
+        not direction_io.playable_can_set("programmer", sfx_card, "sfxin", actor_id="programmer1")[0],
     )
     sfx_wip = {
         **sfx_card,
         "studioStatus": "wip",
         "statusLog": [
             {"from": "approve", "to": "sfx", "label": "Add SFX"},
-            {"from": "sfx", "to": "wip", "label": "WIP · Art"},
+            {"from": "sfx", "to": "wip", "label": "WIP · SFX"},
         ],
     }
     check("WIP after Add SFX stays AD", direction_io.playable_turn_role(sfx_wip) == "art_director")
     check(
-        "WIP after Add SFX still hands Check",
-        direction_io.playable_handoff_status("art_director", sfx_wip) == "check",
+        "WIP after Add SFX still hands SFX in",
+        direction_io.playable_handoff_status("art_director", sfx_wip) == "sfxin",
     )
-    sfx_back = {
+    sfx_in = {
         **sfx_card,
-        "studioStatus": "check",
-        "handedToLp": True,
-        "handedBy": "artdir1",
+        "studioStatus": "sfxin",
         "statusLog": [
             {"from": "approve", "to": "sfx", "label": "Add SFX"},
-            {"from": "sfx", "to": "check", "label": "HTML · LP"},
+            {"from": "sfx", "to": "sfxin", "label": "SFX in"},
         ],
     }
-    check("After SFX Send to LP turn is LP", direction_io.playable_turn_role(sfx_back) == "manager")
-    check("After SFX Send to LP chip is HTML · LP", direction_io.playable_status_receipt_label(sfx_back, "check") == "HTML · LP")
-    check("After SFX Send to LP is sendable", server.is_sendable(sfx_back))
+    check("SFX in is DEV's turn", direction_io.playable_turn_role(sfx_in) == "programmer")
+    check("SFX in offers WIP for DEV", direction_io.playable_next_statuses("programmer", sfx_in) == ["wip"])
+    check(
+        "SFX in hands Send to LP for DEV",
+        direction_io.playable_handoff_status("programmer", sfx_in) == "check",
+    )
+    check("SFX in stays in HTML loop", direction_io.playable_in_html(sfx_in) is True)
+    check("AD part closed on SFX in", not direction_io.playable_part_open(sfx_in, "art_director", "artdir1"))
+    check("DEV part open on SFX in", direction_io.playable_part_open(sfx_in, "programmer", "programmer1"))
+    sfx_dev_wip = {
+        **sfx_in,
+        "studioStatus": "wip",
+        "statusLog": [
+            {"from": "approve", "to": "sfx", "label": "Add SFX"},
+            {"from": "sfx", "to": "sfxin", "label": "SFX in"},
+            {"from": "sfxin", "to": "wip", "label": "WIP · DEV"},
+        ],
+    }
+    check("WIP after SFX in stays DEV", direction_io.playable_turn_role(sfx_dev_wip) == "programmer")
+    check(
+        "WIP after SFX in still hands Send to LP",
+        direction_io.playable_handoff_status("programmer", sfx_dev_wip) == "check",
+    )
     check("Add SFX stays in HTML loop", direction_io.playable_in_html(sfx_card) is True)
     direction_io.touch_playable_html(sfx_card, prev="approve")
     check("touch Add SFX keeps playableHtml", sfx_card.get("playableHtml") is True)
@@ -3732,7 +3754,9 @@ def test_playable_card_pipeline() -> None:
         direction_io.playable_status_receipt_label(sfx_wip_touch, "wip") == "WIP · SFX",
     )
     check("Add SFX in PLAY_STATUS", '"sfx": "Add SFX"' in Path("direction_io.py").read_text(encoding="utf-8"))
+    check("SFX in in PLAY_STATUS", '"sfxin": "SFX in"' in Path("direction_io.py").read_text(encoding="utf-8"))
     check("Add SFX notice kind", "task.sfx" in Path("notice_io.py").read_text(encoding="utf-8"))
+    check("SFX in notice kind", "task.sfxin" in Path("notice_io.py").read_text(encoding="utf-8"))
 
     bounced = {"studioStatus": "clientart", "assigneeId": "artdir1"}
     check(
@@ -3941,13 +3965,16 @@ def test_playable_card_pipeline() -> None:
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
     check(
         "Add SFX in PLAY_OPS UI",
-        '"sfx"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0],
+        '"sfx"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0]
+        and '"sfxin"' in js.split("const PLAY_OPS_STATUSES")[1].split("const PLAY_STATUS_BY_ROLE")[0],
     )
     check(
         "Add SFX on LP pop",
-        'label: "Add SFX"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0],
+        'label: "Add SFX"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0]
+        and 'label: "SFX in"' in js.split("function playableLpPopLayout")[1].split("function playableStatusActions")[0],
     )
     check("Add SFX pill color", "--st-sfx:" in css and ".status-sfx" in css)
+    check("SFX in pill color", "--st-sfxin:" in css and ".status-sfxin" in css)
     check("card uses next-step Playables statuses", "function playableNextStatuses" in js and "function playableStatusActions" in js)
     check("Playables assign is LP/DL", "function canAssignPlayable" in js and "play ? canAssignPlayable() : canAssign()" in js)
     check("LP seats DEV from Ready", "function canAssignPlayable" in js and "playable_may_assign_dev" in (ROOT / "direction_io.py").read_text(encoding="utf-8"))
@@ -4019,9 +4046,9 @@ def test_playable_card_pipeline() -> None:
         and "job.body ?" in js,
     )
     check(
-        "AD sees HTML field on Add SFX",
-        'st === "sfx"' in js.split("function showResultField")[1].split("function fillDrivePackIfMissing")[0]
-        and 'playableStatusFrom(t) === "sfx"' in js.split("function showResultField")[1].split("function fillDrivePackIfMissing")[0],
+        "AD SFX has no HTML paste duty",
+        "Sounds live in Drive" in js.split("function canPasteResult")[1].split("function canPasteHtmlDraft")[0]
+        and 'return "SFX in"' in js.split("function handoffLabel")[1].split("function hidePerformerSave")[0],
     )
     check("LP next step is a status pop", "function openStatusPop" in js and "function playableLpChoices" in js and "data-status-pop" in js)
     check(

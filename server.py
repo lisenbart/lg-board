@@ -1640,7 +1640,7 @@ def is_sendable(task: dict) -> bool:
         html = str(task.get("htmlUrl") or "").strip()
         if status == "check":
             if direction_io.playable_in_html(task):
-                # After Add SFX, AD Send to LP is HTML · LP again — LP may Send to client.
+                # Legacy Add SFX → Check (before SFX in) — still client-sendable for LP.
                 if direction_io._status_before(task, status) == "sfx":
                     link = result if result and result != story else html
                     return bool(link and link != story)

@@ -45,8 +45,9 @@ PLAY_STATUS = {
     "artready": "to DEV",
     "done": "Send · HTML",
     "approve": "HTML · Client",
-    # SuperPlay only: client ok'd the playable; AD adds sound, then back to HTML · LP / Client.
+    # SuperPlay only: LP parks sound with AD → WIP · SFX → SFX in (signal for DEV).
     "sfx": "Add SFX",
+    "sfxin": "SFX in",
     "closed": "Closed",
     "paused": "On Pause",
     "cancelled": "Cancelled",
@@ -97,13 +98,14 @@ PLAY_OPS_STATUSES = (
     "done",
     "approve",
     "sfx",
+    "sfxin",
     "closed",
     "paused",
     "cancelled",
 )
 
 PLAY_STATUS_BY_ROLE = {
-    "art_director": {"wip", "check"},
+    "art_director": {"wip", "check", "sfxin"},
     "programmer": {"wip", "check"},
     "designer": {"wip", "check"},
     "teamlead": set(),
@@ -371,7 +373,18 @@ def on_playable_seat(task: dict | None, actor_id: str) -> bool:
 
 
 ART_LOOP = {"new", "clientart"}
-HTML_HANDOFF = {"artready", "done", "approve", "sfx"}
+HTML_HANDOFF = {"artready", "done", "approve", "sfx", "sfxin"}
+
+
+def playable_sfx_work(task: dict | None) -> bool:
+    """AD sound pass: Add SFX, or WIP that left Add SFX."""
+    task = task or {}
+    st = playable_norm_status(task.get("studioStatus"))
+    if st == "sfx":
+        return True
+    if st == "wip" and _status_before(task, st) == "sfx":
+        return True
+    return False
 
 
 def _same_playable_link(a, b) -> bool:
@@ -614,9 +627,11 @@ def playable_turn_role(task: dict | None) -> str:
     dev = str(task.get("programmerId") or "").strip()
     if st in {"closed", "approve", "clientart", "paused", "cancelled"}:
         return ""
-    # Add SFX (and WIP after it) stays with AD even though HTML already exists.
-    if st == "sfx" or (st == "wip" and _status_before(task, st) == "sfx"):
+    # Add SFX / WIP · SFX → AD. SFX in → DEV puts Sounds into the HTML.
+    if playable_sfx_work(task):
         return "art_director" if has_ad else "manager"
+    if st == "sfxin":
+        return "programmer" if dev else "manager"
     if html:
         if playable_md_pending(task):
             return "designer"
@@ -627,9 +642,6 @@ def playable_turn_role(task: dict | None) -> str:
         if st == "revision":
             return "programmer" if dev else "manager"
         if st == "check":
-            # After Add SFX, AD Send to LP lands on HTML · LP — not back to DEV.
-            if _status_before(task, st) == "sfx":
-                return "manager"
             if playable_dev_delivered(task):
                 return "manager"
             return "programmer" if dev else "manager"
@@ -667,11 +679,11 @@ def playable_part_open(task: dict | None, role: str, person_id: str = "") -> boo
     if role == "art_director":
         if not playable_has_ad(task) or str(task.get("assigneeId") or "") != actor:
             return False
-        if st == "sfx" or (st == "wip" and _status_before(task, st) == "sfx"):
+        if playable_sfx_work(task):
             return True
         if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"revision", "wip", "check"}:
             return True
-        if playable_in_html(task) or st in {"approve", "clientart", "artready", "done"}:
+        if playable_in_html(task) or st in {"approve", "clientart", "artready", "done", "sfxin"}:
             return False
         return st in {"new", "wip", "revision", "check"}
     if role == "designer":
@@ -686,7 +698,7 @@ def playable_part_open(task: dict | None, role: str, person_id: str = "") -> boo
         if playable_md_pending(task):
             return False
         if playable_in_html(task):
-            return st in {"new", "wip", "revision", "artready", "check"}
+            return st in {"new", "wip", "revision", "artready", "check", "sfxin"}
         return False
     return False
 
@@ -733,7 +745,7 @@ def playable_in_html(task: dict | None) -> bool:
         return True
     if st in ART_LOOP:
         return False
-    if st in HTML_HANDOFF or st == "sfx":
+    if st in HTML_HANDOFF:
         return True
     if st in {"wip", "revision"}:
         # LP/DL chips set playableHtml explicitly (Need Fixing · HTML / · Art).
@@ -801,8 +813,8 @@ def touch_playable_html(
         return
     if st == "paused":
         return
-    # Add SFX sits after HTML · Client — keep the HTML loop so AD can paste/update sound.
-    if st == "sfx":
+    # Add SFX / SFX in stay in the HTML loop (Sounds folder → DEV puts into build).
+    if st in {"sfx", "sfxin"}:
         task["playableHtml"] = True
         return
     if st in ART_LOOP or st in {"closed", "cancelled"}:
@@ -1002,9 +1014,11 @@ def playable_next_statuses(role: str, task: dict | None) -> list[str]:
     if role in {"manager", "finance"}:
         return list(PLAY_OPS_STATUSES)
     if role == "art_director":
-        # Add SFX sits after HTML · Client — AD may still open WIP · Art for sound.
+        # Add SFX → WIP · SFX; SFX in is the handoff (no next chip besides WIP).
         if st == "sfx":
             return ["wip"]
+        if playable_sfx_work(task):
+            return []
         if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"revision", "check", "wip"}:
             return ["wip"] if st in {"revision", "check"} else []
         if html or not has_ad:
@@ -1024,6 +1038,8 @@ def playable_next_statuses(role: str, task: dict | None) -> list[str]:
     if role == "programmer":
         if playable_md_pending(task):
             return []
+        if st == "sfxin":
+            return ["wip"]
         if st == "artready":
             return ["wip"]
         if st == "check" and (html or not has_ad or playable_dev_delivered(task)):
@@ -1037,16 +1053,14 @@ def playable_next_statuses(role: str, task: dict | None) -> list[str]:
 
 
 def playable_handoff_status(role: str, task: dict | None) -> str:
-    """AD/DEV hand work to LP. MD hands sequence to DEV. Check is the inbox after Send — art and HTML. notify does not change status."""
+    """AD/DEV hand work to LP. MD hands sequence to DEV. Add SFX → SFX in for DEV. Check is the LP inbox."""
     task = task or {}
     st = playable_norm_status(task.get("studioStatus"))
     html = playable_in_html(task)
     if role == "art_director":
-        # After Add SFX, AD hands back to LP even though HTML already exists.
-        if st == "sfx":
-            return "check"
-        if st == "wip" and _status_before(task, st) == "sfx":
-            return "check"
+        # Sounds live in Drive · Sounds — AD signals DEV with SFX in (no link paste).
+        if playable_sfx_work(task):
+            return "sfxin"
         if html and not playable_both_fix(task):
             return ""
         if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"new", "wip", "revision"}:
@@ -1063,6 +1077,10 @@ def playable_handoff_status(role: str, task: dict | None) -> str:
     if role == "programmer":
         if playable_md_pending(task):
             return ""
+        if st == "sfxin":
+            return "check"
+        if st == "wip" and _status_before(task, st) == "sfxin":
+            return "check"
         if st in {"artready", "wip", "revision"} and html:
             return "check"
         # MD→DEV lands on check before DEV builds — DEV still Send to LP (handed) from here.
@@ -1085,22 +1103,23 @@ def playable_can_set(role: str, task: dict | None, nxt: str, *, actor_id: str = 
         return True, ""
     if nxt == "approve" and role not in {"manager", "finance"}:
         return False, "Send is set only when you Send to client"
-    if nxt == "sfx":
-        if role not in {"manager", "finance"}:
-            return False, "only LP can set Add SFX"
-        if not client_io.is_superplay(task):
-            return False, "Add SFX is only for SuperPlay Playables"
+    if nxt in {"sfx", "sfxin"} and not client_io.is_superplay(task):
+        return False, "Add SFX / SFX in is only for SuperPlay Playables"
+    if nxt == "sfx" and role not in {"manager", "finance"}:
+        return False, "only LP can set Add SFX"
+    if nxt == "sfxin" and role not in {"manager", "finance", "art_director"}:
+        return False, "only AD or LP can set SFX in"
     if nxt in {"closed", "paused", "cancelled"}:
         if role in {"manager", "finance"}:
             return True, ""
         return False, "Only LP / DL can set Closed, On Pause, or Cancelled"
     # Only LP/DL leave parked / closed / client — seats cannot unpause themselves.
-    # Add SFX is AD's ball — they may leave it to WIP or Send to LP.
+    # Add SFX is AD's ball — WIP · SFX or SFX in.
     if cur in {"paused", "cancelled", "closed", "approve", "clientart"} and role not in {"manager", "finance"}:
         return False, f"only LP can leave {cur}"
     if role in {"manager", "finance"}:
-        if nxt == "sfx" and not client_io.is_superplay(task):
-            return False, "Add SFX is only for SuperPlay Playables"
+        if nxt in {"sfx", "sfxin"} and not client_io.is_superplay(task):
+            return False, "Add SFX / SFX in is only for SuperPlay Playables"
         if nxt in PLAY_OPS_STATUSES:
             return True, ""
         return False, f"{role} cannot set {nxt}"

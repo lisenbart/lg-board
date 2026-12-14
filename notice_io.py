@@ -159,6 +159,16 @@ KINDS = {
         "skip_actor": True,
         "channels": ["portal"],
     },
+    "task.sfxin": {
+        "label": "SFX in",
+        "title": "{name}",
+        "detail": "SFX in · sound ready in Sounds — put into HTML",
+        "mark": "sfxin",
+        # DEV is the audience; emit passes audience_ids=[programmerId].
+        "audience": {},
+        "skip_actor": True,
+        "channels": ["portal"],
+    },
     "task.closed": {
         "label": "Closed",
         "title": "{name}",
@@ -191,6 +201,7 @@ STATUS_LABELS = {
     "preview": "Preview · Client",
     "finalize": "Finalize · MD",
     "sfx": "Add SFX",
+    "sfxin": "SFX in",
     "closed": "Closed",
     "paused": "On Pause",
     "cancelled": "Cancelled",
@@ -205,9 +216,10 @@ PLAY_STATUS_LABELS = {
     "approve": "HTML · Client",
     "clientart": "Art · Client",
     "sfx": "Add SFX",
+    "sfxin": "SFX in",
     "new": "Ready to Start",
 }
-WIP_REVERT_FROM = {"tlcheck", "done", "approve", "check", "artready", "clientart", "sfx"}
+WIP_REVERT_FROM = {"tlcheck", "done", "approve", "check", "artready", "clientart", "sfx", "sfxin"}
 
 
 def utc_now() -> str:
@@ -426,13 +438,18 @@ def stamp_status(db: dict, task: dict, prev: str, nxt: str, actor_id: str = "", 
     """Who set which status, and when. Last write is the receipt on the card."""
     import direction_io
 
-    # Stamp runs before statusLog has this row — Add SFX → Check must read as HTML · LP.
+    # Stamp runs before statusLog has this row — legacy Add SFX → Check still HTML · LP.
     if (
         direction_io.is_playables(task)
         and direction_io.playable_norm_status(prev) == "sfx"
         and direction_io.playable_norm_status(nxt) == "check"
     ):
         label = "HTML · LP"
+    elif (
+        direction_io.is_playables(task)
+        and direction_io.playable_norm_status(nxt) == "sfxin"
+    ):
+        label = "SFX in"
     else:
         label = direction_io.studio_status_label(task, nxt)
     row = {
@@ -548,7 +565,25 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.ready", "task.check", "task.preview", "task.sfx"])
         elif new_status == "sfx":
             emit(db, "task.sfx", actor_id=actor_id, task=task)
-            ack(db, actor_id, task_id=task.get("id"), kinds=["task.sent", "task.ready", "task.check"])
+            ack(db, actor_id, task_id=task.get("id"), kinds=["task.sent", "task.ready", "task.check", "task.sfxin"])
+        elif new_status == "sfxin":
+            # AD finished Sounds folder — ping seated DEV (LP if no DEV yet).
+            dev = str(task.get("programmerId") or "").strip()
+            if dev:
+                emit(db, "task.sfxin", actor_id=actor_id, task=task, audience_ids=[dev])
+            else:
+                emit(
+                    db,
+                    "task.sfxin",
+                    actor_id=actor_id,
+                    task=task,
+                    audience_ids=[
+                        str(p.get("id") or "")
+                        for p in (db.get("people") or [])
+                        if p.get("role") in {"manager", "finance"}
+                    ],
+                )
+            ack(db, actor_id, task_id=task.get("id"), kinds=["task.sfx"])
         elif new_status == "preview":
             emit(db, "task.preview", actor_id=actor_id, task=task)
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.ready"])
@@ -557,7 +592,7 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.preview"])
         elif new_status == "closed":
             emit(db, "task.closed", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.closed"))
-            ack(db, actor_id, task_id=task.get("id"), kinds=["task.sent", "task.ready", "task.handed", "task.sfx"])
+            ack(db, actor_id, task_id=task.get("id"), kinds=["task.sent", "task.ready", "task.handed", "task.sfx", "task.sfxin"])
         elif new_status == "wip" and old_status in WIP_REVERT_FROM:
             emit(db, "task.wip", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.wip"))
         if not handed:
