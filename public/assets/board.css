@@ -323,13 +323,38 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   background: #fff4e5;
 }
 .side-foot {
+  position: relative;
   flex-shrink: 0;
-  margin-top: 0;
-  padding: 8px;
+  margin-top: auto;
+  padding: 6px 8px 10px;
   color: #8b91b3;
   font-size: 11px;
   line-height: 1.4;
   font-weight: 400;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--sidebar);
+}
+.side-foot .phone-who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c5cae0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.side-foot .phone-signout {
+  color: #fff;
+  font-weight: 600;
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0 0 10px 10px;
+}
+.side-foot .phone-gear {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
 }
 
 .main { display: flex; flex-direction: column; min-width: 0; }
