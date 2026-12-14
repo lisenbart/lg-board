@@ -6808,12 +6808,7 @@ function playtikaBankBlockHtml(bank) {
   const left = Number(bank.left) || 0;
   const low = bank.low ? " is-low" : "";
   const warn = Number(bank.warnBelow) || 40;
-  const actions = edit
-    ? `<div class="pt-bank-actions">
-        <input type="hidden" id="ptBankWarn" value="${warn}" />
-        <button type="button" class="btn primary" id="ptBankSave">Save</button>
-      </div>`
-    : "";
+  // No Save — type Carry/Orders like a calculator; Total/Left live, values autosave.
   return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}" data-used="${used}" data-warn="${warn}">
       <header class="pt-bank-head"><h3>Hour bank</h3></header>
       <div class="pt-bank-edit pt-bank-tiles">
@@ -6823,7 +6818,6 @@ function playtikaBankBlockHtml(bank) {
         ${playtikaBankTile({ key: "used", label: "Used", value: used, edit: false, used: true })}
         ${playtikaBankTile({ key: "left", label: "Left", value: left, edit: false, low: bank.low })}
       </div>
-      ${actions}
     </section>`;
 }
 
@@ -6892,43 +6886,62 @@ function readPlaytikaBankOrders() {
   ];
 }
 
+let ptBankSaveTimer = 0;
+let ptBankSaveSeq = 0;
+
+async function savePlaytikaBankQuiet() {
+  if (!canEditPlaytikaBank()) return;
+  const root = $("ptBankPanel")?.querySelector(".pt-bank-block") || $("board")?.querySelector(".pt-bank-block");
+  const warnBelow = Number(root?.dataset.warn) || 40;
+  const orders = readPlaytikaBankOrders();
+  const seq = ++ptBankSaveSeq;
+  const out = await api("/api/playtika/bank", {
+    role: me().role,
+    month: state.month,
+    orders,
+    warnBelow: Number.isFinite(warnBelow) ? warnBelow : 40,
+  });
+  if (seq !== ptBankSaveSeq) return;
+  if (out.error) {
+    toast(out.error);
+    return;
+  }
+  // Keep focus — patch state, do not re-render the page.
+  if (out.state) state.db = out.state;
+  else if (out.playtikaBank && state.db?.meta) {
+    state.db.meta.playtikaBank = {
+      orders: out.playtikaBank.orders,
+      warnBelow: out.playtikaBank.warnBelow,
+    };
+  }
+  refreshPlaytikaBankTiles();
+}
+
+function schedulePlaytikaBankSave() {
+  refreshPlaytikaBankTiles();
+  clearTimeout(ptBankSaveTimer);
+  ptBankSaveTimer = setTimeout(() => {
+    savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+  }, 350);
+}
+
 function bindPlaytikaBankEdit() {
   const box =
     $("ptBankPanel")?.querySelector(".pt-bank-edit") || $("board")?.querySelector(".pt-bank-edit");
   if (!box || box.dataset.bound) return;
   box.dataset.bound = "1";
   box.querySelectorAll(".pt-bank-tile-input").forEach((input) => {
-    input.addEventListener("input", refreshPlaytikaBankTiles);
+    input.addEventListener("input", schedulePlaytikaBankSave);
+    input.addEventListener("change", () => {
+      clearTimeout(ptBankSaveTimer);
+      savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+    });
     input.addEventListener("focus", () => input.select());
   });
-  // Tap tile focuses its input (click-to-edit feel).
   box.addEventListener("click", (e) => {
     const tile = e.target.closest(".pt-bank-tile.is-edit");
     if (!tile || e.target.closest("input")) return;
     tile.querySelector("input")?.focus();
-  });
-  $("ptBankSave")?.addEventListener("click", async () => {
-    const orders = readPlaytikaBankOrders();
-    const warnBelow = Number(String($("ptBankWarn")?.value || "40").replace(",", "."));
-    const out = await api("/api/playtika/bank", {
-      role: me().role,
-      month: state.month,
-      orders,
-      warnBelow: Number.isFinite(warnBelow) ? warnBelow : 40,
-    });
-    if (out.error) {
-      toast(out.error);
-      return;
-    }
-    if (out.state) state.db = out.state;
-    else if (out.playtikaBank && state.db?.meta) {
-      state.db.meta.playtikaBank = {
-        orders: out.playtikaBank.orders,
-        warnBelow: out.playtikaBank.warnBelow,
-      };
-    }
-    toast("Hour bank saved");
-    render();
   });
 }
 
