@@ -12350,12 +12350,28 @@ function renderCrew() {
 }
 
 let crewAddSession = null; // { cid, dir, seat }
+let crewDirtyGen = 0; // bumps on every local crew edit; sync must not clobber
 let crewSavePending = 0;
 let crewSaveQueue = Promise.resolve();
+let crewSaveTimer = 0;
 
-function crewUiBusy() {
+function cloneCrewRows(rows = crewRows()) {
+  return (rows || []).map((r) => ({
+    clientId: String(r.clientId || ""),
+    direction: String(r.direction || ""),
+    leadId: String(r.leadId || ""),
+    members: [...(r.members || [])].map(String).filter(Boolean),
+  }));
+}
+
+function crewPopOpen() {
   const pop = $("crewAddPop");
-  return crewSavePending > 0 || Boolean(crewAddSession) || Boolean(pop && !pop.hidden);
+  return Boolean(crewAddSession) || Boolean(pop && !pop.hidden);
+}
+
+/** True while local crew edits are not fully ack'd by the server. */
+function crewGuardingLocal() {
+  return crewDirtyGen > 0 || crewSavePending > 0 || crewPopOpen();
 }
 
 function patchLocalCrewRow(cid, dir, leadId, members) {
@@ -12367,11 +12383,13 @@ function patchLocalCrewRow(cid, dir, leadId, members) {
     leadId: String(leadId || ""),
     members: [...(members || [])].map(String).filter(Boolean),
   };
-  const kept = crewRows().filter(
-    (r) => !(String(r.clientId || "") === next.clientId && String(r.direction || "") === next.direction)
+  const kept = cloneCrewRows().filter(
+    (r) => !(r.clientId === next.clientId && r.direction === next.direction)
   );
   state.db.meta.crews = [...kept, next];
   if (next.leadId || next.members.length) state.db.meta.crewOn = true;
+  // Mark dirty BEFORE any await/microtask so live-sync cannot restore removed people.
+  crewDirtyGen += 1;
   return next;
 }
 
@@ -12402,6 +12420,20 @@ function refreshCrewCardsFromState() {
           String(r.direction || "") === String(card.dataset.dir || "")
       ) || {};
     paintCrewCard(card, saved);
+  }
+}
+
+/** Live sync / applyState must not wipe in-flight crew edits. */
+function preserveLocalCrewsOver(db) {
+  if (!crewGuardingLocal() || !state.db?.meta) return;
+  const localCrews = cloneCrewRows();
+  const localOn = state.db.meta.crewOn;
+  const localRev = Number(state.db.meta.rev || 0) || 0;
+  if (db?.meta && typeof db.meta === "object") {
+    db.meta.crews = localCrews;
+    db.meta.crewOn = localOn;
+    const remoteRev = Number(db.meta.rev || 0) || 0;
+    if (localRev > remoteRev) db.meta.rev = localRev;
   }
 }
 
@@ -12540,7 +12572,7 @@ function applyCrewPicks() {
     );
     paintCrewCard(card, next);
     paintCrewAddSeats();
-    saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
+    queueCrewSave({ quiet: true });
   } finally {
     delete pop.dataset.crewApplying;
   }
@@ -12550,16 +12582,22 @@ function removeCrewChip(card, removeKey) {
   if (!card) return;
   const cid = card.dataset.cid;
   const dir = card.dataset.dir;
-  let leadId = String(card.dataset.lead || "");
-  let members = String(card.dataset.members || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  // Prefer live meta.crews — dataset can lag behind a prior optimistic edit.
+  const saved = crewRows().find(
+    (r) => String(r.clientId || "") === String(cid) && String(r.direction || "") === String(dir)
+  );
+  let leadId = saved ? String(saved.leadId || "") : String(card.dataset.lead || "");
+  let members = saved
+    ? [...(saved.members || [])].map(String).filter(Boolean)
+    : String(card.dataset.members || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
   if (removeKey === "teamlead") leadId = "";
   else members = members.filter((id) => id !== removeKey);
   const next = patchLocalCrewRow(cid, dir, leadId, members);
   paintCrewCard(card, next);
-  saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
+  queueCrewSave({ quiet: true });
 }
 
 function bindCrewBoard() {
@@ -12613,6 +12651,14 @@ function bindCrewBoard() {
   });
 }
 
+function queueCrewSave(opts = {}) {
+  clearTimeout(crewSaveTimer);
+  // Coalesce rapid chip removes / multi-adds into one write.
+  crewSaveTimer = setTimeout(() => {
+    saveCrew(opts).catch(() => toast("Could not save crew"));
+  }, 140);
+}
+
 function saveCrew(opts = {}) {
   const run = () => saveCrewNow(opts);
   crewSaveQueue = crewSaveQueue.then(run, run);
@@ -12622,29 +12668,32 @@ function saveCrew(opts = {}) {
 async function saveCrewNow(opts = {}) {
   if (!canOps()) return;
   const quiet = Boolean(opts.quiet);
+  const genAtStart = crewDirtyGen;
+  const rows = cloneCrewRows();
   crewSavePending++;
   try {
-    // Source of truth is optimistic local crews — not a DOM scrape mid-sync.
-    const rows = crewRows().map((r) => ({
-      clientId: r.clientId,
-      direction: r.direction,
-      leadId: String(r.leadId || ""),
-      members: [...(r.members || [])].map(String).filter(Boolean),
-    }));
     const out = await api("/api/crew", { rows });
     if (out.error || !out.state) {
       toast(out.error || "Could not save crew");
       return;
     }
-    // Keep optimistic crews if Add+ is open or another save is already queued.
-    const popOpen = Boolean(crewAddSession) || Boolean($("crewAddPop") && !$("crewAddPop").hidden);
-    const hold = popOpen || crewSavePending > 1
-      ? crewRows().map((r) => ({ ...r, members: [...(r.members || [])] }))
-      : null;
+    // Snapshot any edits that landed while the request was in flight.
+    const newerLocal = crewDirtyGen !== genAtStart ? cloneCrewRows() : null;
+    const newerOn = newerLocal ? state.db?.meta?.crewOn : null;
+    const serverCrews = cloneCrewRows(out.state?.meta?.crews || out.crews || []);
     applyState(out.state, { render: false });
-    if (hold && state.db?.meta) state.db.meta.crews = hold;
-    else if (state.view === "crew") refreshCrewCardsFromState();
-    if (!quiet && !popOpen && crewSavePending <= 1) {
+    if (newerLocal && state.db?.meta) {
+      state.db.meta.crews = newerLocal;
+      if (newerOn != null) state.db.meta.crewOn = newerOn;
+      // Flush the newer local rows — do not clear dirty yet.
+      queueCrewSave({ quiet: true });
+    } else if (state.db?.meta) {
+      // This ack matches the edit we sent — take server crews and release the guard.
+      state.db.meta.crews = serverCrews;
+      crewDirtyGen = 0;
+      if (state.view === "crew") refreshCrewCardsFromState();
+    }
+    if (!quiet && !crewPopOpen() && !newerLocal) {
       toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
       render();
     }
@@ -15703,6 +15752,9 @@ async function exportMonday() {
   await sendToClient([...state.selected]);
 }
 function applyState(db, opts = {}) {
+  // Any state apply (save ack, live sync, other APIs) must not resurrect
+  // crew members the user just removed / is still editing.
+  if (db && crewGuardingLocal()) preserveLocalCrewsOver(db);
   state.db = db;
   state.finApi = null;
   state.finApiMonth = null;
@@ -16065,17 +16117,11 @@ function applyRemoteState(db) {
   const dirty = cardIsDirty();
   const before = unreadCount();
   const prev = drawerOpen ? state.db?.tasks?.find((row) => row.id === openId) : null;
-  // Crew page: never full-remount on live sync — that flashes chips and kills Add+.
+  // Crew page: soft update only — full remount flashes chips and kills Add+.
+  // applyState itself preserves local crews while crewGuardingLocal().
   if (state.view === "crew") {
-    const holdCrews = crewUiBusy() ? crewRows().map((r) => ({ ...r, members: [...(r.members || [])] })) : null;
-    const holdOn = crewUiBusy() ? state.db?.meta?.crewOn : null;
     applyState(db, { render: false });
-    if (holdCrews && state.db?.meta) {
-      state.db.meta.crews = holdCrews;
-      if (holdOn != null) state.db.meta.crewOn = holdOn;
-    } else {
-      refreshCrewCardsFromState();
-    }
+    if (!crewGuardingLocal()) refreshCrewCardsFromState();
   } else {
     applyState(db);
   }
