@@ -12384,13 +12384,18 @@ function paintCrewAddPeople(seatId) {
     .map((s) => s.trim())
     .filter(Boolean);
   const taken = new Set([leadId, ...members].filter(Boolean));
-  const pool = (state.db?.people || []).filter((p) => p.role === seat.role && !taken.has(p.id));
+  // TL can be replaced; MD/AD/DEV skip people already on this direction.
+  const pool = (state.db?.people || []).filter((p) => {
+    if (p.role !== seat.role) return false;
+    if (seat.id === "teamlead") return true;
+    return !taken.has(p.id);
+  });
   body.innerHTML = pool.length
     ? `<div class="crew-people-pick">${pool
-        .map(
-          (p) =>
-            `<button type="button" class="crew-person-btn" data-crew-pick="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)}</button>`
-        )
+        .map((p) => {
+          const on = seat.id === "teamlead" && p.id === leadId;
+          return `<button type="button" class="crew-person-btn" data-crew-pick="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)}${on ? " · now" : ""}</button>`;
+        })
         .join("")}</div>`
     : `<p class="crew-empty">No free ${escapeHtml(seat.label)} in Team.</p>`;
 }
@@ -12432,7 +12437,9 @@ function applyCrewPick(personId) {
   const next = crewDirectionChipsHtml(saved);
   if (chips) chips.outerHTML = next;
   else card.insertAdjacentHTML("beforeend", next);
-  closeCrewAddPop();
+  // Stay open — back to seats so you can add the next person without Add+ again.
+  delete pop.dataset.seat;
+  paintCrewAddSeats();
   saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
 }
 
@@ -12461,6 +12468,8 @@ function bindCrewBoard() {
   root.addEventListener("click", (e) => {
     const add = e.target.closest("[data-crew-add]");
     if (add) {
+      e.preventDefault();
+      e.stopPropagation();
       const card = add.closest("[data-crew-board]");
       if (!card) return;
       openCrewAddPop(card.dataset.cid, card.dataset.dir);
@@ -12468,24 +12477,34 @@ function bindCrewBoard() {
     }
     const rm = e.target.closest("[data-crew-remove]");
     if (rm) {
+      e.preventDefault();
+      e.stopPropagation();
       removeCrewChip(rm.closest("[data-crew-board]"), rm.dataset.crewRemove);
       return;
     }
-    if (e.target.id === "crewAddClose" || e.target === $("crewAddPop")) {
-      closeCrewAddPop();
-      return;
+    const pop = $("crewAddPop");
+    if (pop && !pop.hidden) {
+      // Backdrop / × only — never close while picking seat → person.
+      if (e.target === pop || e.target.id === "crewAddClose") {
+        closeCrewAddPop();
+        return;
+      }
+      if (e.target.closest(".crew-add-panel")) {
+        e.stopPropagation();
+        if (e.target.id === "crewAddBack" || e.target.closest("#crewAddBack")) {
+          delete pop.dataset.seat;
+          paintCrewAddSeats();
+          return;
+        }
+        const seat = e.target.closest("[data-crew-seat]");
+        if (seat) {
+          paintCrewAddPeople(seat.dataset.crewSeat);
+          return;
+        }
+        const pick = e.target.closest("[data-crew-pick]");
+        if (pick) applyCrewPick(pick.dataset.crewPick);
+      }
     }
-    if (e.target.id === "crewAddBack") {
-      paintCrewAddSeats();
-      return;
-    }
-    const seat = e.target.closest("[data-crew-seat]");
-    if (seat) {
-      paintCrewAddPeople(seat.dataset.crewSeat);
-      return;
-    }
-    const pick = e.target.closest("[data-crew-pick]");
-    if (pick) applyCrewPick(pick.dataset.crewPick);
   });
 }
 
