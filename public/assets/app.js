@@ -12203,14 +12203,6 @@ function teamPersonRowHtml(p) {
     </button>`;
 }
 
-function teamPeopleFiltered(people) {
-  const filter = state.teamGroupFilter || "all";
-  let rows = people.slice();
-  if (filter !== "all") rows = rows.filter((p) => (p.role || "") === filter);
-  rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
-  return rows;
-}
-
 function teamListHtml(people) {
   const filter = state.teamGroupFilter || "all";
   const byRole = new Map();
