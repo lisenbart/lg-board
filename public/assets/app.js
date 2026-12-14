@@ -12365,6 +12365,22 @@ function paintCrewAddSeats() {
   ).join("")}</div>`;
 }
 
+function crewAddSelectedIds() {
+  return [...($("crewAddBody")?.querySelectorAll("[data-crew-toggle].is-on") || [])]
+    .map((btn) => btn.dataset.crewToggle)
+    .filter(Boolean);
+}
+
+function refreshCrewAddApplyBtn() {
+  const btn = $("crewAddApply");
+  if (!btn) return;
+  const n = crewAddSelectedIds().length;
+  const seat = CREW_SEATS.find((s) => s.id === $("crewAddPop")?.dataset.seat);
+  const multi = seat && seat.id !== "teamlead";
+  btn.disabled = n < 1;
+  btn.textContent = n < 1 ? "Add" : multi && n > 1 ? `Add · ${n}` : "Add";
+}
+
 function paintCrewAddPeople(seatId) {
   const body = $("crewAddBody");
   const title = $("crewAddTitle");
@@ -12390,14 +12406,19 @@ function paintCrewAddPeople(seatId) {
     if (seat.id === "teamlead") return true;
     return !taken.has(p.id);
   });
+  const multi = seat.id !== "teamlead";
   body.innerHTML = pool.length
-    ? `<div class="crew-people-pick">${pool
-        .map((p) => {
-          const on = seat.id === "teamlead" && p.id === leadId;
-          return `<button type="button" class="crew-person-btn" data-crew-pick="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)}${on ? " · now" : ""}</button>`;
-        })
-        .join("")}</div>`
+    ? `<div class="crew-people-pick" data-crew-multi="${multi ? "1" : "0"}">${pool
+          .map((p) => {
+            const on = seat.id === "teamlead" && p.id === leadId;
+            return `<button type="button" class="crew-person-btn${on ? " is-on" : ""}" data-crew-toggle="${escapeHtml(p.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(p.name || p.id)}</button>`;
+          })
+          .join("")}</div>
+        <div class="crew-add-foot">
+          <button type="button" class="btn primary" id="crewAddApply" data-crew-apply disabled>Add</button>
+        </div>`
     : `<p class="crew-empty">No free ${escapeHtml(seat.label)} in Team.</p>`;
+  refreshCrewAddApplyBtn();
 }
 
 function openCrewAddPop(cid, dir) {
@@ -12410,25 +12431,46 @@ function openCrewAddPop(cid, dir) {
   paintCrewAddSeats();
 }
 
-function applyCrewPick(personId) {
+function toggleCrewPerson(btn) {
+  const pop = $("crewAddPop");
+  const multi = $("crewAddBody")?.querySelector(".crew-people-pick")?.dataset.crewMulti === "1";
+  if (!btn || !pop) return;
+  if (!multi) {
+    $("crewAddBody")?.querySelectorAll("[data-crew-toggle].is-on").forEach((el) => {
+      if (el !== btn) {
+        el.classList.remove("is-on");
+        el.setAttribute("aria-pressed", "false");
+      }
+    });
+  }
+  const on = !btn.classList.contains("is-on");
+  btn.classList.toggle("is-on", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  refreshCrewAddApplyBtn();
+}
+
+function applyCrewPicks() {
   const pop = $("crewAddPop");
   if (!pop) return;
   const cid = pop.dataset.cid;
   const dir = pop.dataset.dir;
   const seat = pop.dataset.seat;
+  const ids = crewAddSelectedIds();
   const card = $("board")?.querySelector(
     `[data-crew-board][data-cid="${CSS.escape(cid || "")}"][data-dir="${CSS.escape(dir || "")}"]`
   );
-  if (!card || !seat) return;
+  if (!card || !seat || !ids.length) return;
   let leadId = String(card.dataset.lead || "");
   let members = String(card.dataset.members || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   if (seat === "teamlead") {
-    leadId = personId;
-  } else if (!members.includes(personId)) {
-    members = [...members, personId];
+    leadId = ids[0] || "";
+  } else {
+    for (const id of ids) {
+      if (!members.includes(id)) members = [...members, id];
+    }
   }
   card.dataset.lead = leadId;
   card.dataset.members = members.join(",");
@@ -12437,7 +12479,7 @@ function applyCrewPick(personId) {
   const next = crewDirectionChipsHtml(saved);
   if (chips) chips.outerHTML = next;
   else card.insertAdjacentHTML("beforeend", next);
-  // Stay open — back to seats so you can add the next person without Add+ again.
+  // Stay open — back to seats for the next role.
   delete pop.dataset.seat;
   paintCrewAddSeats();
   saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
@@ -12501,8 +12543,14 @@ function bindCrewBoard() {
           paintCrewAddPeople(seat.dataset.crewSeat);
           return;
         }
-        const pick = e.target.closest("[data-crew-pick]");
-        if (pick) applyCrewPick(pick.dataset.crewPick);
+        const toggle = e.target.closest("[data-crew-toggle]");
+        if (toggle) {
+          toggleCrewPerson(toggle);
+          return;
+        }
+        if (e.target.closest("[data-crew-apply]") || e.target.id === "crewAddApply") {
+          applyCrewPicks();
+        }
       }
     }
   });
