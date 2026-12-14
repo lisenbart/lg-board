@@ -4779,7 +4779,7 @@ function crewPayCellHtml(t) {
   if (st === "paid") {
     return `<span class="crew-pay-chip paid" title="Crew fully paid">Paid</span>`;
   }
-  return `<span class="crew-pay-chip unpaid" title="Crew not paid yet">Unpaid</span>`;
+  return `<span class="crew-pay-chip unpaid" title="Still to pay">To pay</span>`;
 }
 function whoFaceHtml(id) {
   const p = person(id);
@@ -10149,7 +10149,7 @@ function slCrewRow(row, opts = {}) {
           </div>`;
   const paidCell = canToggle
     ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Mark paid"}">${personPaid ? "Paid" : "Mark paid"}</button>`
-    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "Unpaid"}</span>`;
+    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "To pay"}</span>`;
   return `<tr class="fin-pay-row" data-id="${p.id}" data-dir="slotomania" data-hours="${hours}" data-fallback="${fallback}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
@@ -10230,11 +10230,11 @@ function renderSlotomaniaEmployees(fin) {
           if (pack.quoteAmount) quoteBits.push(usd(pack.quoteAmount));
           if (pack.moneyLabel) quoteBits.push(pack.moneyLabel);
           quoteBits.push(`board ${hoursLabel(pack.hours || 0)}`);
-          // Waiting / Unpaid / Paid — text carries state, color only reinforces.
+          // Waiting / To pay / Paid — “still need to pay” vs “already paid”.
           const payChip =
             status === "waiting"
               ? `<span class="sl-pay-chip waiting">Waiting</span>`
-              : `<span class="sl-pay-chip ${status === "paid" ? "paid" : "unpaid"}">${status === "paid" ? "Paid" : "Unpaid"}</span>`;
+              : `<span class="sl-pay-chip ${status === "paid" ? "paid" : "unpaid"}">${status === "paid" ? "Paid" : "To pay"}</span>`;
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
