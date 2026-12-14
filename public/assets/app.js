@@ -12577,7 +12577,8 @@ async function saveCrew(opts = {}) {
     toast(out.error || "Could not save crew");
     return;
   }
-  applyState(out.state);
+  // Keep DOM as-is on quiet autosave — full render flashes chips and kills the Add popup.
+  applyState(out.state, { render: false });
   if (!quiet) {
     toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
     render();
