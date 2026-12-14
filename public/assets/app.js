@@ -9491,17 +9491,15 @@ function renderPayouts() {
     render();
     return;
   }
+  // Money · Payouts = pay people. No Drive strip / essays / card-edit bank (Team owns bank data).
   ensureNbu();
   ensureExcelHours();
   ensureFinanceSnapshot();
-  ensureDriveStatus();
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
-  const body = `${driveStrip()}${renderEmployees(fin)}`;
-  $("board").innerHTML = moneyPageChrome({ body });
+  $("board").innerHTML = moneyPageChrome({ body: renderEmployees(fin) });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("payouts");
-  bindDriveButtons();
   bindEmployeePay();
   bindFinanceCopyButtons();
 }
@@ -10024,8 +10022,7 @@ function renderSuperPlayEmployees(fin) {
   const hourlyBody = hourlyRows.map((row) => employeePayRow(row, "playables", fin)).join("");
   const hourlyTable = hourlyRows.length
     ? `<div class="fin-dir-block">
-        <h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3>
-        ${surfaceNoteHtml(`Crew pay on DS/DD/DX (and early DM still billed hourly). Fixed DM packs are not here.`)}
+        <h3 class="fin-dir-title">2 · Playables · Hourly</h3>
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
@@ -10034,7 +10031,7 @@ function renderSuperPlayEmployees(fin) {
           </table>
         </div>
       </div>`
-    : `<div class="fin-dir-block"><h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
+    : `<div class="fin-dir-block"><h3 class="fin-dir-title">2 · Playables · Hourly</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
 
   const people = fixed.payroll || [];
   const body = people
@@ -10070,7 +10067,6 @@ function renderSuperPlayEmployees(fin) {
   const dmBlock = `
       <div class="fin-dir-block">
         <h3 class="fin-dir-title">3 · Playables · Fixed DM</h3>
-        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% (5%+1%) on flagged executors. Act button is Finance-only.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
@@ -10255,12 +10251,15 @@ function renderSlotomaniaEmployees(fin) {
               : status === "due"
                 ? `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">To pay</button>`
                 : `<span class="sl-wait-note">Not in this payout until hours are approved</span>`;
+          const meta = quoteBits.length
+            ? `<span class="muted sl-play-meta">${escapeHtml(quoteBits.join(" · "))}</span>`
+            : "";
           return `<article class="sl-playable is-${status}" data-id="${escapeHtml(pack.id)}" data-status="${status}">
         <header class="sl-play-h">
           ${pick}
           <div class="sl-play-title">
             <h3>${escapeHtml(pack.name)}</h3>
-            ${surfaceNoteHtml(`${escapeHtml(quoteBits.join(" · "))}`)}
+            ${meta}
           </div>
           ${payChip}
           <b class="sl-play-empl" data-play-empl>${usd(pack.emplUsd || 0)}</b>
@@ -10276,41 +10275,6 @@ function renderSlotomaniaEmployees(fin) {
         })
         .join("")
     : empty;
-  const seen = new Set();
-  const bankPeople = [];
-  for (const pack of playables) {
-    for (const row of pack.people || []) {
-      if (seen.has(row.id)) continue;
-      seen.add(row.id);
-      bankPeople.push(row);
-    }
-  }
-  const bank =
-    bankPeople.length
-      ? `<div class="sl-bank">
-        <h3 class="fin-dir-title">Cards</h3>
-        ${surfaceNoteHtml(`One place to edit card / IBAN. Copy stays on the playable row.`)}
-        <div class="fin-scroll">
-          <table class="fin-table">
-            <thead><tr><th>Person</th><th>Card / IBAN</th></tr></thead>
-            <tbody>${bankPeople
-              .map((row) => {
-                const p = slPersonOf(row);
-                const card = normalizeCard(p.bankCard);
-                const iban = normalizeIban(p.iban);
-                return `<tr class="fin-pay-row sl-bank-row" data-id="${p.id}">
-            <td>${finWhoHtml(p)}</td>
-            <td><div class="fin-pay">
-              <input class="fin-pay-input fin-card-input" data-id="${p.id}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
-              <input class="fin-pay-input fin-iban-input" data-id="${p.id}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
-            </div></td>
-          </tr>`;
-              })
-              .join("")}</tbody>
-          </table>
-        </div>
-      </div>`
-      : "";
   return `
     <section class="group fin-card sl-playables">
       <div class="fin-rates">
@@ -10319,7 +10283,6 @@ function renderSlotomaniaEmployees(fin) {
       ${kpis}
       ${packBar}
       ${blocks}
-      ${bank}
     </section>`;
 }
 
