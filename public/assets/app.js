@@ -3327,11 +3327,10 @@ function bindLoginGo() {
 }
 
 async function maybeOfferOwnerPassword() {
+  // DL password is set on login (password field / Google), not on Client cabinets.
   if (!canDeskHop() && String(state.session?.role || "") !== "finance") return;
   if (String(state.session?.homeRole || state.session?.role || "") !== "finance") return;
   await loadOwnerAuthMeta();
-  if (ownerAuthMeta.password) return;
-  toast("Protect DL: set a password under Studio · Clients", 6000);
 }
 
 async function submitOwnerPasswordSet() {
@@ -9352,9 +9351,7 @@ function renderPayouts() {
   ensureDriveStatus();
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
-  const body = `${surfaceNoteHtml(
-    "Studio payouts and FOP acts — not client money. Pick a client to see that book’s crew."
-  )}${driveStrip()}${renderEmployees(fin)}`;
+  const body = `${driveStrip()}${renderEmployees(fin)}`;
   $("board").innerHTML = moneyPageChrome({ body });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("payouts");
@@ -11583,8 +11580,6 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
           ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
         </div>
       </div>
-      ${surfaceNoteHtml("MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.")}
-
       <p class="ios-section-label">Google Drive</p>
       <div class="ios-group">
         ${cabinetFieldRow("Root", `<input class="cab-drive-root ios-input" value="${escapeHtml(row.driveRoot || "")}" placeholder="https://drive.google.com/…" />`)}
@@ -11933,52 +11928,17 @@ function paintCabinetsView() {
         <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
       </div>`
     : "";
-  const minLen = Number(ownerAuthMeta.minPasswordLen) || 10;
-  const ownerLock = scopeAll
-    ? `<div class="ios-group owner-lock" id="ownerLock">
-        <div class="ios-row">
-          <div class="ios-row-label">
-            <strong>DL lock</strong>
-            <span class="ios-secondary">${
-              ownerAuthMeta.password
-                ? "Password on — desk PIN alone cannot open DL"
-                : ownerAuthMeta.google
-                  ? "Google ready — set a password too so you are not stuck on one device"
-                  : `PIN is too short for accounting — set a password (≥ ${minLen} chars)`
-            }</span>
-          </div>
-        </div>
-        <div class="ios-row owner-lock-fields">
-          <input id="ownerPasswordNew" class="ios-input" type="password" autocomplete="new-password" placeholder="New DL password" />
-          <input id="ownerPasswordAgain" class="ios-input" type="password" autocomplete="new-password" placeholder="Repeat password" />
-          <button type="button" class="ios-btn ios-btn-primary" id="ownerPasswordSave">${ownerAuthMeta.password ? "Change" : "Set password"}</button>
-        </div>
-      </div>`
-    : "";
   // Single-client cabinet owns Drive links (board SoT + attached Drive).
   // Hub (all cabinets) stays list-only — no Drive dashboard strip.
+  // DL password / lock does not belong on Client — login owns that.
   const driveBand = scopeAll ? "" : driveStrip();
-  const body = `${driveBand}${ownerLock}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
+  const body = `${driveBand}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
   const actions = `
           ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
-          <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
           ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
   $("board").innerHTML = studioPageHtml({ actions, body });
   bindCabinetSectionTabs();
   if (driveBand) bindDriveButtons();
-  loadOwnerAuthMeta().then((meta) => {
-    if (state.view !== "cabinets") return;
-    const hint = $("ownerLock")?.querySelector(".ios-secondary");
-    if (!hint) return;
-    hint.textContent = meta.password
-      ? "Password on — desk PIN alone cannot open DL"
-      : meta.google
-        ? "Google ready — set a password too so you are not stuck on one device"
-        : `PIN is too short for accounting — set a password (≥ ${Number(meta.minPasswordLen) || 10} chars)`;
-    const save = $("ownerPasswordSave");
-    if (save) save.textContent = meta.password ? "Change" : "Set password";
-  });
-  $("ownerPasswordSave")?.addEventListener("click", () => submitOwnerPasswordSet());
   $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
@@ -11994,10 +11954,6 @@ function paintCabinetsView() {
     focus?.classList.add("is-flash");
     setTimeout(() => focus?.classList.remove("is-flash"), 1600);
   }
-  $("cabRefresh")?.addEventListener("click", () => {
-    state.cabinetList = null;
-    renderCabinets();
-  });
   $("cabOpenAll")?.addEventListener("click", () => {
     state.cabinetsScope = "all";
     state.cabinetList = null;
@@ -12157,7 +12113,6 @@ function renderCrew() {
             : `<p class="crew-sub">No performers yet. DL adds them in Team.</p>`;
           return `<article class="crew-board" data-crew-board data-cid="${escapeHtml(client.id)}" data-dir="${escapeHtml(direction.id)}">
           <h3>${escapeHtml(client.label)} · ${escapeHtml(direction.label)}</h3>
-          <p class="crew-sub">${leadId ? "This lead sees the board." : "No lead on this board."}</p>
           <label class="crew-lead">Team Lead
             <select>${leadOpts}</select>
           </label>
@@ -12165,14 +12120,9 @@ function renderCrew() {
         </article>`;
         })
         .join("")
-    : `<p class="team-hint">Add a client first, then assign a crew.</p>`;
-  const hint = crewOn()
-    ? "A lead sees that board: unassigned cards, and the people you tick. Nobody ticked means the whole board. A lead with no crew sees nothing."
-    : "Saving a lead or a person turns Team Lead visibility on. Until then, the checkboxes on the person card still apply.";
+    : `<p class="ios-empty">Add a client first, then assign a crew.</p>`;
   $("board").innerHTML = studioPageHtml({
     body: `<div class="team-shell">
-      <p class="team-hint">One crew per client and direction. Rates, PIN, and FOP stay in Team.</p>
-      <p class="team-hint">${escapeHtml(hint)}</p>
       <div class="crew-list">${cards}</div>
       <div class="crew-actions"><button type="button" class="ios-btn ios-btn-primary" id="crewSave">Save crew</button></div>
     </div>`,
@@ -12216,10 +12166,8 @@ function renderTeam() {
   ].join("");
   const body = `
       <div class="team-shell">
-        <p class="team-hint">Open a person for PIN, pay, and FOP.</p>
         <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
         ${teamGroupSectionsHtml(people)}
-        <p class="ios-section-label">Add person</p>
         <div class="team-add">
           <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
           <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
@@ -12266,7 +12214,7 @@ function openDeletePerson(id) {
     return;
   }
   if (p.role === "client") {
-    toast("Client logins are in Studio · Clients — not Team");
+    toast("Client logins are in Cabinet · Client — not Team");
     return;
   }
   const held = assignedTo(id);
