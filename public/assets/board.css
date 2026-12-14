@@ -307,6 +307,40 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   flex-direction: column;
   gap: 8px;
 }
+.month-calc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.month-calc > .fin-rates {
+  margin: 0;
+}
+.month-calc .fin-ledger-card {
+  margin: 0;
+}
+.month-how {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  padding: 0 12px 12px;
+}
+.month-how > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.month-how > summary::-webkit-details-marker { display: none; }
+.month-how > summary::before {
+  content: "▸ ";
+  color: var(--muted);
+  font-weight: 400;
+}
+.month-how[open] > summary::before { content: "▾ "; }
+.month-how .fin-kpis { margin-top: 4px; }
+.month-how .fin-card { margin: 0; border: 0; box-shadow: none; padding: 0; }
 .money-page .money-clients,
 .hours-page .money-clients {
   margin: 0;

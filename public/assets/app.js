@@ -9456,34 +9456,23 @@ function renderClose() {
     render();
     return;
   }
-  // Money · Month = calculator first (ledger), then per-client bill under it — no Client|Studio nest.
+  // Money · Month = old calculator doc: CLIENT IN → tax → crew → studio. No Drive / essays / invoice CTAs.
   state.finTab = "studio";
   ensureNbu();
   ensureExcelHours();
   ensureFinanceSnapshot();
-  ensureDriveStatus();
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
-  const ledger = renderStudio(fin);
-  const bill = renderClient(fin);
-  const finBody = `<section class="fin">${driveStrip()}
-      <p class="ios-section-label">Month calculator</p>
-      ${ledger}
-      <p class="ios-section-label">Bill · ${escapeHtml(clientMeta(activeClientId()).label)}</p>
-      ${bill}
+  const pct = taxPercent(fin.tax);
+  const finBody = `<section class="fin month-calc">
+      ${finRatesHtml(fin, pct)}
+      ${renderStudio(fin, { rates: false })}
+      ${renderMonthHowIn(fin)}
     </section>`;
-  $("board").innerHTML = isFinance() ? moneyPageChrome({ body: finBody }) : finBody;
-  if (isFinance()) {
-    bindCabinetSectionTabs();
-    bindMoneyClientSwitch("close");
-  }
-  bindDriveButtons();
-  $("btnCreateInvoices")?.addEventListener("click", createMonthInvoices);
+  $("board").innerHTML = moneyPageChrome({ body: finBody });
+  bindCabinetSectionTabs();
+  bindMoneyClientSwitch("close");
   bindStudioPay();
-  $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
-  $("btnOpenFolderPlay")?.addEventListener("click", () => openInvoiceFolder("playables"));
-  if ((isFinance() || canOps()) && activeClientId() === "playtika") bindPlaytikaBankEdit();
-  bindFinanceCopyButtons();
 }
 
 function payoutsClientSwitchHtml() {
@@ -9562,7 +9551,8 @@ function financeClient(fin) {
   };
 }
 
-function renderClientGroup(group, fin) {
+function renderClientGroup(group, fin, opts = {}) {
+  const quiet = Boolean(opts.quiet);
   const quote = group.money === "quote_po";
   const hideShifts = group.id === "playtika" || group.id === "slotomania";
   const lines = group.byLine || [];
@@ -9572,8 +9562,9 @@ function renderClientGroup(group, fin) {
     ? `<td class="num hide-sm">${group.quotedHours ? hoursLabel(group.quotedHours) : "—"}</td>
             <td class="num hide-sm">${group.quotedIn ? usd(group.quotedIn) : "—"}</td>`
     : "";
-  const actions =
-    group.id === "superplay"
+  const actions = quiet
+    ? ""
+    : group.id === "superplay"
       ? `<button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
               <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
               <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
@@ -9581,8 +9572,9 @@ function renderClientGroup(group, fin) {
         ? `<a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
               <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
         : "";
-  const help =
-    group.id === "playtika"
+  const help = quiet
+    ? ""
+    : group.id === "playtika"
       ? surfaceNoteHtml(
           "Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.",
         )
@@ -9595,7 +9587,7 @@ function renderClientGroup(group, fin) {
   const shiftsFoot = hideShifts ? "" : `<td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>`;
   return `
     <section class="group fin-card">
-      <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>
+      ${quiet ? "" : `<h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>`}
       ${help}
       <div class="fin-scroll">
         <table class="fin-table">
@@ -9615,6 +9607,38 @@ function renderClientGroup(group, fin) {
         </table>
       </div>
     </section>`;
+}
+
+/** Month calculator: compact “how CLIENT IN is built” — no Drive, bank edit, or invoice CTAs. */
+function renderMonthHowIn(fin) {
+  if (isSpInvoiceBooks()) {
+    const fixed = spFixed(fin) || {};
+    const books = fixed.books || {};
+    const mgx = fixed.mgx || {};
+    const hourlyPlay = fixed.hourlyPlay || {};
+    const playRate = Number(hourlyPlay.rate) || 40;
+    const packCount = fixed.packCount || (fixed.packs || []).length || 0;
+    if (!(books.clientIn || packCount || mgx.clientIn || hourlyPlay.clientIn)) {
+      return "";
+    }
+    return `<details class="month-how" open>
+      <summary>Where CLIENT IN comes from</summary>
+      <div class="fin-kpis">
+        <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX · hours × $35</span></div>
+        <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>Playables · × $${playRate}</span></div>
+        <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
+        <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL</span></div>
+      </div>
+    </details>`;
+  }
+  const group = financeClient(fin);
+  if (!(group.projects || (group.byLine || []).length || group.clientIn)) {
+    return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
+  }
+  return `<details class="month-how" open>
+      <summary>Where CLIENT IN comes from</summary>
+      ${renderClientGroup(group, fin, { quiet: true })}
+    </details>`;
 }
 
 function renderClient(fin) {
@@ -9734,7 +9758,7 @@ function renderStudioGroup(group, fin) {
   const books = studioBooks(group, fin);
   // Ledger reading order: inflow → after tax → crew payable → studio remainder.
   const rows = [
-    { key: "clientIn", label: "Client in", cls: "fin-row-in" },
+    { key: "clientIn", label: "CLIENT IN", cls: "fin-row-in" },
     { key: "afterTax", label: "After tax", cls: "fin-row-sub" },
     { key: "empl", label: "Crew payable", cls: "fin-row-pay" },
     { key: "studio", label: "Studio remainder", cls: "fin-row-total" },
@@ -9768,21 +9792,23 @@ function finRatesHtml(fin, pct) {
     </div>`;
 }
 
-function renderStudio(fin) {
-  if (isSpInvoiceBooks()) return renderSuperPlayStudio(fin);
+function renderStudio(fin, opts = {}) {
+  const withRates = opts.rates !== false;
+  if (isSpInvoiceBooks()) return renderSuperPlayStudio(fin, { rates: withRates });
   const pct = taxPercent(fin.tax);
   const group = financeClient(fin);
   const empty = !(group.projects || group.clientIn) ? `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>` : "";
   const blocks = renderStudioGroup(group, fin);
   return `
-    <section class="group fin-card">
+    <section class="group fin-card fin-ledger-card">
       ${empty}
       ${blocks}
-      ${finRatesHtml(fin, pct)}
+      ${withRates ? finRatesHtml(fin, pct) : ""}
     </section>`;
 }
 
-function renderSuperPlayStudio(fin) {
+function renderSuperPlayStudio(fin, opts = {}) {
+  const withRates = opts.rates !== false;
   const pct = taxPercent(fin.tax);
   const fixed = spFixed(fin) || {};
   const books = fixed.books || {};
@@ -9800,13 +9826,10 @@ function renderSuperPlayStudio(fin) {
     ? `<div class="fin-empty">No SuperPlay books in ${escapeHtml(fin.month)}.</div>`
     : "";
   return `
-    <section class="group fin-card">
-      ${surfaceNoteHtml(
-        `TOTAL = MGX hourly (${usd(mgx.clientIn || 0)}) + Playables hourly (${usd(hourlyPlay.clientIn || 0)}) + DM fixed (${usd(fixed.clientIn || 0)}). EMPL = MGX crew + hourly Playables crew + DM seats (FOP 6% on Bohdan / Yulia / Anastasiia).`,
-      )}
+    <section class="group fin-card fin-ledger-card">
       ${empty}
       ${renderStudioGroup(group, fin)}
-      ${finRatesHtml(fin, pct)}
+      ${withRates ? finRatesHtml(fin, pct) : ""}
     </section>`;
 }
 
