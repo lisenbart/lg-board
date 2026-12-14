@@ -3757,6 +3757,26 @@ def test_playable_card_pipeline() -> None:
     check("SFX in in PLAY_STATUS", '"sfxin": "SFX in"' in Path("direction_io.py").read_text(encoding="utf-8"))
     check("Add SFX notice kind", "task.sfx" in Path("notice_io.py").read_text(encoding="utf-8"))
     check("SFX in notice kind", "task.sfxin" in Path("notice_io.py").read_text(encoding="utf-8"))
+    # Anna often sits as AD help for sound while another AD stays art lead.
+    sfx_help = {
+        **sfx_card,
+        "assigneeId": "artdir2",
+        "help": [{"id": "artdir1", "hours": 1}],
+    }
+    check("AD help is SFX actor", direction_io.playable_sfx_actor(sfx_help, "artdir1"))
+    check(
+        "AD help can SFX in",
+        direction_io.playable_can_set("art_director", sfx_help, "sfxin", actor_id="artdir1")[0],
+    )
+    check(
+        "AD help part open on Add SFX",
+        direction_io.playable_part_open(sfx_help, "art_director", "artdir1"),
+    )
+    _sfx_js = (ROOT / "public" / "assets" / "app.js").read_text(encoding="utf-8")
+    check(
+        "AD help JS gate",
+        "function playableSfxActor" in _sfx_js and "function playableAdMaySetStatus" in _sfx_js,
+    )
 
     bounced = {"studioStatus": "clientart", "assigneeId": "artdir1"}
     check(

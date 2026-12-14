@@ -2076,6 +2076,21 @@ function playableAdId(t) {
   if (role && role !== "art_director") return "";
   return id;
 }
+function playableSfxWork(t) {
+  const st = playableStatusKey(t);
+  return st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx");
+}
+/** Lead AD or AD help — Anna often sits as help for the sound pass. */
+function playableSfxActor(t, personId) {
+  const id = String(personId || me().id || "");
+  if (!id) return false;
+  if (String(playableAdId(t) || "") === id) return true;
+  return playableAdSplits(t).some((row) => String(row.id || "") === id);
+}
+function playableAdMaySetStatus(t) {
+  if (playableSfxWork(t)) return playableSfxActor(t);
+  return String(playableAdId(t) || "") === String(me().id || "");
+}
 function hoursForPerson(t, personId) {
   const id = String(personId || "");
   if (!id) return 0;
@@ -2884,7 +2899,7 @@ function handoffStatus(t) {
   if (!t) return "";
   if (isPlayables(t)) {
     const role = me().role;
-    if (role === "art_director" && playableAdId(t) !== me().id) return "";
+    if (role === "art_director" && !playableAdMaySetStatus(t)) return "";
     if (role === "programmer" && String(t.programmerId || "") !== String(me().id)) return "";
     if (role === "designer" && String(t.motionId || "") !== String(me().id)) return "";
     return playableHandoffStatus(role, t);
@@ -5711,6 +5726,21 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
   const progName = prog ? displayName(prog) : "";
   const html = playableInHtml(t);
   if (role === "art_director") {
+    // Sound pass first — Anna often sits as AD help, not lead art.
+    if (st === "sfx" && playableSfxActor(t)) {
+      return {
+        tone: "do",
+        title: "Add SFX",
+        body: "1) Put sounds in the project Sounds folder. 2) Optional: WIP · SFX while you work. 3) SFX in when ready — that signals DEV.",
+      };
+    }
+    if (st === "wip" && playableStatusFrom(t) === "sfx" && playableSfxActor(t)) {
+      return {
+        tone: "do",
+        title: "WIP · SFX",
+        body: "Finish sound in the Sounds folder, then SFX in for DEV.",
+      };
+    }
     if (!mine && helpedOn(t, me().id)) {
       return { tone: "ok", title: "You helped", body: `${hoursForPerson(t, me().id)}h on this playable. ${name || "AD"} owns the card.` };
     }
@@ -5718,20 +5748,6 @@ function playableCardJob(t, { role, mine, hasResult, name }) {
     if (st === "cancelled") return { tone: "ok", title: "Cancelled", body: "LP / DL stopped this playable. Hours stay if logged." };
     if (st === "paused") return { tone: "wait", title: "On Pause", body: "Waiting. LP / DL resumes when the project is back." };
     if (st === "approve") return { tone: "ok", title: "Sent to client", body: "LP already sent the HTML. Nothing else on this card." };
-    if (st === "sfx") {
-      return {
-        tone: "do",
-        title: "Add SFX",
-        body: "1) Put sounds in the project Sounds folder. 2) Optional: WIP · SFX while you work. 3) SFX in when ready — that signals DEV.",
-      };
-    }
-    if (st === "wip" && playableStatusFrom(t) === "sfx") {
-      return {
-        tone: "do",
-        title: "WIP · SFX",
-        body: "Finish sound in the Sounds folder, then SFX in for DEV.",
-      };
-    }
     if (st === "artready") return { tone: "wait", title: "to DEV", body: "" };
     if (st === "done") return { tone: "wait", title: "Waiting for LP", body: "" };
     if (playableBothFix(t) && !playableAdDelivered(t)) {
@@ -7889,8 +7905,8 @@ function playablePartOpen(t, role, personId) {
   if (role === "manager" || role === "finance") return true;
   const actor = String(personId || "");
   if (role === "art_director") {
-    if (playableAdId(t) !== actor) return false;
-    if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return true;
+    if (playableSfxWork(t)) return playableSfxActor(t, actor);
+    if (String(playableAdId(t) || "") !== actor) return false;
     if (playableBothFix(t) && !playableAdDelivered(t) && ["revision", "wip", "check"].includes(st)) return true;
     if (playableInHtml(t) || ["approve", "clientart", "artready", "done", "sfxin"].includes(st)) return false;
     return ["new", "wip", "revision", "check"].includes(st);
@@ -8055,7 +8071,7 @@ function playableStatusActions(task) {
   // next step is obvious — especially Add SFX → WIP · SFX / SFX in.
   if (!task || canOps()) return [];
   const role = me().role;
-  if (role === "art_director" && playableAdId(task) !== me().id) return [];
+  if (role === "art_director" && !playableAdMaySetStatus(task)) return [];
   if (role === "programmer" && String(task.programmerId || "") !== String(me().id)) return [];
   if (role === "designer" && String(task.motionId || "") !== String(me().id)) return [];
   if (!["art_director", "programmer", "designer"].includes(role)) return [];
@@ -8084,7 +8100,7 @@ function statusPopChoices(t) {
       return keys;
     }
     const role = me().role;
-    if (role === "art_director" && playableAdId(t) !== me().id) {
+    if (role === "art_director" && !playableAdMaySetStatus(t)) {
       return [];
     }
     if (role === "programmer" && String(t.programmerId || "") !== String(me().id)) return [];
@@ -8127,10 +8143,14 @@ function statusPopWaitReason(t) {
     if (st === "clientart") return "Art · Client — waiting on the client / LP.";
     if (["closed", "paused", "cancelled"].includes(st)) return "Only LP / DL can leave this status.";
   }
-  if (role === "art_director" && playableAdId(t) === id) {
+  if (role === "art_director" && (playableAdMaySetStatus(t) || String(playableAdId(t) || "") === id || playableSfxActor(t, id))) {
     const st = playableStatusKey(t);
-    if (st === "sfx" || (st === "wip" && playableStatusFrom(t) === "sfx")) return "";
+    if (playableSfxWork(t)) return "";
     if (st === "sfxin") return "SFX in — DEV puts sound into HTML.";
+    // AD help on art loop: only the lead AD moves art status.
+    if (String(playableAdId(t) || "") !== id) {
+      return "Art status is with the lead AD on this card. On Add SFX you can move sound.";
+    }
     if (playableInHtml(t) && !playableBothFix(t)) return "HTML loop — AD status is with LP / DEV.";
     if (["approve", "clientart", "closed", "paused", "cancelled", "done", "artready"].includes(st)) {
       return "Only LP / DL moves this status from here.";

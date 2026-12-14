@@ -564,7 +564,18 @@ def on_task_change(db: dict, task: dict, before: dict | None, actor_id: str = ""
             emit(db, "task.sent", actor_id=actor_id, task=task, audience_ids=playable_ping_ids("task.sent"))
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.ready", "task.check", "task.preview", "task.sfx"])
         elif new_status == "sfx":
-            emit(db, "task.sfx", actor_id=actor_id, task=task)
+            # Lead AD + AD help (Anna often does sound while another AD stays art lead).
+            sfx_ids = []
+            seen = set()
+            for pid in [task.get("assigneeId"), *[
+                (row or {}).get("id") for row in (task.get("help") or []) if isinstance(row, dict)
+            ]]:
+                pid = str(pid or "").strip()
+                if not pid or pid in seen:
+                    continue
+                seen.add(pid)
+                sfx_ids.append(pid)
+            emit(db, "task.sfx", actor_id=actor_id, task=task, audience_ids=sfx_ids or None)
             ack(db, actor_id, task_id=task.get("id"), kinds=["task.sent", "task.ready", "task.check", "task.sfxin"])
         elif new_status == "sfxin":
             # AD finished Sounds folder — ping seated DEV (LP if no DEV yet).

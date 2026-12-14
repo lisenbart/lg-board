@@ -387,6 +387,22 @@ def playable_sfx_work(task: dict | None) -> bool:
     return False
 
 
+def playable_sfx_actor(task: dict | None, actor_id: str = "") -> bool:
+    """Lead AD or AD help may run Add SFX → SFX in (Anna often sits as help for sound)."""
+    task = task or {}
+    actor = str(actor_id or "").strip()
+    if not actor:
+        return False
+    if str(task.get("assigneeId") or "").strip() == actor:
+        return True
+    for row in task.get("help") or []:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("id") or "").strip() == actor:
+            return True
+    return False
+
+
 def _same_playable_link(a, b) -> bool:
     one = str(a or "").strip().rstrip("/")
     two = str(b or "").strip().rstrip("/")
@@ -677,10 +693,11 @@ def playable_part_open(task: dict | None, role: str, person_id: str = "") -> boo
         return True
     actor = str(person_id or "")
     if role == "art_director":
+        # Sound pass: lead AD or AD help (Anna as sound while Юля stays art lead).
+        if playable_sfx_work(task):
+            return playable_sfx_actor(task, actor)
         if not playable_has_ad(task) or str(task.get("assigneeId") or "") != actor:
             return False
-        if playable_sfx_work(task):
-            return True
         if playable_both_fix(task) and not playable_ad_delivered(task) and st in {"revision", "wip", "check"}:
             return True
         if playable_in_html(task) or st in {"approve", "clientart", "artready", "done", "sfxin"}:
@@ -1123,8 +1140,12 @@ def playable_can_set(role: str, task: dict | None, nxt: str, *, actor_id: str = 
         if nxt in PLAY_OPS_STATUSES:
             return True, ""
         return False, f"{role} cannot set {nxt}"
-    if role == "art_director" and actor_id and str(task.get("assigneeId") or "") != str(actor_id):
-        return False, "Only the AD on the card sets art status"
+    if role == "art_director" and actor_id:
+        if playable_sfx_work(task):
+            if not playable_sfx_actor(task, actor_id):
+                return False, "Only AD on the card (seat or help) sets SFX"
+        elif str(task.get("assigneeId") or "") != str(actor_id):
+            return False, "Only the AD on the card sets art status"
     if role == "programmer" and actor_id and str(task.get("programmerId") or "") != str(actor_id):
         return False, "Only the DEV on the card sets HTML status"
     if role == "designer" and actor_id and playable_motion_id(task) != str(actor_id):
