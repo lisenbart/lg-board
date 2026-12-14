@@ -6807,8 +6807,9 @@ function playtikaBankBlockHtml(bank) {
     bank.orderHours != null ? Number(bank.orderHours) || 0 : Math.max(0, roundHours((Number(bank.ordered) || 0) - carry));
   const total = roundHours(carry + orderHours);
   const used = Number(bank.used) || 0;
-  const left = Number(bank.left) || 0;
-  const low = bank.low ? " is-low" : "";
+  // Prefer live equation — don't collapse real Left with `|| 0` (negatives are valid).
+  const left = Number.isFinite(Number(bank.left)) ? Number(bank.left) : roundHours(total - used);
+  const low = left <= (Number(bank.warnBelow) || 40) ? " is-low" : "";
   const warn = Number(bank.warnBelow) || 40;
   // No Save — type Carry/Orders like a calculator; Total/Left live, values autosave.
   return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}" data-used="${used}" data-warn="${warn}">
@@ -6818,7 +6819,7 @@ function playtikaBankBlockHtml(bank) {
         ${playtikaBankTile({ key: "orders", label: "Orders", value: orderHours, edit })}
         ${playtikaBankTile({ key: "total", label: "Total", value: total, edit: false })}
         ${playtikaBankTile({ key: "used", label: "Used", value: used, edit: false, used: true })}
-        ${playtikaBankTile({ key: "left", label: "Left", value: left, edit: false, low: bank.low })}
+        ${playtikaBankTile({ key: "left", label: "Left", value: left, edit: false, low: left <= warn })}
       </div>
     </section>`;
 }
@@ -6831,6 +6832,23 @@ function playtikaBankKpisHtml(bank) {
   return playtikaBankBlockHtml(bank);
 }
 
+/** Prefer Hours board block; pipeline panel only when it actually has the form. */
+function playtikaBankBlockEl() {
+  const onBoard = $("board")?.querySelector(".pt-bank-block");
+  if (onBoard?.querySelector(".pt-bank-tile-input, [data-pt-bank]")) return onBoard;
+  const panel = $("ptBankPanel");
+  if (panel && !panel.hidden) {
+    const onPanel = panel.querySelector(".pt-bank-block");
+    if (onPanel) return onPanel;
+  }
+  return onBoard || null;
+}
+
+function playtikaBankEditBox() {
+  const block = playtikaBankBlockEl();
+  return block?.querySelector(".pt-bank-edit") || null;
+}
+
 function parseBankHoursInput(raw) {
   const s = String(raw ?? "").trim().replace(",", ".");
   if (s === "" || s === "." || s === "-") return null; // still typing
@@ -6840,7 +6858,8 @@ function parseBankHoursInput(raw) {
 }
 
 function readPlaytikaBankHours() {
-  const root = $("ptBankPanel") || $("board");
+  // Must read from the visible Hours bank — NOT empty #ptBankPanel.
+  const root = playtikaBankBlockEl() || $("board");
   const carryRaw = root?.querySelector("#ptBankCarry")?.value;
   const ordersRaw = root?.querySelector("#ptBankOrders")?.value;
   const carry = parseBankHoursInput(carryRaw);
@@ -6854,7 +6873,7 @@ function readPlaytikaBankHours() {
 }
 
 function refreshPlaytikaBankTiles() {
-  const root = $("ptBankPanel")?.querySelector(".pt-bank-block") || $("board")?.querySelector(".pt-bank-block");
+  const root = playtikaBankBlockEl();
   if (!root) return;
   const { carry, orders } = readPlaytikaBankHours();
   const total = roundHours(carry + orders);
@@ -6913,7 +6932,7 @@ let ptBankSaveSeq = 0;
 
 async function savePlaytikaBankQuiet() {
   if (!canEditPlaytikaBank()) return;
-  const root = $("ptBankPanel")?.querySelector(".pt-bank-block") || $("board")?.querySelector(".pt-bank-block");
+  const root = playtikaBankBlockEl();
   if (!root) return;
   // Never save mid-keystroke / empty field — wait until both cells parse.
   const live = readPlaytikaBankHours();
@@ -6943,8 +6962,7 @@ async function savePlaytikaBankQuiet() {
 }
 
 function bindPlaytikaBankEdit() {
-  const box =
-    $("ptBankPanel")?.querySelector(".pt-bank-edit") || $("board")?.querySelector(".pt-bank-edit");
+  const box = playtikaBankEditBox();
   if (!box || box.dataset.bound) return;
   box.dataset.bound = "1";
   box.querySelectorAll(".pt-bank-tile-input").forEach((input) => {
