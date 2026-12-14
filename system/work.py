@@ -59,6 +59,9 @@ studio_monday_label = direction_io.studio_monday_label
 playable_norm_status = direction_io.playable_norm_status
 playable_status_receipt_label = direction_io.playable_status_receipt_label
 playable_can_set = direction_io.playable_can_set
+playable_next_statuses = direction_io.playable_next_statuses
+playable_handoff_status = direction_io.playable_handoff_status
+playable_turn_role = direction_io.playable_turn_role
 touch_playable_html = direction_io.touch_playable_html
 touch_link_stamps = direction_io.touch_link_stamps
 comment_loop_key = direction_io.comment_loop_key
@@ -84,6 +87,21 @@ playable_motion_id = direction_io.playable_motion_id
 playable_sfx_work = direction_io.playable_sfx_work
 playable_sfx_actor = direction_io.playable_sfx_actor
 _status_before = direction_io._status_before
+
+# SuperPlay Playables sound pass — SoT for desk + front prompt (.cursor/prompts/front-work-pipeline.md).
+PLAYABLE_SFX = {
+    "client": "superplay",
+    "keys": {"park": "sfx", "wipFrom": "sfx", "ready": "sfxin"},
+    "labels": {"sfx": "Add SFX", "wip": "WIP · SFX", "sfxin": "SFX in"},
+    "setBy": {"sfx": ["manager", "finance"], "sfxin": ["art_director", "manager", "finance"]},
+    "actors": {
+        "sfx": "lead AD (assigneeId) or AD help[] — Anna often help for sound",
+        "sfxin": "same AD actors; pings seated DEV",
+    },
+    "soundsFolder": True,
+    "adPastesHtml": False,
+    "slotomania": False,
+}
 
 # --- playable links / sequence -------------------------------------------
 
@@ -219,6 +237,24 @@ def task_card(task: dict | None) -> dict:
     }
 
 
+def work_contract() -> dict:
+    """Desk + front SoT for Work status rules (no task rows)."""
+    return {
+        "module": "work",
+        "ui": "pipeline",
+        "playStatus": dict(PLAY_STATUS),
+        "playOps": list(PLAY_OPS_STATUSES),
+        "sfx": dict(PLAYABLE_SFX),
+        "statusPill": {
+            "opens": "statusPop",
+            "neverOpens": "taskCard",
+            "alwaysButton": True,
+            "dataAttr": "data-status-pop",
+        },
+        "docs": ["system/WORK.md", ".cursor/prompts/front-work-pipeline.md"],
+    }
+
+
 __all__ = [
     "MGX",
     "PLAYABLES",
@@ -253,6 +289,9 @@ __all__ = [
     "playable_norm_status",
     "playable_status_receipt_label",
     "playable_can_set",
+    "playable_next_statuses",
+    "playable_handoff_status",
+    "playable_turn_role",
     "touch_playable_html",
     "touch_link_stamps",
     "comment_loop_key",
@@ -274,6 +313,7 @@ __all__ = [
     "playable_motion_id",
     "playable_sfx_work",
     "playable_sfx_actor",
+    "PLAYABLE_SFX",
     "_status_before",
     "playable_storyboard_url",
     "playable_html_url",
@@ -298,4 +338,5 @@ __all__ = [
     "tasks_for_lead",
     "finance_tasks",
     "task_card",
+    "work_contract",
 ]

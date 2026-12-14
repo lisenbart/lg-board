@@ -2535,6 +2535,7 @@ class Handler(SimpleHTTPRequestHandler):
                 people = sys_employees.roster(db, heal=True)
                 ym = month or str((db.get("meta") or {}).get("month") or "")
                 tasks = [sys_work.task_card(t) for t in sys_work.month_tasks(db, ym)]
+                contract = sys_work.work_contract()
             self._json(
                 200,
                 {
@@ -2545,7 +2546,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "clients": clients,
                     "boards": sys_client.boards(),
                     "employees": people,
-                    "work": {"tasks": tasks, "count": len(tasks)},
+                    "work": {"tasks": tasks, "count": len(tasks), "contract": contract},
                 },
             )
             return

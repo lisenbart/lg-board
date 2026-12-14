@@ -3818,6 +3818,16 @@ def test_playable_card_pipeline() -> None:
         "AD help JS gate",
         "function playableSfxActor" in _sfx_js and "function playableAdMaySetStatus" in _sfx_js,
     )
+    from system import work as sys_work
+
+    sfx_contract = sys_work.work_contract()
+    check(
+        "Work contract exposes SFX in for front",
+        sfx_contract.get("sfx", {}).get("keys", {}).get("ready") == "sfxin"
+        and sfx_contract.get("statusPill", {}).get("neverOpens") == "taskCard"
+        and (ROOT / "system" / "WORK.md").is_file()
+        and (ROOT / ".cursor" / "prompts" / "front-work-pipeline.md").is_file(),
+    )
 
     bounced = {"studioStatus": "clientart", "assigneeId": "artdir1"}
     check(

@@ -40,14 +40,15 @@
 |--------|-------|-------------|---------|------------|
 | **Client** | `system.client` | `client_io` | кабінети, умови $ нам, ставки, portal seats; SoT read = `registry(db)` / `spec(id)` (SPECS + `meta.clientCabinets`) | таски, профілі людей, totals |
 | **Employees** | `system.employees` | `auth_io` (PIN), people[], `fop_io.profile`, rates | людина: роль, банк, FOP-профіль, ставка; SoT read = `roster(db)` | акти/інвойси (це Finance) |
-| **Work** | `system.work` | `direction_io`, `playables_io`, tasks[] | картки, статуси, who, години; SoT read = `month_tasks` / `task_card` | умови клієнта, payroll totals |
+| **Work** | `system.work` | `direction_io`, `playables_io`, tasks[] | картки, статуси, who, години; SoT read = `month_tasks` / `task_card` / `work_contract`; Playables SFX = `system/WORK.md` | умови клієнта, payroll totals |
 | **Finance** | `system.finance` | `finance_io`, `fop_io` acts, `playtika_bank` | snapshot, client-in, studio cost, payouts, invoices, FOP acts | редагування профілю людини |
 
 Контракти для desk:
 - Finance: **`system.finance.picture(db, month)`** → `/api/finance/snapshot` (калькулятор)
 - Ставка картки: **`client.rate_of(client_id, direction)`** — у кожного клієнта свої умови. SuperPlay / Playtika / Slotomania — просто записи в Client, жоден не «основа модуля».
 - `direction_io.client_rate` — лише legacy meta-кнопки стола для клієнта SuperPlay (не глобальний default).
-- Увесь SYSTEM зріз: **`GET /api/system/registry`** → clients + employees + work cards
+- Увесь SYSTEM зріз: **`GET /api/system/registry`** → clients + employees + work cards + `work.contract`
+- Work статуси / SFX: **`system/WORK.md`**. Front prompt (Pipeline): **`.cursor/prompts/front-work-pipeline.md`**.
 
 ---
 

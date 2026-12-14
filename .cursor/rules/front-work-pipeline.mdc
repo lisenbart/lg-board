@@ -1,0 +1,7 @@
+---
+description: Pipeline / Playables status UI follows SYSTEM · Work
+globs: public/assets/app.js, public/assets/board.css, public/assets/notices.js
+---
+Before changing Pipeline status chips, phone status, or Playables SFX UX, read `.cursor/prompts/front-work-pipeline.md` and `system/WORK.md`.
+
+Backend `system.work` owns status keys and who may set them (`work_contract()`, `playable_sfx_actor`). Front only mirrors — no parallel status vocabulary, no status click that opens the task card.
