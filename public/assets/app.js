@@ -181,7 +181,7 @@ const state = {
   teamPins: {},
   teamOpenId: "",
   teamGroupFilter: "all",
-  teamQuery: "",
+  teamFilterOpen: false,
   cabinetsScope: "client",
   cabinetsStatusFilter: "active",
   cabinetList: null,
@@ -12205,35 +12205,44 @@ function teamPersonRowHtml(p) {
 
 function teamPeopleFiltered(people) {
   const filter = state.teamGroupFilter || "all";
-  const q = String(state.teamQuery || "")
-    .trim()
-    .toLowerCase();
   let rows = people.slice();
   if (filter !== "all") rows = rows.filter((p) => (p.role || "") === filter);
-  if (q) {
-    rows = rows.filter((p) => {
-      const hay = `${displayName(p)} ${p.name || ""} ${p.role || ""} ${jobMeta(p).code || ""}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }
-  rows.sort((a, b) => {
-    const ra = TEAM_GROUPS.findIndex((g) => g.id === a.role);
-    const rb = TEAM_GROUPS.findIndex((g) => g.id === b.role);
-    const oa = ra < 0 ? 99 : ra;
-    const ob = rb < 0 ? 99 : rb;
-    if (oa !== ob) return oa - ob;
-    return String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" });
-  });
+  rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
   return rows;
 }
 
 function teamListHtml(people) {
-  const rows = teamPeopleFiltered(people);
-  if (!rows.length) {
-    return `<p class="team-empty-hint">${people.length ? "No match." : "No one here yet."}</p>`;
+  const filter = state.teamGroupFilter || "all";
+  const byRole = new Map();
+  for (const p of people) {
+    const role = p.role || "designer";
+    if (!byRole.has(role)) byRole.set(role, []);
+    byRole.get(role).push(p);
   }
-  // One dense list — find person → open pay card. No role-section card grid.
-  return `<div class="team-people is-list">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>`;
+  for (const rows of byRole.values()) {
+    rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
+  }
+  const groups = TEAM_GROUPS.filter((g) => filter === "all" || g.id === filter);
+  const blocks = groups
+    .map((g) => {
+      const rows = (byRole.get(g.id) || [])
+        .slice()
+        .sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
+      if (!rows.length && filter === "all") return "";
+      if (!rows.length) {
+        return `<section class="team-section" data-role="${escapeHtml(g.id)}">
+          <p class="ios-section-label">${escapeHtml(g.label)}</p>
+          <p class="team-empty-hint">No one here yet.</p>
+        </section>`;
+      }
+      return `<section class="team-section" data-role="${escapeHtml(g.id)}">
+          <p class="ios-section-label">${escapeHtml(g.label)} · ${rows.length}</p>
+          <div class="team-people is-list">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>
+        </section>`;
+    })
+    .join("");
+  if (!blocks) return `<p class="team-empty-hint">No one here yet.</p>`;
+  return `<div class="team-board">${blocks}</div>`;
 }
 
 function studioPeople() {
@@ -12262,35 +12271,46 @@ function crewLeadSummary(pid) {
     .join(" · ");
 }
 
-function crewMemberColsHtml(performers, members) {
-  const roles = [
-    { id: "designer", label: "MD" },
-    { id: "art_director", label: "AD" },
-    { id: "programmer", label: "DEV" },
-  ];
-  if (!performers.length) {
-    return `<p class="crew-empty">No performers in Team yet.</p>`;
+const CREW_SEATS = [
+  { id: "teamlead", label: "TL", role: "teamlead" },
+  { id: "designer", label: "MD", role: "designer" },
+  { id: "art_director", label: "AD", role: "art_director" },
+  { id: "programmer", label: "DEV", role: "programmer" },
+];
+
+function crewSeatLabel(role) {
+  return CREW_SEATS.find((s) => s.role === role || s.id === role)?.label || crewRoleLabel(role);
+}
+
+function crewDirectionChipsHtml(saved) {
+  const leadId = String(saved.leadId || "");
+  const members = (saved.members || []).map(String);
+  const chips = [];
+  if (leadId) {
+    const p = person(leadId);
+    chips.push(
+      `<span class="crew-chip" data-crew-chip data-seat="teamlead" data-pid="${escapeHtml(leadId)}"><b>TL</b> ${escapeHtml(p?.name || leadId)} <button type="button" class="crew-chip-x" data-crew-remove="teamlead" aria-label="Remove">×</button></span>`
+    );
   }
-  return `<div class="crew-mem-cols">${roles
-    .map((role) => {
-      const rows = performers.filter((p) => p.role === role.id);
-      if (!rows.length) {
-        return `<div class="crew-mem-col" data-role="${escapeHtml(role.id)}">
-          <span class="crew-mem-h">${escapeHtml(role.label)}</span>
-          <span class="crew-empty">—</span>
-        </div>`;
-      }
-      return `<div class="crew-mem-col" data-role="${escapeHtml(role.id)}">
-        <span class="crew-mem-h">${escapeHtml(role.label)}</span>
-        ${rows
-          .map(
-            (p) =>
-              `<label class="crew-mem-item"><input type="checkbox" data-pid="${escapeHtml(p.id)}"${members.has(p.id) ? " checked" : ""} /> <span>${escapeHtml(p.name || p.id)}</span></label>`
-          )
-          .join("")}
-      </div>`;
-    })
-    .join("")}</div>`;
+  for (const id of members) {
+    const p = person(id);
+    const seat = crewSeatLabel(p?.role || "");
+    chips.push(
+      `<span class="crew-chip" data-crew-chip data-seat="${escapeHtml(p?.role || "designer")}" data-pid="${escapeHtml(id)}"><b>${escapeHtml(seat)}</b> ${escapeHtml(p?.name || id)} <button type="button" class="crew-chip-x" data-crew-remove="${escapeHtml(id)}" aria-label="Remove">×</button></span>`
+    );
+  }
+  if (!chips.length) return `<p class="crew-empty">Empty</p>`;
+  return `<div class="crew-chips">${chips.join("")}</div>`;
+}
+
+function crewDirectionCardHtml(cid, direction, saved) {
+  return `<article class="crew-dir-card" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}" data-lead="${escapeHtml(String(saved.leadId || ""))}" data-members="${escapeHtml((saved.members || []).map(String).join(","))}">
+      <header class="crew-dir-h">
+        <h3>${escapeHtml(direction.label)}</h3>
+        <button type="button" class="btn primary crew-add-btn" data-crew-add>Add +</button>
+      </header>
+      ${crewDirectionChipsHtml(saved)}
+    </article>`;
 }
 
 function renderCrew() {
@@ -12299,66 +12319,182 @@ function renderCrew() {
     render();
     return;
   }
-  // One client at a time: Direction | TL | Members (MD/AD/DEV). Eye stays on one row.
+  // Client → horizontal direction cards → Add+ (seat, then person).
   const cid = activeClientId();
   const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
-  const leads = (state.db?.people || []).filter((p) => p.role === "teamlead");
-  const performers = (state.db?.people || []).filter((p) =>
-    ["designer", "art_director", "programmer"].includes(p.role)
-  );
   const dirs = clientDirections(client);
-  const rows = dirs.length
-    ? dirs
+  const cards = dirs.length
+    ? `<div class="crew-dir-grid">${dirs
         .map((direction) => {
           const saved = crewRows().find((r) => r.clientId === cid && r.direction === direction.id) || {};
-          const leadId = String(saved.leadId || "");
-          const members = new Set((saved.members || []).map(String));
-          const leadOpts = [
-            `<option value="">—</option>`,
-            ...leads.map(
-              (p) =>
-                `<option value="${escapeHtml(p.id)}"${p.id === leadId ? " selected" : ""}>${escapeHtml(p.name || p.id)}</option>`
-            ),
-          ].join("");
-          return `<tr class="crew-row" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}">
-            <th scope="row" class="crew-dir">${escapeHtml(direction.label)}</th>
-            <td class="crew-tl"><select class="crew-tl-select" aria-label="Team Lead">${leadOpts}</select></td>
-            <td class="crew-mem">${crewMemberColsHtml(performers, members)}</td>
-          </tr>`;
+          return crewDirectionCardHtml(cid, direction, saved);
         })
-        .join("")
-    : "";
-  const table = rows
-    ? `<div class="crew-table-wrap">
-        <table class="crew-table">
-          <thead><tr><th>Direction</th><th>TL</th><th>Members</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`
+        .join("")}</div>`
     : `<p class="ios-empty">${client?.label ? "No boards for this client." : "Add a client first."}</p>`;
   $("board").innerHTML = studioPageHtml({
     body: `<div class="team-shell crew-shell">
       ${moneyClientSwitchHtml("Client for crew")}
-      ${table}
+      ${cards}
+      <div class="crew-add-pop" id="crewAddPop" hidden>
+        <div class="crew-add-panel" role="dialog" aria-modal="true" aria-label="Add to crew">
+          <header class="crew-add-h">
+            <button type="button" class="btn ghost" id="crewAddBack" hidden>←</button>
+            <strong id="crewAddTitle">Seat</strong>
+            <button type="button" class="btn ghost" id="crewAddClose" aria-label="Close">×</button>
+          </header>
+          <div class="crew-add-body" id="crewAddBody"></div>
+        </div>
+      </div>
     </div>`,
   });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("crew");
-  bindCrewAutosave();
+  bindCrewBoard();
 }
 
-let crewSaveTimer = 0;
-function bindCrewAutosave() {
+function closeCrewAddPop() {
+  const pop = $("crewAddPop");
+  if (!pop) return;
+  pop.hidden = true;
+  delete pop.dataset.cid;
+  delete pop.dataset.dir;
+  delete pop.dataset.seat;
+}
+
+function paintCrewAddSeats() {
+  const body = $("crewAddBody");
+  const title = $("crewAddTitle");
+  const back = $("crewAddBack");
+  if (!body) return;
+  if (title) title.textContent = "Seat";
+  if (back) back.hidden = true;
+  body.innerHTML = `<div class="crew-seat-grid">${CREW_SEATS.map(
+    (s) => `<button type="button" class="crew-seat-btn" data-crew-seat="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`
+  ).join("")}</div>`;
+}
+
+function paintCrewAddPeople(seatId) {
+  const body = $("crewAddBody");
+  const title = $("crewAddTitle");
+  const back = $("crewAddBack");
+  const pop = $("crewAddPop");
+  if (!body || !pop) return;
+  const seat = CREW_SEATS.find((s) => s.id === seatId) || CREW_SEATS[0];
+  pop.dataset.seat = seat.id;
+  if (title) title.textContent = seat.label;
+  if (back) back.hidden = false;
+  const card = $("board")?.querySelector(
+    `[data-crew-board][data-cid="${CSS.escape(pop.dataset.cid || "")}"][data-dir="${CSS.escape(pop.dataset.dir || "")}"]`
+  );
+  const leadId = String(card?.dataset.lead || "");
+  const members = String(card?.dataset.members || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const taken = new Set([leadId, ...members].filter(Boolean));
+  const pool = (state.db?.people || []).filter((p) => p.role === seat.role && !taken.has(p.id));
+  body.innerHTML = pool.length
+    ? `<div class="crew-people-pick">${pool
+        .map(
+          (p) =>
+            `<button type="button" class="crew-person-btn" data-crew-pick="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)}</button>`
+        )
+        .join("")}</div>`
+    : `<p class="crew-empty">No free ${escapeHtml(seat.label)} in Team.</p>`;
+}
+
+function openCrewAddPop(cid, dir) {
+  const pop = $("crewAddPop");
+  if (!pop) return;
+  pop.dataset.cid = cid;
+  pop.dataset.dir = dir;
+  delete pop.dataset.seat;
+  pop.hidden = false;
+  paintCrewAddSeats();
+}
+
+function applyCrewPick(personId) {
+  const pop = $("crewAddPop");
+  if (!pop) return;
+  const cid = pop.dataset.cid;
+  const dir = pop.dataset.dir;
+  const seat = pop.dataset.seat;
+  const card = $("board")?.querySelector(
+    `[data-crew-board][data-cid="${CSS.escape(cid || "")}"][data-dir="${CSS.escape(dir || "")}"]`
+  );
+  if (!card || !seat) return;
+  let leadId = String(card.dataset.lead || "");
+  let members = String(card.dataset.members || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (seat === "teamlead") {
+    leadId = personId;
+  } else if (!members.includes(personId)) {
+    members = [...members, personId];
+  }
+  card.dataset.lead = leadId;
+  card.dataset.members = members.join(",");
+  const saved = { leadId, members };
+  const chips = card.querySelector(".crew-chips, .crew-empty");
+  const next = crewDirectionChipsHtml(saved);
+  if (chips) chips.outerHTML = next;
+  else card.insertAdjacentHTML("beforeend", next);
+  closeCrewAddPop();
+  saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
+}
+
+function removeCrewChip(card, removeKey) {
+  if (!card) return;
+  let leadId = String(card.dataset.lead || "");
+  let members = String(card.dataset.members || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (removeKey === "teamlead") leadId = "";
+  else members = members.filter((id) => id !== removeKey);
+  card.dataset.lead = leadId;
+  card.dataset.members = members.join(",");
+  const chips = card.querySelector(".crew-chips, .crew-empty");
+  const next = crewDirectionChipsHtml({ leadId, members });
+  if (chips) chips.outerHTML = next;
+  else card.insertAdjacentHTML("beforeend", next);
+  saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
+}
+
+function bindCrewBoard() {
   const root = $("board")?.querySelector(".crew-shell");
   if (!root || root.dataset.bound) return;
   root.dataset.bound = "1";
-  const kick = () => {
-    clearTimeout(crewSaveTimer);
-    crewSaveTimer = setTimeout(() => {
-      saveCrew({ quiet: true }).catch(() => toast("Could not save crew"));
-    }, 280);
-  };
-  root.addEventListener("change", kick);
+  root.addEventListener("click", (e) => {
+    const add = e.target.closest("[data-crew-add]");
+    if (add) {
+      const card = add.closest("[data-crew-board]");
+      if (!card) return;
+      openCrewAddPop(card.dataset.cid, card.dataset.dir);
+      return;
+    }
+    const rm = e.target.closest("[data-crew-remove]");
+    if (rm) {
+      removeCrewChip(rm.closest("[data-crew-board]"), rm.dataset.crewRemove);
+      return;
+    }
+    if (e.target.id === "crewAddClose" || e.target === $("crewAddPop")) {
+      closeCrewAddPop();
+      return;
+    }
+    if (e.target.id === "crewAddBack") {
+      paintCrewAddSeats();
+      return;
+    }
+    const seat = e.target.closest("[data-crew-seat]");
+    if (seat) {
+      paintCrewAddPeople(seat.dataset.crewSeat);
+      return;
+    }
+    const pick = e.target.closest("[data-crew-pick]");
+    if (pick) applyCrewPick(pick.dataset.crewPick);
+  });
 }
 
 async function saveCrew(opts = {}) {
@@ -12368,8 +12504,11 @@ async function saveCrew(opts = {}) {
   const edited = [...($("board")?.querySelectorAll("[data-crew-board]") || [])].map((el) => ({
     clientId: el.dataset.cid,
     direction: el.dataset.dir,
-    leadId: el.querySelector("select")?.value || "",
-    members: [...el.querySelectorAll("input[data-pid]:checked")].map((input) => input.dataset.pid).filter(Boolean),
+    leadId: String(el.dataset.lead || ""),
+    members: String(el.dataset.members || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
   }));
   // Page shows one client — keep other clients' crew rows intact.
   const kept = crewRows().filter((r) => String(r.clientId || "") !== String(cid));
@@ -12392,9 +12531,10 @@ function renderTeam() {
     render();
     return;
   }
+  // Top: Add + посада. Below: people by seat. Filter lives in a shop-style pop.
   const people = [...studioPeople()];
   const filter = state.teamGroupFilter || "all";
-  const q = String(state.teamQuery || "");
+  const filterOpen = Boolean(state.teamFilterOpen);
   const chips = [
     `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
     ...TEAM_GROUPS.map((g) => {
@@ -12402,37 +12542,33 @@ function renderTeam() {
       return `<button type="button" class="team-chip${filter === g.id ? " is-on" : ""}" data-team-group="${escapeHtml(g.id)}">${escapeHtml(g.label)}${n ? ` · ${n}` : ""}</button>`;
     }),
   ].join("");
-  const actions = `<div class="team-add">
-      <select class="ios-select" id="addJob" aria-label="Role">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-      <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
-    </div>`;
   const body = `
       <div class="team-shell">
-        <div class="team-toolbar">
-          <input class="team-search ios-input" id="teamSearch" type="search" placeholder="Search" value="${escapeHtml(q)}" autocomplete="off" />
-          <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
+        <div class="team-add-row">
+          <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
+          <select class="ios-select" id="addJob" aria-label="Role">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+          <div class="team-filter-wrap">
+            <button type="button" class="btn ghost" id="teamFilterBtn" aria-expanded="${filterOpen ? "true" : "false"}">Filter${filter !== "all" ? " · on" : ""}</button>
+            <div class="team-filter-pop" id="teamFilterPop"${filterOpen ? "" : " hidden"}>${chips}</div>
+          </div>
         </div>
         ${teamListHtml(people)}
       </div>
       `;
-  $("board").innerHTML = studioPageHtml({ body, actions });
+  $("board").innerHTML = studioPageHtml({ body });
   bindCabinetSectionTabs();
-  const search = $("teamSearch");
-  search?.addEventListener("input", () => {
-    state.teamQuery = search.value || "";
-    const listHost = $("board")?.querySelector(".team-shell");
-    const next = teamListHtml(studioPeople());
-    const old = listHost?.querySelector(".team-people, .team-empty-hint");
-    if (!listHost) return;
-    if (old) old.outerHTML = next;
-    else listHost.insertAdjacentHTML("beforeend", next);
-    listHost.querySelectorAll("[data-open-person]").forEach((btn) => {
-      btn.addEventListener("click", () => openPersonCard(btn.dataset.openPerson));
-    });
+  $("teamFilterBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.teamFilterOpen = !state.teamFilterOpen;
+    const pop = $("teamFilterPop");
+    const btn = $("teamFilterBtn");
+    if (pop) pop.hidden = !state.teamFilterOpen;
+    if (btn) btn.setAttribute("aria-expanded", state.teamFilterOpen ? "true" : "false");
   });
   $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.teamGroupFilter = btn.dataset.teamGroup || "all";
+      state.teamFilterOpen = false;
       renderTeam();
     });
   });
