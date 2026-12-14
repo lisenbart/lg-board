@@ -4699,9 +4699,9 @@ function finWhoHtml(pOrId, opts = {}) {
   const seatNote = String(opts.seatNote || "").trim();
   const fop = personIsFop(p) ? "FOP" : "";
   const under = [seatNote, fop, legal].filter(Boolean).join(" · ");
-  // Finance only reads. Profile edits live in Team — name can jump there.
+  // Payouts/Money: open the person card in place — never leave the page for Team.
   const open = isFinance()
-    ? ` role="button" tabindex="0" data-goto-team="${escapeHtml(p.id)}" title="Open in Team"`
+    ? ` role="button" tabindex="0" data-open-person="${escapeHtml(p.id)}" title="Open profile"`
     : "";
   return `<div class="fin-who${isFinance() ? " is-openable" : ""}"${open}>
             <div class="fin-who-main">
@@ -4721,15 +4721,6 @@ function personPayBits(p) {
   const fopReady = fop && Boolean(String(fopPack.contractNo || "").trim() && String(fopPack.iban || iban || "").trim());
   const payReady = Boolean(card || iban || (fop && String(fopPack.iban || "").trim()));
   return { card, iban, fop, fopReady, payReady, seat: String(fopPack.seat || "").toUpperCase() };
-}
-
-function goToTeamPerson(personId) {
-  if (!isFinance()) return;
-  const pid = String(personId || "").trim();
-  if (!pid) return;
-  state.view = "team";
-  state.teamOpenId = pid;
-  render();
 }
 
 function showBoardMoneyCols() {
@@ -10417,8 +10408,8 @@ function bindEmployeePay() {
   root.querySelectorAll("[data-fop-act]").forEach((el) => {
     el.addEventListener("click", () => openFopActModal(el.dataset.fopAct));
   });
-  root.querySelectorAll("[data-goto-team]").forEach((el) => {
-    const go = () => goToTeamPerson(el.dataset.gotoTeam);
+  root.querySelectorAll("[data-open-person]").forEach((el) => {
+    const go = () => openPersonCard(el.dataset.openPerson);
     el.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
