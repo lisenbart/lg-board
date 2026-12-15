@@ -9802,3 +9802,116 @@ button.login-go:hover,
   .home-doors { height: 52px; }
   .login-seat { min-height: 52px; height: 52px; }
 }
+
+
+/* === Brand Arcade settings pop === */
+.phone-gear {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--sidebar-active);
+  color: var(--sidebar-ink-muted);
+}
+.phone-gear:hover {
+  background: var(--sidebar-open);
+  color: var(--sidebar-ink);
+}
+.phone-gear[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.side-foot .phone-gear {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+.phone-settings-pop {
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 10px);
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+.phone-toggle {
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+}
+.phone-toggle:hover {
+  background: var(--surface-sunken);
+}
+.phone-toggle-copy strong {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.phone-toggle-copy span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.ios-switch {
+  width: 44px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ios-switch::after {
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(28, 20, 51, 0.18);
+}
+.ios-switch.is-on {
+  background: var(--accent);
+  box-shadow: none;
+}
+.ios-switch.is-on::after {
+  transform: translateX(18px);
+  background: var(--on-accent);
+}
+.phone-settings-link,
+.side-foot .phone-signout,
+button.phone-signout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--danger);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.phone-settings-link:hover,
+.side-foot .phone-signout:hover,
+button.phone-signout:hover {
+  background: var(--tone-fix);
+  color: var(--danger);
+}
+.phone-settings-link:active,
+.side-foot .phone-signout:active {
+  filter: brightness(0.98);
+}
+.phone-test-ping {
+  color: var(--link);
+  font-weight: 700;
+}
