@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/board.css?v=372" />
+  <link rel="stylesheet" href="assets/board.css?v=373" />
   <script>
     (function () {
       const host = location.hostname;
@@ -46,10 +46,27 @@
 </head>
 <body>
   <div id="loginGate" class="login-gate" hidden>
-    <div class="login-card" id="loginCard">
-      <h1 id="loginTitle" hidden>Lisenbart Board</h1>
-      <p class="login-lead" id="loginLead"></p>
-      <div id="loginAccounts"></div>
+    <aside class="login-hero" aria-hidden="true">
+      <div class="login-hero-brand">
+        <img class="login-hero-mark" src="assets/lg-monogram.png" width="44" height="44" alt="" />
+        <div class="login-hero-word">Lisenbart<br /><span>Games</span></div>
+      </div>
+      <div class="login-hero-copy">
+        <h1>Production<br /><span>board</span></h1>
+        <p>Playables, MGX and hours for SuperPlay, Playtika and Slotomania.</p>
+      </div>
+      <div class="login-hero-pills">
+        <span class="login-hero-pill is-start">Ready to Start</span>
+        <span class="login-hero-pill is-work">WIP · Art</span>
+        <span class="login-hero-pill is-done">Closed</span>
+      </div>
+    </aside>
+    <div class="login-panel">
+      <div class="login-card" id="loginCard">
+        <h1 id="loginTitle" hidden>Lisenbart Board</h1>
+        <p class="login-lead" id="loginLead"></p>
+        <div id="loginAccounts"></div>
+      </div>
     </div>
   </div>
   <div class="app">
@@ -266,6 +283,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=550"></script>
+  <script src="assets/app.js?v=551"></script>
 </body>
 </html>

@@ -1401,6 +1401,32 @@ function openLoginGate() {
   setNavOpen(false);
   setPhoneSettingsOpen(false);
 }
+function loginDoorsHtml(active) {
+  const on = String(active || "");
+  return `<div class="home-doors" id="homeDoors" role="tablist" aria-label="Door">
+      <button type="button" class="home-door${on === "client" ? " is-on" : ""}" id="doorClient" role="tab" aria-selected="${on === "client" ? "true" : "false"}"><strong>Client</strong></button>
+      <button type="button" class="home-door is-studio${on === "studio" ? " is-on" : ""}" id="doorStudio" role="tab" aria-selected="${on === "studio" ? "true" : "false"}"><strong>Studio</strong></button>
+    </div>`;
+}
+function bindLoginDoors() {
+  $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
+  $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
+}
+function paintMirrorDoorIfNeeded(pack) {
+  // Live never offers Mirror. Only a real mirror process may add that door.
+  const doors = $("homeDoors");
+  if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "home-door is-studio";
+  btn.id = "doorMirror";
+  btn.setAttribute("role", "tab");
+  btn.innerHTML = "<strong>Mirror</strong>";
+  btn.addEventListener("click", () => showDoorForm("mirror"));
+  doors.appendChild(btn);
+  doors.classList.add("has-3");
+}
 function showHome() {
   state.loginDoor = null;
   state.loginPin = "";
@@ -1410,34 +1436,13 @@ function showHome() {
   $("loginLead").textContent = "";
   document.title = "Lisenbart Board";
   $("loginCard")?.classList.add("is-home");
-  $("loginAccounts").innerHTML = `
-    <img class="home-logo" src="assets/logo.png" alt="Lisenbart Games Animation" />
-    <div class="home-doors" id="homeDoors">
-      <button type="button" class="home-door" id="doorClient">
-        <strong>Client</strong>
-      </button>
-      <button type="button" class="home-door is-studio" id="doorStudio">
-        <strong>Studio</strong>
-      </button>
-    </div>
-  `;
-  $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
-  $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("loginAccounts").innerHTML = loginDoorsHtml("");
+  bindLoginDoors();
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
       adoptVersionFeatures(pack);
-      // Live never offers Mirror. Only a real mirror process may add that door.
-      const doors = $("homeDoors");
-      if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "home-door is-studio";
-      btn.id = "doorMirror";
-      btn.innerHTML = "<strong>Mirror desk</strong>";
-      btn.addEventListener("click", () => showDoorForm("mirror"));
-      doors.appendChild(btn);
-      doors.classList.add("has-3");
+      paintMirrorDoorIfNeeded(pack);
     })
     .catch(() => {});
 }
@@ -1522,18 +1527,31 @@ function paintStudioSeats(roles, error) {
   const list = roles && roles.length ? roles : STUDIO_ROLES;
   const pinless = isPinlessLogin();
   $("loginAccounts").innerHTML =
-    `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
-    (pinless ? `<p class="login-lead-inline">Canary test — open any seat, no PIN</p>` : "") +
+    loginDoorsHtml("studio") +
+    `<div class="login-seat-card">` +
+    (pinless ? `<p class="login-lead-inline">Canary · no PIN</p>` : "") +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
+    `<div class="login-seat-list">` +
     list
-      .map(
-        (r) =>
-          `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
-            <strong>${escapeHtml(r.label)}</strong>
-          </button>`
-      )
-      .join("");
-  $("loginBack")?.addEventListener("click", loginBackHome);
+      .map((r) => {
+        const tag = r.label || JOB_BADGE[r.role]?.code || r.role;
+        const title = ROLE_LABEL[r.role] || r.blurb || tag;
+        return `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
+            <span class="login-seat-tag">${escapeHtml(tag)}</span>
+            <span class="login-seat-copy"><strong>${escapeHtml(title)}</strong></span>
+            <span class="login-seat-chev" aria-hidden="true">›</span>
+          </button>`;
+      })
+      .join("") +
+    `</div></div>`;
+  bindLoginDoors();
+  fetch("/api/version", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((pack) => {
+      if (pack) adoptVersionFeatures(pack);
+      paintMirrorDoorIfNeeded(pack);
+    })
+    .catch(() => {});
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const role = list.find((r) => r.role === el.dataset.role);
@@ -1555,8 +1573,8 @@ function showStudioRoster(error) {
   $("loginCard")?.classList.remove("is-home");
   $("loginTitle").hidden = false;
   $("loginLead").hidden = !isPinlessLogin();
-  $("loginLead").textContent = isPinlessLogin() ? "Canary test mode — no PIN" : "";
-  $("loginTitle").textContent = "Studio";
+  $("loginLead").textContent = isPinlessLogin() ? "Canary · no PIN" : "";
+  $("loginTitle").textContent = "Pick your seat";
   document.title = "Studio — Lisenbart Board";
   // Ensure /api/version pinless flag is warm before seat clicks.
   if (state.features?.pinless == null) {
@@ -1615,6 +1633,8 @@ function showStudioPin(role, error) {
       ? `<a class="btn ghost login-google" id="loginGoogle" href="/api/owner/google/start">Continue with Google</a>`
       : "";
     $("loginAccounts").innerHTML = `
+    ${loginDoorsHtml("studio")}
+    <div class="login-seat-card">
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       ${passwordField}
@@ -1623,7 +1643,9 @@ function showStudioPin(role, error) {
       ${wantPassword || !gate ? `<button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>` : ""}
       ${googleBtn}
     </form>
+    </div>
   `;
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1663,17 +1685,24 @@ function showSeatPicker(seats) {
       bits.length > 1 ? `Pick ${bits.slice(0, -1).join(", ")} or ${bits[bits.length - 1]}` : "Pick a seat";
   }
   $("loginAccounts").innerHTML =
+    loginDoorsHtml("studio") +
+    `<div class="login-seat-card">` +
     `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
+    `<div class="login-seat-list">` +
     seats
       .map((p) => {
         const badge = JOB_BADGE[p.role] || { code: p.label || "", title: ROLE_LABEL[p.role] || "" };
-        const sub = badge.code && badge.title ? `${badge.code} · ${badge.title}` : badge.title || "Motion design";
+        const sub = badge.title || ROLE_LABEL[p.role] || "";
+        const line = sub ? `${p.name} · ${sub}` : p.name;
         return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
-            <strong>${escapeHtml(p.name)}</strong>
-            <span>${escapeHtml(sub)}</span>
+            <span class="login-seat-tag">${escapeHtml(badge.code || "?")}</span>
+            <span class="login-seat-copy"><strong>${escapeHtml(line)}</strong></span>
+            <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
       })
-      .join("");
+      .join("") +
+    `</div></div>`;
+  bindLoginDoors();
   $("loginBack")?.addEventListener("click", () =>
     isPinlessLogin() ? showStudioRoster() : showStudioPin(state.loginRole)
   );
@@ -1696,17 +1725,23 @@ function paintPinlessClientSeats(error) {
   $("loginLead").textContent = "Canary test — pick a cabinet, no PIN";
   document.title = "Client — Lisenbart Board";
   $("loginAccounts").innerHTML =
-    `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
+    loginDoorsHtml("client") +
+    `<div class="login-seat-card">` +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
+    `<div class="login-seat-list">` +
     seats
-      .map(
-        (c) =>
-          `<button type="button" class="login-seat" data-client="${escapeHtml(c.id)}">
-            <strong>${escapeHtml(c.label)}</strong>
-          </button>`
-      )
-      .join("");
-  $("loginBack")?.addEventListener("click", loginBackHome);
+      .map((c) => {
+        const tag =
+          c.id === "superplay" ? "SP" : c.id === "playtika" ? "PT" : c.id === "slotomania" ? "SL" : String(c.label || c.id).slice(0, 2).toUpperCase();
+        return `<button type="button" class="login-seat" data-client="${escapeHtml(c.id)}">
+            <span class="login-seat-tag">${escapeHtml(tag)}</span>
+            <span class="login-seat-copy"><strong>${escapeHtml(c.label)}</strong></span>
+            <span class="login-seat-chev" aria-hidden="true">›</span>
+          </button>`;
+      })
+      .join("") +
+    `</div></div>`;
+  bindLoginDoors();
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const cid = el.dataset.client;
@@ -1748,6 +1783,8 @@ function showDoorForm(door, error) {
     $("loginLead").textContent = "Studio PIN required — same as the live desk.";
     document.title = "Mirror desk";
     $("loginAccounts").innerHTML = `
+    ${loginDoorsHtml("studio")}
+    <div class="login-seat-card">
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       <label class="login-pin-lab" for="loginPin">PIN</label>
@@ -1755,7 +1792,9 @@ function showDoorForm(door, error) {
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
     </form>
+    </div>
   `;
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", loginBackHome);
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1776,6 +1815,8 @@ function showDoorForm(door, error) {
     : `<label class="login-pin-lab" for="loginEmail">Login</label>
       <input id="loginEmail" class="login-pin login-email" type="text" autocomplete="off" spellcheck="false" />`;
   $("loginAccounts").innerHTML = `
+    ${loginDoorsHtml("client")}
+    <div class="login-seat-card">
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       ${loginField}
@@ -1784,7 +1825,9 @@ function showDoorForm(door, error) {
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
     </form>
+    </div>
   `;
+  bindLoginDoors();
   $("loginBack")?.addEventListener("click", loginBackHome);
   $("loginForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
