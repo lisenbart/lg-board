@@ -9633,6 +9633,29 @@ html.in-app .login-gate { display: none !important; }
   box-shadow: var(--shadow-pop);
 }
 
+.login-seat-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 14px 12px;
+}
+.login-seat-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.login-seat-sub {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+.login-seat-pop-card .login-err {
+  margin: 0 14px 8px;
+}
 .login-seat-list {
   display: flex;
   flex-direction: column;

@@ -114,12 +114,12 @@ const PLAY_STATUS_BY_ROLE = {
 };
 const LINES = ["DD", "DX", "DS", "DM"];
 const STUDIO_ROLES = [
-  { role: "finance", label: "DL", blurb: "" },
-  { role: "manager", label: "LP", blurb: "" },
-  { role: "teamlead", label: "TL", blurb: "" },
-  { role: "designer", label: "MD", blurb: "" },
-  { role: "art_director", label: "AD", blurb: "" },
-  { role: "programmer", label: "DEV", blurb: "" },
+  { role: "finance", label: "DL", blurb: "Dmytro · Finance" },
+  { role: "manager", label: "LP", blurb: "Анастасія · Line Producer" },
+  { role: "teamlead", label: "TL", blurb: "Настя · Team Lead" },
+  { role: "designer", label: "MD", blurb: "Motion design · 4 seats" },
+  { role: "art_director", label: "AD", blurb: "Art Director · 2 seats" },
+  { role: "programmer", label: "DEV", blurb: "Богдан · Programmer" },
 ];
 const DIR_KEY = "lg-direction";
 const CLIENT_KEY = "lg-client";
@@ -305,7 +305,7 @@ function isPhone() {
 }
 
 /** Desktop studio rail: slim strip + hover flyout + optional pin. Phone / client door untouched. */
-const RAIL_PIN_KEY = "lg-rail-pinned";
+const RAIL_PIN_KEY = "lg-rail-pinned-v2";
 let railLeaveTimer = 0;
 function deskRailOn() {
   return (
@@ -316,7 +316,10 @@ function deskRailOn() {
   );
 }
 function railPinned() {
-  return localStorage.getItem(RAIL_PIN_KEY) === "1";
+  // Claude desktop SoT: full open rail by default; unpin → slim 64px.
+  const v = localStorage.getItem(RAIL_PIN_KEY);
+  if (v == null) return true;
+  return v === "1";
 }
 function setRailPinned(on) {
   localStorage.setItem(RAIL_PIN_KEY, on ? "1" : "0");
@@ -1598,13 +1601,18 @@ function paintStudioSeats(roles, error) {
   $("loginTitle").hidden = true;
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
+  const head = `<div class="login-seat-head">
+      <h2 class="login-seat-title">Pick your seat</h2>
+      <p class="login-seat-sub">${pinless ? "Canary · no PIN" : "PIN on the next step"}</p>
+    </div>`;
   const seats =
+    head +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
     `<div class="login-seat-list">` +
     list
       .map((r) => {
         const tag = r.label || JOB_BADGE[r.role]?.code || r.role;
-        const title = ROLE_LABEL[r.role] || r.blurb || tag;
+        const title = r.blurb || ROLE_LABEL[r.role] || tag;
         return `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
             <span class="login-seat-tag">${escapeHtml(tag)}</span>
             <span class="login-seat-copy"><strong>${escapeHtml(title)}</strong></span>
@@ -1668,7 +1676,12 @@ async function loadOwnerAuthMeta() {
 function showStudioPin(role, error) {
   state.loginDoor = "studio";
   state.loginRole = role;
-  if (isPinlessLogin() && !error) {
+  // Pinless canary never shows the PIN card — errors stay on the seat list.
+  if (isPinlessLogin()) {
+    if (error) {
+      showStudioRoster(error);
+      return;
+    }
     state.loginPin = "";
     submitDoorLogin();
     return;
@@ -9495,14 +9508,14 @@ async function pickStatusFromPop(t, key, opts) {
 }
 const STATUS_PHASES = ["start", "work", "review", "client", "fix", "done", "paused", "cancelled"];
 const STATUS_PHASE_LABEL = {
-  start: "Start",
-  work: "Work",
-  review: "Studio check",
-  client: "Client",
-  fix: "Fix",
-  done: "Done",
-  paused: "Paused",
-  cancelled: "Stopped",
+  start: "START",
+  work: "WORK",
+  review: "STUDIO CHECK",
+  client: "CLIENT",
+  fix: "FIX",
+  done: "DONE",
+  paused: "PAUSED",
+  cancelled: "STOPPED",
 };
 function statusPhaseOfKey(key, label = "") {
   const lab = String(label || "");
