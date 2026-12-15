@@ -8848,11 +8848,43 @@ function bindWhoPop(root) {
   });
 }
 
+function clearStatusPopAnchor() {
+  const bg = $("statusPopBg");
+  const pop = bg?.querySelector(".status-pop");
+  bg?.classList.remove("is-anchored");
+  if (pop) {
+    pop.style.left = "";
+    pop.style.top = "";
+  }
+}
 function closeStatusPop() {
   const bg = $("statusPopBg");
   if (!bg) return;
-  if (window.Feel) Feel.close(bg, false);
-  else bg.classList.remove("show");
+  if (window.Feel) {
+    const done = Feel.close(bg, false);
+    if (done && typeof done.then === "function") done.finally(clearStatusPopAnchor);
+    else clearStatusPopAnchor();
+  } else {
+    bg.classList.remove("show");
+    clearStatusPopAnchor();
+  }
+}
+function placeStatusPop(anchor) {
+  const bg = $("statusPopBg");
+  const pop = bg?.querySelector(".status-pop");
+  if (!bg || !pop || !anchor) return;
+  bg.classList.add("is-anchored");
+  const r = anchor.getBoundingClientRect();
+  const w = pop.offsetWidth || 400;
+  const h = pop.offsetHeight || 200;
+  const gap = 6;
+  let left = r.left;
+  let top = r.bottom + gap;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+  if (left < 8) left = 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - gap);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
 }
 function handoffLeavesStatus(t, key) {
   if (!key || key === "notify") return true;
@@ -9082,13 +9114,16 @@ async function pickStatusFromPop(t, key, opts) {
     }
   }
 }
-function openStatusPop(t) {
+function openStatusPop(t, anchor) {
   if (!t) return;
   closeWhoPop();
+  closeNamePop();
   const bg = $("statusPopBg");
   const grid = $("statusPopGrid");
   const now = $("statusPopNow");
+  const title = $("statusPopTitle");
   if (!bg || !grid) return;
+  if (title) title.textContent = canOps() ? "Status" : "Next step";
   const keys = statusPopChoices(t);
   const wait =
     statusPopWaitReason(t) ||
@@ -9142,9 +9177,14 @@ function openStatusPop(t) {
   } else {
     keys.forEach((key) => paint(key, statusPopLabel(t, key)));
   }
+  clearStatusPopAnchor();
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
+  // Desktop: dock under the pill. Phone keeps the bottom sheet.
+  if (anchor && !isPhone()) {
+    requestAnimationFrame(() => placeStatusPop(anchor));
+  }
 }
 function bindStatusPop(root) {
   (root || document).querySelectorAll("[data-status-pop]").forEach((el) => {
@@ -9154,7 +9194,7 @@ function bindStatusPop(root) {
       e.preventDefault();
       e.stopPropagation();
       const t = state.db?.tasks?.find((row) => row.id === el.dataset.id);
-      if (t) openStatusPop(t);
+      if (t) openStatusPop(t, el);
     });
   });
 }
