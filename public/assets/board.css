@@ -495,6 +495,7 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
   background: #f7f8fc;
   margin-left: 2px;
 }
+.month-switch[hidden] { display: none !important; }
 .month-btn {
   border: 0;
   background: transparent;
