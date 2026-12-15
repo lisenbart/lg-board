@@ -10311,3 +10311,311 @@ html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .nav-group:not(.is-op
   border-left: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
 }
+
+/* FIXES · Client door list (desktop + phone) */
+.door.client-door {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+.door .door-in {
+  max-width: var(--reading-col);
+  margin: 0 auto;
+  padding: 0 20px 24px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.door .door-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 0 10px;
+  border-bottom: 0;
+  min-height: 0;
+}
+.door-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.door-grp {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface-sunken);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.door-row {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.door-row b {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.door-row .pill {
+  flex: none;
+}
+.door-tot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-total, var(--surface-sunken));
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.door-legend,
+.door .client-status-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.board-title[data-door-by]::after {
+  content: attr(data-door-by);
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  letter-spacing: 0;
+}
+
+/* FIXES · Task drawer */
+.drawer {
+  width: min(560px, 100%);
+  background: var(--bg);
+  padding: 16px 20px;
+}
+.drawer-head {
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 12px;
+}
+.drawer-head .drawer-line-tag {
+  flex: none;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  padding: 0 10px;
+  height: 28px;
+}
+.drawer-head .task-name-display,
+.drawer-head h2 {
+  flex: 1 1 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  cursor: text;
+}
+.drawer-head .task-name-edit {
+  flex: 1 1 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 4px 8px;
+}
+.drawer .drawer-meta-strip {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  background: var(--bg);
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+.drawer .drawer-meta-strip .meta-stat b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.drawer .drawer-meta-strip .meta-who {
+  display: inline-flex;
+  align-items: center;
+}
+.drawer .drawer-meta-strip .who-face + .who-face {
+  margin-left: -4px;
+}
+.drawer-body > .pin,
+.drawer-body > .notes,
+.drawer-body > .io-stack,
+.drawer-body > .who-block,
+.drawer-body > .help-split,
+.drawer-body > .card-ops,
+.drawer-body > .play-finance {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+.drawer-body > .io-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.drawer-body > .io-stack > * {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+.drawer .who-block .status-log,
+.drawer .card-ops .ops-form-month,
+.drawer .card-ops {
+  margin-top: 0;
+}
+.drawer .play-seat,
+.drawer .play-seat-ad,
+.drawer .play-seat-dev,
+.drawer .play-seat-md {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.drawer .play-seat + .play-seat {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.drawer .play-seat-head {
+  margin-bottom: 6px;
+}
+.drawer .play-seat-row {
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  gap: 8px;
+  align-items: center;
+}
+.drawer .notes-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  grid-template-columns: none;
+}
+.drawer .notes-files > * {
+  max-width: none;
+}
+.drawer .notes-file {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--brand-plum-soft, var(--surface-sunken));
+  overflow: visible;
+}
+.drawer .notes-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  color: var(--brand-plum, var(--ink));
+}
+.drawer .notes-file-face {
+  display: none;
+}
+.drawer .notes-file-name {
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  max-width: 180px;
+}
+.drawer .notes-file-name::before {
+  content: "PPTX · ";
+  font-weight: 700;
+}
+.drawer .notes-file:not(.kind-ppt) .notes-file-name::before {
+  content: none;
+}
+.drawer-more {
+  position: relative;
+}
+.drawer-more-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  min-width: 168px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 5;
+}
+.drawer-more-pop[hidden] {
+  display: none !important;
+}
+.drawer-more-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.drawer-more-item:hover {
+  background: var(--surface-sunken);
+}
+.drawer-more-item.danger {
+  color: var(--danger);
+}
+.drawer-actions-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* FIXES · Settings → Clients colours */
+.studio-page .ios-hero-icon.is-superplay {
+  background: var(--client-superplay);
+  color: #1c1433;
+  box-shadow: none;
+}
+.studio-page .ios-hero-icon.is-playtika {
+  background: var(--client-playtika);
+  color: #1c1433;
+  box-shadow: none;
+}
+.studio-page .ios-hero-icon.is-slotomania {
+  background: var(--client-slotomania);
+  color: #1c1433;
+  box-shadow: none;
+}

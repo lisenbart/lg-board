@@ -4464,12 +4464,14 @@ function renderChrome() {
     title.hidden = showSpLogo;
     if (clientHours) {
       const label = clientMeta(cid).label;
-      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">production board</span>`;
+      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">Production board</span>`;
+      title.setAttribute("data-door-by", "by Lisenbart Games");
     } else if (
       state.view === "board" ||
       state.view === "excel" ||
       state.view === "guide"
     ) {
+      title.removeAttribute("data-door-by");
       const client = clientMeta(cid).label;
       const dir =
         (clientDirections(clientMeta(cid)).find((d) => d.id === state.direction) || {}).label ||
@@ -4479,6 +4481,7 @@ function renderChrome() {
         ? `${escapeHtml(client)} <span class="board-title-sub">${escapeHtml(dir)}</span>`
         : escapeHtml(boardHeading());
     } else {
+      title.removeAttribute("data-door-by");
       title.textContent = boardHeading();
     }
   }
@@ -7535,12 +7538,38 @@ function renderClientReport() {
         </div>
       </div>`;
   };
-  const sheets = [
-    showMgx ? sheetHtml("mgx", "MGX total", mgx) : "",
-    showPlay ? sheetHtml("play", "Playable total", play) : "",
-  ]
-    .filter(Boolean)
-    .join("");
+  const doorSectionHtml = (sec) => {
+    const rows = sec.rows
+      .map(
+        (t) =>
+          `<div class="door-row" role="listitem"><b>${escapeHtml(t.name)}</b>${statusChip(t)}</div>`,
+      )
+      .join("");
+    return `<div class="door-grp"><span>${escapeHtml(sec.label)}</span><span>${sec.rows.length}</span></div>${rows}`;
+  };
+  // Client door: list layout (FixDoor). Finance Hours keeps the table.
+  const doorListHtml = () => {
+    const parts = [];
+    let totN = 0;
+    for (const sec of sections) {
+      if (state.hoursDir === "mgx" && String(sec.dir || sec.direction || "").toLowerCase() === "playables") continue;
+      if (state.hoursDir === "playables" && String(sec.dir || sec.direction || "").toLowerCase() === "mgx") continue;
+      totN += sec.rows.length;
+      parts.push(doorSectionHtml(sec));
+    }
+    const totLabel =
+      state.hoursDir === "mgx" ? "MGX total" : state.hoursDir === "playables" ? "Playable total" : "Total";
+    parts.push(`<div class="door-tot"><span>${escapeHtml(totLabel)}</span><span>${totN}</span></div>`);
+    return `<div class="door-list" role="list">${parts.join("")}</div>`;
+  };
+  const sheets = hideHours && isClient()
+    ? doorListHtml()
+    : [
+        showMgx ? sheetHtml("mgx", "MGX total", mgx) : "",
+        showPlay ? sheetHtml("play", "Playable total", play) : "",
+      ]
+        .filter(Boolean)
+        .join("");
   const dirKpis = hideHours
     ? `${mgx.rows.length ? hoursKpiHtml(mgxCount, "MGX", "mgx") : ""}
         ${play.rows.length ? hoursKpiHtml(playCount, "Playable", "playables") : ""}`
@@ -7568,6 +7597,19 @@ function renderClientReport() {
   $("board").innerHTML =
     isFinance() && !isClient()
       ? wrapDlHours(reportBody, { kpis: topKpis, actions: hoursDownload })
+      : hideHours && isClient()
+        ? `<section class="door client-door">
+      <div class="door-in">
+        <div class="door-bar client-door-toolbar">
+          <div class="sp-kpis">${topKpis}</div>
+          <div class="client-door-spacer" aria-hidden="true"></div>
+          <div class="sp-download">${hoursDownload}</div>
+        </div>
+        ${sheets}
+        ${bankBlock}
+        ${clientStatusNote.replace('client-status-note', 'door-legend client-status-note')}
+      </div>
+    </section>`
       : `<section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
       <div class="client-door-toolbar">
         <div class="sp-kpis">${topKpis}</div>
@@ -10657,7 +10699,7 @@ function renderClose() {
     body,
     clients: true,
     allClients: true,
-    period: true,
+    period: false, /* month lives in topbar */
   });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("close", { all: true });
@@ -12765,9 +12807,10 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
         <button type="button" class="ios-btn ios-btn-primary cab-save" disabled>Save</button>
         <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
       </div>`;
+  const mark = clientMark(row.id) || letter;
   return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}${collapsed ? " is-collapsed" : ""}" data-id="${escapeHtml(row.id)}">
       <button type="button" class="ios-hero cab-toggle" aria-expanded="${collapsed ? "false" : "true"}">
-        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
+        <div class="ios-hero-icon${clientDotClass(row.id)}" aria-hidden="true">${escapeHtml(mark)}</div>
         <div class="ios-hero-text">
           <h3>${escapeHtml(row.label || row.id)}</h3>
           <p>${escapeHtml(summary)}</p>
@@ -14897,14 +14940,22 @@ function openTask(id) {
   ]
     .filter(Boolean)
     .join("");
+  const moreItems = [
+    canOps() && t.studioStatus !== "closed" ? `<button type="button" class="drawer-more-item" id="closeOne">Mark Closed</button>` : "",
+    canOps() && isDeletableTask(t) ? `<button type="button" class="drawer-more-item danger" id="deleteTask">Delete</button>` : "",
+  ].filter(Boolean);
+  const moreMenu = moreItems.length
+    ? `<div class="drawer-more">
+        <button type="button" class="btn ghost" id="drawerMore" aria-haspopup="true" aria-expanded="false">More ⋯</button>
+        <div class="drawer-more-pop" id="drawerMorePop" hidden>${moreItems.join("")}</div>
+      </div>`
+    : "";
   const bodyOps = [
     canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
-    canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="closeOne">Mark Closed</button>` : "",
-    canOps() && isDeletableTask(t) ? `<button type="button" class="btn danger" id="deleteTask">Delete</button>` : "",
   ]
     .filter(Boolean)
     .join("");
-  const opsMain = [stickyOps, bodyOps].filter(Boolean).join("");
+  const opsMain = [moreMenu, stickyOps, bodyOps].filter(Boolean).join("");
   const handLabel = handoffLabel(t);
   const handReady =
     handLabel === "SFX in"
@@ -14924,16 +14975,41 @@ function openTask(id) {
         ? `<button type="button" class="btn ghost" id="cancelTask" disabled>Cancel</button>
         <button type="button" class="btn primary card-save" id="saveTask" disabled>Save</button>`
         : "";
+  const titleHtml = canOps()
+    ? `<h2 class="task-name-display" id="stNameDisplay" title="Click to edit" tabindex="0">${escapeHtml(t.name)}</h2>
+      <input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" hidden />`
+    : `<h2>${escapeHtml(t.name)}</h2>`;
+  const due = deadlineMark(t);
+  const dueBits = String(due.iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dueMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dueDayLabel = dueBits
+    ? `${Number(dueBits[3])} ${dueMonths[Number(dueBits[2]) - 1] || ""}${
+        due.cls === "late" ? " · late" : due.title === "Due today" ? " · today" : ""
+      }`.trim()
+    : due.label || "—";
+  const billedH = play ? playableDeskTotal(t) : hoursOf(t);
+  const crewH = play ? playableCrewTotal(t) : Number(t.hours) || 0;
+  const whoFaces = whoIds(t).map(whoFaceHtml).join("");
+  const metaBits = [
+    `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
+    isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : "",
+    `<span class="meta-stat">Dead line <b>${escapeHtml(dueDayLabel)}</b></span>`,
+    play || pt
+      ? `<span class="meta-stat">Billed <b>${billedH || 0} h</b></span>`
+      : `<span class="meta-stat">${t.shifts || 0} shift · ${t.hours || 0} h</span>`,
+    play || pt ? `<span class="meta-stat">Crew <b>${crewH || 0} h</b></span>` : "",
+    whoFaces ? `<span class="meta-who who-faces">${whoFaces}</span>` : "",
+    moneyChipHtml(t),
+  ]
+    .filter(Boolean)
+    .join(" ");
   $("drawer").innerHTML = `
     <div class="drawer-head">
-      ${
-        canOps()
-          ? `<input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" />`
-          : `<h2>${escapeHtml(t.name)}</h2>`
-      }
+      <span class="pill line-${escapeHtml(taskLine(t) || t.line || "")} drawer-line-tag">${escapeHtml(taskLine(t) || t.line || "")}</span>
+      ${titleHtml}
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `<span class="meta-hours">${escapeHtml(playableCardMeta(t))}</span>` : "") : pt ? `<span class="meta-hours">${hoursOf(t)} h</span>` : `<span class="meta-hours">${t.shifts || 0} shift · ${t.hours || 0} h</span>`} <button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${moneyChipHtml(t)}</div>
+    <div class="meta drawer-meta-strip">${metaBits}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">
@@ -14950,7 +15026,7 @@ function openTask(id) {
     ${ioStack}
     ${assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
-    ${phone ? (bodyOps ? `<div class="card-ops-actions">${bodyOps}</div>` : "") : ""}
+    ${phone ? ((bodyOps || moreItems.length) ? `<div class="card-ops-actions">${bodyOps}${moreItems.join("")}</div>` : "") : ""}
     </div>
     <div class="drawer-actions">
       ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${opsMain}</div>`}
@@ -16405,6 +16481,51 @@ function openTask(id) {
       setBusy(btn, false);
     }
   });
+  $("drawerMore")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const pop = $("drawerMorePop");
+    const btn = $("drawerMore");
+    if (!pop || !btn) return;
+    const open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  if (state._drawerMoreAbort) state._drawerMoreAbort.abort();
+  state._drawerMoreAbort = new AbortController();
+  document.addEventListener(
+    "pointerdown",
+    (ev) => {
+      const wrap = $("drawer")?.querySelector(".drawer-more");
+      if (!wrap || wrap.contains(ev.target)) return;
+      const pop = $("drawerMorePop");
+      const btn = $("drawerMore");
+      if (pop) pop.hidden = true;
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    },
+    { signal: state._drawerMoreAbort.signal },
+  );
+  const nameDisplay = $("stNameDisplay");
+  const nameInput = $("stName");
+  if (nameDisplay && nameInput) {
+    const reveal = () => {
+      nameDisplay.hidden = true;
+      nameInput.hidden = false;
+      nameInput.focus();
+      nameInput.select();
+    };
+    nameDisplay.addEventListener("click", reveal);
+    nameDisplay.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        reveal();
+      }
+    });
+    nameInput.addEventListener("blur", () => {
+      nameDisplay.textContent = nameInput.value || t.name;
+      nameInput.hidden = true;
+      nameDisplay.hidden = false;
+    });
+  }
   $("deleteTask")?.addEventListener("click", () => askDeleteTasks([t.id]));
   $("closeOne")?.addEventListener("click", () => {
     updateTask(
