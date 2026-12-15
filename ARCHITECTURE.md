@@ -82,3 +82,20 @@
 5. Playtika bank: Ordered = квота (робота стартує), Paid = сплачені години. Квоти, інвойси, оплати, $ — **лише DL**. LP/клієнт лише бачать години.
 6. Crew: один запис на клієнта · напрямок (`meta.crews`, лід + виконавці). Редагують LP і DL. Ставки, PIN, ФОП лишаються в Team (DL). Поки Crew не збережений — старі `leadTeam` / `leadScopes`. Після збереження TL бачить лише свої борди. На картці таску новий assignee / help / AD·DEV·MD — лише з members цього борду; хто вже на картці, але знятий з Crew, у селекті `disabled`.
 7. Фронт: нарізка зон — **після повного бекенду**, за інструкцією власника (`CLIENTS` → registry).
+
+## 6. Structure lock (перед дизайном)
+
+Порядок: бек SoT → одна фронт-поверхня → cold UI тест → наступна поверхня. Canary only.
+
+| Поверхня | Статус | Замок |
+|----------|--------|-------|
+| SYSTEM audit (`tools/audit_backend_system.py`) | locked | portal seats 1×builtin, Finance picture, rates |
+| Login / session gate | locked | cold UI: Studio seats + `/superplay\|playtika\|slotomania` (`tools/test_login_gate.py`) |
+| Sidebar Pipeline | open | лише Work-навігація |
+| Cabinet Money | open | лише Finance display + DL edits |
+| Hours (+ Playtika bank) | open | reconciliation list, не другий калькулятор |
+| Settings Team / Crew | open | Employees SoT |
+| Pipeline sheet + status pop | open | Work only / `system/WORK.md` |
+| Client doors | open | той самий Hours-контракт, свій clientId |
+
+Дизайн (візуал) — лише коли всі рядки **locked**.

@@ -2942,6 +2942,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
+                # Login must see healed portal seats even when peek_db skipped load_db.
+                if sys_employees.ensure_people(db):
+                    save_db(db)
                 people = db.get("people") or []
                 email = auth_io.resolve_email(data.get("email") or "")
                 seat = None

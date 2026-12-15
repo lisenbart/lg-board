@@ -568,6 +568,7 @@ def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | N
     dirs = [str(d).strip().lower() for d in (directions or []) if str(d).strip().lower() in {"mgx", "playables"}]
     if not dirs:
         dirs = ["mgx"]
+    want_email = EMAILS.get(want) or f"{want}@lg-board"
     for person in people:
         if not isinstance(person, dict) or person.get("role") != "client":
             continue
@@ -577,8 +578,10 @@ def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | N
             person["name"] = name
         if dirs:
             person["directions"] = dirs
+        if str(person.get("email") or "").strip().lower() != want_email:
+            person["email"] = want_email
         return person
-    pid = "client" if want == SUPERPLAY else f"client-{want}"
+    pid = _builtin_portal_seat_id(want) if want in CLIENTS else f"client-{want}"
     existing = {str(p.get("id") or "") for p in people if isinstance(p, dict)}
     if pid in existing:
         n = 2
@@ -589,8 +592,8 @@ def ensure_client_seat(db: dict, cid: str, label: str = "", directions: list | N
         "id": pid,
         "name": name,
         "role": "client",
-        "email": f"{want}@lg-board",
-        "color": "#7c3aed",
+        "email": want_email,
+        "color": "#1d4ed8" if want == PLAYTIKA else "#323338",
         "jobTitle": "Client",
         "directions": dirs,
         "rates": {},
@@ -1033,97 +1036,105 @@ def ensure_meta(db: dict) -> bool:
     return dirty
 
 
+def _builtin_portal_seat_id(cid: str) -> str:
+    return "client" if cid == SUPERPLAY else f"client-{cid}"
+
+
 def ensure_people(db: dict) -> bool:
+    """Employees/Client seat SoT heal: one portal row per builtin client, no dup ids."""
     people = db.setdefault("people", [])
     dirty = False
-    # Builtin client seat ids always win over a stale email/clientId copy.
-    for person in people:
-        pid = str(person.get("id") or "")
-        if pid == "client-slotomania" or person.get("name") == LABELS[SLOTOMANIA]:
-            if person.get("id") != "client-slotomania":
-                person["id"] = "client-slotomania"
-                dirty = True
-            if str(person.get("email") or "").strip().lower() != EMAILS[SLOTOMANIA]:
-                person["email"] = EMAILS[SLOTOMANIA]
-                dirty = True
-            if person.get("clientId") != SLOTOMANIA:
-                person["clientId"] = SLOTOMANIA
-                dirty = True
-            if person.get("name") != LABELS[SLOTOMANIA]:
-                person["name"] = LABELS[SLOTOMANIA]
-                dirty = True
-            if person.get("directions") != ["playables"]:
-                person["directions"] = ["playables"]
-                dirty = True
-            if person.get("role") != "client":
-                person["role"] = "client"
-                dirty = True
-        if person.get("id") in {"client-playtica", "client-playtika"} or str(
-            person.get("email") or ""
-        ).strip().lower() in {EMAILS[PLAYTIKA], "playtica@lg-board"}:
-            if person.get("id") != "client-playtika":
-                person["id"] = "client-playtika"
-                dirty = True
-            if str(person.get("email") or "").strip().lower() != EMAILS[PLAYTIKA]:
-                person["email"] = EMAILS[PLAYTIKA]
-                dirty = True
-            if person.get("name") != LABELS[PLAYTIKA]:
-                person["name"] = LABELS[PLAYTIKA]
-                dirty = True
-            if person.get("clientId") != PLAYTIKA:
-                person["clientId"] = PLAYTIKA
-                dirty = True
-            if person.get("directions") != ["mgx"]:
-                person["directions"] = ["mgx"]
-                dirty = True
-            if person.get("role") != "client":
-                person["role"] = "client"
-                dirty = True
-    # Drop duplicate client seats (same id) — keep the healed row.
+
+    # Drop duplicate ids (keep first healed row later).
     seen_ids: set[str] = set()
     deduped: list = []
     for person in people:
-        pid = str(person.get("id") or "")
-        if not pid:
-            deduped.append(person)
+        if not isinstance(person, dict):
             continue
-        if pid in seen_ids:
+        pid = str(person.get("id") or "")
+        if pid and pid in seen_ids:
             dirty = True
             continue
-        seen_ids.add(pid)
+        if pid:
+            seen_ids.add(pid)
         deduped.append(person)
     if len(deduped) != len(people):
         people[:] = deduped
         dirty = True
-    if not any(str(p.get("email") or "") == EMAILS[SLOTOMANIA] for p in people):
-        people.append(dict(SLOTOMANIA_PERSON))
-        dirty = True
-    if not any(str(p.get("email") or "") == EMAILS[PLAYTIKA] for p in people):
-        people.append(dict(PLAYTIKA_PERSON))
-        dirty = True
+
+    # One portal seat per builtin CLIENT — id / email / clientId / directions aligned.
+    for cid in CLIENTS:
+        email = EMAILS[cid]
+        want_id = _builtin_portal_seat_id(cid)
+        dirs = [str(d) for d in (SPECS[cid].get("directions") or ())]
+        label = LABELS[cid]
+        matches = [
+            p
+            for p in people
+            if isinstance(p, dict)
+            and p.get("role") == "client"
+            and (
+                str(p.get("id") or "") == want_id
+                or str(p.get("email") or "").strip().lower() == email
+                or str(p.get("clientId") or "").strip().lower() == cid
+                or (
+                    cid == PLAYTIKA
+                    and (
+                        str(p.get("id") or "") == "client-playtica"
+                        or str(p.get("email") or "").strip().lower() == "playtica@lg-board"
+                    )
+                )
+            )
+        ]
+        if not matches:
+            people.append(
+                {
+                    "id": want_id,
+                    "name": label,
+                    "role": "client",
+                    "email": email,
+                    "color": "#1d4ed8" if cid == PLAYTIKA else "#323338",
+                    "jobTitle": "Client",
+                    "directions": dirs,
+                    "rates": {},
+                    "clientId": cid,
+                }
+            )
+            dirty = True
+            continue
+        primary = next((p for p in matches if str(p.get("id") or "") == want_id), matches[0])
+        for key, val in (
+            ("id", want_id),
+            ("email", email),
+            ("clientId", cid),
+            ("name", label),
+            ("role", "client"),
+        ):
+            if primary.get(key) != val:
+                primary[key] = val
+                dirty = True
+        if list(primary.get("directions") or []) != dirs:
+            primary["directions"] = dirs
+            dirty = True
+        for extra in matches:
+            if extra is primary:
+                continue
+            try:
+                people.remove(extra)
+                dirty = True
+            except ValueError:
+                pass
+
+    # Remaining client rows: clientId follows email when recognizable.
     for person in people:
-        if person.get("role") != "client":
+        if not isinstance(person, dict) or person.get("role") != "client":
             continue
         email = str(person.get("email") or "").strip().lower()
         if not email:
-            person["email"] = EMAILS[SUPERPLAY]
-            dirty = True
-            email = EMAILS[SUPERPLAY]
-        cid = of_email(email) or SUPERPLAY
-        if person.get("clientId") != cid:
+            continue
+        cid = of_email(email)
+        if cid and person.get("clientId") != cid:
             person["clientId"] = cid
-            dirty = True
-        if cid == SLOTOMANIA and person.get("name") != LABELS[SLOTOMANIA]:
-            person["name"] = LABELS[SLOTOMANIA]
-            dirty = True
-        if cid == SLOTOMANIA and person.get("directions") != ["playables"]:
-            person["directions"] = ["playables"]
-            dirty = True
-        if cid == PLAYTIKA and person.get("name") != LABELS[PLAYTIKA]:
-            person["name"] = LABELS[PLAYTIKA]
-            dirty = True
-        if cid == PLAYTIKA and person.get("directions") != ["mgx"]:
-            person["directions"] = ["mgx"]
             dirty = True
     return dirty
 

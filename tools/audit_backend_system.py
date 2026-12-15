@@ -96,6 +96,66 @@ def main() -> int:
     else:
         _ok(f"employees.roster {len(people)}")
 
+    # Portal seats: one row per builtin client, correct email/clientId, no dup ids.
+    heal_db = json.loads(json.dumps(db))
+    client_io.ensure_people(heal_db)
+    portal = [p for p in (heal_db.get("people") or []) if p.get("role") == "client"]
+    by_cid = {}
+    seat_ok = True
+    for p in portal:
+        cid = str(p.get("clientId") or "")
+        if cid in client_io.CLIENTS:
+            if cid in by_cid:
+                seat_ok = False
+                _fail(f"duplicate portal seat for {cid}", fails)
+            by_cid[cid] = p
+            want_email = client_io.EMAILS[cid]
+            if str(p.get("email") or "").strip().lower() != want_email:
+                seat_ok = False
+                _fail(f"portal {cid} email {p.get('email')} want {want_email}", fails)
+    for cid in client_io.CLIENTS:
+        if cid not in by_cid:
+            seat_ok = False
+            _fail(f"missing portal seat for {cid}", fails)
+    ids = [str(p.get("id") or "") for p in (heal_db.get("people") or []) if p.get("id")]
+    if len(ids) != len(set(ids)):
+        seat_ok = False
+        _fail("duplicate people ids after ensure_people", fails)
+    # Stale Slotomania copy must collapse
+    stale = {
+        "meta": {},
+        "people": [
+            {
+                "id": "client-slotomania",
+                "name": "Slotomania",
+                "role": "client",
+                "email": "superplay@lg-board",
+                "clientId": "superplay",
+                "directions": ["playables"],
+            },
+            dict(client_io.SLOTOMANIA_PERSON),
+            dict(client_io.PLAYTIKA_PERSON),
+            {
+                "id": "client",
+                "name": "SuperPlay",
+                "role": "client",
+                "email": client_io.EMAILS[client_io.SUPERPLAY],
+                "clientId": "superplay",
+                "directions": ["mgx", "playables"],
+            },
+        ],
+        "tasks": [],
+    }
+    if not client_io.ensure_people(stale):
+        # May already be clean shape after first pass semantics — allow False only if already correct
+        pass
+    sl = [p for p in stale["people"] if p.get("id") == "client-slotomania"]
+    if len(sl) != 1 or sl[0].get("clientId") != "slotomania":
+        seat_ok = False
+        _fail(f"ensure_people did not heal Slotomania seat: {sl}", fails)
+    if seat_ok:
+        _ok("portal seats healed (1 per builtin client)")
+
     cards = work.month_tasks(db, month)
     ft = work.finance_tasks(db, month)
     if not all(client.is_superplay(t) for t in ft):
