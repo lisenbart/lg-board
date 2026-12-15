@@ -9402,28 +9402,43 @@ html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host)
 }
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .nav-item.cab {
   justify-content: center;
+  align-items: center;
   width: 100%;
-  margin: 0;
+  margin: 2px 0;
   padding: 0;
   height: 36px;
   font-size: 0;
   line-height: 0;
   color: transparent;
+  overflow: hidden;
 }
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .nav-item.cab::before {
-  font-size: 9px;
-  line-height: 1;
+  content: "";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--sidebar-active);
+  color: var(--sidebar-ink);
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--sidebar-ink-muted);
+  letter-spacing: 0;
+  line-height: 1;
 }
-html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .nav-item.cab.active::before,
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .nav-item.cab:hover::before {
+  background: var(--sidebar-open);
   color: var(--sidebar-ink);
 }
-html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) #navCabMoney::before { content: "Money"; }
-html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) #navCabHours::before { content: "Hours"; }
-html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) #navCabSettings::before { content: "Set"; }
+html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .nav-item.cab.active::before {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) #navCabMoney::before { content: "M"; }
+html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) #navCabHours::before { content: "H"; }
+html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) #navCabSettings::before { content: "S"; }
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .side-foot .phone-who {
   display: none;
 }
@@ -9971,29 +9986,30 @@ button.phone-signout:hover {
   flex-wrap: nowrap;
   align-items: center;
   flex: 0 1 auto;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
-  padding: 4px;
+  padding: 5px;
   max-width: 100%;
   min-width: 0;
-  background: var(--bg);
+  background: var(--surface-sunken);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 0 rgba(28, 20, 51, 0.03);
 }
 .desk-toolbar .view-tab,
 .desk-toolbar .view-tab.fin-tab {
   flex: 0 1 auto;
   min-width: 0;
-  min-height: 32px;
-  height: 32px;
-  padding: 0 14px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 16px;
   margin: 0;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1;
   box-shadow: none;
   cursor: pointer;
@@ -10004,7 +10020,7 @@ button.phone-signout:hover {
 }
 .desk-toolbar .view-tab:hover {
   color: var(--ink);
-  background: var(--surface);
+  background: rgba(255, 255, 255, 0.72);
 }
 .desk-toolbar .view-tab.active,
 .desk-toolbar .view-tab.is-on,
@@ -10014,7 +10030,7 @@ button.phone-signout:hover {
   background: var(--surface);
   border: 0;
   box-shadow:
-    0 1px 2px rgba(28, 20, 51, 0.08),
+    0 1px 3px rgba(28, 20, 51, 0.10),
     inset 0 0 0 1.5px var(--accent);
 }
 .desk-toolbar .toolbar {
