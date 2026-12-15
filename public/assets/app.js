@@ -505,32 +505,73 @@ function clientNavShape(row) {
     archived: Boolean(row.archived),
   };
 }
+function builtinClientLabel(id) {
+  if (id === "playtika") return "Playtika";
+  if (id === "slotomania") return "Slotomania";
+  if (id === "superplay") return "SuperPlay";
+  return id || "SuperPlay";
+}
+function builtinClientShape(id) {
+  const cid = String(id || "superplay").toLowerCase();
+  const directions =
+    cid === "slotomania"
+      ? [{ id: "playables", label: "Playables" }]
+      : cid === "playtika"
+        ? [{ id: "mgx", label: "MGX" }]
+        : [
+            { id: "mgx", label: "MGX" },
+            { id: "playables", label: "Playables" },
+          ];
+  return {
+    id: cid,
+    label: builtinClientLabel(cid),
+    path: `/${cid}`,
+    directions,
+    driveRoot: "",
+    driveDocs: "",
+    driveCalc: "",
+    money: cid === "playtika" ? "prepaid_hours" : cid === "slotomania" ? "quote_po" : "month_end",
+    email: "",
+    builtin: true,
+    archived: false,
+  };
+}
 function liveClients() {
   // Prefer SYSTEM registry (SPECS + cabinets). Fallback: local cabinet merge.
   const fromReg = (state.clientRegistry || [])
     .map(clientNavShape)
     .filter((c) => c && !c.archived);
   if (fromReg.length) return fromReg;
-  return localCabinetList()
+  const local = localCabinetList()
     .map(clientNavShape)
     .filter((c) => c && !c.archived);
+  if (local.length) return local;
+  // Client door has no studio registry — expose only their board.
+  // Do not call pathClientId() here — it reads liveClients() and would recurse.
+  if (isClient()) {
+    let id = String(state.session?.clientId || "").toLowerCase();
+    if (!id) {
+      if (/\/slotomania\/?$/.test(location.pathname)) id = "slotomania";
+      else if (/\/playtika\/?$/.test(location.pathname)) id = "playtika";
+      else if (/\/superplay\/?$/.test(location.pathname)) id = "superplay";
+      else id = "superplay";
+    }
+    return [builtinClientShape(id)];
+  }
+  return local;
 }
 function clientMeta(id) {
   const want = String(id || "").toLowerCase();
   const hit = liveClients().find((c) => c.id === want);
   if (hit) return hit;
   const first = liveClients()[0];
+  if (first && (!want || want === first.id)) return first;
+  if (want === "superplay" || want === "playtika" || want === "slotomania") {
+    return builtinClientShape(want);
+  }
   return (
-    first || {
-      id: want || "superplay",
-      label: want || "SuperPlay",
-      path: `/${want || "superplay"}`,
-      directions: [{ id: "mgx", label: "MGX" }],
-      driveRoot: "",
-      driveDocs: "",
-      driveCalc: "",
-      money: "",
-    }
+    first ||
+    builtinClientShape(want || "superplay")
   );
 }
 function clientDirections(c) {
@@ -545,7 +586,17 @@ async function refreshClientRegistry({ quiet } = {}) {
   }
   if (isClient()) {
     // Client door only needs their own board — registry is studio-scoped.
-    return state.clientRegistry || [];
+    let id = String(state.session?.clientId || "").toLowerCase();
+    if (!id) {
+      if (/\/slotomania\/?$/.test(location.pathname)) id = "slotomania";
+      else if (/\/playtika\/?$/.test(location.pathname)) id = "playtika";
+      else if (/\/superplay\/?$/.test(location.pathname)) id = "superplay";
+      else id = "superplay";
+    }
+    if (!state.clientRegistry?.length) {
+      state.clientRegistry = [builtinClientShape(id)];
+    }
+    return state.clientRegistry;
   }
   if (state.clientRegistryLoading) return state.clientRegistry || [];
   state.clientRegistryLoading = true;
@@ -626,10 +677,13 @@ function sessionClientId() {
 }
 function knownClientId(raw) {
   const id = String(raw || "").toLowerCase();
+  if (!id) return liveClients()[0]?.id || "superplay";
   if (liveClients().some((c) => c.id === id)) return id;
   if ((state.clientRegistry || []).some((c) => c.id === id && !c.archived)) return id;
   const cabinets = state.db?.meta?.clientCabinets || {};
   if (cabinets[id] && !cabinets[id].archived) return id;
+  // Client door often has an empty registry — still trust session/URL builtins.
+  if (id === "superplay" || id === "playtika" || id === "slotomania") return id;
   return liveClients()[0]?.id || "superplay";
 }
 function activeClientId() {
@@ -2116,8 +2170,19 @@ function setDirection(dir) {
 }
 function syncDirection() {
   const p = me();
+  if (p?.role === "finance") return;
+  // Client door: clamp to this board's directions (Playtika=MGX, Slotomania=Playables).
+  if (isClient() || p?.role === "client") {
+    const dirs = clientDirections(clientMeta(activeClientId()))
+      .map((d) => d.id)
+      .filter(Boolean);
+    if (dirs.length && !dirs.includes(state.direction)) {
+      state.direction = dirs[0];
+      localStorage.setItem(DIR_KEY, state.direction);
+    }
+    return;
+  }
   const dirs = personDirections(p);
-  if (p?.role === "finance" || p?.role === "client") return;
   if (!dirs.includes(state.direction)) {
     state.direction = dirs.includes("playables") ? "playables" : dirs[0] || "playables";
     localStorage.setItem(DIR_KEY, state.direction);
