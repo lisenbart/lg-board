@@ -7220,8 +7220,9 @@ function renderClientReport() {
     ? `${dirKpis}${clientDoneKpi}`
     : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}`;
   const nameW = savedHoursNameWidth();
+  const hoursModeClass = hideHours ? "is-projects" : hideShifts ? "is-no-shifts" : "is-with-shifts";
   $("board").innerHTML = wrapDlHours(`
-    <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
+    <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
       <div class="sp-kpis">
         ${topKpis}
       </div>
@@ -7244,6 +7245,11 @@ function renderClientReport() {
   $("board").querySelectorAll("[data-report-sort]").forEach((th) => {
     th.addEventListener("click", (e) => {
       if (e.target.closest(".sp-col-splitter")) return;
+      const report = $("board")?.querySelector(".sp-report");
+      if (report?.dataset.hoursSplitDrag === "1") {
+        delete report.dataset.hoursSplitDrag;
+        return;
+      }
       setReportSort(th.dataset.reportSort);
       render();
     });
@@ -9291,7 +9297,8 @@ function savedHoursNameWidth() {
 function hoursNameWidthMax(report) {
   const scroll = report?.querySelector(".sp-scroll");
   const visible = scroll?.clientWidth || report?.clientWidth || 0;
-  return Math.max(HOURS_NAME_WIDTH_MIN, visible - 220);
+  // Leave room for status (+ numeric) cols; allow a wide name with horizontal scroll.
+  return Math.max(HOURS_NAME_WIDTH_MIN, Math.min(960, visible + 200));
 }
 
 function applyHoursNameWidth(report, px) {
@@ -9311,6 +9318,7 @@ function bindHoursNameSplitters(report) {
     const resetWidth = () => applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
     handle.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
+      // No preventDefault — it kills dblclick reset (same as Excel splitter).
       e.stopPropagation();
       const startX = e.clientX;
       const startW =
@@ -9318,9 +9326,10 @@ function bindHoursNameSplitters(report) {
       let dragging = false;
       const onMove = (ev) => {
         if (!dragging) {
-          if (Math.abs(ev.clientX - startX) < 4) return;
+          if (Math.abs(ev.clientX - startX) < 3) return;
           dragging = true;
           lastTapAt = 0;
+          report.dataset.hoursSplitDrag = "1";
           try {
             handle.setPointerCapture(e.pointerId);
           } catch (_) {}
@@ -9336,6 +9345,10 @@ function bindHoursNameSplitters(report) {
         if (dragging) {
           report.classList.remove("is-resizing");
           document.body.classList.remove("col-resizing");
+          // Trailing click would toggle sort — clear after the click event.
+          setTimeout(() => {
+            if (report.dataset.hoursSplitDrag === "1") delete report.dataset.hoursSplitDrag;
+          }, 50);
           return;
         }
         const now = Date.now();

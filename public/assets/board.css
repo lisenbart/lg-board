@@ -5090,6 +5090,9 @@ html.phone-ui .ios-footnote {
   flex-direction: column;
   gap: 12px;
   --sp-name-width: 420px;
+  --sp-st-width: calc(var(--status-pill-w) + 12px);
+  --sp-num-width: 6.5rem;
+  --sp-rest-width: calc(var(--sp-st-width) + (3 * var(--sp-num-width)));
   --sp-head: #eaf1f7;
   --sp-sec: #dce7f1;
   --sp-sec-sum: #cad9e8;
@@ -5097,6 +5100,15 @@ html.phone-ui .ios-footnote {
   --sp-total-sum: #9bb5ce;
   --sp-ink: #3d4f63;
   --sp-ink-strong: #1f3348;
+}
+.sp-report.is-projects {
+  --sp-rest-width: var(--sp-st-width);
+}
+.sp-report.is-no-shifts {
+  --sp-rest-width: calc(var(--sp-st-width) + (2 * var(--sp-num-width)));
+}
+.sp-report.is-with-shifts {
+  --sp-rest-width: calc(var(--sp-st-width) + (3 * var(--sp-num-width)));
 }
 .sp-head h2 { margin: 0 0 4px; font-size: 16px; letter-spacing: -0.02em; }
 .sp-head p { margin: 0; color: var(--muted); font-size: 13px; max-width: 62ch; }
@@ -5295,21 +5307,26 @@ html.phone-ui .ios-footnote {
 .sp-sheet-mgx { border-left: 4px solid #b5c9dc; }
 .sp-sheet-play { border-left: 4px solid #b5d4ce; }
 .sp-scroll { overflow: auto; width: 100%; }
+/* Exact table width = name + rest. width:100% was absorbing leftover into
+   the name col, so the splitter could widen but not shrink. */
 .sp-table {
   border-collapse: collapse;
   table-layout: fixed;
-  width: 100%;
+  width: calc(var(--sp-name-width) + var(--sp-rest-width));
+  min-width: calc(var(--sp-name-width) + var(--sp-rest-width));
+  max-width: none;
   font-size: 13px;
 }
 .sp-table col.sp-col-name {
   width: var(--sp-name-width);
   min-width: var(--sp-name-width);
+  max-width: var(--sp-name-width);
 }
 /* Status col must fit --status-pill-w (148px). Old 5.6rem let pills paint over SHIFTS. */
-.sp-table col.sp-col-st { width: calc(var(--status-pill-w) + 12px); }
+.sp-table col.sp-col-st { width: var(--sp-st-width); }
 .sp-report.is-projects .sp-table col.sp-col-st,
-.sp-report.is-projects .sp-table .sp-st { width: calc(var(--status-pill-w) + 12px); }
-.sp-table col.sp-col-num { width: 6.5rem; }
+.sp-report.is-projects .sp-table .sp-st { width: var(--sp-st-width); }
+.sp-table col.sp-col-num { width: var(--sp-num-width); }
 .sp-table th, .sp-table td {
   border: 1px solid #dce4ee;
   padding: 5px 10px;
@@ -5328,16 +5345,21 @@ html.phone-ui .ios-footnote {
   background: var(--sp-head);
   text-align: center;
   font-weight: 500;
-  /* Anchor for .sp-col-splitter on the right edge. */
+  width: var(--sp-name-width);
+  min-width: var(--sp-name-width);
+  max-width: var(--sp-name-width);
+  /* Keep splitter visible outside the cell edge. */
+  overflow: visible;
 }
 .sp-col-splitter {
   position: absolute;
   top: 0;
-  right: -6px;
+  right: 0;
   bottom: 0;
-  width: 12px;
+  width: 14px;
+  transform: translateX(50%);
   cursor: col-resize;
-  z-index: 5;
+  z-index: 6;
   touch-action: none;
 }
 .sp-col-splitter::after {
@@ -5345,7 +5367,7 @@ html.phone-ui .ios-footnote {
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: 5px;
+  left: 6px;
   width: 2px;
   border-radius: 2px;
   background: #c5c7d0;
@@ -5354,14 +5376,20 @@ html.phone-ui .ios-footnote {
 .sp-report.is-resizing .sp-col-splitter::after {
   background: var(--blue);
   width: 3px;
-  left: 4px;
+  left: 5px;
 }
 .sp-report.is-resizing .sp-table { pointer-events: none; }
+.sp-report.is-resizing .sp-col-splitter { pointer-events: auto; }
 .sp-table th.sp-name, .sp-table td.sp-name {
   text-align: left;
+  width: var(--sp-name-width);
+  min-width: var(--sp-name-width);
+  max-width: var(--sp-name-width);
+  white-space: nowrap;
+}
+.sp-table td.sp-name {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sp-table .sp-num {
   text-align: center;
