@@ -4804,6 +4804,9 @@ function finWhoHtml(pOrId, opts = {}) {
             </div>
           </div>`;
 }
+function maskPayKind(kind) {
+  return String(kind || "").toLowerCase() === "iban" ? "IBAN ••••" : "Card ••••";
+}
 /** Payouts account cell: masked kind + Copy (full value only on copy; Team owns edit). */
 function payAccountCellHtml(rowOrBits) {
   const copy =
@@ -4815,11 +4818,46 @@ function payAccountCellHtml(rowOrBits) {
   if (!copy) {
     return `<div class="fin-acct"><span class="fin-acct-mask is-empty">No card or IBAN · add in Team</span></div>`;
   }
-  const kind = String(copy.kind || "").toLowerCase() === "iban" ? "IBAN" : "Card";
   return `<div class="fin-acct">
-      <span class="fin-acct-mask">${kind} ••••</span>
+      <span class="fin-acct-mask">${maskPayKind(copy.kind)}</span>
       <button type="button" class="btn ghost fin-copy">Copy</button>
     </div>`;
+}
+/** Person card: show masked bank fields until focus; save still reads the real value. */
+function bindMaskedSecretInputs(root) {
+  (root || document).querySelectorAll("[data-secret-kind]").forEach((el) => {
+    if (el.dataset.secretBound === "1") return;
+    el.dataset.secretBound = "1";
+    const kind = el.dataset.secretKind || "iban";
+    const readFull = () =>
+      kind === "card" ? normalizeCard(el.value) : normalizeIban(el.value);
+    const paintMask = () => {
+      const full = String(el.dataset.secretFull || readFull() || "").trim();
+      el.dataset.secretFull = full;
+      el.value = full ? maskPayKind(kind) : "";
+      el.classList.toggle("is-masked", Boolean(full));
+    };
+    paintMask();
+    el.addEventListener("focus", () => {
+      const full = el.dataset.secretFull || "";
+      el.value = kind === "card" ? formatCard(full) : full;
+      el.classList.remove("is-masked");
+      el.select?.();
+    });
+    el.addEventListener("blur", () => {
+      const full = readFull();
+      el.dataset.secretFull = full;
+      paintMask();
+    });
+  });
+}
+function secretInputValue(id, kind) {
+  const el = $(id);
+  if (!el) return "";
+  const raw = el.classList.contains("is-masked")
+    ? el.dataset.secretFull || ""
+    : el.value || el.dataset.secretFull || "";
+  return kind === "card" ? normalizeCard(raw) : normalizeIban(raw);
 }
 
 function personPayBits(p) {
@@ -11330,8 +11368,8 @@ function openPersonCard(personId) {
           <label>Legal name <input id="pcLegal" value="${escapeHtml(p.legalName || "")}" /></label>
           <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || "")}" /></label>
           <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || "")}" /></label>
-          <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
-          <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
+          <label>Bank card <input id="pcCard" data-secret-kind="card" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
+          <label class="span-2">IBAN <input id="pcIban" data-secret-kind="iban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
           <label>Tax ID (ІПН) <input id="pcTax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" /></label>
         </div>
       </section>
@@ -11353,7 +11391,7 @@ function openPersonCard(personId) {
           <label>Short name <input id="pcFopShort" value="${escapeHtml(fop.shortName || "")}" /></label>
           <label>EDRPOU <input id="pcFopEdrpou" value="${escapeHtml(fop.edrpou || "")}" /></label>
           <label class="span-2">Address <input id="pcFopAddress" value="${escapeHtml(fop.address || "")}" /></label>
-          <label class="span-2">FOP IBAN <input id="pcFopIban" value="${escapeHtml(fop.iban || "")}" spellcheck="false" /></label>
+          <label class="span-2">FOP IBAN <input id="pcFopIban" data-secret-kind="iban" value="${escapeHtml(fop.iban || "")}" spellcheck="false" autocomplete="off" /></label>
           <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || "")}" /></label>
           <label>MFO <input id="pcFopMfo" value="${escapeHtml(fop.mfo || "")}" /></label>
           <label class="span-2">Drive folder id <input id="pcFopDrive" value="${escapeHtml(fop.driveFolderId || "")}" /></label>
@@ -11364,6 +11402,7 @@ function openPersonCard(personId) {
   }
   bg.hidden = false;
   bg.classList.add("show");
+  bindMaskedSecretInputs(body);
   $("pcOpenCrew")?.addEventListener("click", () => {
     closePersonCard();
     if (openStudioCrew()) render();
@@ -11394,8 +11433,8 @@ async function savePersonCard() {
     phone: $("pcPhone")?.value || "",
     email: $("pcEmail")?.value || "",
     bank: $("pcBank")?.value || "",
-    bankCard: normalizeCard($("pcCard")?.value || ""),
-    iban: normalizeIban($("pcIban")?.value || ""),
+    bankCard: secretInputValue("pcCard", "card"),
+    iban: secretInputValue("pcIban", "iban"),
     taxId: String($("pcTax")?.value || "").trim(),
     fop: {
       enabled: fopOn,
@@ -11408,7 +11447,7 @@ async function savePersonCard() {
       shortName: $("pcFopShort")?.value || "",
       edrpou: $("pcFopEdrpou")?.value || "",
       address: $("pcFopAddress")?.value || "",
-      iban: normalizeIban($("pcFopIban")?.value || ""),
+      iban: secretInputValue("pcFopIban", "iban"),
       bank: $("pcFopBank")?.value || "",
       mfo: $("pcFopMfo")?.value || "",
       driveFolderId: $("pcFopDrive")?.value || "",

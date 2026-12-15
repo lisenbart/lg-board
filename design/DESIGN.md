@@ -36,6 +36,8 @@ Need Fixing after client bounce → WIP.
 6. ~~Settings chrome~~ (Clients/Team/Crew toolbar; Team table rows; Crew section cards)
 7. ~~Client door~~ (DS shell; 6-status display layer; KPI toolbar)
 8. ~~Phone chrome~~ (white cards; pill carries phase; DS dirs/chips)
-9. Drawer hierarchy, IBAN mask; Payouts people polish
+9. ~~Drawer hierarchy~~ (equal section chrome; sticky meta strip)
+9b. ~~IBAN / Card mask~~ (Payouts cells + Person card focus-to-reveal; Team owns edit)
+10. Payouts people polish (later)
 
 Live cutover only after owner says «переносимо».
