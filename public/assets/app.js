@@ -303,6 +303,69 @@ function isPhone() {
   if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) return false;
   return phoneShellQuery().matches;
 }
+
+/** Desktop studio rail: slim strip + hover flyout + optional pin. Phone / client door untouched. */
+const RAIL_PIN_KEY = "lg-rail-pinned";
+let railLeaveTimer = 0;
+function deskRailOn() {
+  return (
+    document.documentElement.classList.contains("in-app") &&
+    !isPhone() &&
+    !isHoursPage() &&
+    !isClient()
+  );
+}
+function railPinned() {
+  return localStorage.getItem(RAIL_PIN_KEY) === "1";
+}
+function setRailPinned(on) {
+  localStorage.setItem(RAIL_PIN_KEY, on ? "1" : "0");
+  clearTimeout(railLeaveTimer);
+  syncRailChrome();
+}
+function setRailFlyout(on) {
+  if (!deskRailOn()) {
+    document.documentElement.classList.remove("rail-open");
+    return;
+  }
+  if (railPinned()) {
+    document.documentElement.classList.add("rail-open");
+    return;
+  }
+  document.documentElement.classList.toggle("rail-open", Boolean(on));
+}
+function collapseRailFlyout() {
+  if (!deskRailOn() || railPinned()) return;
+  if (phoneSettingsOpen()) return;
+  setRailFlyout(false);
+}
+function syncRailChrome() {
+  const root = document.documentElement;
+  const on = deskRailOn();
+  const pinned = on && railPinned();
+  root.classList.toggle("rail-slim", on);
+  root.classList.toggle("rail-pinned", pinned);
+  if (!on) {
+    clearTimeout(railLeaveTimer);
+    root.classList.remove("rail-open");
+  } else if (pinned) {
+    clearTimeout(railLeaveTimer);
+    root.classList.add("rail-open");
+  }
+  const pin = $("railPin");
+  if (pin) {
+    pin.hidden = !on;
+    const pressed = pinned;
+    pin.setAttribute("aria-pressed", pressed ? "true" : "false");
+    pin.title = pressed ? "Unpin sidebar" : "Pin sidebar open";
+    pin.setAttribute("aria-label", pressed ? "Unpin sidebar" : "Pin sidebar open");
+    pin.classList.toggle("is-on", pressed);
+  }
+  const side = $("sidebar");
+  if (side) {
+    side.dataset.rail = on ? (pinned ? "pinned" : root.classList.contains("rail-open") ? "open" : "slim") : "off";
+  }
+}
 function phoneBoardOn() {
   // Hard off on the client — live must keep the proven full-width phone-queue.
   // Server flag stays for canary experiments only; do not trust it to flip the list.
@@ -862,6 +925,7 @@ function enterStudio() {
     unlockNoticeSound();
     startPush();
   }
+  syncRailChrome();
   paintDeskHop();
 }
 function canDeskHop() {
@@ -4021,6 +4085,7 @@ function openClientNav(btn) {
     setNavOpen(false);
     setBoardClient(cid);
     setDirection(dir);
+    collapseRailFlyout();
   }
 }
 
@@ -4243,6 +4308,7 @@ function renderPhoneBar() {
     const hint = $("pushHint");
     if (hint) hint.hidden = true;
   }
+  syncRailChrome();
   if (!bar) return;
   if (!phone) {
     bar.hidden = true;
@@ -17319,18 +17385,47 @@ $("navCabMoney")?.addEventListener("pointerup", (e) => {
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openCabinetMoney()) render();
+  collapseRailFlyout();
 });
 $("navCabHours")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openCabinetHours()) render();
+  collapseRailFlyout();
 });
 $("navCabSettings")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
   if (!canOps() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openCabinetSettings()) render();
+  collapseRailFlyout();
+});
+$("railPin")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!deskRailOn()) return;
+  setRailPinned(!railPinned());
+});
+(() => {
+  const side = $("sidebar");
+  if (!side) return;
+  side.addEventListener("pointerenter", () => {
+    if (!deskRailOn() || railPinned()) return;
+    clearTimeout(railLeaveTimer);
+    setRailFlyout(true);
+  });
+  side.addEventListener("pointerleave", () => {
+    if (!deskRailOn() || railPinned()) return;
+    if (phoneSettingsOpen()) return;
+    clearTimeout(railLeaveTimer);
+    railLeaveTimer = window.setTimeout(() => collapseRailFlyout(), 280);
+  });
+})();
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (phoneSettingsOpen()) return;
+  collapseRailFlyout();
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
@@ -17379,6 +17474,7 @@ document.addEventListener("click", (e) => {
 });
 const onPhoneShellChange = () => {
   if (!isPhone()) setNavOpen(false);
+  syncRailChrome();
   if (state.db) render();
   paintPushHint();
 };

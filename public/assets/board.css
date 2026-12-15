@@ -56,6 +56,7 @@
   --pill-h: 26px;
   --status-pill-w: var(--pill-w);
   --sidebar-w: 224px;
+  --sidebar-slim: 48px;
   --content-max: 1440px;
   --reading-col: 720px;
   --drawer-w: 560px;
@@ -9342,4 +9343,151 @@ button.nav-group-h,
 .user-chip {
   display: inline-flex;
   align-items: center;
+}
+
+
+/* === Desktop slim rail + flyout ===
+   Slim strip keeps desk width stable. Hover/focus opens overlay to sidebar-w.
+   Pin expands the grid so content is not covered. Phone / hours-host unchanged. */
+.rail-pin {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--sidebar-ink-muted);
+  cursor: pointer;
+}
+.rail-pin:hover { background: var(--sidebar-open); color: var(--sidebar-ink); }
+.rail-pin.is-on {
+  background: var(--sidebar-active);
+  color: var(--accent);
+}
+.rail-pin svg { display: block; }
+
+html.rail-slim .rail-pin { display: inline-flex; }
+
+html.rail-slim .app {
+  grid-template-columns: var(--sidebar-slim) 1fr;
+}
+html.rail-slim.rail-pinned .app {
+  grid-template-columns: var(--sidebar-w) 1fr;
+}
+html.rail-slim .sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--sidebar-slim);
+  z-index: 28;
+  transition: width 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: none;
+}
+html.rail-slim.rail-open .sidebar,
+html.rail-slim.rail-pinned .sidebar {
+  width: var(--sidebar-w);
+}
+html.rail-slim.rail-open:not(.rail-pinned) .sidebar {
+  box-shadow: 12px 0 36px rgba(28, 20, 51, 0.32);
+}
+
+/* Slim strip: mark + client dots + cab glyphs + pin/gear */
+html.rail-slim:not(.rail-open):not(.rail-pinned) .brand {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 12px;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .brand-mark {
+  width: 36px;
+  height: 36px;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .brand-word {
+  display: none;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .rail-pin {
+  margin: 0;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-label {
+  display: none;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-group-h {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  width: 100%;
+  height: 36px;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-group-h .name,
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-group-h .count,
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-group-h .nav-chev {
+  display: none;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-group-h .client-dot {
+  width: 10px;
+  height: 10px;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-item.nav-child {
+  display: none;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-item.cab {
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  height: 36px;
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-item.cab::before {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--sidebar-ink-muted);
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-item.cab.active::before,
+html.rail-slim:not(.rail-open):not(.rail-pinned) .nav-item.cab:hover::before {
+  color: var(--sidebar-ink);
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) #navCabMoney::before { content: "Money"; font-size: 9px; }
+html.rail-slim:not(.rail-open):not(.rail-pinned) #navCabHours::before { content: "Hours"; font-size: 9px; }
+html.rail-slim:not(.rail-open):not(.rail-pinned) #navCabSettings::before { content: "Set"; font-size: 9px; }
+html.rail-slim:not(.rail-open):not(.rail-pinned) .side-foot .phone-who {
+  display: none;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .side-foot {
+  padding: 6px 4px 10px;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .phone-foot-bar {
+  justify-content: center;
+}
+html.rail-slim:not(.rail-open):not(.rail-pinned) .side-foot .phone-gear {
+  width: 32px;
+  height: 32px;
+}
+
+/* Open / pinned: full S2 labels again */
+html.rail-slim.rail-open .brand,
+html.rail-slim.rail-pinned .brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 18px;
+}
+html.rail-slim.rail-open .brand-word,
+html.rail-slim.rail-pinned .brand-word {
+  display: block;
+}
+
+/* Prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html.rail-slim .sidebar { transition: none; }
 }
