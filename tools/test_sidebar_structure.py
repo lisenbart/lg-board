@@ -31,6 +31,7 @@ def main() -> int:
     bws = websocket.create_connection(ver["webSocketDebuggerUrl"], timeout=30)
     n = {"i": 1}
     sid = {"v": None}
+    tid = {"v": None}
 
     def call(method, params=None, timeout=45):
         msg = {"id": n["i"], "method": method, "params": params or {}}
@@ -48,10 +49,22 @@ def main() -> int:
                 return data.get("result") or {}
         raise TimeoutError(method)
 
+    def close_target():
+        if tid["v"]:
+            try:
+                prev = sid["v"]
+                sid["v"] = None
+                call("Target.closeTarget", {"targetId": tid["v"]}, timeout=5)
+                sid["v"] = prev
+            except Exception:
+                pass
+            tid["v"] = None
+            sid["v"] = None
+
     def attach():
-        sid["v"] = None
-        tid = call("Target.createTarget", {"url": "about:blank"})["targetId"]
-        sid["v"] = call("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
+        close_target()
+        tid["v"] = call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        sid["v"] = call("Target.attachToTarget", {"targetId": tid["v"], "flatten": True})["sessionId"]
         call("Page.enable")
         call("Runtime.enable")
         call("Network.enable")
@@ -68,16 +81,34 @@ def main() -> int:
     def boot_role(role: str):
         attach()
         call("Network.clearBrowserCookies")
+        call("Page.navigate", {"url": "about:blank"})
+        try:
+            ev("try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}")
+        except RuntimeError:
+            pass
         call("Page.navigate", {"url": BASE + "/"})
-        for _ in range(40):
-            time.sleep(0.2)
-            if ev("typeof submitDoorLogin") == "function":
-                break
+        for _ in range(80):
+            time.sleep(0.25)
+            try:
+                if (
+                    ev(
+                        "typeof submitDoorLogin === 'function' && !!document.querySelector('#doorStudio')"
+                    )
+                    is True
+                ):
+                    time.sleep(0.15)
+                    break
+            except RuntimeError:
+                continue
         return ev(
             f"""(async () => {{
-              document.querySelector('#doorStudio').click();
+              const studio = document.querySelector('#doorStudio');
+              if (!studio) return {{ err: 'no #doorStudio', path: location.pathname }};
+              studio.click();
               await new Promise(r => setTimeout(r, 150));
-              document.querySelector('.login-seat[data-role="{role}"]').click();
+              const roleBtn = document.querySelector('.login-seat[data-role="{role}"]');
+              if (!roleBtn) return {{ err: 'no role {role}' }};
+              roleBtn.click();
               await new Promise(r => setTimeout(r, 700));
               const seat = document.querySelector('.login-seat[data-seat]');
               if (seat && loginGate && !loginGate.hidden) {{
@@ -153,6 +184,7 @@ def main() -> int:
     else:
         ok("no legacy Pipeline→Cabinet nesting")
 
+    close_target()
     try:
         bws.close()
     except Exception:

@@ -48,6 +48,7 @@ def main() -> int:
     bws = websocket.create_connection(ver["webSocketDebuggerUrl"], timeout=30)
     n = {"i": 1}
     sid = {"v": None}
+    tid = {"v": None}
 
     def call(method, params=None, timeout=45):
         msg = {"id": n["i"], "method": method, "params": params or {}}
@@ -65,10 +66,23 @@ def main() -> int:
                 return data.get("result") or {}
         raise TimeoutError(method)
 
+    def close_target():
+        if tid["v"]:
+            try:
+                # Detach session id so close goes on the browser connection.
+                prev = sid["v"]
+                sid["v"] = None
+                call("Target.closeTarget", {"targetId": tid["v"]}, timeout=5)
+                sid["v"] = prev
+            except Exception:
+                pass
+            tid["v"] = None
+            sid["v"] = None
+
     def attach():
-        sid["v"] = None
-        tid = call("Target.createTarget", {"url": "about:blank"})["targetId"]
-        sid["v"] = call("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
+        close_target()
+        tid["v"] = call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        sid["v"] = call("Target.attachToTarget", {"targetId": tid["v"], "flatten": True})["sessionId"]
         call("Page.enable")
         call("Runtime.enable")
         call("Network.enable")
@@ -84,11 +98,27 @@ def main() -> int:
 
     def cold_boot(url: str) -> bool:
         call("Network.clearBrowserCookies")
+        call("Page.navigate", {"url": "about:blank"})
+        try:
+            ev("try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}")
+        except RuntimeError:
+            pass
         call("Page.navigate", {"url": url})
-        for _ in range(40):
+        client_path = url.rstrip("/").endswith(("playtika", "slotomania", "superplay"))
+        for _ in range(80):
             time.sleep(0.25)
-            if ev("typeof submitDoorLogin") == "function":
-                return True
+            try:
+                if ev("typeof submitDoorLogin") != "function":
+                    continue
+                # Client paths auto-login; home must show doors.
+                if client_path:
+                    return True
+                if ev("!!document.querySelector('#doorStudio')") is True:
+                    time.sleep(0.15)
+                    return True
+            except RuntimeError:
+                # Mid-navigation / transient page exceptions — keep waiting.
+                continue
         return False
 
     # Studio DL from home (UI clicks only)
@@ -98,9 +128,13 @@ def main() -> int:
     else:
         got = ev(
             """(async () => {
-              document.querySelector('#doorStudio').click();
+              const studio = document.querySelector('#doorStudio');
+              if (!studio) return { err: 'no #doorStudio' };
+              studio.click();
               await new Promise(r => setTimeout(r, 200));
-              document.querySelector('.login-seat[data-role="finance"]').click();
+              const seat = document.querySelector('.login-seat[data-role="finance"]');
+              if (!seat) return { err: 'no finance seat' };
+              seat.click();
               await new Promise(r => setTimeout(r, 2500));
               return {
                 role: state.session?.role,
@@ -150,7 +184,16 @@ def main() -> int:
     else:
         got = ev(
             """(async () => {
-              document.querySelector('#doorClient').click();
+              const door = document.querySelector('#doorClient');
+              if (!door) {
+                return {
+                  err: 'no #doorClient',
+                  path: location.pathname,
+                  inApp: document.documentElement.classList.contains('in-app'),
+                  gate: loginGate?.hidden,
+                };
+              }
+              door.click();
               await new Promise(r => setTimeout(r, 250));
               const seats = [...document.querySelectorAll('.login-seat')].map(b => b.dataset.client);
               state.loginDoor = 'client';
@@ -185,6 +228,7 @@ def main() -> int:
         else:
             _fail(f"UI Client picker {got}", fails)
 
+    close_target()
     try:
         bws.close()
     except Exception:
