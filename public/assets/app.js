@@ -547,8 +547,10 @@ function liveClients() {
     .filter((c) => c && !c.archived);
   if (local.length) return local;
   // Client door has no studio registry — expose only their board.
-  // Do not call pathClientId() here — it reads liveClients() and would recurse.
-  if (isClient()) {
+  // Do NOT call isClient()/me()/pathClientId() here: login runs before state.db
+  // exists, and pathClientId reads liveClients (recurse).
+  const sessionRole = String(state.session?.role || "");
+  if (sessionRole === "client" || isHoursPage()) {
     let id = String(state.session?.clientId || "").toLowerCase();
     if (!id) {
       if (/\/slotomania\/?$/.test(location.pathname)) id = "slotomania";
@@ -584,7 +586,8 @@ async function refreshClientRegistry({ quiet } = {}) {
     state.clientRegistry = localCabinetList();
     return state.clientRegistry;
   }
-  if (isClient()) {
+  // Prefer session.role — isClient()/me() need state.db and break during login.
+  if (String(state.session?.role || "") === "client" || isHoursPage()) {
     // Client door only needs their own board — registry is studio-scoped.
     let id = String(state.session?.clientId || "").toLowerCase();
     if (!id) {
@@ -1716,65 +1719,74 @@ function showDoorForm(door, error) {
 }
 async function submitDoorLogin(seatId) {
   const door = state.loginDoor || (isHoursPage() ? "client" : "studio");
-  const pinless = isPinlessLogin();
-  if (!seatId && !pinless && $("loginGo")?.disabled) return;
-  const pin = pinless ? "" : $("loginPin") ? $("loginPin").value : state.loginPin || "";
-  if (pin) state.loginPin = pin;
-  if (pinless) state.loginPin = "";
-  const ownerPassword = $("loginOwnerPassword")?.value || "";
-  const pageClient = pathClientId();
-  const email = $("loginEmail")
-    ? $("loginEmail").value
-    : pageClient
-      ? clientMeta(pageClient).label
-      : state.loginEmail || "";
-  if (email) state.loginEmail = email;
-  const role = state.loginRole?.role;
-  const out = await api("/api/login", {
-    door,
-    email: state.loginEmail,
-    pin: state.loginPin,
-    password: ownerPassword || undefined,
-    role,
-    seatId: seatId || undefined,
-  });
-  if (out.error) {
+  try {
+    const pinless = isPinlessLogin();
+    if (!seatId && !pinless && $("loginGo")?.disabled) return;
+    const pin = pinless ? "" : $("loginPin") ? $("loginPin").value : state.loginPin || "";
+    if (pin) state.loginPin = pin;
+    if (pinless) state.loginPin = "";
+    const ownerPassword = $("loginOwnerPassword")?.value || "";
+    const pageClient = pathClientId();
+    const email = $("loginEmail")
+      ? $("loginEmail").value
+      : pageClient
+        ? clientMeta(pageClient).label
+        : state.loginEmail || "";
+    if (email) state.loginEmail = email;
+    const role = state.loginRole?.role;
+    const out = await api("/api/login", {
+      door,
+      email: state.loginEmail,
+      pin: state.loginPin,
+      password: ownerPassword || undefined,
+      role,
+      seatId: seatId || undefined,
+    });
+    if (out.error) {
+      if (door === "studio" && state.loginRole) {
+        showStudioPin(state.loginRole, out.error);
+        return;
+      }
+      showDoorForm(door, out.error);
+      return;
+    }
+    if (out.needSeat) {
+      showSeatPicker(out.seats || []);
+      return;
+    }
+    const sess = out.session || {};
+    applyState(out.state, { render: false });
+    state.month = calendarMonth();
+    await refreshClientRegistry({ quiet: true });
+    adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
+    if (!applySession(sess)) {
+      if (door === "studio" && state.loginRole) {
+        showStudioPin(state.loginRole, "Could not open this seat");
+        return;
+      }
+      showDoorForm(door, "Could not open this seat");
+      return;
+    }
+    if (sess.role === "client" || door === "client") {
+      const want = clientLink(sess.clientId || sessionClientId() || "superplay");
+      const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
+      const dest = want.replace(/\/$/, "");
+      if (here !== dest) {
+        location.replace(want);
+        return;
+      }
+    }
+    enterStudio();
+    render();
+    maybeOfferOwnerPassword();
+  } catch (err) {
+    const msg = err?.message || "Could not open this seat";
     if (door === "studio" && state.loginRole) {
-      showStudioPin(state.loginRole, out.error);
+      showStudioPin(state.loginRole, msg);
       return;
     }
-    showDoorForm(door, out.error);
-    return;
+    showDoorForm(door, msg);
   }
-  if (out.needSeat) {
-    showSeatPicker(out.seats || []);
-    return;
-  }
-  const sess = out.session || {};
-  applyState(out.state, { render: false });
-  state.month = calendarMonth();
-  await refreshClientRegistry({ quiet: true });
-  adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
-  if (!applySession(sess)) {
-    if (door === "studio" && state.loginRole) {
-      showStudioPin(state.loginRole, "Could not open this seat");
-      return;
-    }
-    showDoorForm(door, "Could not open this seat");
-    return;
-  }
-  if (sess.role === "client" || door === "client") {
-    const want = clientLink(sess.clientId || sessionClientId() || "superplay");
-    const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
-    const dest = want.replace(/\/$/, "");
-    if (here !== dest) {
-      location.replace(want);
-      return;
-    }
-  }
-  enterStudio();
-  render();
-  maybeOfferOwnerPassword();
 }
 function showLogin() {
   if (isHoursPage()) {
@@ -2001,19 +2013,21 @@ function mondayReply(task) {
 }
 
 function person(id) {
-  return (state.db.people || []).find((p) => p.id === id);
+  return (state.db?.people || []).find((p) => p.id === id);
 }
 function me() {
   const mine = person(state.roleId);
   if (mine) return mine;
-  return { id: state.roleId || "", role: "", name: "" };
+  // Before db/session apply (login gate), fall back to session role when present.
+  const role = String(state.session?.role || "");
+  return { id: state.roleId || state.session?.seatId || "", role, name: "" };
 }
 function isFinance() {
   if (isHoursPage()) return false;
   return me().role === "finance";
 }
 function isClient() {
-  return me()?.role === "client" || isHoursPage();
+  return me()?.role === "client" || state.session?.role === "client" || isHoursPage();
 }
 function isDesigner() {
   return me().role === "designer";
