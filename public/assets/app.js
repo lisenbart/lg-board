@@ -6402,7 +6402,7 @@ function reportSortTh(key, label, extraClass = "") {
   const mark = on ? (sort.dir === "desc" ? "↓" : "↑") : "";
   const splitter =
     key === "name"
-      ? `<span class="sp-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
+      ? `<span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span>`
       : "";
   return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button>${splitter}</th>`;
 }
@@ -9309,16 +9309,48 @@ function applyHoursNameWidth(report, px) {
   localStorage.setItem(HOURS_NAME_WIDTH_KEY, String(w));
 }
 
+function fitHoursNameWidth(report) {
+  if (!report) return;
+  const cells = [...report.querySelectorAll("tr.sp-row td.sp-name")];
+  if (!cells.length) {
+    applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
+    return;
+  }
+  const cs = getComputedStyle(cells[0]);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
+    return;
+  }
+  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  let textW = 0;
+  for (const td of cells) {
+    const text = String(td.getAttribute("title") || td.textContent || "").trim();
+    if (!text) continue;
+    textW = Math.max(textW, ctx.measureText(text).width);
+  }
+  // Match cell horizontal padding (5px 10px) + borders so ellipsis clears.
+  const pad =
+    (parseFloat(cs.paddingLeft) || 10) +
+    (parseFloat(cs.paddingRight) || 10) +
+    (parseFloat(cs.borderLeftWidth) || 1) +
+    (parseFloat(cs.borderRightWidth) || 1) +
+    2;
+  applyHoursNameWidth(report, Math.ceil(textW + pad));
+}
+
 function bindHoursNameSplitters(report) {
   if (!report) return;
   report.querySelectorAll(".sp-col-splitter").forEach((handle) => {
     if (handle.dataset.bound) return;
     handle.dataset.bound = "1";
+    handle.title = "Drag to resize · double-click to fit longest name";
     let lastTapAt = 0;
-    const resetWidth = () => applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
+    const fitWidth = () => fitHoursNameWidth(report);
     handle.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      // No preventDefault — it kills dblclick reset (same as Excel splitter).
+      // No preventDefault — it kills dblclick fit (same as Excel splitter).
       e.stopPropagation();
       const startX = e.clientX;
       const startW =
@@ -9353,7 +9385,7 @@ function bindHoursNameSplitters(report) {
         }
         const now = Date.now();
         if (now - lastTapAt < 450) {
-          resetWidth();
+          fitWidth();
           lastTapAt = 0;
         } else {
           lastTapAt = now;
@@ -9367,7 +9399,7 @@ function bindHoursNameSplitters(report) {
       e.preventDefault();
       e.stopPropagation();
       lastTapAt = 0;
-      resetWidth();
+      fitWidth();
     });
   });
 }
