@@ -33,7 +33,8 @@ Need Fixing after client bounce → WIP.
 4. ~~Money chrome~~ (toolbar row; KPI cards; table density; client dots)
 4b. ~~Money · Payouts people~~ (fin-who cell, masked Card/IBAN, Paid chip, person card)
 5. ~~Hours chrome~~ (client chips + KPI + Download Excel toolbar; table/bank density)
-6. Settings → Client door → Phone
-7. Drawer hierarchy, IBAN mask
+6. ~~Settings chrome~~ (Clients/Team/Crew toolbar; Team table rows; Crew section cards)
+7. Client door → Phone
+8. Drawer hierarchy, IBAN mask; Payouts people polish
 
 Live cutover only after owner says «переносимо».

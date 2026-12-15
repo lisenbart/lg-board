@@ -12285,6 +12285,20 @@ function studioPageHtml({ actions = "", body = "", lead = "" }) {
     </section>`;
 }
 
+/** Settings · Clients / Team / Crew — one toolbar row of section tabs. */
+function settingsPageChrome({ body = "", actions = "", lead = "" }) {
+  const tabs = cabinetSectionTabsHtml();
+  return `<section class="ios-page studio-page settings-page">
+      <header class="ios-page-header studio-head settings-toolbar">
+        ${tabs}
+        <div class="settings-toolbar-spacer" aria-hidden="true"></div>
+        <div class="ios-page-actions settings-toolbar-actions">${actions}</div>
+      </header>
+      ${lead || ""}
+      <div class="ios-stack">${body}</div>
+    </section>`;
+}
+
 function moneyPageChrome({ body = "", actions = "", clients = true, allClients = false, period = false }) {
   const tabs = cabinetSectionTabsHtml();
   const periodHtml = period ? moneyPeriodTriggerHtml() : "";
@@ -12711,9 +12725,9 @@ function paintCabinetsView() {
     `<button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${rows.length}</button>`,
   ].join("");
   // Top: Add · Filter. Below: add form (if open) + client cards. Drive lives on each card.
-  const body = `<div class="team-shell cab-shell">
+  const body = `<div class="team-shell cab-shell settings-reading">
       <div class="team-add-row cab-add-row">
-        <button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>
+        <button type="button" class="btn primary" id="cabAdd">Add client</button>
         <div class="team-filter-wrap">
           <button type="button" class="btn ghost" id="cabFilterBtn" aria-expanded="${filterOpen ? "true" : "false"}">Filter${status !== "active" ? " · on" : ""}</button>
           <div class="team-filter-pop" id="cabFilterPop"${filterOpen ? "" : " hidden"}>${filterChips}</div>
@@ -12722,7 +12736,7 @@ function paintCabinetsView() {
       ${status !== "archived" ? cabinetAddCardHtml() : ""}
       <div class="cab-list">${list}</div>
     </div>`;
-  $("board").innerHTML = studioPageHtml({ body });
+  $("board").innerHTML = settingsPageChrome({ body });
   bindCabinetSectionTabs();
   $("cabFilterBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -12764,42 +12778,27 @@ function renderCabinets() {
   });
 }
 
-function teamPersonMetaHtml(p) {
+function teamPayoutLabel(p) {
   const bits = personPayBits(p);
-  const chips = [];
-  const pin = String(p.pin || "").trim();
-  chips.push(
-    pin
-      ? `<span class="team-meta-chip is-ok">PIN</span>`
-      : `<span class="team-meta-chip is-warn">No PIN</span>`,
-  );
-  if (bits.fop) {
-    const seat = bits.seat || "FOP";
-    chips.push(
-      bits.fopReady
-        ? `<span class="team-meta-chip is-fop">FOP · ${escapeHtml(seat)}</span>`
-        : `<span class="team-meta-chip is-warn">FOP · setup</span>`,
-    );
-  } else if (bits.card) {
-    chips.push(`<span class="team-meta-chip">Card · ${escapeHtml(bits.card.slice(-4))}</span>`);
-  } else if (bits.iban) {
-    chips.push(`<span class="team-meta-chip">IBAN · ${escapeHtml(bits.iban.slice(-4))}</span>`);
-  } else {
-    chips.push(`<span class="team-meta-chip is-warn">Pay · missing</span>`);
-  }
-  return chips.join("");
+  if (bits.fop) return bits.fopReady ? "FOP" : "FOP · setup";
+  if (bits.card) return "Card ••••";
+  if (bits.iban) return "IBAN ••••";
+  return "Missing";
 }
 
 function teamPersonRowHtml(p) {
-  return `<button type="button" class="team-tile" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
-      <div class="team-avatar" aria-hidden="true">${avatarHtml(p)}</div>
-      <div class="team-tile-main">
-        <div class="team-tile-top">
-          <span class="team-person-name">${escapeHtml(displayName(p))}</span>
-          ${jobBadgeHtml(p)}
-        </div>
-        <div class="team-person-meta">${teamPersonMetaHtml(p)}</div>
-      </div>
+  const pin = String(p.pin || "").trim();
+  const pay = teamPayoutLabel(p);
+  const payMuted = pay === "Missing" || pay.includes("setup");
+  const seat = jobMeta(p).code;
+  return `<button type="button" class="team-row" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
+      <span class="team-row-name">
+        ${avatarHtml(p)}
+        <span class="team-person-name">${escapeHtml(displayName(p))}</span>
+      </span>
+      <span class="team-row-seat"><span class="fin-who-tag">${escapeHtml(seat)}</span></span>
+      <span class="team-row-pin${pin ? "" : " is-muted"}">${pin ? "Set" : "Missing"}</span>
+      <span class="team-row-pay${payMuted ? " is-muted" : ""}">${escapeHtml(pay)}</span>
     </button>`;
 }
 
@@ -12823,18 +12822,23 @@ function teamListHtml(people) {
       if (!rows.length && filter === "all") return "";
       if (!rows.length) {
         return `<section class="team-section" data-role="${escapeHtml(g.id)}">
-          <p class="ios-section-label">${escapeHtml(g.label)}</p>
+          <div class="team-group-h">${escapeHtml(g.label)}</div>
           <p class="team-empty-hint">No one here yet.</p>
         </section>`;
       }
       return `<section class="team-section" data-role="${escapeHtml(g.id)}">
-          <p class="ios-section-label">${escapeHtml(g.label)} · ${rows.length}</p>
+          <div class="team-group-h">${escapeHtml(g.label)} · ${rows.length}</div>
           <div class="team-people is-list">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>
         </section>`;
     })
     .join("");
   if (!blocks) return `<p class="team-empty-hint">No one here yet.</p>`;
-  return `<div class="team-board">${blocks}</div>`;
+  return `<div class="team-board team-table-wrap">
+      <div class="team-table-head" aria-hidden="true">
+        <span>Name</span><span>Seat</span><span>PIN</span><span>Payout</span>
+      </div>
+      ${blocks}
+    </div>`;
 }
 
 function studioPeople() {
@@ -12891,15 +12895,21 @@ function crewDirectionChipsHtml(saved) {
       `<span class="crew-chip" data-crew-chip data-seat="${escapeHtml(p?.role || "designer")}" data-pid="${escapeHtml(id)}"><b>${escapeHtml(seat)}</b> ${escapeHtml(p?.name || id)} <button type="button" class="crew-chip-x" data-crew-remove="${escapeHtml(id)}" aria-label="Remove">×</button></span>`
     );
   }
-  if (!chips.length) return `<p class="crew-empty">Empty</p>`;
+  if (!chips.length) {
+    return `<div class="crew-empty-state">
+        <p class="crew-empty-title">No crew on this line yet.</p>
+        <p class="crew-empty-hint">Crew set here is offered first in Who works this.</p>
+      </div>`;
+  }
   return `<div class="crew-chips">${chips.join("")}</div>`;
 }
 
-function crewDirectionCardHtml(cid, direction, saved) {
+function crewDirectionCardHtml(cid, direction, saved, clientLabel) {
+  const title = clientLabel ? `${clientLabel} · ${direction.label}` : direction.label;
   return `<article class="crew-dir-card" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}" data-lead="${escapeHtml(String(saved.leadId || ""))}" data-members="${escapeHtml((saved.members || []).map(String).join(","))}">
       <header class="crew-dir-h">
-        <h3>${escapeHtml(direction.label)}</h3>
-        <button type="button" class="btn primary crew-add-btn" data-crew-add>Add +</button>
+        <h3>${escapeHtml(title)}</h3>
+        <button type="button" class="btn crew-add-btn" data-crew-add>Add</button>
       </header>
       ${crewDirectionChipsHtml(saved)}
     </article>`;
@@ -12919,13 +12929,13 @@ function renderCrew() {
     ? `<div class="crew-dir-grid">${dirs
         .map((direction) => {
           const saved = crewRows().find((r) => r.clientId === cid && r.direction === direction.id) || {};
-          return crewDirectionCardHtml(cid, direction, saved);
+          return crewDirectionCardHtml(cid, direction, saved, client?.label || "");
         })
         .join("")}</div>`
     : `<p class="ios-empty">${client?.label ? "No boards for this client." : "Add a client first."}</p>`;
   const keep = crewAddSession ? { ...crewAddSession } : null;
-  $("board").innerHTML = studioPageHtml({
-    body: `<div class="team-shell crew-shell">
+  $("board").innerHTML = settingsPageChrome({
+    body: `<div class="team-shell crew-shell settings-reading">
       ${moneyClientSwitchHtml("Client for crew")}
       ${cards}
       <div class="crew-add-pop" id="crewAddPop" hidden>
@@ -13320,19 +13330,22 @@ function renderTeam() {
     }),
   ].join("");
   const body = `
-      <div class="team-shell">
+      <div class="team-shell settings-reading">
         <div class="team-add-row">
-          <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
-          <select class="ios-select" id="addJob" aria-label="Role">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+          <label class="team-role-filter">Role
+            <select class="settings-select" id="addJob" aria-label="Role for new person">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+          </label>
           <div class="team-filter-wrap">
             <button type="button" class="btn ghost" id="teamFilterBtn" aria-expanded="${filterOpen ? "true" : "false"}">Filter${filter !== "all" ? " · on" : ""}</button>
             <div class="team-filter-pop" id="teamFilterPop"${filterOpen ? "" : " hidden"}>${chips}</div>
           </div>
+          <div class="team-add-spacer" aria-hidden="true"></div>
+          <button class="btn primary" type="button" id="addPerson">Add person</button>
         </div>
         ${teamListHtml(people)}
       </div>
       `;
-  $("board").innerHTML = studioPageHtml({ body });
+  $("board").innerHTML = settingsPageChrome({ body });
   bindCabinetSectionTabs();
   $("teamFilterBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();

@@ -689,8 +689,294 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
 .studio-page .cab-section-tabs {
   max-width: 280px;
 }
-.money-page.studio-page .cab-section-tabs {
+.money-page.studio-page .cab-section-tabs,
+.settings-page.studio-page .cab-section-tabs {
   max-width: none;
+}
+/* Settings · Clients / Team / Crew */
+.settings-page.studio-page {
+  padding: 0 0 var(--space-4);
+}
+.settings-page .studio-head.settings-toolbar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--toolbar-h);
+  margin: 0;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.settings-page .settings-toolbar-spacer {
+  flex: 1 1 0;
+  min-width: 8px;
+}
+.settings-page .settings-toolbar-actions {
+  margin-left: 0;
+}
+.settings-page .cab-section-tabs {
+  flex: 0 0 auto;
+  height: var(--toolbar-h);
+  padding: 0;
+  gap: var(--space-3);
+  background: transparent;
+  border-radius: 0;
+  align-items: stretch;
+}
+.settings-page .cab-section-tabs .ios-seg {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.settings-page .cab-section-tabs .ios-seg.is-on {
+  background: transparent;
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+  box-shadow: none;
+  font-weight: 500;
+}
+.settings-page .ios-stack {
+  gap: var(--space-3);
+  max-width: none;
+  padding: var(--space-2) var(--space-3) 0;
+}
+.settings-page .settings-reading {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.settings-page .settings-select,
+.settings-page .team-role-filter select {
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  font: inherit;
+  font-size: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.settings-page .team-role-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.settings-page .team-add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+.settings-page .team-add-spacer {
+  flex: 1 1 0;
+  min-width: 8px;
+}
+.settings-page .team-chip {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 400;
+  min-height: 28px;
+}
+.settings-page .team-chip.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 500;
+}
+.settings-page .team-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.settings-page .team-table-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 72px 180px;
+  gap: var(--space-1);
+  align-items: center;
+  height: var(--head-h);
+  padding: 0 var(--space-2);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.settings-page .team-board {
+  gap: 0;
+}
+.settings-page .team-group-h {
+  height: var(--head-h);
+  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.settings-page .team-section:first-of-type .team-group-h {
+  border-top: 0;
+}
+.settings-page .team-people.is-list {
+  gap: 0;
+}
+.settings-page .team-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 72px 180px;
+  gap: var(--space-1);
+  align-items: center;
+  width: 100%;
+  min-height: var(--row-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.settings-page .team-row:last-child {
+  border-bottom: 0;
+}
+.settings-page .team-row:hover {
+  background: var(--surface-sunken);
+}
+.settings-page .team-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+}
+.settings-page .team-row-name .avatar {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+.settings-page .team-person-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-page .team-row-pin,
+.settings-page .team-row-pay {
+  font-size: 12px;
+  color: var(--ink);
+}
+.settings-page .team-row-pin.is-muted,
+.settings-page .team-row-pay.is-muted {
+  color: var(--ink-muted);
+}
+.settings-page .team-empty-hint {
+  margin: 0;
+  padding: var(--space-2);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.settings-page .crew-shell .money-clients {
+  margin: 0;
+  padding: 0;
+  gap: var(--space-half);
+  background: transparent;
+  border-radius: 0;
+}
+.settings-page .crew-shell .money-clients .ios-seg {
+  min-width: 0;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 400;
+  box-shadow: none;
+  gap: 6px;
+}
+.settings-page .crew-shell .money-clients .ios-seg.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: none;
+}
+.settings-page .crew-dir-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.settings-page .crew-dir-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+.settings-page .crew-dir-h {
+  height: var(--head-h);
+  margin: 0;
+  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+}
+.settings-page .crew-dir-h h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.settings-page .crew-chips,
+.settings-page .crew-empty-state {
+  padding: var(--space-2);
+}
+.settings-page .crew-empty-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.settings-page .crew-empty-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.settings-page .ios-cabinet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  padding: var(--space-1) var(--space-2);
 }
 .money-overview {
   display: flex;
