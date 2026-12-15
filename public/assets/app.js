@@ -438,7 +438,7 @@ function paintSideSettingsFoot() {
   // Desktop + phone: Settings in the sidebar foot (Sound / Pings / Sign out).
   foot.innerHTML = `
       <div class="phone-foot-bar">
-        <div class="phone-who">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
+        <div class="phone-who" data-desk-hide="1">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
         <button type="button" class="phone-gear" id="phoneSettingsBtn" aria-label="Settings" aria-haspopup="true" aria-expanded="${keepOpen ? "true" : "false"}" title="Settings">
           <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
             <path fill="currentColor" d="M10 7.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm7.1 2.1-.9-.2a5.9 5.9 0 0 0-.5-1.2l.5-.8a.8.8 0 0 0-.1-1l-.9-.9a.8.8 0 0 0-1-.1l-.8.5c-.4-.2-.8-.4-1.2-.5l-.2-.9a.8.8 0 0 0-.8-.6H9.8a.8.8 0 0 0-.8.6l-.2.9c-.4.1-.8.3-1.2.5l-.8-.5a.8.8 0 0 0-1 .1l-.9.9a.8.8 0 0 0-.1 1l.5.8c-.2.4-.4.8-.5 1.2l-.9.2a.8.8 0 0 0-.6.8v1.3c0 .4.3.7.6.8l.9.2c.1.4.3.8.5 1.2l-.5.8a.8.8 0 0 0 .1 1l.9.9a.8.8 0 0 0 1 .1l.8-.5c.4.2.8.4 1.2.5l.2.9c.1.3.4.6.8.6h1.3c.4 0 .7-.3.8-.6l.2-.9c.4-.1.8-.3 1.2-.5l.8.5a.8.8 0 0 0 1-.1l.9-.9a.8.8 0 0 0 .1-1l-.5-.8c.2-.4.4-.8.5-1.2l.9-.2a.8.8 0 0 0 .6-.8V10a.8.8 0 0 0-.6-.7z"/>
@@ -698,6 +698,44 @@ async function refreshClientRegistry({ quiet } = {}) {
 function canSeeClient(c) {
   if (isFinance()) return true;
   return clientDirections(c).some((d) => canSeeDirection(d.id));
+}
+function clientMark(id) {
+  const key = String(id || "");
+  if (key === "superplay") return "SP";
+  if (key === "playtika") return "PT";
+  if (key === "slotomania") return "SL";
+  return String(clientMeta(key).label || key).slice(0, 2).toUpperCase();
+}
+function monthClientTaskCount(cid) {
+  const mine = isPerformer() && !isFinance() && me().role !== "manager";
+  return monthTasks().filter((t) => {
+    if (clientOf(t) !== cid) return false;
+    if (!mine) return true;
+    if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
+    if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+    if (isTeamLead() && !leadCanSeeTask(t)) return false;
+    return true;
+  }).length;
+}
+function clientHasMyWork(cid) {
+  return monthClientTaskCount(cid) > 0;
+}
+function firstWorkBoard() {
+  const performer = isPerformer() && !isFinance() && me().role !== "manager";
+  for (const c of liveClients().filter(canSeeClient)) {
+    if (performer && !clientHasMyWork(c.id)) continue;
+    const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
+    for (const d of dirs) {
+      const n = monthTasks().filter((t) => {
+        if (clientOf(t) !== c.id) return false;
+        const td = String(t.direction || t.lineType || "");
+        return !td || td === d.id || td.toLowerCase() === String(d.id).toLowerCase();
+      }).length;
+      if (n > 0) return { clientId: c.id, direction: d.id };
+    }
+    if (dirs.length) return { clientId: c.id, direction: dirs[0].id };
+  }
+  return null;
 }
 function boardHeading() {
   const c = clientMeta(activeClientId());
@@ -1870,6 +1908,7 @@ async function submitDoorLogin(seatId) {
     state.month = calendarMonth();
     await refreshClientRegistry({ quiet: true });
     adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
+    adoptWorkBoard();
     if (!applySession(sess)) {
       if (door === "studio" && state.loginRole) {
         showStudioPin(state.loginRole, "Could not open this seat");
@@ -4031,25 +4070,35 @@ function renderBoardsNav() {
     state.view !== "report" &&
     state.view !== "cabinets";
   // Pipeline = Work only (dirs). DL Money/Client/People live in studioNav blocks.
+  const performer = isPerformer() && !isFinance() && me().role !== "manager";
   const html = liveClients()
     .filter(canSeeClient)
+    .filter((c) => !performer || clientHasMyWork(c.id) || c.id === cid)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
       const open = phone ? c.id === cid : Boolean(state.railOpenClients[c.id]);
-      const count = monthTasks().filter((t) => clientOf(t) === c.id).length;
-      const dirBtns = open
-        ? dirs
-            .map((d) => {
-              const active = onBoard && cid === c.id && state.direction === d.id;
-              return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}"${active ? ' aria-current="page"' : ""}><span class="pip" aria-hidden="true"></span>${escapeHtml(d.label)}</button>`;
-            })
-            .join("")
-        : "";
+      const count = monthClientTaskCount(c.id);
+      const current = c.id === cid;
+      // Always emit line buttons so slim rail can show MGX/PLAY under the current client.
+      const dirBtns = dirs
+        .map((d) => {
+          const active = onBoard && cid === c.id && state.direction === d.id;
+          const short =
+            d.id === "playables"
+              ? "PLAY"
+              : String(d.id).toLowerCase() === "mgx"
+                ? "MGX"
+                : String(d.label || d.id).slice(0, 4).toUpperCase();
+          return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}" title="${escapeHtml(c.label)} · ${escapeHtml(d.label)}"${active ? ' aria-current="page"' : ""}><span class="pip" aria-hidden="true"></span><span class="dir-full">${escapeHtml(d.label)}</span><span class="dir-short">${escapeHtml(short)}</span></button>`;
+        })
+        .join("");
       const chev = `<span class="nav-chev" aria-hidden="true"></span>`;
-      const head = `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" aria-expanded="${open ? "true" : "false"}" title="${escapeHtml(c.label)}"><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span class="name">${escapeHtml(c.label)}</span><span class="count">${count}</span>${chev}</button>`;
-      return `<div class="nav-group${open ? " is-open" : " is-collapsed"}" data-client="${escapeHtml(c.id)}">
+      const mark = clientMark(c.id);
+      const cnt = count > 0 ? `<span class="rail-cnt">${count}</span>` : "";
+      const head = `<button type="button" class="nav-group-h${current ? " is-current" : ""}" data-nav="expand" data-client="${escapeHtml(c.id)}" aria-expanded="${open ? "true" : "false"}" title="${escapeHtml(c.label)}"${current ? ' aria-current="true"' : ""}><span class="client-sq${clientDotClass(c.id)}" aria-hidden="true">${escapeHtml(mark)}</span><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span class="name">${escapeHtml(c.label)}</span><span class="count">${count}</span>${cnt}${chev}</button>`;
+      return `<div class="nav-group${open ? " is-open" : " is-collapsed"}${current ? " is-current" : ""}" data-client="${escapeHtml(c.id)}">
         ${head}
-        ${dirBtns}
+        ${open || current ? dirBtns : ""}
       </div>`;
     })
     .join("");
@@ -4403,7 +4452,10 @@ function renderChrome() {
     if (hideSound) setSoundOpen(false);
   }
   const cid = activeClientId();
-  document.title = isHoursView() ? `${clientMeta(cid).label} — Lisenbart Board` : "Lisenbart Board";
+  {
+    const screen = boardHeading();
+    document.title = screen && screen !== "Lisenbart Board" ? `${screen} — Lisenbart Board` : "Lisenbart Board";
+  }
   const title = document.querySelector(".board-title");
   const boardLogo = $("boardLogo");
   const clientHours = isClient() || isHoursPage();
@@ -4433,18 +4485,8 @@ function renderChrome() {
   if (boardLogo) boardLogo.hidden = !showSpLogo;
   const pill = document.querySelector(".top-row > .pill");
   if (pill) {
-    const play = state.direction === "playables";
-    pill.className = play ? "pill dep-playables" : "pill dep-MGX";
-    pill.textContent = play ? "Playables" : "MGX";
-    pill.hidden =
-      isPhone() ||
-      isHoursView() ||
-      state.view === "overview" ||
-      state.view === "close" ||
-      state.view === "team" ||
-      state.view === "crew" ||
-      state.view === "payouts" ||
-      state.view === "cabinets";
+    // Design FIXES: title already carries the line as plum subtitle — no duplicate chip.
+    pill.hidden = true;
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
@@ -4479,7 +4521,7 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
     });
     tabs.push({ id: "excel", label: "Excel" });
-    tabs.push({ id: "guide", label: "Як це працює" });
+    tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
   }
   // Legacy Ready to send tab → Pipeline (To Client KPI removed).
   if (state.view === "ready") {
@@ -4556,7 +4598,7 @@ function renderToolbar() {
   }
   if (isPhone()) {
     const html = `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${searchHtml()}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
@@ -4582,7 +4624,7 @@ function renderToolbar() {
       ${searchHtml()}
     `
     : `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
       ${searchHtml()}
@@ -8419,7 +8461,7 @@ function rowHtml(t, mode, gap) {
   // Money markers live in Dead Line | Quote | Invoiced | Paid — not inside Status.
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
-    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${fixTint}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
+    <div class="row ${mode}${moneyCls}${gapCls}${fixTint}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
@@ -11053,7 +11095,7 @@ function employeeTable(title, rows, unRow, emplUsd, emplUah, dir, fin) {
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body}${unRow || ""}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · ${(rows || []).length} people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>`;
@@ -11114,7 +11156,7 @@ function renderSuperPlayEmployees(fin) {
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${hourlyBody}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>`
@@ -11155,7 +11197,7 @@ function renderSuperPlayEmployees(fin) {
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body || `<tr><td colspan="8" class="muted">No DM fixed seats this month.</td></tr>`}</tbody>
             <tfoot><tr>
-              <td>EMPL</td>
+              <td>Total · ${(fixed.people || fixed.rows || []).length || fixed.packCount || 0} people</td>
               <td class="num">${fixed.packCount || 0}</td>
               <td class="num">${usd(fixed.emplBase || 0)}</td>
               <td class="num">${usd(fixed.emplFop || 0)}</td>
@@ -11267,7 +11309,7 @@ function slCrewTable(people, emplUsd, emplUah, opts = {}) {
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card</th></tr></thead>
             <tbody>${body || `<tr><td colspan="7" class="muted">No crew hours on this playable.</td></tr>`}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · ${(people || []).length} people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>`;
 }
@@ -13647,8 +13689,8 @@ function renderTeam() {
   }
   // Top: Add + посада. Below: people by seat. Filter lives in a shop-style pop.
   const people = [...studioPeople()];
-  const filter = state.teamGroupFilter || "all";
-  const filterOpen = Boolean(state.teamFilterOpen);
+  const filter = "all";
+  const filterOpen = false;
   const chips = [
     `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
     ...TEAM_GROUPS.map((g) => {
@@ -13662,12 +13704,8 @@ function renderTeam() {
           <label class="team-role-filter">Role
             <select class="settings-select" id="addJob" aria-label="Role for new person">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
           </label>
-          <div class="team-filter-wrap">
-            <button type="button" class="btn ghost" id="teamFilterBtn" aria-expanded="${filterOpen ? "true" : "false"}">Filter${filter !== "all" ? " · on" : ""}</button>
-            <div class="team-filter-pop" id="teamFilterPop"${filterOpen ? "" : " hidden"}>${chips}</div>
-          </div>
           <div class="team-add-spacer" aria-hidden="true"></div>
-          <button class="btn primary" type="button" id="addPerson">Add person</button>
+          <button class="btn primary" type="button" id="addPerson">+ Add person</button>
         </div>
         ${teamListHtml(people)}
       </div>
@@ -17722,6 +17760,7 @@ probeStudioApi()
     state.month = calendarMonth();
     await refreshClientRegistry({ quiet: true });
     adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
+    adoptWorkBoard();
     if (!applySession(meOut.session)) {
       showLogin();
       return;

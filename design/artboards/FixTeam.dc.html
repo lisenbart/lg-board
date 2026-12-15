@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · Team — Add person in toolbar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+.crail{flex:none;width:64px;background:var(--sidebar);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px;box-sizing:border-box;position:relative;z-index:3}
+.crail .mk{width:40px;height:40px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-family:var(--font-display);font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.crail .lab{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--sidebar-label);margin:6px 0 2px}
+.crail .cl{position:relative;width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;font-size:13px;color:var(--sidebar-ink);cursor:pointer}
+.crail .cl:hover{background:var(--sidebar-open)}
+.crail .cl .sq{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#1c1433}
+.crail .cl[aria-current=true]{background:var(--sidebar-active)}
+.crail .cl[aria-current=true]::before{content:"";position:absolute;left:-10px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--accent)}
+.crail .cnt{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--surface);color:var(--ink);font-family:var(--font-sans);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.crail .ln{width:44px;height:26px;border-radius:8px;border:0;background:transparent;color:var(--sidebar-ink-muted);font:inherit;font-size:10.5px;font-weight:700;cursor:pointer}
+.crail .ln[aria-current=true]{background:var(--sidebar-active);color:var(--sidebar-ink);box-shadow:inset 0 0 0 1px rgba(255,201,60,.55)}
+.crail .ic{width:44px;height:40px;border-radius:10px;border:0;background:transparent;color:var(--sidebar-ink-muted);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.crail .ic[aria-current=true]{background:var(--sidebar-active);color:var(--sidebar-ink)}
+.crail .sp{flex:1 1 0}
+.crail .pin{width:44px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--sidebar-ink-muted);display:flex;align-items:center;justify-content:center}
+.tip{position:absolute;left:60px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-family:var(--font-sans);font-size:12px;font-weight:600;padding:5px 9px;border-radius:8px;box-shadow:var(--shadow-pop)}
+.note-ink{font-size:12px;color:var(--ink-muted)}
+.lb-pill{font-weight:800}
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg); position: relative;">
+<nav class="crail" aria-label="Navigation">
+  <div class="mk" aria-label="Lisenbart Games">LG</div>
+  <span class="lab">PIPELINE</span>
+  <button type="button" class="cl" aria-label="SuperPlay" title="SuperPlay" aria-current="false"><span class="sq" style="background: var(--client-superplay);">SP</span></button>
+  <button type="button" class="cl" aria-label="Playtika" title="Playtika" aria-current="false"><span class="sq" style="background: var(--client-playtika);">PT</span></button>
+  <button type="button" class="cl" aria-label="Slotomania" title="Slotomania" aria-current="false"><span class="sq" style="background: var(--client-slotomania);">SL</span></button>
+  <span class="lab">CABINET</span>
+  <button type="button" class="ic" aria-label="Money" title="Money" aria-current="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v11"/></svg></button>
+  <button type="button" class="ic" aria-label="Hours" title="Hours" aria-current="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+  <button type="button" class="ic" aria-label="Settings" title="Settings" aria-current="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <span class="sp"></span>
+  <button type="button" class="pin" aria-label="Pin sidebar open" aria-pressed="false" title="Pin sidebar open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/></svg></button>
+</nav>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="Settings" notices="{{n}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{stabs}}" value="team"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <x-import component-from-global-scope="LB.Button" variant="primary">+ Add person</x-import>
+      </div>
+      <div style="max-width: var(--reading-col);"><x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import></div>
+    </div>
+
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const common = { clients: [{id:'superplay',name:'SuperPlay',color:'var(--client-superplay)',lines:['MGX','Playables']},{id:'playtika',name:'Playtika',color:'var(--client-playtika)',lines:['MGX']},{id:'slotomania',name:'Slotomania',color:'var(--client-slotomania)',lines:['Playables']}], cabinet: ['Money', 'Hours', 'Settings'], me: { name: 'Dmytro', seat: 'DL', initial: 'D' }, n: 4 };
+    const who = (i, n) => h('span', { className: 'lb-cell-line' }, h('span', { className: 'lb-av' }, i), n);
+    const tag = (t) => h('span', { className: 'lb-tag' }, t);
+    const p = (i, n, seat, pay) => ({ cells: { name: who(i, n), seat: tag(seat), pin: 'Set', pay: pay } });
+    const g = (l) => ({ kind: 'group', label: l });
+    return Object.assign({}, common, {
+      stabs: [{ id: 'clients', label: 'Clients' }, { id: 'team', label: 'Team' }, { id: 'crew', label: 'Crew' }],
+      cols: [{ key: 'name', label: 'Name', strong: true }, { key: 'seat', label: 'Seat', width: 80 }, { key: 'pin', label: 'PIN', width: 80 }, { key: 'pay', label: 'Payout', width: 160 }],
+      rows: [g('Finance · 1'), p('D', 'Dmytro Lisenbart', 'FN', 'Missing'), g('Line Producer · 1'), p('А', 'Анастасія', 'LP', 'FOP · setup'), g('Team Lead · 1'), p('Н', 'Настя', 'TL', 'Missing'), g('Motion design · 4'), p('А', 'Аліна', 'MD', 'Missing'), p('М', 'Марія', 'MD', 'Missing'), p('О', 'Олекса', 'MD', 'Missing'), p('С', 'Сергій', 'MD', 'Missing'), g('Art Director · 2'), p('А', 'Анна', 'AD', 'IBAN ••••'), p('Ю', 'Юля', 'AD', 'FOP'), g('Programmer · 1'), p('Б', 'Богдан', 'DEV', 'FOP · setup')]
+    });
+  }
+}
+</script>
+</body>
+</html>

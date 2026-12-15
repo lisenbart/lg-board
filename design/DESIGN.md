@@ -11,9 +11,13 @@ If those links are not reachable from your environment, this folder holds everyt
 | `design-system/` | `tokens.css`, `tokens.json`, `components/bundle.css`, `components/bundle.js` (React reference), one README per component | **Source of truth for every colour, size, radius, font.** Copy tokens as-is. The React bundle is a reference for markup and class names; the board is vanilla JS, so port the markup, do not import React. |
 | `screens/` | PNG pictures of every artboard (grey frame + file name above each) | **What it must look like.** Compare your result with these. |
 | `artboards/` | The `.dc.html` source of each artboard + `canvas.json` | Exact markup, spacing and copy for each screen. They do not run standalone (they need the canvas runtime); read them as source. |
-| `CURSOR-PROMPT.md` | The task for Cursor | Start here. |
+| `CURSOR-PROMPT.md` | First task (v2 roll-out) — already done on canary | Reference. |
+| `CURSOR-PROMPT-FIXES.md` | **Current task:** fixes after the live check, 15 Dec | Start here. |
 
 ## Screen list
+
+Fixes after live check (`screens/00a…00c`, artboards `Fix*.dc.html`): slim rail with client marks, line buttons, icons and visible pin · rail open on hover · MD lands on own work · Settings Team without Role filter · Client door one layout for desktop and phone.
+
 
 Desktop · core (`screens/01…05`): Pipeline DL + status pop · Money Month · Money Payouts · Hours + hour bank · Settings Team / Crew / Clients · Client door · Pipeline 32 rows · Task card drawer · MD + Next step · Notices · Excel · How it works · Login.
 

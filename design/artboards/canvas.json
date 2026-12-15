@@ -7,9 +7,13 @@
  "title": "Lisenbart Board — Desktop artboards v1",
  "launch": {
   "view": "canvas",
-  "page": "v1"
+  "page": "fixes"
  },
  "pages": [
+  {
+   "id": "fixes",
+   "name": "Fixes · after live check"
+  },
   {
    "id": "v1",
    "name": "Board · Desktop"
@@ -349,6 +353,59 @@
    "title": "Component states (for Cursor)",
    "page": "roles",
    "expand": "fill"
+  },
+  "FixPipeline.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Pipeline DL · slim rail, clean rows, pop under pill",
+   "page": "fixes",
+   "expand": "fill"
+  },
+  "FixRailOpen.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Slim rail · hover opens names, pin visible",
+   "page": "fixes",
+   "expand": "fill"
+  },
+  "FixMD.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "MD · lands on own work, compact Next step",
+   "page": "fixes",
+   "expand": "fill"
+  },
+  "FixTeam.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings · Team · Add person in toolbar, no Role",
+   "page": "fixes",
+   "expand": "fill"
+  },
+  "FixDoorDesktop.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Client door · one layout (desktop)",
+   "page": "fixes",
+   "expand": "fill"
+  },
+  "FixDoorPhone.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 390,
+   "h": 844,
+   "title": "Client door · same layout (phone)",
+   "page": "fixes"
   }
  },
  "order": [
@@ -388,7 +445,13 @@
   "PersonCard.dc.html",
   "CreateTask.dc.html",
   "Loading.dc.html",
-  "States.dc.html"
+  "States.dc.html",
+  "FixPipeline.dc.html",
+  "FixRailOpen.dc.html",
+  "FixMD.dc.html",
+  "FixTeam.dc.html",
+  "FixDoorDesktop.dc.html",
+  "FixDoorPhone.dc.html"
  ],
  "notes": {},
  "designSystems": [
