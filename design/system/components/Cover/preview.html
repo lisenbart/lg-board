@@ -1,0 +1,65 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lisenbart Board</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; height:288px; width:960px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .navy { fill:var(--sidebar); }
+  .start { fill:var(--phase-start); }
+  .work { fill:var(--phase-work); }
+  .review { fill:var(--phase-review); }
+  .stripe { fill:var(--phase-review-stripe); }
+  .client { fill:var(--phase-client); }
+  .words { position:absolute; left:var(--space-5); bottom:var(--space-5); max-width:440px; }
+  .name { margin:0; font-size:80px; line-height:.95; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+  .tag { margin:var(--space-2) 0 0 2px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      sidebar 96×304 slab bled top and bottom · phase-start 216×48 · phase-work 368×48 bled off the right · phase-review 288×48 · phase-client 168×48 — about 28% of 960×288
+  arrangement one dark navigation slab with status bands stacked beside it like table rows, row pitch space-4 × 2 + space-2 gap
+  pattern     stripes, from "Studio check is the only striped pill, and it is striped everywhere": the hand-off stripe at the pill's own 8px pitch, cut into the phase-review band only
+  scales      sides in space-1 multiples; gutters space-3 and space-2; corners radius-md on the slab, radius-sm on the bands (they are pills)
+-->
+<defs>
+  <clipPath id="rv"><rect x="112" y="156" width="288" height="48" rx="4"/></clipPath>
+</defs>
+<rect class="navy" x="0" y="-8" width="96" height="304" rx="8"/>
+<rect class="start" x="112" y="36" width="216" height="48" rx="4"/>
+<rect class="work" x="112" y="96" width="384" height="48" rx="4"/>
+<rect class="review" x="112" y="156" width="288" height="48" rx="4"/>
+<g clip-path="url(#rv)" class="stripe">
+  <polygon points="112,204 160,156 171,156 123,204"/>
+  <polygon points="135,204 183,156 194,156 146,204"/>
+  <polygon points="158,204 206,156 217,156 169,204"/>
+  <polygon points="181,204 229,156 240,156 192,204"/>
+  <polygon points="204,204 252,156 263,156 215,204"/>
+  <polygon points="227,204 275,156 286,156 238,204"/>
+  <polygon points="250,204 298,156 309,156 261,204"/>
+  <polygon points="273,204 321,156 332,156 284,204"/>
+  <polygon points="296,204 344,156 355,156 307,204"/>
+  <polygon points="319,204 367,156 378,156 330,204"/>
+  <polygon points="342,204 390,156 401,156 353,204"/>
+  <polygon points="365,204 413,156 424,156 376,204"/>
+  <polygon points="89,204 137,156 148,156 100,204"/>
+</g>
+<rect class="client" x="112" y="216" width="168" height="48" rx="4"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Lisenbart<br>Board</h1>
+<p class="tag">Calm, dense, status first.</p>
+</div>
+</div>
+</body>
+</html>

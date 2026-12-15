@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My projects — MD</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg); position: relative;">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="playtika/MGX"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="Playtika" subtitle="MGX" month="December 2026" notices="{{n}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="mine"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <input type="search" placeholder="Search project" aria-label="Search project" style="height: 32px; width: 220px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 14px; font: inherit; font-size: 13px; background: var(--surface-sunken);">
+        
+      </div>
+      <div style="min-height: 40px; display: flex; align-items: center; margin-bottom: var(--space-1);"><x-import component-from-global-scope="LB.KpiStrip" items="{{kpis}}"></x-import></div>
+      <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+    </div>
+    <div style="position: absolute; left: 435px; top: 278px; z-index: 5;">
+      <x-import component-from-global-scope="LB.StatusPop" mode="next" options="{{nextOpts}}"></x-import>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const common = { clients: [{id:'superplay',name:'SuperPlay',color:'var(--client-superplay)',lines:['MGX','Playables']},{id:'playtika',name:'Playtika',color:'var(--client-playtika)',lines:['MGX']},{id:'slotomania',name:'Slotomania',color:'var(--client-slotomania)',lines:['Playables']}], cabinet: [], me: { name: 'Сергій', seat: 'MD', initial: 'С' }, n: 0 };
+    const tag = h('span', { className: 'lb-tag' }, 'SGH');
+    return Object.assign({}, common, {
+      clients: [{ id: 'playtika', name: 'Playtika', color: 'var(--client-playtika)', lines: ['MGX'], count: 1 }],
+      tabs: [{ id: 'mine', label: 'My projects' }, { id: 'excel', label: 'Excel' }, { id: 'guide', label: 'How it works · Playtika' }],
+      kpis: [{ value: '1', label: 'mine' }, { value: '1', label: 'active' }, { value: '0 h', label: 'logged' }],
+      nextOpts: ['WIP · MD', 'Preview · Client'],
+      cols: [{ key: 'line', label: 'Line', width: 64 }, { key: 'project', label: 'Project', strong: true }, { key: 'time', label: 'Time', align: 'num', width: 72 }, { key: 'status', label: 'Status', width: 196 }, { key: 'brief', label: 'Brief', width: 80 }, { key: 'result', label: 'Result', width: 140 }, { key: 'who', label: 'Who', width: 96 }, { key: 'dl', label: 'Dead line', width: 120 }],
+      rows: [{ kind: 'group', label: 'MGX SGH · 1' }, { cells: { line: tag, project: '13144465344', time: '—', status: h(L.StatusPill, { status: 'Sent to LP', onClick: () => {} }), brief: h('a', { href: '#' }, 'Brief'), result: h('a', { href: '#' }, 'Link'), who: h('span', { className: 'lb-av', style: { background: '#8e2a6e', color: '#fff', margin: 0 } }, 'С'), dl: '—' } }]
+    });
+  }
+}
+</script>
+</body>
+</html>

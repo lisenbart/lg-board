@@ -1,0 +1,20 @@
+<!-- @dsCard group="Data" height=300 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<div id="root" class="lb-demo"></div>
+<script>
+  var L = window.LB, h = React.createElement;
+  var S = function(s){return h(L.StatusPill,{status:s});};
+  var av = function(a){return h('span',{className:'lb-avatars'}, a.map(function(x){return h('span',{key:x,className:'lb-av'},x);}));};
+  ReactDOM.createRoot(document.getElementById('root')).render(h(L.DataTable,{
+    columns:[{key:'line',label:'Line',width:56},{key:'project',label:'Project',strong:true},{key:'time',label:'Time',align:'num',width:64},{key:'status',label:'Status',width:184},{key:'who',label:'Who',width:80},{key:'dl',label:'Dead line',width:90}],
+    rows:[{kind:'group',label:'Playable DM · 4'},
+      {tint:'fix',cells:{line:h('span',{className:'lb-tag'},'DM'),project:h('span',{className:'lb-cell-line'},h('span',{className:'lb-flag'},'!'),'DM-P-024-001_ColorRows'),time:'—',status:S('Need Fixing · Art'),who:av(['Ю','Б']),dl:h('span',{className:'lb-date-over'},'07 Dec')}},
+      {cells:{line:h('span',{className:'lb-tag'},'DM'),project:'DM-P-027-001_DrawYourFireworks',time:'2.5',status:S('WIP · Art'),who:av(['Ю','Б']),dl:'15 Dec'}},
+      {cells:{line:h('span',{className:'lb-tag'},'DM'),project:'DM-P-028-001_ThePerfectLaunch',time:'—',status:S('Art · LP'),who:av(['Ю']),dl:'23 Dec'}},
+      {kind:'total',cells:{line:'',project:'Total',time:'2.5',status:'',who:'',dl:''}}]}));
+</script>
+</body>
+</html>

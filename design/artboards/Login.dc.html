@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Login — doors</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; font-family: var(--font-sans); color: var(--ink);">
+  <div style="flex: 0 0 46%; background: var(--sidebar); color: #fff; padding: 56px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;">
+    <div style="display: flex; align-items: center; gap: 12px;"><div class="lb-side-mark" style="width: 44px; height: 44px; font-size: 18px;">LG</div><div class="lb-side-word" style="font-size: 20px;">LISENBART<br><span>GAMES</span></div></div>
+    <div>
+      <h1 style="margin: 0; font-family: var(--font-display); font-size: 56px; line-height: .95; font-weight: 800; letter-spacing: -.02em;">Production<br><span style="color: var(--accent);">board</span></h1>
+      <p style="margin: 16px 0 0; font-size: 15px; color: var(--sidebar-ink-muted); max-width: 360px;">Playables, MGX and hours for SuperPlay, Playtika and Slotomania.</p>
+    </div>
+    <div style="display: flex; gap: 8px;"><span class="lb-pill lb-ph-start">Ready to Start</span><span class="lb-pill lb-ph-work">WIP · Art</span><span class="lb-pill lb-ph-done">Closed</span></div>
+  </div>
+  <div style="flex: 1 1 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 40px;">
+    <div style="width: 420px; display: flex; flex-direction: column; gap: 16px;">
+      <div role="tablist" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill);">
+        <button type="button" role="tab" aria-selected="false" style="height: 40px; border: 0; border-radius: var(--radius-pill); background: transparent; font: inherit; font-weight: 600; color: var(--ink-muted);">Client</button>
+        <button type="button" role="tab" aria-selected="true" style="height: 40px; border: 0; border-radius: var(--radius-pill); background: var(--accent); font: inherit; font-weight: 800; color: var(--on-accent);">Studio</button>
+      </div>
+      <div class="card" style="padding: 18px;">
+        <h2 style="margin: 0 0 4px; font-family: var(--font-display); font-size: 22px; font-weight: 800;">Pick your seat</h2>
+        <p style="margin: 0 0 12px; font-size: 13px; color: var(--ink-muted);">Canary · no PIN</p>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px;">
+          <li><a href="#" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span class="lb-tag" style="min-width: 34px; justify-content: center;">DL</span><span style="flex: 1 1 0; font-weight: 600;">Dmytro · Finance</span><span style="color: var(--ink-muted);">›</span></a></li><li><a href="#" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span class="lb-tag" style="min-width: 34px; justify-content: center;">LP</span><span style="flex: 1 1 0; font-weight: 600;">Анастасія · Line Producer</span><span style="color: var(--ink-muted);">›</span></a></li><li><a href="#" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span class="lb-tag" style="min-width: 34px; justify-content: center;">TL</span><span style="flex: 1 1 0; font-weight: 600;">Настя · Team Lead</span><span style="color: var(--ink-muted);">›</span></a></li><li><a href="#" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span class="lb-tag" style="min-width: 34px; justify-content: center;">MD</span><span style="flex: 1 1 0; font-weight: 600;">Motion design · 4 seats</span><span style="color: var(--ink-muted);">›</span></a></li><li><a href="#" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span class="lb-tag" style="min-width: 34px; justify-content: center;">AD</span><span style="flex: 1 1 0; font-weight: 600;">Art Director · 2 seats</span><span style="color: var(--ink-muted);">›</span></a></li><li><a href="#" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span class="lb-tag" style="min-width: 34px; justify-content: center;">DEV</span><span style="flex: 1 1 0; font-weight: 600;">Богдан · Programmer</span><span style="color: var(--ink-muted);">›</span></a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    return {};
+  }
+}
+</script>
+</body>
+</html>

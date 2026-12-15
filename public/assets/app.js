@@ -3909,6 +3909,11 @@ function renderBoardsNav() {
   syncBoardClient();
   const cid = activeClientId();
   const phone = isPhone();
+  if (!state.railOpenClients || typeof state.railOpenClients !== "object") {
+    state.railOpenClients = { [cid]: true };
+  }
+  // Brand Arcade S2: only the current client starts open; user can open/close any.
+  if (state.railOpenClients[cid] == null) state.railOpenClients[cid] = true;
   const onBoard =
     state.view !== "overview" &&
     state.view !== "close" &&
@@ -3922,21 +3927,19 @@ function renderBoardsNav() {
     .filter(canSeeClient)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
-      // Phone: only the active client stays open (accordion). Desktop keeps every cabinet expanded.
-      const open = !phone || c.id === cid;
+      const open = phone ? c.id === cid : Boolean(state.railOpenClients[c.id]);
+      const count = monthTasks().filter((t) => clientOf(t) === c.id).length;
       const dirBtns = open
         ? dirs
             .map((d) => {
               const active = onBoard && cid === c.id && state.direction === d.id;
-              return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}">${escapeHtml(d.label)}</button>`;
+              return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}"${active ? ' aria-current="page"' : ""}><span class="pip" aria-hidden="true"></span>${escapeHtml(d.label)}</button>`;
             })
             .join("")
         : "";
-      const chev = phone ? `<span class="nav-chev" aria-hidden="true"></span>` : "";
-      const head = phone
-        ? `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" title="Show ${escapeHtml(c.label)} boards">${escapeHtml(c.label)}${chev}</button>`
-        : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
-      return `<div class="nav-group${phone ? (open ? " is-open" : " is-collapsed") : ""}" data-client="${escapeHtml(c.id)}">
+      const chev = `<span class="nav-chev" aria-hidden="true"></span>`;
+      const head = `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" aria-expanded="${open ? "true" : "false"}" title="${escapeHtml(c.label)}"><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span class="name">${escapeHtml(c.label)}</span><span class="count">${count}</span>${chev}</button>`;
+      return `<div class="nav-group${open ? " is-open" : " is-collapsed"}" data-client="${escapeHtml(c.id)}">
         ${head}
         ${dirBtns}
       </div>`;
@@ -3964,7 +3967,17 @@ function openClientNav(btn) {
   const nav = btn.dataset.nav;
   const dir = btn.dataset.dir;
   if (nav === "expand") {
-    // Phone accordion: open this client, keep the drawer open so dirs stay visible.
+    // S2 rail: click active+open client to collapse; otherwise open + focus that client.
+    if (!state.railOpenClients || typeof state.railOpenClients !== "object") state.railOpenClients = {};
+    if (isPhone()) {
+      state.railOpenClients = { [cid]: true };
+    } else if (cid === activeClientId() && state.railOpenClients[cid]) {
+      state.railOpenClients[cid] = false;
+      renderBoardsNav();
+      return;
+    } else {
+      state.railOpenClients[cid] = true;
+    }
     const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
     const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
     if (
@@ -4289,7 +4302,20 @@ function renderChrome() {
     title.hidden = showSpLogo;
     if (clientHours) {
       const label = clientMeta(cid).label;
-      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">· production board</span>`;
+      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">production board</span>`;
+    } else if (
+      state.view === "board" ||
+      state.view === "excel" ||
+      state.view === "guide"
+    ) {
+      const client = clientMeta(cid).label;
+      const dir =
+        (clientDirections(clientMeta(cid)).find((d) => d.id === state.direction) || {}).label ||
+        state.direction ||
+        "";
+      title.innerHTML = dir
+        ? `${escapeHtml(client)} <span class="board-title-sub">${escapeHtml(dir)}</span>`
+        : escapeHtml(boardHeading());
     } else {
       title.textContent = boardHeading();
     }
@@ -4853,11 +4879,24 @@ function bindMaskedSecretInputs(root) {
     paintMask();
     el.addEventListener("focus", () => {
       const full = el.dataset.secretFull || "";
-      el.value = kind === "card" ? formatCard(full) : full;
+      if (kind === "pin") {
+        // PIN never revealed — clear for re-entry; blur with empty keeps prior secretFull.
+        el.value = "";
+        el.dataset.secretEditing = "1";
+      } else {
+        el.value = kind === "card" ? formatCard(full) : full;
+      }
       el.classList.remove("is-masked");
       el.select?.();
     });
     el.addEventListener("blur", () => {
+      if (kind === "pin" && el.dataset.secretEditing === "1") {
+        const typed = readFull();
+        if (typed) el.dataset.secretFull = typed;
+        delete el.dataset.secretEditing;
+        paintMask();
+        return;
+      }
       const full = readFull();
       el.dataset.secretFull = full;
       paintMask();
@@ -8245,6 +8284,7 @@ function statusPillClass(t) {
 function rowHtml(t, mode, gap) {
   const st = STATUS[t.studioStatus] || STATUS.new;
   const gapCls = gap ? " status-gap" : "";
+  const fixTint = (t.studioStatus || "") === "revision" ? " tint-fix" : "";
   const brief = t.docUrl
     ? `<a class="linkish" href="${escapeHtml(t.docUrl)}" target="_blank" rel="noreferrer">Brief</a>`
     : t.brief
@@ -8269,7 +8309,7 @@ function rowHtml(t, mode, gap) {
   // Money markers live in Dead Line | Quote | Invoiced | Paid — not inside Status.
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
-    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
+    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${fixTint}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
@@ -15784,8 +15824,10 @@ function openTask(id) {
     });
   });
   syncDoneOption();
-  if (window.Feel) Feel.open($("drawerBg"));
-  else $("drawerBg").classList.add("show");
+  const drawerBg = $("drawerBg");
+  if (drawerBg) drawerBg.setAttribute("aria-hidden", "false");
+  if (window.Feel) Feel.open(drawerBg);
+  else drawerBg?.classList.add("show");
   document.documentElement.classList.add("card-open");
   syncDrawerKeyboard();
   $("stHours")?.addEventListener("input", () => {
@@ -16347,6 +16389,7 @@ async function closeDrawer(opts = {}) {
   const drawerBg = $("drawerBg");
   if (window.Feel) await Feel.close(drawerBg);
   else drawerBg?.classList.remove("show");
+  if (drawerBg) drawerBg.setAttribute("aria-hidden", "true");
   releaseChromePointer();
   document.documentElement.classList.remove("card-open");
   clearDrawerKeyboardInset();

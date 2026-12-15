@@ -9,15 +9,15 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#292f4c" />
+  <meta name="theme-color" content="#1c1433" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Lisenbart Board" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/board.css?v=365" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/board.css?v=366" />
   <script>
     (function () {
       const host = location.hostname;
@@ -53,18 +53,20 @@
     </div>
   </div>
   <div class="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <img class="brand-logo" src="assets/logo.png" alt="Lisenbart Games Animation" />
+    <aside class="sidebar" id="sidebar">
+      <div class="brand" aria-label="Lisenbart Games">
+        <span class="brand-mark" aria-hidden="true">LG</span>
+        <div class="brand-word">Lisenbart<br /><span>Games</span></div>
+        <img class="brand-logo" src="assets/logo.png" alt="" hidden />
       </div>
       <div class="side-scroll">
         <div class="nav-label">Pipeline</div>
         <nav id="boardsNav" class="boards-nav" aria-label="Client boards"></nav>
         <div id="studioNav" class="nav-studio" hidden>
-          <div class="nav-label">Cabinet</div>
-          <button type="button" class="nav-item" id="navCabMoney" hidden>Money</button>
-          <button type="button" class="nav-item" id="navCabHours" hidden>Hours</button>
-          <button type="button" class="nav-item" id="navCabSettings" hidden>Settings</button>
+          <div class="nav-label gap">Cabinet</div>
+          <button type="button" class="nav-item cab" id="navCabMoney" hidden>Money</button>
+          <button type="button" class="nav-item cab" id="navCabHours" hidden>Hours</button>
+          <button type="button" class="nav-item cab" id="navCabSettings" hidden>Settings</button>
         </div>
       </div>
       <div class="side-foot" id="sideFoot"></div>
@@ -162,7 +164,7 @@
     </div>
   </div>
 
-  <div class="drawer-bg" id="drawerBg">
+  <div class="drawer-bg" id="drawerBg" aria-hidden="true">
     <aside class="drawer" id="drawer"></aside>
   </div>
 
@@ -259,6 +261,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=546"></script>
+  <script src="assets/app.js?v=547"></script>
 </body>
 </html>

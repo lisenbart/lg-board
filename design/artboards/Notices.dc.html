@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notices — For you</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg); position: relative;">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="superplay/Playables"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="SuperPlay" subtitle="Playables" month="December 2026" notices="{{n}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="pipeline"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <input type="search" placeholder="Search project" aria-label="Search project" style="height: 32px; width: 220px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 14px; font: inherit; font-size: 13px; background: var(--surface-sunken);">
+        <x-import component-from-global-scope="LB.Button">Copy SuperPlay link</x-import>
+        <x-import component-from-global-scope="LB.Button">Open Drive</x-import>
+        <x-import component-from-global-scope="LB.Button" variant="primary">+ Create task</x-import>
+      </div>
+      <div style="min-height: 40px; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-1);">
+        <x-import component-from-global-scope="LB.KpiStrip" items="{{kpis}}"></x-import>
+        <span style="width: 1px; height: 20px; background: var(--line);"></span>
+        <x-import component-from-global-scope="LB.LoadChip" name="Юля" role="AD" projects="{{n4}}" hours="{{n0}}"></x-import>
+        <x-import component-from-global-scope="LB.LoadChip" name="Богдан" role="DEV" projects="{{n4}}" hours="{{n0}}"></x-import>
+      </div>
+      <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+    </div>
+    <div role="dialog" aria-label="For you" style="position: absolute; top: 54px; right: 120px; width: 400px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); z-index: 6;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px;"><h2 style="margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 800;">For you <span style="font-size: 13px; color: var(--danger);">4</span></h2><button type="button" class="capsule">Mark all read</button></div>
+      <div class="lbl" style="padding: 4px 16px;">Check · 4</div>
+      <ul style="list-style: none; margin: 0; padding: 4px 6px 10px;">
+          <li><a href="#" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span style="grid-row: span 2; align-self: start; font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px;">Check</span><b style="font-size: 13.5px;">DM-P-004-001_MemoryMatch</b><span style="font-size: 12px; color: var(--ink-muted);">Юля · review the card · 04 Dec, 12:46</span></a></li>
+          <li><a href="#" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span style="grid-row: span 2; align-self: start; font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px;">Check</span><b style="font-size: 13.5px;">DS-P-062_ZeusThunderbolts</b><span style="font-size: 12px; color: var(--ink-muted);">Богдан · review the card · 03 Dec, 19:27</span></a></li>
+          <li><a href="#" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span style="grid-row: span 2; align-self: start; font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px;">Check</span><b style="font-size: 13.5px;">DS-P-063_MergeMania</b><span style="font-size: 12px; color: var(--ink-muted);">Богдан · review the card · 03 Dec, 18:33</span></a></li>
+          <li><a href="#" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink);"><span style="grid-row: span 2; align-self: start; font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px;">Check</span><b style="font-size: 13.5px;">DM-P-002-001_FireworksShow</b><span style="font-size: 12px; color: var(--ink-muted);">Богдан · review the card · 02 Dec, 21:51</span></a></li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const common = { clients: [{id:'superplay',name:'SuperPlay',color:'var(--client-superplay)',lines:['MGX','Playables']},{id:'playtika',name:'Playtika',color:'var(--client-playtika)',lines:['MGX']},{id:'slotomania',name:'Slotomania',color:'var(--client-slotomania)',lines:['Playables']}], cabinet: ['Money', 'Hours', 'Settings'], me: { name: 'Dmytro', seat: 'DL', initial: 'D' }, n: 4 };
+    const pill = (s) => h(L.StatusPill, { status: s, onClick: () => {} });
+    const tag = h('span', { className: 'lb-tag' }, 'DM');
+    const who = h('span', { className: 'lb-avatars' }, h('span', { className: 'lb-av', style: { background: '#d6338a', color: '#fff' } }, 'Ю'), h('span', { className: 'lb-av', style: { background: '#3358f4', color: '#fff' } }, 'Б'));
+    const brief = h('a', { href: '#' }, 'Brief');
+    const paste = h('span', { className: 'lb-muted' }, 'Paste link');
+    const row = (name, st, dl, extra) => Object.assign({ cells: { line: tag, project: name, time: '—', status: pill(st), brief: brief, result: paste, who: who, dl: dl } }, extra || {});
+    const pipe = {
+      tabs: [{ id: 'pipeline', label: 'Pipeline' }, { id: 'excel', label: 'Excel' }, { id: 'guide', label: 'How it works · SuperPlay' }],
+      kpis: [{ value: '4', label: 'projects' }, { value: '0 h', label: 'logged' }, { value: '0', label: 'done' }],
+      n4: 4, n0: 0,
+      cols: [{ key: 'line', label: 'Line', width: 64 }, { key: 'project', label: 'Project', strong: true }, { key: 'time', label: 'Time', align: 'num', width: 72 }, { key: 'status', label: 'Status', width: 196 }, { key: 'brief', label: 'Brief', width: 80 }, { key: 'result', label: 'Result', width: 140 }, { key: 'who', label: 'Who', width: 96 }, { key: 'dl', label: 'Dead line', width: 120 }],
+      rows: [
+        { kind: 'group', label: 'Playable DM · 4' },
+        row(h('span', { className: 'lb-cell-line' }, h('span', { className: 'lb-flag' }, '!'), 'DM-P-024-001_ColorRows'), 'WIP · Art', h('span', { className: 'lb-date-over' }, '07 Dec · late')),
+        row('DM-P-027-001_DrawYourFireworks', 'Need Fixing · Art', '15 Dec · today', { tint: 'fix' }),
+        row('DM-P-029-001_MergeFireworks', 'Ready to Start', '15 Dec · today'),
+        row('DM-P-028-001_ThePerfectLaunch', 'Art · Client', '23 Dec')
+      ]
+    };
+    return Object.assign({}, common, pipe);
+  }
+}
+</script>
+</body>
+</html>

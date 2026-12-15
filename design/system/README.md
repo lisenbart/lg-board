@@ -1,4 +1,4 @@
-The production task board of Lisenbart Games Animation: one calm, dense work surface where the status pill is the loudest thing on screen.
+The production task board of Lisenbart Games Animation, in the **Brand Arcade** look: the logo's yellow and plum on a deep plum rail, bold capsule status pills, light and compact content. The status pill is still the loudest thing on screen.
 
 Everything here serves people who live in the board all day — DL and LP steering, MD / TL / AD / DEV moving their own cards, clients checking where their work is. Information architecture, seat rights, statuses, Pipeline columns and the drawer's sections are **frozen**; this system only decides how they look.
 
@@ -6,7 +6,8 @@ Everything here serves people who live in the board all day — DL and LP steeri
 
 1. **One of everything.** One table, one switch control, one KPI format, one empty state, one place for the month, one place for identity. A screen that needs a second version of a component is a screen that needs fixing.
 2. **Status is the signal.** The pill colour carries the phase of work. Rows, badges and backgrounds stay quiet so the pill reads first.
-3. **Chrome earns its height.** Topbar 48px plus one 40px toolbar row, then content. On Pipeline the table starts within the top quarter of a 900px window.
+3. **Chrome earns its height.** Topbar 60px plus one 46px toolbar row, then a summary line, then content. On Pipeline the table starts within the top quarter of a 900px window.
+5. **Brand in two colours, not ten.** Yellow (`accent`) means "you are here / do this": the primary button, the active tab, the current rail item. Plum (`brand-plum`) carries identity: the line name in the title, Line tags, the user avatar. Everything else is neutral or a status.
 4. **Left edge never moves.** Every module starts at the same x; tables fill the width, reading content sits in a left-aligned column.
 
 ## Content fundamentals
@@ -20,32 +21,40 @@ Everything here serves people who live in the board all day — DL and LP steeri
 
 ## Layout
 
-- Studio shell: `Sidebar` (`sidebar-w`) + `Topbar` (`topbar-h`) + content on `bg` with `space-3` gutters.
-- Directly under the topbar comes **one toolbar row** (`toolbar-h`): `Segmented` tabs on the left, then the `KpiStrip`, then `LoadChip`s; actions (`Create task`, `Open Drive`, search) on the right. No second row of actions, no separate Load block.
-- Tables (`DataTable`) fill `content-max`. Settings lists, Guide and forms use `reading-col` (720px), **left-aligned to the gutter** — never centred, never at a different x per tab.
-- Gap between stacked blocks `space-4`; between unrelated sections `space-5`.
+- Studio shell: `Sidebar` (`sidebar-w`) + `Topbar` (`topbar-h`) + content on `bg` with `space-4` gutters.
+- Directly under the topbar comes **one toolbar row** (`toolbar-h`): `Segmented` tabs on the left; search and actions (`Create task`, `Open Drive`) on the right. Under it, where the module has them, **one summary line**: `KpiStrip` (inline), a divider, then `LoadChip`s. No second row of actions, no separate Load block.
+- Tables (`DataTable`) with 5 or more columns fill `content-max`. Tables with 4 columns or fewer (Hours, Client door, Settings · Team) sit in `reading-col` (720px), so the status never drifts far from the project name. Settings lists, Guide and forms use `reading-col` too. Everything is **left-aligned to the gutter**: never centred, never at a different x per tab.
+- Gap between stacked blocks `space-3`; between unrelated sections `space-5`.
 - The module name and month appear only in the Topbar. No H2 repeating “Hours” under it, no “Dec 2026 ·” inside Money.
 
 ## Colour
 
-- Neutrals: page `bg`, every card and table `surface`, header and group rows `surface-sunken`, totals `surface-total`. Text `ink`, secondary `ink-muted` — both pass AA on all three surfaces.
-- Actions use `accent` only. The second blue (`#007aff`, iOS) is retired; Create task, Save, links and focus are all `accent`.
-- Clients are told apart by `client-superplay`, `client-playtika`, `client-slotomania` as a 3px mark or an 8px dot — never as a fill behind text.
-- `danger` is for Delete, URGENT and overdue dates.
-- Status colours come from the eight `phase-*` tokens. See StatusPill for the mapping. Every phase fill holds white text at 4.5:1 or better; the old orange (#ff793d, 2.6:1) and blue (#4c8bf5, 3.3:1) are replaced.
-- Fix (red) and Done (green) differ by hue; the label always disambiguates, so a pill is never shown without text.
+- Neutrals: page `bg` (faint lavender), every card and table `surface`, header and group rows `surface-sunken`, totals `surface-total`. Text `ink`, secondary `ink-muted` — both pass AA on all of them.
+- `accent` is the logo yellow. Text on it is always `on-accent` (deep plum), never white. One yellow primary button per region (`Create task`, `Save`, `Send to client`).
+- `brand-plum` for identity only: the line name after the client in the title (“SuperPlay **Playables**”), `lb-tag` Line badges, avatars. Never for a status, never for an action.
+- `link` (violet) for Brief / Result links and the focus ring.
+- The rail is `sidebar` (deep plum-navy). Client dots `client-*` appear on the rail and in client chips only.
+- `danger` for Delete, URGENT `!`, late deadlines and the notices badge.
+- Status colours are the eight `phase-*` fills, each with its own `on-phase-*` label colour (dark text on light fills, white on dark). All hold 5:1 or better. See StatusPill.
 
 ## Type
 
-- One family, the system stack `--font-sans` (SF Pro on Mac, Segoe UI on Windows). No webfont.
-- `page-title` (16/600) once per screen in the Topbar. `section-title` (13/600) for card and group headings. `body` (13/400) for everything in tables. `body-strong` for the project name. `small` (12) for pills, buttons, secondary text. `label` (11/500 uppercase) for column headers and KPI captions. `figure` (20/600) only in money and hour-bank cards.
+- Two families from Google Fonts: **Bricolage Grotesque** (`--font-display`) for the page title, KPI numbers, the wordmark and popover titles; **DM Sans** (`--font-sans`) for everything else. Both fall back to the system sans.
+- `page-title` (display 22/800) once per screen. `figure` (display 20/800) for KPI numbers. `section-title` (14/700). `body` (13.5/400) in tables. `body-strong` (13.5/600) for project names and tabs. `small` (12.5/700) for pills and buttons. `label` (11/700, uppercase, 0.07em) for column headers, rail labels, KPI captions.
 - Numbers use tabular figures and are right-aligned in tables.
 
 ## Shape and depth
 
-- `radius-sm` (4px) for pills, chips, buttons, inputs; `radius-md` (8px) for tables, cards, popovers; `radius-lg` (12px) for the drawer and phone sheets.
+- Capsules everywhere a thing is tapped or read as a token: pills, buttons, chips, search, month switcher — `radius-pill`. Tables, cards, popovers and the drawer — `radius-lg` (14px). Rail items and inputs — `radius-md`. Line tags — `radius-sm`.
 - Borders, not shadows: tables and cards have a 1px `line` border and no shadow. Only floating things — StatusPop, menus, notices — get `shadow-pop`.
-- Focus: a solid 2px `accent` outline, 2px offset, on every interactive element.
+- Focus: a solid 2px `link` outline, 2px offset, on every interactive element.
+
+## Rail (Sidebar)
+
+- Clients are collapsible rows: dot, name, task count, chevron. Only the current client is open on load; a click opens or closes any client. The open client sits on `sidebar-open`.
+- Lines sit under their client, indented. The current line is a `sidebar-active` capsule with a yellow pip. No left bars, no coloured group cards.
+- CABINET items are plain rows; the current one uses the same capsule.
+- No identity in the rail: identity lives in the Topbar.
 
 ## Status language
 
@@ -64,10 +73,10 @@ Everything here serves people who live in the board all day — DL and LP steeri
 ## Iconography
 
 - Line icons, 16px, 1.8 stroke, `currentColor`, used sparingly: notices bell, chevrons, overflow. No icon library is bundled yet; the bell is an inline SVG in `Topbar`.
-- The Lisenbart Games Animation logo lives in the board's own `assets/logo.png`; it is not copied into this system yet. Until it is, the Sidebar shows the name in plain type.
+- The Lisenbart Games Animation logo lives in the board's own `assets/logo.png`; it is not copied into this system yet. Until it is, the rail shows a yellow `LG` mark and the wordmark in `brand` type.
 
 ## Intentional additions
 
 - `space-half` (4px) for gaps inside dense rows.
-- `pill-w` grows from 148px to 168px so the longest status key is never truncated.
+- `pill-w` (168px) × `pill-h` (26px): one size for every status pill on every surface.
 - `LoadChip` replaces the Load cards; `EmptyState` replaces four different empty texts.

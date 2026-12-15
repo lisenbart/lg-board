@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone — Hours</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+.pbtn{height:44px;min-width:44px;border:0;background:none;font:inherit;font-size:13px;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.nav{height:64px;flex:none;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px;box-sizing:border-box}
+.nav a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;color:var(--ink-muted);text-decoration:none}
+.nav a[aria-current="page"]{background:var(--accent);color:var(--on-accent);font-weight:800}
+.badge{min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:18px;text-align:center;padding:0 4px;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: var(--font-sans); color: var(--ink); background: var(--bg); overflow: hidden; position: relative;">
+  <header style="height: 56px; flex: none; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 8px; gap: 4px;">
+    <button class="pbtn" type="button" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+    <h1 style="margin: 0; flex: 1 1 0; font-family: var(--font-display); font-size: 20px; font-weight: 800;">Hours <span style="color: var(--brand-plum);"></span></h1>
+    <button class="pbtn" type="button" aria-label="Seat"><span class="lb-av" style="margin: 0; border: 0; background: var(--brand-plum); color: #fff;">D</span><span style="font-size: 12px; color: var(--ink-muted);">DL</span></button>
+  </header>
+  <main style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px;">
+    <div class="lb-month" style="height: 40px; justify-content: space-between; background: var(--surface); border: 1px solid var(--line);"><button type="button" aria-label="Previous month" style="width: 44px; height: 38px;">‹</button><span>December 2026</span><button type="button" aria-label="Next month" style="width: 44px; height: 38px;">›</button></div>
+    <div style="display: flex; gap: 6px;"><button type="button" class="capsule" style="height: 36px;"><span class="lb-dot" style="background: var(--client-superplay);"></span>SuperPlay</button><button type="button" class="capsule" style="height: 36px; background: var(--accent-soft); border-color: var(--accent);"><span class="lb-dot" style="background: var(--client-playtika);"></span>Playtika</button><button type="button" class="capsule" style="height: 36px;"><span class="lb-dot" style="background: var(--client-slotomania);"></span>Slotomania</button></div>
+    <article class="mcard"><div style="display: flex; align-items: center; gap: 8px;"><span class="lb-tag">SGH</span><b style="flex: 1 1 0;">13144465344</b><b style="font-variant-numeric: tabular-nums;">0 h</b></div><x-import component-from-global-scope="LB.StatusPill" status="Sent to LP"></x-import></article>
+    <section class="mcard"><h3 class="lbl" style="margin: 0;">Hour bank · Playtika</h3>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;">
+        <div><b style="font-family: var(--font-display); font-size: 22px;">400</b><div class="lbl">Ordered</div></div>
+        <div><b style="font-family: var(--font-display); font-size: 22px;">29</b><div class="lbl">Used</div></div>
+        <div><b style="font-family: var(--font-display); font-size: 22px; color: var(--brand-plum);">371</b><div class="lbl">Left</div></div>
+      </div>
+      <div style="height: 8px; border-radius: 4px; background: var(--surface-total); overflow: hidden;"><div style="width: 7.25%; height: 100%; background: var(--brand-plum);"></div></div>
+      <span style="font-size: 12.5px; color: var(--ink-muted);">Carry 0 · Total 400</span>
+    </section>
+  </main>
+  <nav class="nav" aria-label="Board"><a href="#">Queue</a><a href="#">For you <span class="badge">4</span></a><a href="#" aria-current="page">Hours</a><a href="#">Money</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    return {};
+  }
+}
+</script>
+</body>
+</html>

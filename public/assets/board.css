@@ -1,80 +1,88 @@
 :root {
-  /* ——— Surfaces (studio board) — Design System v1 ——— */
-  --bg: #f6f7fb;
+  /* ——— Brand Arcade v2 (design/system/tokens.css) ——— */
+  --bg: #f4f2f8;
   --surface: #ffffff;
-  --surface-sunken: #f1f2f7;
-  --surface-total: #e9ebf3;
+  --surface-sunken: #faf9fc;
+  --surface-total: #f0edf6;
   --white: var(--surface);
-  --ink: #323338;
-  --ink-muted: #676879;
+  --ink: #1c1433;
+  --ink-muted: #6b6483;
   --muted: var(--ink-muted);
-  --line: #d0d4e4;
-  --line-soft: #e6e8f0;
-  --blue: #0073ea; /* sole action accent — Design System */
-  --blue-hover: #0060b9;
-  --accent: var(--blue);
-  --accent-soft: #e6f1fd;
-  --on-accent: #ffffff;
-  --danger: #c0262d;
-  --orange: #fdab3d;
+  --line: #e7e3f0;
+  --line-soft: #f0edf6;
+  --accent: #ffc93c;
+  --on-accent: #1c1433;
+  --accent-soft: #fff4d1;
+  --brand-plum: #8e2a6e;
+  --brand-plum-soft: #f8e6f2;
+  --link: #6d2bd9;
+  --danger: #d6213a;
   --red: var(--danger);
-  --purple: #a25ddc;
-  --sky: #66ccff;
-  --pink: #ff5ac4;
-  --navy: #037f4c;
-  --sidebar: #292f4c;
+  --blue: var(--link); /* legacy alias — links / focus use violet */
+  --blue-hover: #5b21b6;
+  --orange: #ffb547;
+  --purple: var(--brand-plum);
+  --sky: #38bdf8;
+  --pink: #ff4d5e;
+  --navy: #22c55e;
+  --green: var(--accent);
+  --sidebar: #1c1433;
   --sidebar-ink: #ffffff;
-  --sidebar-ink-muted: #9aa0bd;
-  --sidebar-active: #3a4166;
-  --client-superplay: #7aa7ff;
-  --client-playtika: #3b82f6;
-  --client-slotomania: #fdab3d;
-  --shadow: 0 6px 18px rgba(50, 51, 56, 0.08);
-  --shadow-pop: 0 6px 18px rgba(50, 51, 56, 0.12);
-  --radius: 8px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --fs: 13px;
-  --fs-sm: 12px;
+  --sidebar-ink-muted: #b9b2d3;
+  --sidebar-label: #9b93b8;
+  --sidebar-open: #251b45;
+  --sidebar-active: #2e2350;
+  --client-superplay: #6ea8ff;
+  --client-playtika: #a77bff;
+  --client-slotomania: #ffb547;
+  --shadow: 0 10px 30px rgba(28, 20, 51, 0.08);
+  --shadow-pop: 0 10px 30px rgba(28, 20, 51, 0.16);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 16px;
+  --fs: 13.5px;
+  --fs-sm: 12.5px;
   --fs-xs: 11px;
-  --fs-title: 16px;
+  --fs-title: 22px;
   --fw: 400;
-  --fw-med: 500;
-  --topbar-h: 48px;
-  --toolbar-h: 40px;
-  --row-h: 36px;
-  --head-h: 32px;
-  --sidebar-w: 208px;
+  --fw-med: 600;
+  --topbar-h: 60px;
+  --toolbar-h: 46px;
+  --row-h: 40px;
+  --head-h: 34px;
+  --pill-w: 168px;
+  --pill-h: 26px;
+  --status-pill-w: var(--pill-w);
+  --sidebar-w: 224px;
   --content-max: 1440px;
   --reading-col: 720px;
-  /* Fixed status pill width — longest key “Need Fixing · Art/HTML” fits. */
-  --status-pill-w: 168px;
-  --pill-w: var(--status-pill-w);
+  --drawer-w: 560px;
+  --font-display: "Bricolage Grotesque", "DM Sans", -apple-system, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /*
-   * STATUS PHASE TABLE (Design System) — 8 phases.
-   * Legacy --st-* class keys map onto phases so pills speak one language.
-   * Studio-check keys keep the hand-off stripe (--check / --check-stripe).
-   */
-  --phase-start: #c4510a;
-  --phase-work: #2563c9;
-  --phase-review: #0b6fa8;
-  --phase-review-stripe: #1b86c2;
-  --phase-client: #6d28d9;
-  --phase-fix: #c0262d;
-  --phase-done: #15803d;
-  --phase-paused: #66647f;
-  --phase-cancelled: #171717;
-  /* LP/TL hand-off stripe = studio review phase */
+  /* Status phases + on-phase text */
+  --phase-start: #ff9142;
+  --on-phase-start: #2a1300;
+  --phase-work: #3358f4;
+  --on-phase-work: #ffffff;
+  --phase-review: #38bdf8;
+  --phase-review-stripe: #7dd3fc;
+  --on-phase-review: #062f45;
+  --phase-client: #7f39fb;
+  --on-phase-client: #ffffff;
+  --phase-fix: #ff4d5e;
+  --on-phase-fix: #3b0007;
+  --phase-done: #22c55e;
+  --on-phase-done: #052e16;
+  --phase-paused: #d3d1e2;
+  --on-phase-paused: #26243a;
+  --phase-cancelled: #1c1433;
+  --on-phase-cancelled: #ffffff;
   --check: var(--phase-review);
   --check-stripe: var(--phase-review-stripe);
 
-  /*
-   * STATUS STYLE TABLE — class keys → phases.
-   * Pills (.status-*), Next step (.st-*), notices (.notice-*), row/phone tones
-   * MUST read these vars. Do not hardcode hex in those four places again.
-   */
   --st-ready: var(--phase-start);
   --st-wip: var(--phase-work);
   --st-htmlwip: var(--phase-work);
@@ -83,7 +91,7 @@
   --st-htmlfix: var(--phase-fix);
   --st-bothfix: var(--phase-fix);
   --st-tlcheck: var(--phase-review);
-  --st-done: var(--phase-review); /* Ready to send / Send · HTML — studio check */
+  --st-done: var(--phase-review);
   --st-todev: var(--phase-work);
   --st-client: var(--phase-client);
   --st-client-html: var(--phase-client);
@@ -94,89 +102,39 @@
   --st-closed: var(--phase-done);
   --st-paused: var(--phase-paused);
   --st-cancelled: var(--phase-cancelled);
-  --st-ready-border: #a34408;
-  --st-wip-border: #1e4fa8;
-  --st-htmlwip-border: #1e4fa8;
-  --st-mdwip-border: #1e4fa8;
-  --st-fix-border: #9f1f25;
-  --st-htmlfix-border: #9f1f25;
-  --st-bothfix-border: #9f1f25;
-  --st-tlcheck-border: #095a88;
-  --st-done-border: #095a88;
-  --st-todev-border: #1e4fa8;
-  --st-client-border: #5b21b6;
-  --st-client-html-border: #5b21b6;
-  --st-preview-border: #5b21b6;
-  --st-finalize-border: #1e4fa8;
-  --st-sfx-border: #1e4fa8;
-  --st-sfxin-border: #1e4fa8;
-  --st-closed-border: #166534;
-  --st-paused-border: #4f4d66;
-  --st-cancelled-border: #000;
+  --st-ready-border: var(--phase-start);
+  --st-wip-border: var(--phase-work);
+  --st-htmlwip-border: var(--phase-work);
+  --st-mdwip-border: var(--phase-work);
+  --st-fix-border: var(--phase-fix);
+  --st-htmlfix-border: var(--phase-fix);
+  --st-bothfix-border: var(--phase-fix);
+  --st-tlcheck-border: var(--phase-review);
+  --st-done-border: var(--phase-review);
+  --st-todev-border: var(--phase-work);
+  --st-client-border: var(--phase-client);
+  --st-client-html-border: var(--phase-client);
+  --st-preview-border: var(--phase-client);
+  --st-finalize-border: var(--phase-work);
+  --st-sfx-border: var(--phase-work);
+  --st-sfxin-border: var(--phase-work);
+  --st-closed-border: var(--phase-done);
+  --st-paused-border: var(--phase-paused);
+  --st-cancelled-border: var(--phase-cancelled);
 
-  /* Soft row / phone washes — quiet; default only tone-fix on Pipeline */
   --tone-ready: #fff4ea;
-  --tone-wip: #f3f8ff;
-  --tone-fix: #fdf1f2;
-  --tone-tlcheck: #eef8ff;
-  --tone-done: #eef8ff;
-  --tone-client: #f6f0ff;
-  --tone-closed: #e3f8ec;
-  --tone-paused: #f2f2f6;
-  --tone-cancelled: #ececec;
-  --tone-check: #eef8ff;
-  --tone-todev: #f3f8ff;
-  --tone-quote: #f7f8fb;
-  --tone-ready-hover: #ffefd6;
-  --tone-wip-hover: #e7f1ff;
-  --tone-fix-hover: #fae6eb;
-  --tone-tlcheck-hover: #dff2fc;
-  --tone-done-hover: #dff2fc;
-  --tone-client-hover: #eee4ff;
-  --tone-closed-hover: #d4f3e0;
-  --tone-paused-hover: #e8e8ef;
-  --tone-cancelled-hover: #e0e0e0;
-  --tone-check-hover: #dff2fc;
-  --tone-todev-hover: #e7f1ff;
-  --tone-quote-hover: #eef0f5;
-  --tone-start: var(--tone-ready);
+  --tone-wip: #eef2ff;
+  --tone-fix: #fff1f3;
+  --tone-check: #e0f2fe;
+  --tone-tlcheck: #e0f2fe;
+  --tone-done: #dcfce7;
+  --tone-todev: #eef2ff;
+  --tone-client: #f3e8ff;
+  --tone-closed: #dcfce7;
+  --tone-paused: #f4f3f8;
+  --tone-cancelled: #eceaf3;
+  --tone-quote: #fff4ea;
 
-  /* Aliases used elsewhere in the board */
-  --wip: var(--st-wip);
-  --green: var(--phase-done);
-
-  /* Apple Settings island (Client Cabinet + client desk) — accent = board blue */
-  --ios-bg: #f2f2f7;
-  --ios-card: #ffffff;
-  --ios-sep: rgba(60, 60, 67, 0.12);
-  --ios-label: #3a3a3c;
-  --ios-secondary: #8e8e93;
-  --ios-blue: var(--blue);
-  --ios-blue-hover: var(--blue-hover);
-  --ios-red: #ff3b30;
-  --ios-fill: rgba(120, 120, 128, 0.12);
-  --ios-radius: 12px;
-  --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-
-  /*
-   * MOTION STYLE TABLE — single source (Monday Vibe-style productive motion).
-   * Overlay enter/exit, press feedback, and toast use these tokens via feel.js.
-   * New UI inherits by using .btn / .pill / .status-btn / .drawer-bg / .modal-bg /
-   * .toast / [data-feel]. Do not hardcode durations at call sites.
-   */
-  --motion-press: 90ms;
-  --motion-productive: 160ms;
-  --motion-expressive: 220ms;
-  --motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --motion-ease-emphasize: cubic-bezier(0.2, 0, 0, 1.15);
-
-  /*
-   * SURFACE / SHELL STYLE TABLE — layout rhythm + progressive help.
-   * Login, phone bar, and desk cards read these. Do not invent one-off gaps
-   * or always-on essay copy in screen HTML — use .surface-note (collapsed).
-   * Phone shell: #phoneBar only when html.in-app.phone-ui.
-   */
   --space-half: 4px;
   --space-1: 8px;
   --space-2: 12px;
@@ -184,7 +142,7 @@
   --space-4: 24px;
   --space-5: 32px;
 
-  font-family: Figtree, "Segoe UI", "Helvetica Neue", sans-serif;
+  font-family: var(--font-sans);
 }
 
 * { box-sizing: border-box; }
@@ -8413,6 +8371,7 @@ html.phone-ui .board-title-sub {
 /* Client door: collapse studio rail completely (display:none alone left a 220px empty column). */
 html.hours-host .app { grid-template-columns: 1fr; }
 html.hours-host .side,
+html.hours-host .sidebar,
 html.hours-host .side-foot { display: none !important; }
 html.hours-host .kpi,
 html.hours-host .sp-kpis .kpi,
@@ -8577,4 +8536,443 @@ html.phone-ui .kpi-strip {
   flex-wrap: nowrap;
   overflow-x: auto;
   max-width: 100%;
+}
+
+
+/* === Brand Arcade v2 sew === */
+html, body { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; background: var(--bg); color: var(--ink); }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.app { grid-template-columns: var(--sidebar-w) 1fr; }
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--sidebar);
+  color: var(--sidebar-ink);
+  padding: 16px var(--space-2);
+  gap: 2px;
+}
+.brand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 18px;
+}
+.brand-logo { display: none !important; }
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.brand-word {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.05;
+  color: var(--sidebar-ink);
+}
+.brand-word span { color: var(--accent); }
+.nav-label {
+  color: var(--sidebar-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 8px 10px 6px;
+}
+.nav-label.gap { padding-top: 22px; }
+.boards-nav { gap: 2px; }
+.nav-group {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  gap: 2px;
+}
+.nav-group[data-client="superplay"],
+.nav-group[data-client="playtika"],
+.nav-group[data-client="slotomania"] {
+  background: transparent;
+  box-shadow: none;
+}
+button.nav-group-h,
+.nav-group-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--sidebar-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.nav-group.is-open > .nav-group-h,
+.nav-group.is-open > button.nav-group-h {
+  background: var(--sidebar-open);
+}
+.nav-group-h .name { flex: 1 1 0; min-width: 0; }
+.nav-group-h .count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sidebar-label);
+}
+.nav-group-h .client-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.nav-item {
+  color: var(--sidebar-ink-muted);
+  border-radius: var(--radius-md);
+  height: 34px;
+  padding: 0 10px;
+  align-items: center;
+  font-size: 13.5px;
+}
+.nav-item.nav-child {
+  width: calc(100% - 18px);
+  margin-left: 18px;
+  padding-left: 10px;
+  gap: 8px;
+}
+.nav-item .pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: transparent;
+}
+.nav-item.active,
+.nav-item:hover,
+.nav-group .nav-item.active,
+.nav-group .nav-item:hover {
+  background: var(--sidebar-active);
+  color: var(--sidebar-ink);
+  font-weight: 600;
+}
+.nav-item.active .pip { background: var(--accent); }
+#studioNav {
+  margin-top: 8px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+#studioNav .nav-item {
+  margin-left: 0;
+  width: 100%;
+}
+.side-foot { color: var(--sidebar-ink-muted); }
+
+.topbar {
+  min-height: var(--topbar-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.topbar .top-row,
+.top-row {
+  min-height: var(--topbar-h);
+  padding: 0 var(--space-4);
+  gap: var(--space-3);
+}
+.board-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.board-title-sub {
+  color: var(--brand-plum);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.month-switch {
+  background: var(--bg);
+  border: 0;
+  border-radius: var(--radius-pill);
+  height: 32px;
+  overflow: hidden;
+}
+.month-btn { width: 30px; color: var(--ink-muted); }
+.month-now {
+  min-width: 104px;
+  border: 0;
+  padding: 0 4px;
+}
+.month-now strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.desk-toolbar {
+  min-height: var(--toolbar-h);
+  padding: 0 var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.desk-meta {
+  padding: 0 var(--space-4);
+  min-height: 36px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.view-tab,
+.ios-seg {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 -3px 0 transparent;
+  padding: 0;
+  min-height: var(--toolbar-h);
+}
+.view-tab.active,
+.view-tab.is-on,
+.ios-seg.is-on,
+.ios-seg[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 700;
+  background: transparent;
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.btn {
+  border-radius: var(--radius-pill);
+  height: 32px;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+}
+.btn.primary:hover { filter: brightness(0.96); background: var(--accent); }
+.btn.primary:disabled:hover { background: var(--accent); filter: none; }
+.btn.green {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+}
+.btn.ghost { background: var(--bg); border-color: transparent; }
+.btn.danger { background: transparent; color: var(--danger); border-color: transparent; }
+
+/* Status pills — phase fill + on-phase text, capsule */
+.pill {
+  height: var(--pill-h);
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0 var(--space-2);
+}
+.pill.line-DD, .pill.line-DX, .pill.line-DS, .pill.line-DM,
+.pill[class*="line-"] {
+  background: var(--brand-plum-soft);
+  color: var(--brand-plum);
+  font-weight: 800;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.status-new { background: var(--phase-start); color: var(--on-phase-start); }
+.status-wip, .status-htmlwip, .status-mdwip, .status-todev, .status-finalize, .status-sfx, .status-sfxin {
+  background: var(--phase-work); color: var(--on-phase-work);
+}
+.status-revision, .status-htmlfix, .status-bothfix {
+  background: var(--phase-fix); color: var(--on-phase-fix);
+}
+.status-check, .status-tlcheck, .status-done {
+  color: var(--on-phase-review);
+  background-color: var(--phase-review);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--phase-review) 0 8px,
+    var(--phase-review-stripe) 8px 16px
+  );
+}
+.status-approve, .status-preview, .status-sentart, .status-senthtml {
+  background: var(--phase-client); color: var(--on-phase-client);
+}
+.status-closed { background: var(--phase-done); color: var(--on-phase-done); }
+.status-paused { background: var(--phase-paused); color: var(--on-phase-paused); }
+.status-cancelled { background: var(--phase-cancelled); color: var(--on-phase-cancelled); }
+
+.status-btn {
+  border-radius: var(--radius-pill);
+  height: var(--pill-h);
+  min-height: var(--pill-h);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.status-btn.is-on.st-ready { background: var(--phase-start); color: var(--on-phase-start); border-color: var(--phase-start); }
+.status-btn.is-on.st-wip,
+.status-btn.is-on.st-htmlwip,
+.status-btn.is-on.st-mdwip,
+.status-btn.is-on.st-artok,
+.status-btn.is-on.st-final,
+.status-btn.is-on.st-finalize,
+.status-btn.is-on.st-sfx,
+.status-btn.is-on.st-sfxin {
+  background: var(--phase-work); color: var(--on-phase-work); border-color: var(--phase-work);
+}
+.status-btn.is-on.st-fix,
+.status-btn.is-on.st-htmlfix,
+.status-btn.is-on.st-bothfix {
+  background: var(--phase-fix); color: var(--on-phase-fix); border-color: var(--phase-fix);
+}
+.status-btn.is-on.st-check,
+.status-btn.is-on.st-tlcheck,
+.status-btn.is-on.st-done {
+  color: var(--on-phase-review);
+  border-color: var(--phase-review);
+  background-color: var(--phase-review);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--phase-review) 0 8px,
+    var(--phase-review-stripe) 8px 16px
+  );
+}
+.status-btn.is-on.st-appr,
+.status-btn.is-on.st-preview,
+.status-btn.is-on.st-send,
+.status-btn.is-on.st-sent,
+.status-btn.is-on.st-sentart,
+.status-btn.is-on.st-senthtml {
+  background: var(--phase-client); color: var(--on-phase-client); border-color: var(--phase-client);
+}
+.status-btn.is-on.st-closed { background: var(--phase-done); color: var(--on-phase-done); border-color: var(--phase-done); }
+.status-btn.is-on.st-paused { background: var(--phase-paused); color: var(--on-phase-paused); border-color: var(--phase-paused); }
+.status-btn.is-on.st-cancelled { background: var(--phase-cancelled); color: var(--on-phase-cancelled); border-color: var(--phase-cancelled); }
+
+.status-pop {
+  width: min(480px, calc(100vw - 16px));
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pop);
+  padding: var(--space-2) var(--space-3);
+}
+.status-pop-bg.is-anchored .status-pop {
+  width: min(480px, calc(100vw - 16px));
+}
+.status-pop h3,
+#statusPopTitle {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+}
+.status-pop-grid .status-btn.is-current {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+}
+
+.drawer {
+  width: min(var(--drawer-w), 100%);
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  padding: var(--space-3);
+}
+.drawer-bg:not(.show) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.drawer-bg:not(.show) .drawer { display: none; }
+#saveTask.card-save.is-ready,
+#saveTask.card-save {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+}
+
+.group.sheet,
+.sheet,
+.fin-card,
+.sp-sheet,
+.xl-wrap,
+.person-card-modal,
+.team-section,
+.crew-card {
+  border-radius: var(--radius-lg);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.kpi-chip b,
+.lb-kpi b,
+.desk-meta .kpi-strip b {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+}
+.inbox-count {
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+}
+.inbox-count[hidden] { display: none !important; }
+.inbox-btn:not(.has-unread) .inbox-count { display: none !important; }
+
+.row.tint-fix,
+.row.is-fix,
+.phone-card.tone-revision {
+  background: var(--tone-fix);
+}
+.due.is-late,
+.due-late,
+.phone-board-due.is-due-late { color: var(--danger); font-weight: 700; }
+
+html.phone-ui .phone-card,
+html.phone-ui .phone-board-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.avatar {
+  background: var(--brand-plum);
+  color: #fff;
+}
+.load-chip,
+.lb-load {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* Money KPI cards keep figure type */
+.money-page .fin-kpis.overview-kpis .kpi b,
+.hours-page .pt-bank .figure,
+.pt-bank-tile b {
+  font-family: var(--font-display);
+  font-weight: 800;
 }

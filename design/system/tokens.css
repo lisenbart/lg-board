@@ -1,36 +1,48 @@
 /* Lisenbart Board — generated from tokens.json */
 :root, [data-theme="light"] {
-  --bg: #f6f7fb;
+  --bg: #f4f2f8;
   --surface: #ffffff;
-  --surface-sunken: #f1f2f7;
-  --surface-total: #e9ebf3;
-  --line: #d0d4e4;
-  --line-soft: #e6e8f0;
-  --ink: #323338;
-  --ink-muted: #676879;
-  --accent: #0073ea;
-  --accent-soft: #e6f1fd;
-  --on-accent: #ffffff;
-  --danger: #c0262d;
-  --sidebar: #292f4c;
+  --surface-sunken: #faf9fc;
+  --surface-total: #f0edf6;
+  --line: #e7e3f0;
+  --line-soft: #f0edf6;
+  --ink: #1c1433;
+  --ink-muted: #6b6483;
+  --accent: #ffc93c;
+  --on-accent: #1c1433;
+  --accent-soft: #fff4d1;
+  --brand-plum: #8e2a6e;
+  --brand-plum-soft: #f8e6f2;
+  --link: #6d2bd9;
+  --danger: #d6213a;
+  --sidebar: #1c1433;
   --sidebar-ink: #ffffff;
-  --sidebar-ink-muted: #9aa0bd;
-  --sidebar-active: #3a4166;
-  --client-superplay: #7aa7ff;
-  --client-playtika: #3b82f6;
-  --client-slotomania: #fdab3d;
-  --phase-start: #c4510a;
-  --phase-work: #2563c9;
-  --phase-review: #0b6fa8;
-  --phase-review-stripe: #1b86c2;
-  --phase-client: #6d28d9;
-  --phase-fix: #c0262d;
-  --phase-done: #15803d;
-  --phase-paused: #66647f;
-  --phase-cancelled: #171717;
-  --tone-start: #fff4ea;
-  --tone-fix: #fdf1f2;
-  --shadow-pop: 0 6px 18px rgba(50, 51, 56, 0.12);
+  --sidebar-ink-muted: #b9b2d3;
+  --sidebar-label: #9b93b8;
+  --sidebar-open: #251b45;
+  --sidebar-active: #2e2350;
+  --client-superplay: #6ea8ff;
+  --client-playtika: #a77bff;
+  --client-slotomania: #ffb547;
+  --phase-start: #ff9142;
+  --on-phase-start: #2a1300;
+  --phase-work: #3358f4;
+  --on-phase-work: #ffffff;
+  --phase-review: #38bdf8;
+  --phase-review-stripe: #7dd3fc;
+  --on-phase-review: #062f45;
+  --phase-client: #7f39fb;
+  --on-phase-client: #ffffff;
+  --phase-fix: #ff4d5e;
+  --on-phase-fix: #3b0007;
+  --phase-done: #22c55e;
+  --on-phase-done: #052e16;
+  --phase-paused: #d3d1e2;
+  --on-phase-paused: #26243a;
+  --phase-cancelled: #1c1433;
+  --on-phase-cancelled: #ffffff;
+  --tone-fix: #fff1f3;
+  --shadow-pop: 0 10px 30px rgba(28, 20, 51, 0.16);
 }
 :root {
   --space-half: 4px;
@@ -39,23 +51,27 @@
   --space-3: 16px;
   --space-4: 24px;
   --space-5: 32px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --topbar-h: 48px;
-  --toolbar-h: 40px;
-  --row-h: 36px;
-  --head-h: 32px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 16px;
+  --topbar-h: 60px;
+  --toolbar-h: 46px;
+  --row-h: 40px;
+  --head-h: 34px;
   --pill-w: 168px;
-  --sidebar-w: 208px;
+  --pill-h: 26px;
+  --sidebar-w: 224px;
   --content-max: 1440px;
   --reading-col: 720px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "DM Sans", -apple-system, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-.page-title { font-family: var(--font-sans); font-size: 16px; line-height: 20px; font-weight: 600; }
-.section-title { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 600; }
-.body { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
-.body-strong { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 500; }
-.small { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
-.label { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.04em; }
-.figure { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 600; }
+.page-title { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
+.figure { font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 800; }
+.brand { font-family: var(--font-display); font-size: 15px; line-height: 16px; font-weight: 800; }
+.section-title { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 700; }
+.body { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; font-weight: 600; }
+.small { font-family: var(--font-sans); font-size: 12.5px; line-height: 16px; font-weight: 700; }
+.label { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.07em; }

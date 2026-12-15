@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone — For you</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+.pbtn{height:44px;min-width:44px;border:0;background:none;font:inherit;font-size:13px;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.nav{height:64px;flex:none;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px;box-sizing:border-box}
+.nav a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;color:var(--ink-muted);text-decoration:none}
+.nav a[aria-current="page"]{background:var(--accent);color:var(--on-accent);font-weight:800}
+.badge{min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:18px;text-align:center;padding:0 4px;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: var(--font-sans); color: var(--ink); background: var(--bg); overflow: hidden; position: relative;">
+  <header style="height: 56px; flex: none; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 8px; gap: 4px;">
+    <button class="pbtn" type="button" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+    <h1 style="margin: 0; flex: 1 1 0; font-family: var(--font-display); font-size: 20px; font-weight: 800;">For you <span style="color: var(--brand-plum);"></span></h1>
+    <button class="pbtn" type="button" aria-label="Seat"><span class="lb-av" style="margin: 0; border: 0; background: var(--brand-plum); color: #fff;">D</span><span style="font-size: 12px; color: var(--ink-muted);">DL</span></button>
+  </header>
+  <main style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;"><span class="lbl">Check · 4</span><button type="button" class="capsule" style="height: 36px;">Mark all read</button></div>
+    <a href="#" class="mcard" style="text-decoration: none; color: var(--ink); flex-direction: row; align-items: flex-start; gap: 10px;"><span style="font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px; flex: none;">Check</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;"><b style="font-size: 14px;">DM-P-004-001_MemoryMatch</b><span style="font-size: 12.5px; color: var(--ink-muted);">Юля · review the card · 04 Dec, 12:46</span></span></a>
+    <a href="#" class="mcard" style="text-decoration: none; color: var(--ink); flex-direction: row; align-items: flex-start; gap: 10px;"><span style="font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px; flex: none;">Check</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;"><b style="font-size: 14px;">DS-P-062_ZeusThunderbolts</b><span style="font-size: 12.5px; color: var(--ink-muted);">Богдан · review the card · 03 Dec, 19:27</span></span></a>
+    <a href="#" class="mcard" style="text-decoration: none; color: var(--ink); flex-direction: row; align-items: flex-start; gap: 10px;"><span style="font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px; flex: none;">Check</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;"><b style="font-size: 14px;">DS-P-063_MergeMania</b><span style="font-size: 12.5px; color: var(--ink-muted);">Богдан · review the card · 03 Dec, 18:33</span></span></a>
+    <a href="#" class="mcard" style="text-decoration: none; color: var(--ink); flex-direction: row; align-items: flex-start; gap: 10px;"><span style="font-size: 11px; font-weight: 800; color: var(--on-phase-review); background: var(--phase-review); border-radius: var(--radius-pill); padding: 3px 9px; flex: none;">Check</span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;"><b style="font-size: 14px;">DM-P-002-001_FireworksShow</b><span style="font-size: 12.5px; color: var(--ink-muted);">Богдан · review the card · 02 Dec, 21:51</span></span></a>
+  </main>
+  <nav class="nav" aria-label="Board"><a href="#">Queue</a><a href="#" aria-current="page">For you <span class="badge">4</span></a><a href="#">Hours</a><a href="#">Money</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    return {};
+  }
+}
+</script>
+</body>
+</html>

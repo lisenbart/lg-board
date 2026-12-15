@@ -1,0 +1,13 @@
+<!-- @dsCard group="Actions" height=64 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<div id="root" class="lb-demo"></div>
+<script>
+  var L = window.LB, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'lb-row'},
+    h(L.Button,{variant:'primary'},'Create task'), h(L.Button,null,'Open Drive'), h(L.Button,{variant:'ghost'},'Copy link'), h(L.Button,{variant:'danger'},'Delete')));
+</script>
+</body>
+</html>

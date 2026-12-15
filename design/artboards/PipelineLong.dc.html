@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pipeline — stress test</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.search{height:32px;width:220px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-pill);padding:0 14px;font:inherit;font-size:13px;background:var(--surface-sunken);color:var(--ink)}
+</style>
+</helmet>
+<div style="display: flex; min-height: 1700px; font-family: var(--font-sans); color: var(--ink); background: var(--bg);">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="superplay/Playables"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="SuperPlay" subtitle="Playables" month="December 2026" notices="{{four}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="pipeline"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <input class="search" type="search" placeholder="Search project" aria-label="Search project">
+        <x-import component-from-global-scope="LB.Button">Copy SuperPlay link</x-import>
+        <x-import component-from-global-scope="LB.Button">Open Drive</x-import>
+        <x-import component-from-global-scope="LB.Button" variant="primary">Create task</x-import>
+      </div>
+      <div style="min-height: 32px; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-1);">
+        <x-import component-from-global-scope="LB.KpiStrip" items="{{kpis}}"></x-import>
+        <span style="width: 1px; height: 16px; background: var(--line);"></span>
+        <x-import component-from-global-scope="LB.LoadChip" name="Юля" role="AD" projects="{{n4}}" hours="{{n0}}"></x-import>
+        <x-import component-from-global-scope="LB.LoadChip" name="Богдан" role="DEV" projects="{{n4}}" hours="{{n0}}"></x-import>
+      </div>
+      <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const pill = (s) => h(L.StatusPill, { status: s, onClick: () => {} });
+    const tag = h('span', { className: 'lb-tag' }, 'DM');
+    const who = h('span', { className: 'lb-avatars' }, h('span', { className: 'lb-av' }, 'Ю'), h('span', { className: 'lb-av' }, 'Б'));
+    const brief = h('a', { href: '#' }, 'Brief');
+    const paste = h('span', { className: 'lb-muted' }, 'Paste link');
+    const ST = ['WIP · Art','Ready to Start','Art · LP','Art · Client','WIP · DEV','HTML · LP','Need Fixing · Art','to DEV','HTML · Client','Send · HTML','Add SFX','SFX in','Closed','WIP · MD','Need Fixing · HTML','On Pause'];
+    const SAMPLE = [];
+    for (let i = 0; i < 32; i++) { const n = String(30 + i).padStart(3, '0'); SAMPLE.push(['DM-P-' + n + '-001_SampleTask' + (i + 1), ST[(i * 7) % ST.length], String(10 + (i % 18)).padStart(2, '0') + ' Dec']); }
+    const row = (name, st, dl, extra) => ({ cells: { line: tag, project: name, time: '—', status: pill(st), brief: brief, result: paste, who: who, dl: dl }, ...(extra || {}) });
+    return {
+      four: 4, n4: 4, n0: 0,
+      me: { name: 'Dmytro', seat: 'DL', initial: 'D' },
+      clients: [
+        { id: 'superplay', name: 'SuperPlay', color: 'var(--client-superplay)', lines: ['MGX', 'Playables'] },
+        { id: 'playtika', name: 'Playtika', color: 'var(--client-playtika)', lines: ['MGX'] },
+        { id: 'slotomania', name: 'Slotomania', color: 'var(--client-slotomania)', lines: ['Playables'] }
+      ],
+      cabinet: ['Money', 'Hours', 'Settings'],
+      tabs: [{ id: 'pipeline', label: 'Pipeline' }, { id: 'excel', label: 'Excel' }, { id: 'guide', label: 'How it works · SuperPlay' }],
+      kpis: [{ value: '32', label: 'projects' }, { value: '0 h', label: 'logged' }, { value: '0', label: 'done' }],
+      cols: [
+        { key: 'line', label: 'Line', width: 64 },
+        { key: 'project', label: 'Project', strong: true },
+        { key: 'time', label: 'Time', align: 'num', width: 72 },
+        { key: 'status', label: 'Status', width: 196 },
+        { key: 'brief', label: 'Brief', width: 80 },
+        { key: 'result', label: 'Result', width: 140 },
+        { key: 'who', label: 'Who', width: 96 },
+        { key: 'dl', label: 'Dead line', width: 120 }
+      ],
+      rows: [{ kind: 'group', label: 'Sample rows · 32 · stress test of pill density' }].concat(SAMPLE.map((r, i) => r[1] === 'Need Fixing · Art' || r[1] === 'Need Fixing · HTML' ? Object.assign(row(r[0], r[1], r[2]), { tint: 'fix' }) : row(r[0], r[1], r[2])))
+    };
+  }
+}
+</script>
+</body>
+</html>

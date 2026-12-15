@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Task card — DL</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg); position: relative;">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="superplay/Playables"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="SuperPlay" subtitle="Playables" month="December 2026" notices="{{n}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="pipeline"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <input type="search" placeholder="Search project" aria-label="Search project" style="height: 32px; width: 220px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 14px; font: inherit; font-size: 13px; background: var(--surface-sunken);">
+        <x-import component-from-global-scope="LB.Button">Copy SuperPlay link</x-import>
+        <x-import component-from-global-scope="LB.Button">Open Drive</x-import>
+        <x-import component-from-global-scope="LB.Button" variant="primary">+ Create task</x-import>
+      </div>
+      <div style="min-height: 40px; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-1);">
+        <x-import component-from-global-scope="LB.KpiStrip" items="{{kpis}}"></x-import>
+        <span style="width: 1px; height: 20px; background: var(--line);"></span>
+        <x-import component-from-global-scope="LB.LoadChip" name="Юля" role="AD" projects="{{n4}}" hours="{{n0}}"></x-import>
+        <x-import component-from-global-scope="LB.LoadChip" name="Богдан" role="DEV" projects="{{n4}}" hours="{{n0}}"></x-import>
+      </div>
+      <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+    </div>
+    <div style="position: absolute; inset: 0; background: rgba(28, 20, 51, 0.32);"></div>
+    <aside aria-label="Task card" style="position: absolute; top: 0; right: 0; bottom: 0; width: 560px; background: var(--bg); border-left: 1px solid var(--line); display: flex; flex-direction: column;">
+      <header style="background: var(--surface); border-bottom: 1px solid var(--line); padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="lb-tag">DM</span>
+          <h2 style="margin: 0; flex: 1 1 0; font-family: var(--font-display); font-size: 20px; font-weight: 800;">DM-P-027-001_DrawYourFireworks</h2>
+          <button type="button" aria-label="Close" style="width: 36px; height: 36px; border: 0; border-radius: var(--radius-pill); background: var(--bg); font-size: 16px; color: var(--ink);">✕</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-muted);">
+          <x-import component-from-global-scope="LB.StatusPill" status="Need Fixing · Art" on-click="{{noop}}"></x-import>
+          <span>Dead line <b style="color: var(--ink);">15 Dec · today</b></span>
+          <span>Billed <b style="color: var(--ink);">0 h</b></span>
+          <span>Crew <b style="color: var(--ink);">0 h</b></span>
+          <span style="display: inline-flex;"><span class="lb-av" style="background: #d6338a; color: #fff; margin: 0;">Ю</span><span class="lb-av" style="background: #3358f4; color: #fff;">Б</span></span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--tone-fix); font-size: 13px;"><b>Your job</b><span style="color: var(--ink-muted);">Art fixes are with Юля · AD. Next: Art · LP.</span></div>
+      </header>
+      <div style="flex: 1 1 0; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;">
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Brief</h3><button type="button" class="capsule">Attach</button></div>
+          <textarea aria-label="Brief" rows="3" style="box-sizing: border-box; width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; font: inherit; font-size: 13.5px; background: var(--surface-sunken); resize: vertical;">[Brief text from the client]</textarea>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;"><a href="#" class="capsule" style="text-decoration: none;">Open brief</a><a href="#" class="capsule" style="text-decoration: none;">Task folder</a><a href="#" class="capsule" style="text-decoration: none;">Working folder</a><span class="capsule" style="background: var(--brand-plum-soft); border-color: transparent; color: var(--brand-plum);">PPTX · brief_02.pptx</span></div>
+        </section>
+
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Client notes</h3></div>
+          <div style="display: flex; gap: 6px;"><button type="button" class="capsule" style="background: var(--accent-soft); border-color: var(--accent);">Art</button><button type="button" class="capsule">HTML</button><button type="button" class="capsule">Both</button></div>
+          <input class="inp" type="text" placeholder="Write a client note · @name to ping" aria-label="Client note">
+        </section>
+
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Storyboard</h3></div>
+          <div style="display: flex; gap: 6px;"><input class="inp" type="url" placeholder="Paste link" aria-label="Storyboard link"><button type="button" class="capsule">Copy</button><button type="button" class="capsule">Open</button></div>
+        </section>
+
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Status history</h3></div>
+          <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+            <li><b>Ready to Start → Need Fixing · Art</b> <span style="color: var(--ink-muted);">· Dmytro · 15 Dec, 16:50 Kyiv</span></li>
+          </ol>
+        </section>
+
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Who · Hours</h3><span style="font-size: 12.5px; color: var(--ink-muted);">Crew <b style="color: var(--ink);">0 h</b></span></div>
+          <div style="display: grid; grid-template-columns: 48px 1fr 72px; gap: 8px; align-items: center; font-size: 13px;">
+            <span class="lb-tag">AD</span><select class="inp" aria-label="AD"><option>Юля · AD</option></select><input class="inp" type="text" value="0" aria-label="AD hours" style="text-align: right;">
+            <span class="lb-tag">DEV</span><select class="inp" aria-label="DEV"><option>Богдан · DEV</option></select><input class="inp" type="text" value="0" aria-label="DEV hours" style="text-align: right;">
+            <span class="lb-tag">MD</span><select class="inp" aria-label="MD"><option>— MD</option></select><input class="inp" type="text" value="" aria-label="MD hours" style="text-align: right;">
+          </div>
+        </section>
+
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Studio</h3></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;"><label class="lbl" style="display: flex; flex-direction: column; gap: 6px;">Studio buffer<input class="inp" type="text" value=""></label><label class="lbl" style="display: flex; flex-direction: column; gap: 6px;">Billed<input class="inp" type="text" value="0 h" readonly></label></div>
+        </section>
+
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;"><h3 class="lbl" style="margin: 0;">Dead line · Month · Flag</h3></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end;"><input class="inp" type="text" value="15.12.2026" aria-label="Dead line"><select class="inp" aria-label="Month"><option>December 2026</option></select><button type="button" class="capsule" style="color: var(--danger);">! Urgent</button></div>
+        </section>
+
+      </div>
+      <footer style="background: var(--surface); border-top: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center; gap: 8px;">
+        <x-import component-from-global-scope="LB.Button" variant="ghost">More ⋯</x-import>
+        <div style="flex: 1 1 0;"></div>
+        <x-import component-from-global-scope="LB.Button">Cancel</x-import>
+        <x-import component-from-global-scope="LB.Button" variant="primary">Save</x-import>
+      </footer>
+    </aside>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const common = { clients: [{id:'superplay',name:'SuperPlay',color:'var(--client-superplay)',lines:['MGX','Playables']},{id:'playtika',name:'Playtika',color:'var(--client-playtika)',lines:['MGX']},{id:'slotomania',name:'Slotomania',color:'var(--client-slotomania)',lines:['Playables']}], cabinet: ['Money', 'Hours', 'Settings'], me: { name: 'Dmytro', seat: 'DL', initial: 'D' }, n: 4 };
+    const pill = (s) => h(L.StatusPill, { status: s, onClick: () => {} });
+    const tag = h('span', { className: 'lb-tag' }, 'DM');
+    const who = h('span', { className: 'lb-avatars' }, h('span', { className: 'lb-av', style: { background: '#d6338a', color: '#fff' } }, 'Ю'), h('span', { className: 'lb-av', style: { background: '#3358f4', color: '#fff' } }, 'Б'));
+    const brief = h('a', { href: '#' }, 'Brief');
+    const paste = h('span', { className: 'lb-muted' }, 'Paste link');
+    const row = (name, st, dl, extra) => Object.assign({ cells: { line: tag, project: name, time: '—', status: pill(st), brief: brief, result: paste, who: who, dl: dl } }, extra || {});
+    const pipe = {
+      tabs: [{ id: 'pipeline', label: 'Pipeline' }, { id: 'excel', label: 'Excel' }, { id: 'guide', label: 'How it works · SuperPlay' }],
+      kpis: [{ value: '4', label: 'projects' }, { value: '0 h', label: 'logged' }, { value: '0', label: 'done' }],
+      n4: 4, n0: 0,
+      cols: [{ key: 'line', label: 'Line', width: 64 }, { key: 'project', label: 'Project', strong: true }, { key: 'time', label: 'Time', align: 'num', width: 72 }, { key: 'status', label: 'Status', width: 196 }, { key: 'brief', label: 'Brief', width: 80 }, { key: 'result', label: 'Result', width: 140 }, { key: 'who', label: 'Who', width: 96 }, { key: 'dl', label: 'Dead line', width: 120 }],
+      rows: [
+        { kind: 'group', label: 'Playable DM · 4' },
+        row(h('span', { className: 'lb-cell-line' }, h('span', { className: 'lb-flag' }, '!'), 'DM-P-024-001_ColorRows'), 'WIP · Art', h('span', { className: 'lb-date-over' }, '07 Dec · late')),
+        row('DM-P-027-001_DrawYourFireworks', 'Need Fixing · Art', '15 Dec · today', { tint: 'fix' }),
+        row('DM-P-029-001_MergeFireworks', 'Ready to Start', '15 Dec · today'),
+        row('DM-P-028-001_ThePerfectLaunch', 'Art · Client', '23 Dec')
+      ]
+    };
+    return Object.assign({ noop: () => {} }, common, pipe);
+  }
+}
+</script>
+</body>
+</html>

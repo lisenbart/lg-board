@@ -1,0 +1,13 @@
+<!-- @dsCard group="Data" height=72 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<div id="root" class="lb-demo"></div>
+<script>
+  var L = window.LB, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'lb-row'},
+    h(L.LoadChip,{name:'Юля',role:'AD',projects:4,hours:0}), h(L.LoadChip,{name:'Богдан',role:'DEV',projects:4,hours:6.5}), h(L.LoadChip,{name:'Сергій',role:'MD',projects:1,hours:0})));
+</script>
+</body>
+</html>

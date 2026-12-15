@@ -101,24 +101,31 @@
       me.name ? h('button', { type: 'button', className: 'lb-me', 'aria-label': 'Switch seat' }, h('span', { className: 'lb-av' }, me.initial || me.name[0]), h('span', null, me.name), h('span', { className: 'seat' }, me.seat), '▾') : null);
   }
 
+  function Chev(open) {
+    return h('svg', { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', 'aria-hidden': 'true', style: { color: 'var(--sidebar-label)' } }, h('path', { d: open ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6' }));
+  }
   function Sidebar(p) {
-    var cur = p.current;
+    var cur = p.current || '';
+    var curClient = cur.indexOf('/') > 0 ? cur.split('/')[0] : null;
+    var init = {}; (p.clients || []).forEach(function (c) { init[c.id] = p.open ? p.open.indexOf(c.id) >= 0 : c.id === curClient; });
+    var st = React.useState(init), open = st[0], setOpen = st[1];
     return h('nav', { className: 'lb-side', style: p.style },
-      h('div', { className: 'lb-side-logo' }, p.brand || 'LISENBART GAMES'),
+      h('div', { className: 'lb-side-brand' }, h('div', { className: 'lb-side-mark' }, 'LG'), h('div', { className: 'lb-side-word' }, 'LISENBART', h('br'), h('span', null, 'GAMES'))),
       h('div', { className: 'lb-side-label' }, 'PIPELINE'),
       (p.clients || []).map(function (c) {
-        return h('div', { key: c.id },
-          h('div', { className: 'lb-side-client', style: { borderLeftColor: c.color } }, c.name),
-          (c.lines || []).map(function (l) { var id = c.id + '/' + l; return h('button', { key: id, type: 'button', className: 'lb-side-item', 'aria-current': id === cur ? 'page' : null }, l); }));
+        var isOpen = !!open[c.id];
+        return h(React.Fragment, { key: c.id },
+          h('button', { type: 'button', className: 'lb-side-client', 'aria-expanded': isOpen ? 'true' : 'false', onClick: function () { var n = Object.assign({}, open); n[c.id] = !isOpen; setOpen(n); } },
+            h('span', { className: 'lb-dot', style: { background: c.color } }), h('span', { className: 'name' }, c.name), c.count != null ? h('span', { className: 'count' }, c.count) : null, Chev(isOpen)),
+          isOpen ? (c.lines || []).map(function (l) { var id = c.id + '/' + l; return h('button', { key: id, type: 'button', className: 'lb-side-item', 'aria-current': id === cur ? 'page' : null }, h('span', { className: 'pip' }), l); }) : null);
       }),
-      p.cabinet && p.cabinet.length ? h('div', { className: 'lb-side-label' }, 'CABINET') : null,
-      (p.cabinet || []).map(function (m) { return h('button', { key: m, type: 'button', className: 'lb-side-item', style: { paddingLeft: 12 }, 'aria-current': m === cur ? 'page' : null }, m); }));
+      p.cabinet && p.cabinet.length ? h('div', { className: 'lb-side-label gap' }, 'CABINET') : null,
+      (p.cabinet || []).map(function (m) { return h('button', { key: m, type: 'button', className: 'lb-side-item cab', 'aria-current': m === cur ? 'page' : null }, m); }));
   }
 
   function LoadChip(p) {
-    var free = !p.hours;
-    return h('span', { className: 'lb-load', title: p.name + ' · ' + p.role }, h('span', { className: 'lb-av' }, p.initial || (p.name || '?')[0]), h('span', null, p.name), h('span', { className: 'role' }, p.role),
-      h('span', { className: 'n' }, p.projects + (p.projects === 1 ? ' project' : ' projects')), h('span', { className: free ? 'free' : 'n' }, free ? '· 0 h' : '· ' + p.hours + ' h'));
+    return h('span', { className: 'lb-load', title: p.name + ' · ' + p.role }, h('span', { className: 'lb-av' }, p.initial || (p.name || '?')[0]), h('span', { className: 'who' }, p.name),
+      h('span', { className: 'role' }, p.role), h('span', { className: 'n' }, '· ' + p.projects + ' · ' + (p.hours || 0) + ' h'));
   }
 
   function EmptyState(p) {

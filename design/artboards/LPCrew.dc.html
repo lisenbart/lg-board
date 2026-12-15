@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · Crew — LP</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg); position: relative;">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="Settings"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="Settings" notices="{{n}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <span style="font-weight: 700; font-size: 13.5px;">Crew</span>
+        <span style="font-size: 12.5px; color: var(--ink-muted);">· one tab for LP, so no tab control</span>
+        <div style="flex: 1 1 0;"></div>
+        <x-import component-from-global-scope="LB.Segmented" variant="chips" items="{{chips}}" value="playtika" label="Client"></x-import>
+      </div>
+      <div style="max-width: var(--reading-col); display: flex; flex-direction: column; gap: var(--space-2);">
+        <section class="card" style="overflow: hidden;"><div style="padding: 10px 14px; border-bottom: 1px solid var(--line-soft); font-weight: 700; font-size: 13.5px;">Playtika · MGX</div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 13px;"><span class="lb-tag">MD</span><b>Сергій</b><span style="flex: 1 1 0;"></span><button type="button" class="capsule">Remove</button></div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 0 14px 12px;"><select class="inp" aria-label="Add to Playtika · MGX" style="max-width: 260px;"><option>Add person…</option></select></div>
+        </section>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const common = { clients: [{id:'superplay',name:'SuperPlay',color:'var(--client-superplay)',lines:['MGX','Playables']},{id:'playtika',name:'Playtika',color:'var(--client-playtika)',lines:['MGX']},{id:'slotomania',name:'Slotomania',color:'var(--client-slotomania)',lines:['Playables']}], cabinet: ['Settings'], me: { name: 'Анастасія', seat: 'LP', initial: 'А' }, n: 2 };
+    return Object.assign({}, common, { chips: [{ id: 'superplay', label: 'SuperPlay', color: 'var(--client-superplay)' }, { id: 'playtika', label: 'Playtika', color: 'var(--client-playtika)' }, { id: 'slotomania', label: 'Slotomania', color: 'var(--client-slotomania)' }] });
+  }
+}
+</script>
+</body>
+</html>

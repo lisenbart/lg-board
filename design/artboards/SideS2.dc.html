@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar S2 — collapsible clients</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1c1433}
+.it{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 10px;border-radius:10px;color:#b9b2d3;text-decoration:none;font-size:13.5px}
+</style>
+</helmet>
+<nav style="width: 224px; height: 760px; box-sizing: border-box; background: #1c1433; color: #ffffff; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; font-family: 'DM Sans', -apple-system, sans-serif; font-size: 13.5px;">
+  <div style="display: flex; align-items: center; gap: 10px; padding: 2px 6px 18px;">
+    <div style="width: 32px; height: 32px; border-radius: 10px; background: #ffc93c; color: #1c1433; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; display: flex; align-items: center; justify-content: center;">LG</div>
+    <div style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.05;">LISENBART<br><span style="color: #ffc93c;">GAMES</span></div>
+  </div>
+  <div style="font-size: 11px; font-weight: 700; color: #9b93b8; padding: 8px 10px 6px; letter-spacing: .08em;">PIPELINE</div>
+  <button type="button" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: #251b45; color: #ffffff; font: inherit; font-weight: 700; text-align: left;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #6ea8ff;"></span><span style="flex: 1 1 0;">SuperPlay</span><span style="font-size: 11px; color: #9b93b8; font-weight: 600;">4</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9b93b8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+  <a href="#" class="it" style="margin-left: 18px; justify-content: flex-start; gap: 8px;"><span style="width: 6px; height: 6px;"></span>MGX</a>
+  <a href="#" class="it" aria-current="page" style="margin-left: 18px; background: #2e2350; color: #ffffff; font-weight: 600; justify-content: flex-start; gap: 8px;"><span style="width: 6px; height: 6px; border-radius: 50%; background: #ffc93c;"></span>Playables</a>
+  <button type="button" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #ffffff; font: inherit; font-weight: 700; text-align: left;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #a77bff;"></span><span style="flex: 1 1 0;">Playtika</span><span style="font-size: 11px; color: #9b93b8; font-weight: 600;">1</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9b93b8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+  <button type="button" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #ffffff; font: inherit; font-weight: 700; text-align: left;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #ffb547;"></span><span style="flex: 1 1 0;">Slotomania</span><span style="font-size: 11px; color: #9b93b8; font-weight: 600;">1</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9b93b8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+  <div style="font-size: 11px; font-weight: 700; color: #9b93b8; padding: 22px 10px 6px; letter-spacing: .08em;">CABINET</div>
+  <a href="#" class="it">Money</a>
+  <a href="#" class="it">Hours</a>
+  <a href="#" class="it">Settings</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":224,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

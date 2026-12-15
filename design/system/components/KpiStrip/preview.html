@@ -1,0 +1,14 @@
+<!-- @dsCard group="Data" height=180 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<div id="root" class="lb-demo"></div>
+<script>
+  var L = window.LB, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment,null,
+    h(L.KpiStrip,{items:[{value:'4',label:'projects'},{value:'2.5 h',label:'logged'},{value:'0',label:'done'},{sep:true,value:'400',label:'ordered'},{value:'29',label:'used'},{value:'371',label:'left'}]}),
+    h(L.KpiStrip,{variant:'cards',items:[{value:'$1,120.00',label:'Client in'},{value:'$1,052.80',label:'After tax'},{value:'$616.00',label:'Crew payable'},{value:'$436.80',label:'Studio remainder'}]})));
+</script>
+</body>
+</html>

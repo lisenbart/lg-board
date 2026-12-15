@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pipeline — LP · Playtika MGX</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--link)}a:hover{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.inp{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;font:inherit;font-size:13.5px;background:var(--surface-sunken);color:var(--ink);width:100%}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
+.capsule{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg); position: relative;">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="playtika/MGX"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative;">
+    <x-import component-from-global-scope="LB.Topbar" title="Playtika" subtitle="MGX" month="December 2026" notices="{{n}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="pipeline"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <input type="search" placeholder="Search project" aria-label="Search project" style="height: 32px; width: 220px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 14px; font: inherit; font-size: 13px; background: var(--surface-sunken);">
+        <x-import component-from-global-scope="LB.Button">Copy Playtika link</x-import>
+        <x-import component-from-global-scope="LB.Button">Open Drive</x-import>
+        <x-import component-from-global-scope="LB.Button" variant="primary">+ Create task</x-import>
+      </div>
+      <div style="min-height: 40px; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-1);">
+        <x-import component-from-global-scope="LB.KpiStrip" items="{{kpis}}"></x-import>
+        <span style="width: 1px; height: 20px; background: var(--line);"></span>
+        <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-muted);"><b style="color: var(--ink);">Hour bank</b> 371 left of 400 <span style="width: 120px; height: 6px; border-radius: 3px; background: var(--line-soft); display: inline-block; overflow: hidden;"><span style="display: block; width: 7%; height: 100%; background: var(--brand-plum);"></span></span></span>
+        <span style="width: 1px; height: 20px; background: var(--line);"></span>
+        <x-import component-from-global-scope="LB.LoadChip" name="Сергій" role="MD" projects="{{n1}}" hours="{{n0}}"></x-import>
+      </div>
+      <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+    </div>
+    <div style="position: absolute; left: 435px; top: 292px; z-index: 5;">
+      <x-import component-from-global-scope="LB.StatusPop" line="mgx" current="Sent to LP" actions="{{acts}}"></x-import>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const common = { clients: [{id:'superplay',name:'SuperPlay',color:'var(--client-superplay)',lines:['MGX','Playables']},{id:'playtika',name:'Playtika',color:'var(--client-playtika)',lines:['MGX']},{id:'slotomania',name:'Slotomania',color:'var(--client-slotomania)',lines:['Playables']}], cabinet: ['Settings'], me: { name: 'Анастасія', seat: 'LP', initial: 'А' }, n: 2 };
+    const pill = (s) => h(L.StatusPill, { status: s, onClick: () => {} });
+    const tag = (t) => h('span', { className: 'lb-tag' }, t);
+    const av = (i, c) => h('span', { className: 'lb-av', style: { background: c, color: '#fff', margin: 0 } }, i);
+    const brief = h('a', { href: '#' }, 'Brief');
+    const paste = h('span', { className: 'lb-muted' }, 'Paste link');
+    return Object.assign({}, common, {
+      tabs: [{ id: 'pipeline', label: 'Pipeline' }, { id: 'excel', label: 'Excel' }, { id: 'guide', label: 'How it works · Playtika' }],
+      kpis: [{ value: '1', label: 'project' }, { value: '0 h', label: 'logged' }, { value: '0', label: 'done' }], n1: 1, n0: 0,
+      acts: ['Send preview', 'Send to client'], cols: [{ key: 'line', label: 'Line', width: 64 }, { key: 'project', label: 'Project', strong: true }, { key: 'time', label: 'Time', align: 'num', width: 72 }, { key: 'status', label: 'Status', width: 196 }, { key: 'brief', label: 'Brief', width: 80 }, { key: 'result', label: 'Result', width: 140 }, { key: 'who', label: 'Who', width: 96 }, { key: 'dl', label: 'Dead line', width: 120 }],
+      rows: [{ kind: 'group', label: 'MGX SGH · 1' }, { cells: { line: tag('SGH'), project: '13144465344', time: '—', status: pill('Sent to LP'), brief: brief, result: h('a', { href: '#' }, 'Link'), who: av('С', '#8e2a6e'), dl: '—' } }]
+    });
+  }
+}
+</script>
+</body>
+</html>

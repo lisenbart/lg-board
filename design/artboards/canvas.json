@@ -1,86 +1,403 @@
 {
-  "artboards": [
-    {
-      "file": "Main.dc.html",
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Pipeline · DL · SuperPlay Playables (status pop open)",
-      "expand": "fill"
-    },
-    {
-      "file": "MoneyMonth.dc.html",
-      "x": 1520,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Money · Month",
-      "expand": "fill"
-    },
-    {
-      "file": "MoneyPayouts.dc.html",
-      "x": 3040,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Money · Payouts",
-      "expand": "fill"
-    },
-    {
-      "file": "Hours.dc.html",
-      "x": 0,
-      "y": 1020,
-      "w": 1440,
-      "h": 900,
-      "title": "Hours · Playtika + Hour bank",
-      "expand": "fill"
-    },
-    {
-      "file": "SettingsTeam.dc.html",
-      "x": 1520,
-      "y": 1020,
-      "w": 1440,
-      "h": 900,
-      "title": "Settings · Team",
-      "expand": "fill"
-    },
-    {
-      "file": "SettingsCrew.dc.html",
-      "x": 3040,
-      "y": 1020,
-      "w": 1440,
-      "h": 900,
-      "title": "Settings · Crew",
-      "expand": "fill"
-    },
-    {
-      "file": "ClientDoor.dc.html",
-      "x": 0,
-      "y": 2040,
-      "w": 1440,
-      "h": 900,
-      "title": "Client door · SuperPlay",
-      "expand": "fill"
-    },
-    {
-      "file": "PhoneMD.dc.html",
-      "x": 1520,
-      "y": 2040,
-      "w": 390,
-      "h": 844,
-      "title": "Phone · MD queue"
-    },
-    {
-      "file": "PhoneClient.dc.html",
-      "x": 1990,
-      "y": 2040,
-      "w": 390,
-      "h": 844,
-      "title": "Phone · Client door"
-    }
-  ],
-  "launch": {
-    "view": "canvas"
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-15T14:01:00Z"
+ },
+ "title": "Lisenbart Board — Desktop artboards v1",
+ "launch": {
+  "view": "canvas",
+  "page": "v1"
+ },
+ "pages": [
+  {
+   "id": "v1",
+   "name": "Board · Desktop"
+  },
+  {
+   "id": "roles",
+   "name": "Board · Roles & states"
+  },
+  {
+   "id": "mobile",
+   "name": "Board · Mobile"
+  },
+  {
+   "id": "styles",
+   "name": "Chosen style: C + rail S2"
   }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Pipeline · DL · SuperPlay Playables (status pop open)",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "MoneyMonth.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Money · Month",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "MoneyPayouts.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Money · Payouts",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "Hours.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Hours · Playtika + Hour bank",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "SettingsTeam.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings · Team",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "SettingsCrew.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings · Crew",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "ClientDoor.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Client door · SuperPlay",
+   "expand": "fill",
+   "page": "v1"
+  },
+  "PhoneMD.dc.html": {
+   "x": 0,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · MD queue",
+   "page": "mobile"
+  },
+  "PhoneClient.dc.html": {
+   "x": 470,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Client door",
+   "page": "mobile"
+  },
+  "StyleC.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "C · Brand Arcade — logo yellow + plum, bold pills",
+   "page": "styles",
+   "expand": "fill"
+  },
+  "SideS2.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 224,
+   "h": 760,
+   "title": "Sidebar S2 · collapsible clients",
+   "page": "styles"
+  },
+  "PipelineLong.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 1700,
+   "title": "Pipeline · stress test, 32 sample rows",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "Drawer.dc.html": {
+   "x": 0,
+   "y": 4880,
+   "w": 1440,
+   "h": 900,
+   "title": "Task card · DL (drawer, sticky meta strip)",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "MDView.dc.html": {
+   "x": 1520,
+   "y": 4880,
+   "w": 1440,
+   "h": 900,
+   "title": "MD · My projects + Next step",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "Notices.dc.html": {
+   "x": 3040,
+   "y": 4880,
+   "w": 1440,
+   "h": 900,
+   "title": "Notices · For you",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "Excel.dc.html": {
+   "x": 0,
+   "y": 5900,
+   "w": 1440,
+   "h": 900,
+   "title": "Excel · SuperPlay Playables",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "Guide.dc.html": {
+   "x": 1520,
+   "y": 5900,
+   "w": 1440,
+   "h": 1150,
+   "title": "How it works · SuperPlay",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "SettingsClients.dc.html": {
+   "x": 3040,
+   "y": 5900,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings · Clients",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "Login.dc.html": {
+   "x": 0,
+   "y": 7020,
+   "w": 1440,
+   "h": 900,
+   "title": "Login · doors",
+   "page": "v1",
+   "expand": "fill"
+  },
+  "MLogin.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Login",
+   "page": "mobile"
+  },
+  "MPipeline.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Pipeline · DL",
+   "page": "mobile"
+  },
+  "MTaskSheet.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Task card sheet",
+   "page": "mobile"
+  },
+  "MStatusSheet.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Status sheet · DL",
+   "page": "mobile"
+  },
+  "MForYou.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · For you",
+   "page": "mobile"
+  },
+  "MMoney.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Money",
+   "page": "mobile"
+  },
+  "MHours.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Hours + bank",
+   "page": "mobile"
+  },
+  "MMenu.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone · Menu (rail S2)",
+   "page": "mobile"
+  },
+  "LPPipeline.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "LP · Playtika MGX · full status pop + actions",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "LPCrew.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "LP · Settings Crew (one tab, no tab control)",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "TLView.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "TL · My projects + Next step",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "ADView.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "AD · My projects + Next step",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "DEVView.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "DEV · My projects + Next step",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "SlotoEmpty.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Slotomania · empty month",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "PersonCard.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings · Person card (masked until focus)",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "CreateTask.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Create task · validation",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "Loading.dc.html": {
+   "x": 3040,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Pipeline · loading skeleton",
+   "page": "roles",
+   "expand": "fill"
+  },
+  "States.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 2000,
+   "title": "Component states (for Cursor)",
+   "page": "roles",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "MoneyMonth.dc.html",
+  "MoneyPayouts.dc.html",
+  "Hours.dc.html",
+  "SettingsTeam.dc.html",
+  "SettingsCrew.dc.html",
+  "ClientDoor.dc.html",
+  "PhoneMD.dc.html",
+  "PhoneClient.dc.html",
+  "StyleC.dc.html",
+  "SideS2.dc.html",
+  "PipelineLong.dc.html",
+  "Drawer.dc.html",
+  "MDView.dc.html",
+  "Notices.dc.html",
+  "Excel.dc.html",
+  "Guide.dc.html",
+  "SettingsClients.dc.html",
+  "Login.dc.html",
+  "MLogin.dc.html",
+  "MPipeline.dc.html",
+  "MTaskSheet.dc.html",
+  "MStatusSheet.dc.html",
+  "MForYou.dc.html",
+  "MMoney.dc.html",
+  "MHours.dc.html",
+  "MMenu.dc.html",
+  "LPPipeline.dc.html",
+  "LPCrew.dc.html",
+  "TLView.dc.html",
+  "ADView.dc.html",
+  "DEVView.dc.html",
+  "SlotoEmpty.dc.html",
+  "PersonCard.dc.html",
+  "CreateTask.dc.html",
+  "Loading.dc.html",
+  "States.dc.html"
+ ],
+ "notes": {},
+ "designSystems": [
+  {
+   "title": "Lisenbart Board",
+   "namespace": "lb",
+   "artifact": "https://claude.ai/artifact/HCEz3q5tzPk7RCWknsD1Wq",
+   "version": "1797348491-0d8e",
+   "copiedAt": "2026-12-15T15:28:23Z"
+  }
+ ]
 }
