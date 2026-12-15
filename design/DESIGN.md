@@ -27,8 +27,8 @@ Need Fixing after client bounce → WIP.
 
 ## Sew order (canary)
 
-1. Tokens + phase colours into `public/assets/board.css`
-2. Pipeline chrome density
+1. ~~Tokens + phase colours into `public/assets/board.css`~~
+2. ~~Pipeline chrome density~~ (desk-toolbar + desk-meta; LoadChip; KPI plurals)
 3. Status pop anchor / title
 4. Money → Hours → Settings → Client door → Phone
 5. Drawer hierarchy, IBAN mask

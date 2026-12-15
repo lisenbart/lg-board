@@ -4732,9 +4732,10 @@ function renderKpis() {
       })
     : kpiChipHtml({ value: String(doneCount), label: "Done" });
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
+  const projectWord = month.length === 1 ? "project" : "projects";
   // Compact strip: projects · hours · Done (+ Playtika bank chips).
   $("kpis").innerHTML = `<div class="kpi-strip" role="group" aria-label="Month summary">
-    ${kpiChipHtml({ value: String(month.length), label: "projects" })}
+    ${kpiChipHtml({ value: String(month.length), label: projectWord })}
     ${kpiChipHtml({ value: `${hours.toFixed(1)} h`, label: "hours" })}
     ${doneKpi}
     ${bank ? playtikaBankTopKpisHtml(bank) : ""}
@@ -6472,7 +6473,8 @@ function reportSortTh(key, label, extraClass = "") {
 }
 
 function loadTone(hours, fair) {
-  if (!hours) return "empty";
+  // 0 h on assigned work = free, not EMPTY (Design System LoadChip).
+  if (!hours) return "free";
   if (!fair) return "even";
   if (hours < fair * 0.7) return "light";
   if (hours > fair * 1.3) return "heavy";
@@ -6526,40 +6528,30 @@ function renderLoad() {
   const unHours = unassigned.reduce((s, t) => s + deskHours(t), 0);
   const assignedHours = rows.reduce((s, r) => s + r.hours, 0);
   const fair = rows.length ? assignedHours / rows.length : 0;
-  const maxH = Math.max(fair, ...rows.map((r) => r.hours), 0.1);
+  const projLabel = (n) => (n === 1 ? "1 project" : `${n} projects`);
   const cards = rows
     .map((r) => {
       const tone = loadTone(r.hours, fair);
       const on = state.designerFilter === r.person.id ? " on" : "";
-      const ticks = r.mine
-        .map((t) => `<i class="tick line-${taskLine(t)}" title="${escapeHtml(t.name)}"></i>`)
-        .join("");
-      const pct = Math.round((r.hours / maxH) * 100);
-      const fairPct = Math.round((fair / maxH) * 100);
-      return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}">
-        <div class="load-top">${personCell(r.person.id)}<span class="load-tag">${tone}</span></div>
-        <div class="load-nums"><b>${r.count}</b> projects · <b>${r.hours.toFixed(1)} h</b></div>
-        <div class="ticks">${ticks}</div>
-        <div class="load-bar"><span class="load-fill" style="width:${pct}%"></span><span class="load-fair" style="left:${fairPct}%"></span></div>
+      const role = JOB_BADGE[r.person.role]?.code || ROLE_LABEL[r.person.role] || r.person.role || "";
+      const hrs = r.hours ? `${r.hours.toFixed(1)} h` : "0 h";
+      return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" title="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
+        ${personCell(r.person.id)}
+        <span class="load-tag">${escapeHtml(role)}</span>
+        <span class="load-nums"><b>${r.count}</b> ${projLabel(r.count)} · <b>${hrs}</b></span>
       </button>`;
     })
     .join("");
   const unOn = state.designerFilter === "unassigned" ? " on" : "";
   const unCard = unassigned.length
     ? `<button type="button" class="load-card unassigned${unOn}" data-filter="unassigned">
-        <div class="load-top"><span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span><span class="load-tag">open</span></div>
-        <div class="load-nums"><b>${unassigned.length}</b> projects · <b>${unHours.toFixed(1)} h</b></div>
-        <div class="ticks">${unassigned.map((t) => `<i class="tick line-${taskLine(t)}" title="${escapeHtml(t.name)}"></i>`).join("")}</div>
+        <span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span>
+        <span class="load-tag">open</span>
+        <span class="load-nums"><b>${unassigned.length}</b> ${projLabel(unassigned.length)} · <b>${unHours.toFixed(1)} h</b></span>
       </button>`
     : "";
-  const empty = !cards && !unCard ? `<div class="load-empty muted">No one assigned this month.</div>` : "";
-  box.innerHTML = `
-    <div class="load-head">
-      <strong>Load</strong>
-    </div>
-    <div class="load-row">
-      ${cards}${unCard}${empty}
-    </div>`;
+  const empty = !cards && !unCard ? `<div class="load-empty">No one assigned this month.</div>` : "";
+  box.innerHTML = `<div class="load-row">${cards}${unCard}${empty}</div>`;
   box.querySelectorAll(".load-card").forEach((el) => {
     el.addEventListener("click", () => {
       const id = el.dataset.filter;
