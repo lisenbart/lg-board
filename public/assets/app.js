@@ -9242,7 +9242,7 @@ function bindWhoPop(root) {
 function clearStatusPopAnchor() {
   const bg = $("statusPopBg");
   const pop = bg?.querySelector(".status-pop");
-  bg?.classList.remove("is-anchored");
+  bg?.classList.remove("is-anchored", "is-sheet", "is-next-step");
   if (pop) {
     pop.style.left = "";
     pop.style.top = "";
@@ -9558,14 +9558,27 @@ function openStatusPop(t, anchor) {
   const bg = $("statusPopBg");
   const grid = $("statusPopGrid");
   const now = $("statusPopNow");
+  const currentEl = $("statusPopCurrent");
   const title = $("statusPopTitle");
   if (!bg || !grid) return;
-  if (title) title.textContent = canOps() ? "Status" : "Next step";
-  bg.classList.toggle("is-next-step", !canOps());
+  const ops = canOps();
+  if (title) title.textContent = ops ? "Status" : "Next step";
+  bg.classList.toggle("is-next-step", !ops);
+  bg.classList.toggle("is-sheet", ops && !isPhone());
   const keys = statusPopChoices(t);
   const wait =
     statusPopWaitReason(t) ||
     (keys.length ? "" : "No next step from this status for your role.");
+  const currentLabel = statusMark(t).label;
+  if (currentEl) {
+    if (ops) {
+      currentEl.hidden = false;
+      currentEl.textContent = `now: ${currentLabel}`;
+    } else {
+      currentEl.hidden = true;
+      currentEl.textContent = "";
+    }
+  }
   if (now) {
     if (wait) {
       now.hidden = false;
@@ -9576,8 +9589,7 @@ function openStatusPop(t, anchor) {
     }
   }
   grid.replaceChildren();
-  grid.classList.toggle("is-phased", Boolean(canOps()));
-  const currentLabel = statusMark(t).label;
+  grid.classList.toggle("is-phased", Boolean(ops));
   const paintInto = (parent, key, label, flags = {}) => {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
     const probe = {
@@ -9603,7 +9615,7 @@ function openStatusPop(t, anchor) {
     parent.appendChild(btn);
   };
   const paintFlat = (key, label, flags) => paintInto(grid, key, label, flags);
-  if (canOps()) {
+  if (ops) {
     const actionKeys = keys.filter((k) => k === SEND_CLIENT || k === SEND_PREVIEW);
     if (actionKeys.length) {
       const actions = document.createElement("div");
@@ -9616,19 +9628,38 @@ function openStatusPop(t, anchor) {
     const items = [];
     if (isPlayables(t)) {
       const allowed = new Set(keys);
-      playableLpPopLayout().forEach((row) => {
-        row.forEach((cell) => {
-          if (!allowed.has(cell.key)) return;
-          items.push({
-            key: cell.key,
-            label: cell.label,
-            flags: {
-              artBounce: Boolean(cell.artBounce),
-              mdWip: Boolean(cell.mdWip),
-              htmlWip: Boolean(cell.htmlWip),
-              bothFix: Boolean(cell.bothFix),
-            },
-          });
+      // PNG sheet order inside WORK: Art | to DEV / DEV | MD / Add SFX | SFX in
+      const sheetOrder = [
+        { key: "new", label: "Ready to Start" },
+        { key: "wip", label: "WIP · Art", artBounce: true },
+        { key: "artready", label: "to DEV" },
+        { key: "wip", label: "WIP · DEV", htmlWip: true },
+        { key: "wip", label: "WIP · MD", mdWip: true },
+        { key: "sfx", label: "Add SFX" },
+        { key: "sfxin", label: "SFX in" },
+        { key: "check", label: "Art · LP", artBounce: true },
+        { key: "check", label: "HTML · LP", htmlWip: true },
+        { key: "done", label: "Send · HTML" },
+        { key: "clientart", label: "Art · Client" },
+        { key: "approve", label: "HTML · Client" },
+        { key: "revision", label: "Need Fixing · Art", artBounce: true },
+        { key: "revision", label: "Need Fixing · HTML", htmlWip: true },
+        { key: "revision", label: "Need Fixing · Art/HTML", bothFix: true },
+        { key: "closed", label: "Closed" },
+        { key: "paused", label: "On Pause" },
+        { key: "cancelled", label: "Cancelled" },
+      ];
+      sheetOrder.forEach((cell) => {
+        if (!allowed.has(cell.key)) return;
+        items.push({
+          key: cell.key,
+          label: cell.label,
+          flags: {
+            artBounce: Boolean(cell.artBounce),
+            mdWip: Boolean(cell.mdWip),
+            htmlWip: Boolean(cell.htmlWip),
+            bothFix: Boolean(cell.bothFix),
+          },
         });
       });
     } else {
@@ -9640,7 +9671,7 @@ function openStatusPop(t, anchor) {
       const groupItems = items.filter((it) => statusPhaseOfKey(it.key, it.label) === ph);
       if (!groupItems.length) return;
       const group = document.createElement("div");
-      group.className = "status-pop-group";
+      group.className = `status-pop-group is-${ph}`;
       const lab = document.createElement("span");
       lab.className = "status-pop-phase";
       lab.textContent = STATUS_PHASE_LABEL[ph] || ph;
@@ -9658,8 +9689,8 @@ function openStatusPop(t, anchor) {
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
-  // Desktop: dock under the pill. Phone keeps the bottom sheet.
-  if (anchor && !isPhone()) {
+  // Claude PNG: DL/LP sheet is centred. Performer Next step stays under the pill.
+  if (anchor && !isPhone() && !ops) {
     requestAnimationFrame(() => placeStatusPop(anchor));
   }
 }
