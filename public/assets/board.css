@@ -2227,9 +2227,8 @@ html.in-app .login-gate { display: none !important; }
   font-weight: 600;
   color: #000;
 }
-.login-acc span, .login-seat span {
-  display: none;
-}
+.login-acc span { display: none; }
+/* Seat rows use .login-seat-tag / .login-seat-copy / .login-seat-chev — do not blanket-hide spans. */
 .login-acc small {
   display: block;
   color: var(--ios-blue);
@@ -9480,9 +9479,10 @@ html.in-app .login-gate { display: none !important; }
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
+  justify-content: flex-start;
+  gap: 48px;
 }
+.login-hero-copy { margin-top: auto; margin-bottom: auto; }
 .login-hero-brand {
   display: flex;
   align-items: center;
@@ -9519,25 +9519,6 @@ html.in-app .login-gate { display: none !important; }
   color: var(--sidebar-ink-muted);
   max-width: 360px;
 }
-.login-hero-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.login-hero-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  font-size: 12.5px;
-  font-weight: 700;
-  line-height: 1;
-}
-.login-hero-pill.is-start { background: var(--phase-start); color: var(--on-phase-start); }
-.login-hero-pill.is-work { background: var(--phase-work); color: var(--on-phase-work); }
-.login-hero-pill.is-done { background: var(--phase-done); color: var(--on-phase-done); }
-
 .login-panel {
   flex: 1 1 0;
   min-width: 0;
@@ -9694,13 +9675,14 @@ html.in-app .login-gate { display: none !important; }
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
 }
 .login-seat-copy {
   flex: 1 1 0;
   min-width: 0;
+  display: block !important;
 }
 .login-acc strong,
 .login-seat strong,
@@ -9713,12 +9695,9 @@ html.in-app .login-gate { display: none !important; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.login-acc span,
-.login-seat > span:not(.login-seat-tag):not(.login-seat-copy):not(.login-seat-chev) {
-  display: none;
-}
 .login-seat-chev {
   flex: none;
+  display: block !important;
   color: var(--ink-muted);
   font-size: 18px;
   line-height: 1;
@@ -9800,8 +9779,7 @@ button.login-go:hover,
   .login-hero-copy h1 {
     font-size: 40px;
   }
-  .login-hero-copy p,
-  .login-hero-pills {
+  .login-hero-copy p {
     display: none;
   }
   .login-panel {
