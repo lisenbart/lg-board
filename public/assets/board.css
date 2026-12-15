@@ -9939,19 +9939,51 @@ button.phone-signout:hover {
   filter: none;
 }
 
+/* Desk chrome holds under browser zoom: container queries on the main column. */
+.app {
+  width: 100%;
+  min-width: 0;
+}
+.main {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.topbar,
+.desk-toolbar,
+.desk-meta {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.desk-toolbar {
+  container-type: inline-size;
+  container-name: desk-chrome;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--toolbar-h);
+  overflow: hidden;
+}
 .desk-toolbar .views {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  flex: 0 1 auto;
+  gap: 8px;
   margin: 0;
   padding: 4px;
+  max-width: 100%;
+  min-width: 0;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
 }
 .desk-toolbar .view-tab,
 .desk-toolbar .view-tab.fin-tab {
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: 32px;
   height: 32px;
   padding: 0 14px;
@@ -9966,6 +9998,9 @@ button.phone-signout:hover {
   box-shadow: none;
   cursor: pointer;
   top: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .desk-toolbar .view-tab:hover {
   color: var(--ink);
@@ -9981,4 +10016,92 @@ button.phone-signout:hover {
   box-shadow:
     0 1px 2px rgba(28, 20, 51, 0.08),
     inset 0 0 0 1.5px var(--accent);
+}
+.desk-toolbar .toolbar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.desk-toolbar .toolbar .btn {
+  flex: 0 0 auto;
+}
+.desk-toolbar .search-wrap {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: 280px;
+  margin-left: 0;
+}
+.desk-toolbar .search-wrap .search {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Sheet fills the board: Project column absorbs leftover width. */
+html:not(.phone-ui) .group.sheet {
+  width: 100%;
+  min-width: calc(var(--name-width) + var(--meta-width));
+}
+html:not(.phone-ui) .group.sheet .cols,
+html:not(.phone-ui) .group.sheet .row {
+  width: 100%;
+  min-width: calc(var(--name-width) + var(--meta-width));
+}
+html:not(.phone-ui) .group.sheet .frozen {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: var(--name-width);
+  max-width: none;
+}
+html:not(.phone-ui) .group.sheet .meta {
+  flex: 0 0 var(--meta-width);
+  width: var(--meta-width);
+  min-width: var(--meta-width);
+  max-width: var(--meta-width);
+  margin-left: 0;
+}
+/* Splitter sits on frozen|meta edge even when Project column grows. */
+html:not(.phone-ui) .group.sheet > .col-splitter {
+  left: auto;
+  right: var(--meta-width);
+  transform: translateX(50%);
+}
+
+@container desk-chrome (max-width: 980px) {
+  .desk-toolbar .toolbar .btn.ghost {
+    display: none;
+  }
+  .desk-toolbar .search-wrap {
+    flex-basis: 140px;
+    max-width: 220px;
+  }
+}
+@container desk-chrome (max-width: 820px) {
+  .desk-toolbar {
+    flex-wrap: wrap;
+    overflow: visible;
+    row-gap: 8px;
+  }
+  .desk-toolbar .views {
+    flex: 1 1 auto;
+  }
+  .desk-toolbar .toolbar {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .desk-toolbar .search-wrap {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+}
+@container desk-chrome (max-width: 560px) {
+  .desk-toolbar .view-tab {
+    padding: 0 10px;
+  }
 }

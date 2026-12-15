@@ -4479,7 +4479,7 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
     });
     tabs.push({ id: "excel", label: "Excel" });
-    tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
+    tabs.push({ id: "guide", label: "Як це працює" });
   }
   // Legacy Ready to send tab → Pipeline (To Client KPI removed).
   if (state.view === "ready") {
