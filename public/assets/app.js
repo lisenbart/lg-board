@@ -4775,13 +4775,14 @@ function personCell(id) {
   if (!p) return `<span class="empty">unassigned</span>`;
   return `<span class="person">${avatarHtml(p)}${escapeHtml(displayName(p))}${jobBadgeHtml(p)}</span>`;
 }
-/** Employeers row: job → monogram → name (legal name under when present). */
+/** Payouts person cell (Design): avatar · name · seat tag · muted note. */
 function finWhoHtml(pOrId, opts = {}) {
   const p = typeof pOrId === "string" ? person(pOrId) : pOrId;
   if (!p) return `<span class="empty">unassigned</span>`;
   const legal = String(opts.legal != null ? opts.legal : p.legalName || "").trim();
   const seatNote = String(opts.seatNote || "").trim();
-  const fop = personIsFop(p) ? "FOP" : "";
+  const seat = jobMeta(p).code;
+  const fop = !seatNote && personIsFop(p) ? "FOP" : "";
   const under = [seatNote, fop, legal].filter(Boolean).join(" · ");
   // Payouts/Money: open the person card in place — never leave the page for Team.
   const open = isFinance()
@@ -4789,12 +4790,31 @@ function finWhoHtml(pOrId, opts = {}) {
     : "";
   return `<div class="fin-who${isFinance() ? " is-openable" : ""}"${open}>
             <div class="fin-who-main">
-              ${jobBadgeHtml(p)}
               ${avatarHtml(p)}
-              <span class="fin-who-name">${escapeHtml(displayName(p))}</span>
+              <span class="fin-who-copy">
+                <span class="fin-who-name">${escapeHtml(displayName(p))}</span>
+                <span class="fin-who-tag">${escapeHtml(seat)}</span>
+                ${under ? `<span class="fin-who-sub">${escapeHtml(under)}</span>` : ""}
+              </span>
             </div>
-            ${under ? `<div class="fin-legal">${escapeHtml(under)}</div>` : ""}
           </div>`;
+}
+/** Payouts account cell: masked kind + Copy (full value only on copy; Team owns edit). */
+function payAccountCellHtml(rowOrBits) {
+  const copy =
+    rowOrBits && rowOrBits.person
+      ? payCopy(rowOrBits)
+      : rowOrBits && (rowOrBits.label || rowOrBits.value)
+        ? rowOrBits
+        : null;
+  if (!copy) {
+    return `<div class="fin-acct"><span class="fin-acct-mask is-empty">No card or IBAN · add in Team</span></div>`;
+  }
+  const kind = String(copy.kind || "").toLowerCase() === "iban" ? "IBAN" : "Card";
+  return `<div class="fin-acct">
+      <span class="fin-acct-mask">${kind} ••••</span>
+      <button type="button" class="btn ghost fin-copy">Copy</button>
+    </div>`;
 }
 
 function personPayBits(p) {
@@ -10685,22 +10705,16 @@ function employeePayRow(row, dir, fin) {
   const usdAmt = hours * rate;
   const card = normalizeCard(row.person.bankCard);
   const iban = normalizeIban(row.person.iban);
-  const copy = payCopy(row);
   const paid = employeePaidLookup(fin, row.person.id, dir);
-  const payCell = `<div class="fin-pay">
-            <input class="fin-pay-input fin-card-input" data-id="${row.person.id}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
-            <input class="fin-pay-input fin-iban-input" data-id="${row.person.id}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
-            <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          </div>`;
   const who = finWhoHtml(row.person);
-  return `<tr class="fin-pay-row" data-id="${row.person.id}" data-dir="${dir}" data-hours="${hours}" data-fallback="${rate}" data-all-hours="${row.allHours ? "1" : "0"}">
+  return `<tr class="fin-pay-row" data-id="${row.person.id}" data-dir="${dir}" data-hours="${hours}" data-fallback="${rate}" data-all-hours="${row.allHours ? "1" : "0"}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
         <td class="num"><input class="fin-person-rate" data-id="${row.person.id}" data-dir="${dir}" type="number" min="0" step="0.5" value="${rate}" /></td>
         <td class="num" data-usd>${usd(usdAmt)}</td>
         <td class="num" data-uah><b>${uah(usdAmt * nbuRate())}</b></td>
         <td>${employeePaidBtn(row.person.id, dir, paid)}</td>
-        <td>${payCell}</td>
+        <td>${payAccountCellHtml(row)}</td>
       </tr>`;
 }
 function employeeTable(title, rows, unRow, emplUsd, emplUah, dir, fin) {
@@ -10802,11 +10816,7 @@ function renderSuperPlayEmployees(fin) {
         <td class="num"><b>${usd(row.payWithFopUsd || row.payUsd || 0)}</b></td>
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
         <td>${employeePaidBtn(row.id, "playables", paid)}</td>
-        <td><div class="fin-pay sl-copy-only">
-          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — edit in Team"}</span>
-          <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          ${actBtn}
-        </div></td>
+        <td><div class="fin-acct-cell">${payAccountCellHtml(copy)}${actBtn}</div></td>
       </tr>`;
     })
     .join("");
@@ -10899,10 +10909,6 @@ function slCrewRow(row, opts = {}) {
     ? `<input class="fin-person-rate" data-id="${p.id}" data-dir="slotomania" type="number" min="0" step="0.5" value="${fallback}" />`
     : `${fallback}`;
   const who = finWhoHtml(p);
-  const payCell = `<div class="fin-pay sl-copy-only">
-            <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card"}</span>
-            <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          </div>`;
   const paidCell = canToggle
     ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Still to pay"}">${personPaid ? "Paid" : "To pay"}</button>`
     : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "To pay"}</span>`;
@@ -10913,7 +10919,7 @@ function slCrewRow(row, opts = {}) {
         <td class="num" data-usd>${usd(usdAmt)}</td>
         <td class="num" data-uah><b>${uah(usdAmt * nbuRate())}</b></td>
         <td>${paidCell}</td>
-        <td>${payCell}</td>
+        <td>${payAccountCellHtml(copy)}</td>
       </tr>`;
 }
 

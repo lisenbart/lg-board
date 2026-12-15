@@ -3004,25 +3004,150 @@ body.col-resizing * { cursor: col-resize !important; }
   .ios-segment { width: 100%; }
   .ios-seg { flex: 1; }
 }
-.fin-who { display: flex; flex-direction: column; gap: 2px; }
+.fin-who { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .fin-who.is-openable {
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 2px 4px;
   margin: -2px -4px;
 }
-.fin-who.is-openable:hover { background: #f3f6fb; }
+.fin-who.is-openable:hover { background: var(--surface-sunken); }
 .fin-who-main {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-weight: 400;
   font-size: 13px;
   min-width: 0;
 }
-.fin-who-main .job-badge { margin-left: 0; }
-.fin-who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-who-main .avatar {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+.fin-who-copy {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.fin-who-name {
+  font-weight: 500;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fin-who-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+.fin-who-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
 .fin-legal { font-size: 11px; color: var(--muted); font-weight: 400; }
+.fin-acct,
+.fin-acct-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.fin-acct-mask {
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fin-acct-mask.is-empty { color: var(--ink-muted); }
+.money-page .fin-paid-btn {
+  min-width: 4.5rem;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.money-page .fin-paid-btn.is-unpaid {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.money-page .fin-paid-btn.is-paid {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.money-page .fin-person-rate {
+  width: 84px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  font: inherit;
+  font-size: 13px;
+  text-align: right;
+  background: var(--surface);
+  color: var(--ink);
+}
+.money-page .fin-dir-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.money-page .fin-card > .fin-dir-block + .fin-dir-block {
+  border-top: 1px solid var(--line-soft);
+}
+.money-page .fin-rates {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  margin: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.money-page .fin-rates label {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.money-page .fin-rates input {
+  width: 84px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+}
+.money-page .io-empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--ink-muted);
+  font-size: 13px;
+}
 /* Person card — board source of truth for bank / FOP */
 .person-card-bg {
   position: fixed;
@@ -3032,40 +3157,40 @@ body.col-resizing * { cursor: col-resize !important; }
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
-  background: rgba(20, 24, 36, 0.48);
+  background: rgba(23, 23, 36, 0.4);
 }
 .person-card-bg.show { display: flex; }
 .person-card-modal {
-  width: min(720px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 24px));
   max-height: min(92vh, 900px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border-radius: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
-  box-shadow: 0 22px 64px rgba(20, 24, 36, 0.28);
+  box-shadow: var(--shadow-pop);
 }
 .person-card-h {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid #eef0f4;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--line-soft);
 }
-.person-card-h h3 { margin: 0; font-size: 18px; font-weight: 600; }
-.person-card-lead { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.person-card-h h3 { margin: 0; font-size: 16px; line-height: 20px; font-weight: 600; }
+.person-card-lead { margin: 4px 0 0; font-size: 12px; color: var(--ink-muted); }
 .person-card-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 14px 18px;
+  padding: var(--space-3);
   display: grid;
-  gap: 16px;
+  gap: var(--space-3);
 }
 .person-card-sec h4 {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-1);
   font-size: 13px;
   font-weight: 600;
   display: flex;
@@ -3108,20 +3233,20 @@ body.col-resizing * { cursor: col-resize !important; }
 .person-card-grid input,
 .person-card-grid select {
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
   font: inherit;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
 }
 .person-card-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 18px 16px;
-  border-top: 1px solid #eef0f4;
-  background: #fafbfd;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-sunken);
 }
 .person-card-foot-spacer { flex: 1; }
 @media (max-width: 720px) {

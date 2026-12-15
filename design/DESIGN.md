@@ -31,6 +31,7 @@ Need Fixing after client bounce → WIP.
 2. ~~Pipeline chrome density~~ (desk-toolbar + desk-meta; LoadChip; KPI plurals)
 3. ~~Status pop anchor / title~~ (under pill; DL/LP “Status”, performers “Next step”)
 4. ~~Money chrome~~ (toolbar row; KPI cards; table density; client dots)
+4b. ~~Money · Payouts people~~ (fin-who cell, masked Card/IBAN, Paid chip, person card)
 5. ~~Hours chrome~~ (client chips + KPI + Download Excel toolbar; table/bank density)
 6. Settings → Client door → Phone
 7. Drawer hierarchy, IBAN mask
