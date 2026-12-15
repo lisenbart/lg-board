@@ -1401,71 +1401,42 @@ function openLoginGate() {
   setNavOpen(false);
   setPhoneSettingsOpen(false);
 }
-function loginDoorLabel(active) {
-  if (active === "client") return "Client";
-  if (active === "studio") return "Studio";
-  if (active === "mirror") return "Mirror";
-  return "Client / Studio";
-}
-function loginDoorPopHtml(active) {
+function loginDoorsHtml(active) {
   const on = String(active || "");
-  return `<div class="login-door-pop" id="loginDoorPop">
-      <button type="button" class="login-door-trigger" id="loginDoorTrigger" aria-haspopup="listbox" aria-expanded="false">
-        <span class="login-door-trigger-label">${escapeHtml(loginDoorLabel(on))}</span>
-        <span class="login-door-trigger-chev" aria-hidden="true">▾</span>
-      </button>
-      <div class="login-door-menu" id="loginDoorMenu" hidden role="listbox">
-        <button type="button" class="login-door-opt${on === "client" ? " is-on" : ""}" role="option" data-door="client" aria-selected="${on === "client" ? "true" : "false"}">Client</button>
-        <button type="button" class="login-door-opt${on === "studio" ? " is-on" : ""}" role="option" data-door="studio" aria-selected="${on === "studio" ? "true" : "false"}">Studio</button>
-      </div>
+  return `<div class="home-doors" id="homeDoors" role="tablist" aria-label="Door">
+      <button type="button" class="home-door${on === "client" ? " is-on" : ""}" id="doorClient" role="tab" aria-selected="${on === "client" ? "true" : "false"}"><strong>Client</strong></button>
+      <button type="button" class="home-door is-studio${on === "studio" || on === "mirror" ? " is-on" : ""}" id="doorStudio" role="tab" aria-selected="${on === "studio" || on === "mirror" ? "true" : "false"}"><strong>Studio</strong></button>
     </div>`;
 }
-function setLoginDoorMenuOpen(on) {
-  const menu = $("loginDoorMenu");
-  const btn = $("loginDoorTrigger");
-  if (!menu || !btn) return;
-  menu.hidden = !on;
-  btn.setAttribute("aria-expanded", on ? "true" : "false");
-  btn.classList.toggle("is-open", Boolean(on));
+function loginSeatPopHtml(inner) {
+  return `<div class="login-seat-pop" id="loginSeatPop" role="dialog" aria-modal="true">
+      <div class="login-seat-pop-card">${inner}</div>
+    </div>`;
 }
-function bindLoginDoorPop() {
-  const pop = $("loginDoorPop");
-  if (!pop) return;
-  $("loginDoorTrigger")?.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const menu = $("loginDoorMenu");
-    setLoginDoorMenuOpen(Boolean(menu?.hidden));
-  });
-  pop.querySelectorAll(".login-door-opt").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setLoginDoorMenuOpen(false);
-      const door = el.dataset.door;
-      if (door === "studio") showStudioRoster();
-      else if (door === "mirror") showDoorForm("mirror");
-      else showDoorForm("client");
-    });
-  });
+function loginStageHtml(active, popInner) {
+  return `<div class="login-stage" id="loginStage">
+      ${loginDoorsHtml(active)}
+      ${popInner ? loginSeatPopHtml(popInner) : ""}
+    </div>`;
+}
+function bindLoginDoors() {
+  $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
+  $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
 }
 function paintMirrorDoorIfNeeded(pack) {
   // Live never offers Mirror. Only a real mirror process may add that door.
-  const menu = $("loginDoorMenu");
-  if (!pack?.mirror || pack.canary || !menu || menu.querySelector('[data-door="mirror"]')) return;
+  const doors = $("homeDoors");
+  if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "login-door-opt";
-  btn.dataset.door = "mirror";
-  btn.setAttribute("role", "option");
-  btn.textContent = "Mirror";
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setLoginDoorMenuOpen(false);
-    showDoorForm("mirror");
-  });
-  menu.appendChild(btn);
+  btn.className = "home-door is-studio";
+  btn.id = "doorMirror";
+  btn.setAttribute("role", "tab");
+  btn.innerHTML = "<strong>Mirror</strong>";
+  btn.addEventListener("click", () => showDoorForm("mirror"));
+  doors.appendChild(btn);
+  doors.classList.add("has-3");
 }
 function showHome() {
   state.loginDoor = null;
@@ -1476,8 +1447,8 @@ function showHome() {
   $("loginLead").textContent = "";
   document.title = "Lisenbart Board";
   $("loginCard")?.classList.add("is-home");
-  $("loginAccounts").innerHTML = `<div class="login-head is-home-only">${loginDoorPopHtml("")}</div>`;
-  bindLoginDoorPop();
+  $("loginAccounts").innerHTML = loginStageHtml("");
+  bindLoginDoors();
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
@@ -1569,9 +1540,7 @@ function paintStudioSeats(roles, error) {
   $("loginTitle").hidden = true;
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
-  $("loginAccounts").innerHTML =
-    `<div class="login-head"><h1 class="login-head-title">Pick your seat</h1>${loginDoorPopHtml("studio")}</div>` +
-    `<div class="login-seat-card">` +
+  const seats =
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
     `<div class="login-seat-list">` +
     list
@@ -1585,8 +1554,9 @@ function paintStudioSeats(roles, error) {
           </button>`;
       })
       .join("") +
-    `</div></div>`;
-  bindLoginDoorPop();
+    `</div>`;
+  $("loginAccounts").innerHTML = loginStageHtml("studio", seats);
+  bindLoginDoors();
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
@@ -1666,20 +1636,18 @@ function showStudioPin(role, error) {
     const googleBtn = wantGoogle
       ? `<a class="btn ghost login-google" id="loginGoogle" href="/api/owner/google/start">Continue with Google</a>`
       : "";
-    $("loginAccounts").innerHTML = `
-    <div class="login-head"><h1 class="login-head-title">${escapeHtml(role.label || "Studio")}</h1>${loginDoorPopHtml("studio")}</div>
-    <div class="login-seat-card">
-    <form id="loginForm" class="login-form">
+    $("loginAccounts").innerHTML = loginStageHtml(
+      "studio",
+      `<form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       ${passwordField}
       ${pinField}
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       ${wantPassword || !gate ? `<button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>` : ""}
       ${googleBtn}
-    </form>
-    </div>
-  `;
-    bindLoginDoorPop();
+    </form>`,
+    );
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1689,10 +1657,11 @@ function showStudioPin(role, error) {
     (wantPassword ? $("loginOwnerPassword") : $("loginPin"))?.focus();
   };
   if (isDl) {
-    $("loginAccounts").innerHTML = `
-      <div class="login-head"><h1 class="login-head-title">${escapeHtml(role.label || "DL")}</h1>${loginDoorPopHtml("studio")}</div>
-      <div class="login-seat-card"><button type="button" class="btn ghost login-back" id="loginBack">Back</button></div>`;
-    bindLoginDoorPop();
+    $("loginAccounts").innerHTML = loginStageHtml(
+      "studio",
+      `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>`,
+    );
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     loadOwnerAuthMeta().then(paint);
   } else {
@@ -1704,25 +1673,25 @@ function showSeatPicker(seats) {
   $("loginTitle").hidden = true;
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
-  $("loginAccounts").innerHTML =
-    `<div class="login-head"><h1 class="login-head-title">Who is at the desk?</h1>${loginDoorPopHtml("studio")}</div>` +
-    `<div class="login-seat-card">` +
+  $("loginAccounts").innerHTML = loginStageHtml(
+    "studio",
     `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
-    `<div class="login-seat-list">` +
-    seats
-      .map((p) => {
-        const badge = JOB_BADGE[p.role] || { code: p.label || "", title: ROLE_LABEL[p.role] || "" };
-        const sub = badge.title || ROLE_LABEL[p.role] || "";
-        const line = sub ? `${p.name} · ${sub}` : p.name;
-        return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
+      `<div class="login-seat-list">` +
+      seats
+        .map((p) => {
+          const badge = JOB_BADGE[p.role] || { code: p.label || "", title: ROLE_LABEL[p.role] || "" };
+          const sub = badge.title || ROLE_LABEL[p.role] || "";
+          const line = sub ? `${p.name} · ${sub}` : p.name;
+          return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
             <span class="login-seat-tag">${escapeHtml(badge.code || "?")}</span>
             <span class="login-seat-copy"><strong>${escapeHtml(line)}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
-      })
-      .join("") +
-    `</div></div>`;
-  bindLoginDoorPop();
+        })
+        .join("") +
+      `</div>`,
+  );
+  bindLoginDoors();
   $("loginBack")?.addEventListener("click", () =>
     isPinlessLogin() ? showStudioRoster() : showStudioPin(state.loginRole)
   );
@@ -1744,24 +1713,30 @@ function paintPinlessClientSeats(error) {
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
   document.title = "Client — Lisenbart Board";
-  $("loginAccounts").innerHTML =
-    `<div class="login-head"><h1 class="login-head-title">Client</h1>${loginDoorPopHtml("client")}</div>` +
-    `<div class="login-seat-card">` +
+  $("loginAccounts").innerHTML = loginStageHtml(
+    "client",
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
-    `<div class="login-seat-list">` +
-    seats
-      .map((c) => {
-        const tag =
-          c.id === "superplay" ? "SP" : c.id === "playtika" ? "PT" : c.id === "slotomania" ? "SL" : String(c.label || c.id).slice(0, 2).toUpperCase();
-        return `<button type="button" class="login-seat" data-client="${escapeHtml(c.id)}">
+      `<div class="login-seat-list">` +
+      seats
+        .map((c) => {
+          const tag =
+            c.id === "superplay"
+              ? "SP"
+              : c.id === "playtika"
+                ? "PT"
+                : c.id === "slotomania"
+                  ? "SL"
+                  : String(c.label || c.id).slice(0, 2).toUpperCase();
+          return `<button type="button" class="login-seat" data-client="${escapeHtml(c.id)}">
             <span class="login-seat-tag">${escapeHtml(tag)}</span>
             <span class="login-seat-copy"><strong>${escapeHtml(c.label)}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
-      })
-      .join("") +
-    `</div></div>`;
-  bindLoginDoorPop();
+        })
+        .join("") +
+      `</div>`,
+  );
+  bindLoginDoors();
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const cid = el.dataset.client;
@@ -1804,19 +1779,17 @@ function showDoorForm(door, error) {
     $("loginTitle").hidden = true;
     $("loginLead").hidden = true;
     $("loginLead").textContent = "";
-    $("loginAccounts").innerHTML = `
-    <div class="login-head"><h1 class="login-head-title">Mirror desk</h1>${loginDoorPopHtml("mirror")}</div>
-    <div class="login-seat-card">
-    <form id="loginForm" class="login-form">
+    $("loginAccounts").innerHTML = loginStageHtml(
+      "mirror",
+      `<form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       <label class="login-pin-lab" for="loginPin">PIN</label>
       <input id="loginPin" class="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" />
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
-    </form>
-    </div>
-  `;
-    bindLoginDoorPop();
+    </form>`,
+    );
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", loginBackHome);
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1835,20 +1808,18 @@ function showDoorForm(door, error) {
   $("loginTitle").hidden = true;
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
-  $("loginAccounts").innerHTML = `
-    <div class="login-head"><h1 class="login-head-title">Sign in</h1>${loginDoorPopHtml("client")}</div>
-    <div class="login-seat-card">
-    <form id="loginForm" class="login-form">
+  $("loginAccounts").innerHTML = loginStageHtml(
+    "client",
+    `<form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       ${loginField}
       <label class="login-pin-lab" for="loginPin">PIN</label>
       <input id="loginPin" class="login-pin" type="password" maxlength="32" autocomplete="current-password" />
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
-    </form>
-    </div>
-  `;
-  bindLoginDoorPop();
+    </form>`,
+  );
+  bindLoginDoors();
   $("loginBack")?.addEventListener("click", loginBackHome);
   $("loginForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -17537,10 +17508,13 @@ document.addEventListener("click", (e) => {
   setPhoneSettingsOpen(false);
 });
 document.addEventListener("click", (e) => {
-  const menu = $("loginDoorMenu");
-  if (!menu || menu.hidden) return;
-  if (e.target.closest("#loginDoorPop")) return;
-  setLoginDoorMenuOpen(false);
+  const pop = $("loginSeatPop");
+  if (!pop) return;
+  if (e.target.closest("#loginSeatPop, #homeDoors")) return;
+  // Outside doors + seat popup → back to home (doors stay put, popup closes).
+  if (!document.documentElement.classList.contains("in-app") && state.loginDoor) {
+    showHome();
+  }
 });
 const onPhoneShellChange = () => {
   if (!isPhone()) setNavOpen(false);

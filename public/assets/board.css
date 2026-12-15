@@ -9569,115 +9569,88 @@ html.in-app .login-gate { display: none !important; }
 .home-logo { display: none !important; }
 .login-lead-inline { display: none !important; }
 
-/* Fixed head row: title + door popup — same height Client/Studio, menu overlays */
-.login-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  height: 40px;
-  flex: none;
-}
-.login-head.is-home-only {
-  justify-content: center;
-}
-.login-head-title {
-  margin: 0;
-  flex: 1 1 0;
-  min-width: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  line-height: 1.1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.login-door-pop {
+/* Client/Studio stay fixed; seat/client list opens as overlay popup under them. */
+.login-stage {
   position: relative;
-  flex: none;
-  z-index: 5;
+  width: 100%;
+  min-height: 48px;
 }
-.login-door-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 132px;
-  height: 40px;
-  padding: 0 14px;
+.home-doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
+  height: 48px;
   box-sizing: border-box;
+  position: relative;
+  z-index: 2;
 }
-.login-door-trigger:hover { background: var(--surface-sunken); }
-.login-door-trigger.is-open {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+.home-doors.has-3,
+.home-doors:has(.home-door:nth-child(3):not([hidden])) {
+  grid-template-columns: 1fr 1fr 1fr;
 }
-.login-door-trigger-chev {
-  color: var(--ink-muted);
-  font-size: 11px;
-  line-height: 1;
-}
-.login-door-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  min-width: 100%;
-  width: max(160px, 100%);
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  z-index: 6;
-}
-.login-door-menu[hidden] { display: none !important; }
-.login-door-opt {
-  display: flex;
+.home-door {
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
-  width: 100%;
-  height: 40px;
-  padding: 0 12px;
+  justify-content: center;
+  gap: 0;
+  text-align: center;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-align: left;
+  border-radius: var(--radius-pill);
+  padding: 0 12px;
+  min-height: 0;
+  height: 100%;
   cursor: pointer;
+  box-shadow: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: 600;
+  transition: background 0.12s ease, color 0.12s ease;
 }
-.login-door-opt:hover { background: var(--surface-sunken); }
-.login-door-opt.is-on {
+.home-door[hidden] { display: none !important; }
+.home-door:hover { background: var(--surface-sunken); color: var(--ink); }
+.home-door.is-studio { background: transparent; }
+.home-door.is-on,
+.home-door.is-studio.is-on {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 800;
 }
+.home-door.is-on:hover,
+.home-door.is-studio.is-on:hover {
+  background: var(--accent);
+  filter: brightness(0.96);
+  color: var(--on-accent);
+}
+.home-door strong {
+  font-size: 14px;
+  font-weight: inherit;
+  letter-spacing: -0.01em;
+  color: inherit;
+}
+.home-door span { display: none; }
 
-/* Legacy home-door selectors (unused) stay harmless if any remnant HTML appears */
-.home-doors, .home-door { display: none !important; }
-
+.login-seat-pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 3;
+}
+.login-seat-pop-card,
 .login-seat-card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   padding: 10px;
-  box-shadow: none;
+  box-shadow: var(--shadow-pop);
 }
+
 .login-seat-list {
   display: flex;
   flex-direction: column;
@@ -9826,5 +9799,6 @@ button.login-go:hover,
     align-items: flex-start;
     padding: 20px 16px 32px;
   }
+  .home-doors { height: 52px; }
   .login-seat { min-height: 52px; height: 52px; }
 }
