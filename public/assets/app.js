@@ -9194,8 +9194,8 @@ function placeStatusPop(anchor) {
   const r = anchor.getBoundingClientRect();
   const w = pop.offsetWidth || 400;
   const h = pop.offsetHeight || 200;
-  const gap = 6;
-  let left = r.left;
+  const gap = 8;
+  let left = r.left; // left edge = pill left edge
   let top = r.bottom + gap;
   if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
   if (left < 8) left = 8;
@@ -9486,6 +9486,7 @@ function openStatusPop(t, anchor) {
   const title = $("statusPopTitle");
   if (!bg || !grid) return;
   if (title) title.textContent = canOps() ? "Status" : "Next step";
+  bg.classList.toggle("is-next-step", !canOps());
   const keys = statusPopChoices(t);
   const wait =
     statusPopWaitReason(t) ||
@@ -11574,7 +11575,9 @@ function closePersonCard() {
   if (!bg) return;
   bg.hidden = true;
   bg.classList.remove("show");
+  bg.style.pointerEvents = "";
   bg.dataset.personId = "";
+  releaseChromePointer();
 }
 
 function openPersonCard(personId) {
@@ -17208,7 +17211,19 @@ function setInboxOpen(open) {
   if (!panel || !btn) return;
   panel.hidden = !open;
   btn.setAttribute("aria-expanded", open ? "true" : "false");
-  if (open) renderInboxList();
+  document.removeEventListener("pointerdown", onInboxOutside, true);
+  if (open) {
+    renderInboxList();
+    setTimeout(() => document.addEventListener("pointerdown", onInboxOutside, true), 0);
+  }
+}
+function onInboxOutside(e) {
+  const panel = $("inboxPanel");
+  const btn = $("inboxBtn");
+  if (!panel || panel.hidden) return;
+  if (panel.contains(e.target) || btn?.contains(e.target)) return;
+  // Close notices but do not swallow — topbar seat / other controls stay live.
+  setInboxOpen(false);
 }
 function renderInbox() {
   const N = window.LGNotices;
@@ -17703,6 +17718,15 @@ document.addEventListener("keydown", (e) => {
   }
   if ($("statusPopBg")?.classList.contains("show")) {
     closeStatusPop();
+    return;
+  }
+  if (inboxOpen()) {
+    setInboxOpen(false);
+    return;
+  }
+  if ($("personCardBg") && !$("personCardBg").hidden) {
+    closePersonCard();
+    releaseChromePointer();
     return;
   }
   if ($("taskDelModal")?.classList.contains("show")) {

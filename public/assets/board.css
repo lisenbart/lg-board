@@ -10265,3 +10265,49 @@ html.rail-slim.rail-open:not(.phone-ui):not(.hours-host) .nav-group:not(.is-open
 html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .nav-group:not(.is-open) .nav-item.nav-child {
   display: none !important;
 }
+
+
+/* Status pop FIXES: no dim, 480px, compact Next step */
+.status-pop-bg.is-anchored {
+  background: transparent !important;
+  pointer-events: none;
+}
+.status-pop-bg.is-anchored .status-pop {
+  pointer-events: auto;
+  width: min(480px, calc(100vw - 16px));
+}
+.status-pop-bg.is-anchored.is-next-step .status-pop {
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
+  min-width: 0;
+}
+.status-pop-actions-foot { display: none !important; }
+
+/* Empty desk toolbar band: hide when both views+toolbar empty */
+.desk-toolbar:not(:has(.views:not(:empty))):not(:has(.toolbar:not(:empty))),
+.desk-toolbar:has(.views:empty):has(.toolbar:empty) {
+  display: none;
+}
+#deskToolbar:empty { display: none; }
+
+/* Person card → right drawer like task card */
+.person-card-bg {
+  align-items: stretch;
+  justify-content: flex-end;
+  background: transparent;
+  padding: 0;
+}
+.person-card-bg.show {
+  display: flex;
+  background: rgba(28, 20, 51, 0.18);
+}
+.person-card-modal {
+  width: min(560px, 100vw);
+  max-width: 560px;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow-pop);
+}
