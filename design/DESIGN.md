@@ -38,6 +38,7 @@ Need Fixing after client bounce → WIP.
 8. ~~Phone chrome~~ (white cards; pill carries phase; DS dirs/chips)
 9. ~~Drawer hierarchy~~ (equal section chrome; sticky meta strip)
 9b. ~~IBAN / Card mask~~ (Payouts cells + Person card focus-to-reveal; Team owns edit)
+9c. ~~Design pass 2026-12-15~~ (client door no rail; KPI inline; status pop phases; pill 168; PIN/Tax mask; click-through; phone cards)
 10. Payouts people polish (later)
 
 Live cutover only after owner says «переносимо».

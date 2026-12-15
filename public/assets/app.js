@@ -256,6 +256,9 @@ function claimChromePointer() {
   chromePointerLockUntil = now + 350;
   return true;
 }
+function releaseChromePointer() {
+  chromePointerLockUntil = 0;
+}
 
 function isLocalHost() {
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
@@ -4805,7 +4808,12 @@ function finWhoHtml(pOrId, opts = {}) {
           </div>`;
 }
 function maskPayKind(kind) {
-  return String(kind || "").toLowerCase() === "iban" ? "IBAN ••••" : "Card ••••";
+  const k = String(kind || "").toLowerCase();
+  if (k === "iban") return "IBAN ••••";
+  if (k === "card") return "Card ••••";
+  if (k === "pin") return "PIN ••••";
+  if (k === "tax" || k === "ipn") return "ІПН ••••";
+  return "••••";
 }
 /** Payouts account cell: masked kind + Copy (full value only on copy; Team owns edit). */
 function payAccountCellHtml(rowOrBits) {
@@ -4829,8 +4837,13 @@ function bindMaskedSecretInputs(root) {
     if (el.dataset.secretBound === "1") return;
     el.dataset.secretBound = "1";
     const kind = el.dataset.secretKind || "iban";
-    const readFull = () =>
-      kind === "card" ? normalizeCard(el.value) : normalizeIban(el.value);
+    const readFull = () => {
+      const raw = el.value || "";
+      if (kind === "card") return normalizeCard(raw);
+      if (kind === "iban") return normalizeIban(raw);
+      if (kind === "pin") return String(raw).replace(/\D/g, "").slice(0, 8);
+      return String(raw).trim();
+    };
     const paintMask = () => {
       const full = String(el.dataset.secretFull || readFull() || "").trim();
       el.dataset.secretFull = full;
@@ -4857,7 +4870,10 @@ function secretInputValue(id, kind) {
   const raw = el.classList.contains("is-masked")
     ? el.dataset.secretFull || ""
     : el.value || el.dataset.secretFull || "";
-  return kind === "card" ? normalizeCard(raw) : normalizeIban(raw);
+  if (kind === "card") return normalizeCard(raw);
+  if (kind === "iban") return normalizeIban(raw);
+  if (kind === "pin") return String(raw).replace(/\D/g, "").slice(0, 8);
+  return String(raw).trim();
 }
 
 function personPayBits(p) {
@@ -6591,7 +6607,7 @@ function renderLoad() {
   const unHours = unassigned.reduce((s, t) => s + deskHours(t), 0);
   const assignedHours = rows.reduce((s, r) => s + r.hours, 0);
   const fair = rows.length ? assignedHours / rows.length : 0;
-  const projLabel = (n) => (n === 1 ? "1 project" : `${n} projects`);
+  const projLabel = (n) => (n === 1 ? "project" : "projects");
   const cards = rows
     .map((r) => {
       const tone = loadTone(r.hours, fair);
@@ -8968,6 +8984,7 @@ function clearStatusPopAnchor() {
 function closeStatusPop() {
   const bg = $("statusPopBg");
   if (!bg) return;
+  releaseChromePointer();
   if (window.Feel) {
     const done = Feel.close(bg, false);
     if (done && typeof done.then === "function") done.finally(clearStatusPopAnchor);
@@ -9222,6 +9239,51 @@ async function pickStatusFromPop(t, key, opts) {
     }
   }
 }
+const STATUS_PHASES = ["start", "work", "review", "client", "fix", "done", "paused", "cancelled"];
+const STATUS_PHASE_LABEL = {
+  start: "Start",
+  work: "Work",
+  review: "Studio check",
+  client: "Client",
+  fix: "Fix",
+  done: "Done",
+  paused: "Paused",
+  cancelled: "Stopped",
+};
+function statusPhaseOfKey(key, label = "") {
+  const lab = String(label || "");
+  // Prefer explicit LP labels so Art · LP / HTML · LP stay in Studio check.
+  if (/Art · LP|HTML · LP|TL Check|Ready to send|Sent to LP|Send · HTML/i.test(lab)) return "review";
+  if (/Need Fixing/i.test(lab)) return "fix";
+  if (/Client review|Art · Client|HTML · Client|Preview · Client|^Client$/i.test(lab)) return "client";
+  if (/Ready to Start/i.test(lab)) return "start";
+  if (/On Pause/i.test(lab)) return "paused";
+  if (/Cancelled/i.test(lab)) return "cancelled";
+  if (/^Closed$/i.test(lab)) return "done";
+  const map = {
+    new: "start",
+    wip: "work",
+    finalize: "work",
+    artready: "work",
+    sfx: "work",
+    sfxin: "work",
+    check: "review",
+    tlcheck: "review",
+    done: "review",
+    approve: "client",
+    preview: "client",
+    clientart: "client",
+    revision: "fix",
+    closed: "done",
+    paused: "paused",
+    cancelled: "cancelled",
+  };
+  return map[key] || "work";
+}
+function statusPopForceCheck(label) {
+  return /^(Art · LP|HTML · LP|TL Check|Ready to send|Sent to LP|Send · HTML)$/.test(String(label || ""));
+}
+
 function openStatusPop(t, anchor) {
   if (!t) return;
   closeWhoPop();
@@ -9246,7 +9308,9 @@ function openStatusPop(t, anchor) {
     }
   }
   grid.replaceChildren();
-  const paint = (key, label, flags = {}) => {
+  grid.classList.toggle("is-phased", Boolean(canOps()));
+  const currentLabel = statusMark(t).label;
+  const paintInto = (parent, key, label, flags = {}) => {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
     const probe = {
       ...t,
@@ -9258,32 +9322,69 @@ function openStatusPop(t, anchor) {
       motionId: opts.mdWip ? t.motionId || "__md__" : t.motionId,
     };
     const mark = statusMark(probe);
+    const forceCheck = statusPopForceCheck(label);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `status-btn st-${mark.cls} is-on`;
+    btn.className = `status-btn st-${forceCheck ? "check" : mark.cls} is-on`;
+    if (label === currentLabel) btn.classList.add("is-current");
     btn.textContent = label;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       pickStatusFromPop(t, key, opts);
     });
-    grid.appendChild(btn);
+    parent.appendChild(btn);
   };
-  if (isPlayables(t) && canOps()) {
-    const allowed = new Set(keys);
-    if (allowed.has(SEND_CLIENT)) paint(SEND_CLIENT, "Send to client");
-    playableLpPopLayout().forEach((row) => {
-      row.forEach((cell) => {
-        if (!allowed.has(cell.key)) return;
-        paint(cell.key, cell.label, {
-          artBounce: Boolean(cell.artBounce),
-          mdWip: Boolean(cell.mdWip),
-          htmlWip: Boolean(cell.htmlWip),
-          bothFix: Boolean(cell.bothFix),
+  const paintFlat = (key, label, flags) => paintInto(grid, key, label, flags);
+  if (canOps()) {
+    const actionKeys = keys.filter((k) => k === SEND_CLIENT || k === SEND_PREVIEW);
+    if (actionKeys.length) {
+      const actions = document.createElement("div");
+      actions.className = "status-pop-actions";
+      actionKeys.forEach((key) => {
+        paintInto(actions, key, key === SEND_PREVIEW ? "Send preview" : "Send to client");
+      });
+      grid.appendChild(actions);
+    }
+    const items = [];
+    if (isPlayables(t)) {
+      const allowed = new Set(keys);
+      playableLpPopLayout().forEach((row) => {
+        row.forEach((cell) => {
+          if (!allowed.has(cell.key)) return;
+          items.push({
+            key: cell.key,
+            label: cell.label,
+            flags: {
+              artBounce: Boolean(cell.artBounce),
+              mdWip: Boolean(cell.mdWip),
+              htmlWip: Boolean(cell.htmlWip),
+              bothFix: Boolean(cell.bothFix),
+            },
+          });
         });
       });
+    } else {
+      keys
+        .filter((k) => k !== SEND_CLIENT && k !== SEND_PREVIEW)
+        .forEach((key) => items.push({ key, label: statusPopLabel(t, key), flags: {} }));
+    }
+    STATUS_PHASES.forEach((ph) => {
+      const groupItems = items.filter((it) => statusPhaseOfKey(it.key, it.label) === ph);
+      if (!groupItems.length) return;
+      const group = document.createElement("div");
+      group.className = "status-pop-group";
+      const lab = document.createElement("span");
+      lab.className = "status-pop-phase";
+      lab.textContent = STATUS_PHASE_LABEL[ph] || ph;
+      const wrap = document.createElement("div");
+      wrap.className = "status-pop-items";
+      groupItems.forEach((it) => paintInto(wrap, it.key, it.label, it.flags));
+      group.appendChild(lab);
+      group.appendChild(wrap);
+      grid.appendChild(group);
     });
   } else {
-    keys.forEach((key) => paint(key, statusPopLabel(t, key)));
+    keys.forEach((key) => paintFlat(key, statusPopLabel(t, key)));
   }
   clearStatusPopAnchor();
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
@@ -11249,7 +11350,6 @@ function ensurePersonCardModal() {
       <header class="person-card-h">
         <div>
           <h3 id="personCardTitle">Person card</h3>
-          <p class="person-card-lead">Team · studio source of truth · Excel mirrors on save</p>
         </div>
         <button type="button" class="btn ghost" id="personCardClose">Close</button>
       </header>
@@ -11316,7 +11416,7 @@ function openPersonCard(personId) {
         <div class="person-card-grid">
           <label>Display name <input id="pcName" value="${escapeHtml(p.name || "")}" /></label>
           ${jobField}
-          <label>PIN <input id="pcPin" value="${escapeHtml(p.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 digits" /></label>
+          <label>PIN <input id="pcPin" data-secret-kind="pin" value="${escapeHtml(p.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 digits" /></label>
           <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
         </div>
       </section>
@@ -11370,7 +11470,7 @@ function openPersonCard(personId) {
           <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || "")}" /></label>
           <label>Bank card <input id="pcCard" data-secret-kind="card" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
           <label class="span-2">IBAN <input id="pcIban" data-secret-kind="iban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
-          <label>Tax ID (ІПН) <input id="pcTax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" /></label>
+          <label>Tax ID (ІПН) <input id="pcTax" data-secret-kind="tax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" autocomplete="off" /></label>
         </div>
       </section>
       <section class="person-card-sec">
@@ -11418,7 +11518,7 @@ async function savePersonCard() {
     toast("Name cannot be empty");
     return;
   }
-  const parsedPin = parseTeamPin($("pcPin")?.value);
+  const parsedPin = parseTeamPin(secretInputValue("pcPin", "pin"));
   if (parsedPin.error) {
     toast(parsedPin.error);
     return;
@@ -11435,7 +11535,7 @@ async function savePersonCard() {
     bank: $("pcBank")?.value || "",
     bankCard: secretInputValue("pcCard", "card"),
     iban: secretInputValue("pcIban", "iban"),
-    taxId: String($("pcTax")?.value || "").trim(),
+    taxId: secretInputValue("pcTax", "tax"),
     fop: {
       enabled: fopOn,
       seat: $("pcFopSeat")?.value || "AD",
@@ -11453,7 +11553,7 @@ async function savePersonCard() {
       driveFolderId: $("pcFopDrive")?.value || "",
       actsFolderId: $("pcFopActs")?.value || "",
       taxNote: $("pcFopTaxNote")?.value || "",
-      rnokpp: String($("pcTax")?.value || "").trim(),
+      rnokpp: secretInputValue("pcTax", "tax"),
     },
   };
   if (jobEl) payload.job = String(jobEl.value || "").trim();
@@ -14642,7 +14742,7 @@ function openTask(id) {
       }
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${hoursOf(t)} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${moneyChipHtml(t)}</div>
+    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `<span class="meta-hours">${escapeHtml(playableCardMeta(t))}</span>` : "") : pt ? `<span class="meta-hours">${hoursOf(t)} h</span>` : `<span class="meta-hours">${t.shifts || 0} shift · ${t.hours || 0} h</span>`} <button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${moneyChipHtml(t)}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">
@@ -16247,6 +16347,7 @@ async function closeDrawer(opts = {}) {
   const drawerBg = $("drawerBg");
   if (window.Feel) await Feel.close(drawerBg);
   else drawerBg?.classList.remove("show");
+  releaseChromePointer();
   document.documentElement.classList.remove("card-open");
   clearDrawerKeyboardInset();
   stopCardPresence();
@@ -16573,7 +16674,7 @@ function paintPushHint(opts = {}) {
     return;
   }
   if (Notification?.permission === "denied") {
-    text.textContent = "Notices are blocked. Phone Settings → LG Board → Allow Notifications.";
+    text.textContent = "Notices are blocked. Phone Settings → Lisenbart Board → Allow Notifications.";
     if (allow) allow.hidden = true;
     if (test) test.hidden = true;
     box.hidden = false;
@@ -17320,8 +17421,29 @@ $("emailApply").onclick = async () => {
     `On the board: ${out.added || 0} new · ${out.updated || 0} hours updated. Drive and Excel catch up in the background.`
   );
 };
-$("drawerBg").addEventListener("click", (e) => {
-  if (e.target === $("drawerBg")) closeDrawer();
+function forwardOverlayHit(x, y, ignoreRoot) {
+  releaseChromePointer();
+  const under = document.elementFromPoint(x, y);
+  if (!under || (ignoreRoot && ignoreRoot.contains(under))) return;
+  const hit = under.closest(
+    "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .nav-item, .ios-seg, .team-chip, .month-btn, .desk-hop-trigger, .desk-hop-menu-item, .view-tab, .row, .phone-card, .phone-board-card"
+  );
+  if (hit && !hit.disabled) hit.click();
+}
+$("drawerBg").addEventListener("pointerdown", (e) => {
+  if (e.target !== $("drawerBg")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const x = e.clientX;
+  const y = e.clientY;
+  const bg = $("drawerBg");
+  if (bg) bg.style.pointerEvents = "none";
+  Promise.resolve(closeDrawer()).finally(() => {
+    requestAnimationFrame(() => {
+      if (bg) bg.style.pointerEvents = "";
+      forwardOverlayHit(x, y, bg);
+    });
+  });
 });
 $("statusPopClose")?.addEventListener("click", closeStatusPop);
 // Outside click closes the status sheet AND activates whatever was under the dimmer
@@ -17332,14 +17454,12 @@ $("statusPopBg")?.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   const x = e.clientX;
   const y = e.clientY;
+  const bg = $("statusPopBg");
+  if (bg) bg.style.pointerEvents = "none";
   closeStatusPop();
   requestAnimationFrame(() => {
-    const under = document.elementFromPoint(x, y);
-    if (!under || $("statusPopBg")?.contains(under)) return;
-    const hit = under.closest(
-      "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .ios-seg, .team-chip, .month-btn, .desk-hop-trigger, .desk-hop-menu-item"
-    );
-    if (hit && !hit.disabled) hit.click();
+    if (bg) bg.style.pointerEvents = "";
+    forwardOverlayHit(x, y, bg);
   });
 });
 document.addEventListener("keydown", (e) => {

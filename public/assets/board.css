@@ -2423,6 +2423,7 @@ button.kpi.on { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(0,115,234,
   height: 20px;
   font-size: 10px;
 }
+.load-card .job-badge { display: none; }
 .load-top { display: contents; }
 .load-tag {
   font-size: 11px;
@@ -8395,4 +8396,185 @@ html.phone-ui .board-title-sub {
     grid-area: pay;
     justify-items: end;
   }
+}
+
+/* design pass 2026-12-15 — look & density only */
+.drawer-body > * { flex-shrink: 0; }                         /* Brief + Client notes collapsed to 2px */
+.money-page .ios-stack { max-width: var(--content-max); }   /* Payouts columns cut + h-scroll; Month table only 2/3 wide */
+.settings-reading { margin-left: 0; margin-right: auto; }   /* Team: left-align to gutter, not centred */
+.sp-scroll { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: auto; }
+.sp-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+.sp-table th, .sp-table td { border: 0 !important; border-bottom: 1px solid var(--line-soft) !important; padding: 0 var(--space-2) !important; height: var(--row-h); background: var(--surface) !important; color: var(--ink) !important; }
+.sp-table th { height: var(--head-h); background: var(--surface-sunken) !important; color: var(--ink-muted) !important; font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; text-align: left !important; border-bottom: 1px solid var(--line) !important; }
+.sp-table th.sp-num, .sp-table td.sp-num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.sp-table tr.sp-sec td { height: var(--head-h); background: var(--surface-sunken) !important; font-size: 12px; font-weight: 600; }
+.sp-table tr.sp-dir-total td { background: var(--surface-total) !important; font-weight: 600; border-top: 1px solid var(--line) !important; border-bottom: 0 !important; }
+
+/* Client door: collapse studio rail completely (display:none alone left a 220px empty column). */
+html.hours-host .app { grid-template-columns: 1fr; }
+html.hours-host .side,
+html.hours-host .side-foot { display: none !important; }
+html.hours-host .kpi,
+html.hours-host .sp-kpis .kpi,
+html.hours-host button.kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  min-height: 0;
+  min-width: 0;
+  padding: 4px 10px 4px 0;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+html.hours-host .kpi b,
+html.hours-host .sp-kpis .kpi b {
+  display: inline;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+html.hours-host .kpi span,
+html.hours-host .sp-kpis .kpi span {
+  display: inline;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.hours-host .kpi.on,
+html.hours-host button.kpi.on {
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html.hours-host .kpi.on b { color: var(--accent); }
+
+/* Pipeline KPI strip: never look like buttons. */
+.desk-meta .kpi-strip button.kpi-chip,
+.kpi-strip button.kpi-chip {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 4px 8px 4px 0;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+.desk-meta .kpi-strip button.kpi-chip:hover,
+.kpi-strip button.kpi-chip:hover {
+  border: 0;
+  background: transparent;
+}
+.desk-meta .kpi-strip button.kpi-chip.on,
+.kpi-strip button.kpi-chip.on {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+}
+.desk-meta .kpi-strip button.kpi-chip.on b,
+.kpi-strip button.kpi-chip.on b { color: var(--accent); }
+
+/* Pipeline status pill track = Design System --pill-w (168px). */
+.row .cell > .pill.status-new,
+.row .cell > .pill.status-wip,
+.row .cell > .pill.status-htmlwip,
+.row .cell > .pill.status-mdwip,
+.row .cell > .pill.status-revision,
+.row .cell > .pill.status-htmlfix,
+.row .cell > .pill.status-tlcheck,
+.row .cell > .pill.status-check,
+.row .cell > .pill.status-done,
+.row .cell > .pill.status-todev,
+.row .cell > .pill.status-approve,
+.row .cell > .pill.status-preview,
+.row .cell > .pill.status-finalize,
+.row .cell > .pill.status-sfx,
+.row .cell > .pill.status-sfxin,
+.row .cell > .pill.status-sentart,
+.row .cell > .pill.status-senthtml,
+.row .cell > .pill.status-finalart,
+.row .cell > .pill.status-closed,
+.row .cell > .pill.status-paused,
+.row .cell > .pill.status-cancelled,
+.row .cell-status > .pill,
+.row .cell-status > button.pill {
+  width: var(--pill-w) !important;
+  min-width: var(--pill-w) !important;
+  max-width: var(--pill-w) !important;
+}
+
+/* Status pop: phase groups (DL/LP). */
+.status-pop-grid.is-phased {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+}
+.status-pop-group {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  padding: 8px 0 0;
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line-soft);
+}
+.status-pop-group:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.status-pop-phase {
+  font-size: 11px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.status-pop-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.status-pop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 10px;
+  margin: 0 0 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.status-pop-grid .status-btn.is-current {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Phone: white cards, KPI one line. */
+html.phone-ui .phone-card,
+html.phone-ui .phone-board-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+html.phone-ui .desk-meta .kpi-strip,
+html.phone-ui .kpi-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
 }
