@@ -98,4 +98,5 @@
 | Pipeline sheet + status pop | locked | Work board; status pill → pop only (`tools/test_pipeline_structure.py`) |
 | Client doors | locked | Hours contract per clientId; no Money/Settings (`tools/test_client_doors_structure.py`) |
 
-Дизайн (візуал) — лише коли всі рядки **locked**.
+Дизайн (візуал) — лише коли всі рядки **locked**.  
+Design SoT: `design/DESIGN.md` + `design/system/` (Claude Design pack). Sew onto canary surface-by-surface.

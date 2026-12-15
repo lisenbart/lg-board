@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--bg:#f6f7fb;--surface:#ffffff;--surface-sunken:#f1f2f7;--surface-total:#e9ebf3;--line:#d0d4e4;--line-soft:#e6e8f0;--ink:#323338;--ink-muted:#676879;--accent:#0073ea;--accent-soft:#e6f1fd;--on-accent:#ffffff;--danger:#c0262d;--sidebar:#292f4c;--sidebar-ink:#ffffff;--sidebar-ink-muted:#9aa0bd;--sidebar-active:#3a4166;--client-superplay:#7aa7ff;--client-playtika:#3b82f6;--client-slotomania:#fdab3d;--phase-start:#c4510a;--phase-work:#2563c9;--phase-review:#0b6fa8;--phase-review-stripe:#1b86c2;--phase-client:#6d28d9;--phase-fix:#c0262d;--phase-done:#15803d;--phase-paused:#66647f;--phase-cancelled:#171717;--tone-start:#fff4ea;--tone-fix:#fdf1f2;--shadow-pop:0 6px 18px rgba(50, 51, 56, 0.12);--space-half:4px;--space-1:8px;--space-2:12px;--space-3:16px;--space-4:24px;--space-5:32px;--radius-sm:4px;--radius-md:8px;--radius-lg:12px;--topbar-h:48px;--toolbar-h:40px;--row-h:36px;--head-h:32px;--pill-w:168px;--sidebar-w:208px;--content-max:1440px;--reading-col:720px;--font-sans:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;--text-page-title:600 16px/20px var(--font-sans);--text-section-title:600 13px/18px var(--font-sans);--text-body:400 13px/18px var(--font-sans);--text-body-strong:500 13px/18px var(--font-sans);--text-small:400 12px/16px var(--font-sans);--text-label:500 11px/14px var(--font-sans);--text-figure:600 20px/24px var(--font-sans);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money — Payouts</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+.rate{height:28px;width:84px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-sm);padding:0 var(--space-1);font:inherit;font-size:13px;text-align:right;background:var(--surface);color:var(--ink)}
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg);">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="Money"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;">
+    <x-import component-from-global-scope="LB.Topbar" title="Money" month="December 2026" notices="{{four}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-3); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="payouts"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <label style="display: inline-flex; align-items: center; gap: var(--space-1); font-size: 12px; color: var(--ink-muted);">NBU USD/UAH <input class="rate" type="text" value="45.04"></label>
+        <x-import component-from-global-scope="LB.Segmented" variant="chips" label="Client" items="{{chips}}" value="superplay"></x-import>
+      </div>
+      <section style="display: flex; flex-direction: column; gap: var(--space-1);">
+        <h2 class="section-title" style="margin: 0;">1 · MGX hourly</h2>
+        <div style="background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);">
+          <x-import component-from-global-scope="LB.EmptyState" title="No MGX hours this month." hint="Rows appear when MGX tasks log hours."></x-import>
+        </div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: var(--space-1);">
+        <h2 class="section-title" style="margin: 0;">2 · Playables hourly</h2>
+        <div style="background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);">
+          <x-import component-from-global-scope="LB.EmptyState" title="No hourly Playables this month." hint="Rows appear when hourly Playables log hours."></x-import>
+        </div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: var(--space-1);">
+        <h2 class="section-title" style="margin: 0;">3 · Playables fixed DM</h2>
+        <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, L = window.LB, h = R.createElement;
+    const person = (i, n, seat, sub) => h('span', { className: 'lb-cell-line' }, h('span', { className: 'lb-av' }, i), h('span', null, h('span', { className: 'lb-strong' }, n), ' ', h('span', { className: 'lb-tag' }, seat), sub ? h('span', { className: 'lb-muted', style: { marginLeft: 6, fontSize: 12 } }, sub) : null));
+    const pay = h(L.Button, null, 'To pay');
+    const acct = (kind) => h('span', { className: 'lb-cell-line' }, h('span', { className: 'lb-muted' }, kind + ' ••••'), h(L.Button, { variant: 'ghost' }, 'Copy'));
+    const act = h(L.Button, null, 'Act');
+    return {
+      four: 4,
+      me: { name: 'Dmytro', seat: 'DL', initial: 'D' },
+      clients: [
+        { id: 'superplay', name: 'SuperPlay', color: 'var(--client-superplay)', lines: ['MGX', 'Playables'] },
+        { id: 'playtika', name: 'Playtika', color: 'var(--client-playtika)', lines: ['MGX'] },
+        { id: 'slotomania', name: 'Slotomania', color: 'var(--client-slotomania)', lines: ['Playables'] }
+      ],
+      cabinet: ['Money', 'Hours', 'Settings'],
+      tabs: [{ id: 'month', label: 'Month' }, { id: 'payouts', label: 'Payouts' }],
+      chips: [{ id: 'superplay', label: 'SuperPlay', color: 'var(--client-superplay)' }, { id: 'playtika', label: 'Playtika', color: 'var(--client-playtika)' }, { id: 'slotomania', label: 'Slotomania', color: 'var(--client-slotomania)' }],
+      cols: [
+        { key: 'p', label: 'Person' },
+        { key: 'packs', label: 'Packs', align: 'num', width: 64 },
+        { key: 'base', label: 'Base $', align: 'num', width: 96 },
+        { key: 'fop', label: 'FOP', align: 'num', width: 80 },
+        { key: 'pay', label: 'Pay $', align: 'num', width: 96 },
+        { key: 'uah', label: 'UAH', align: 'num', width: 120 },
+        { key: 'paid', label: 'Paid', width: 96 },
+        { key: 'acct', label: 'Card / IBAN', width: 200 },
+        { key: 'act', label: '', width: 64 }
+      ],
+      rows: [
+        { cells: { p: person('А', 'Анна', 'AD', 'Sound · card'), packs: '4', base: '$60.00', fop: '—', pay: '$60.00', uah: '2,702.40 ₴', paid: pay, acct: acct('IBAN'), act: '' } },
+        { cells: { p: person('Ю', 'Юля', 'AD', 'FOP 6%'), packs: '4', base: '$480.00', fop: '$28.80', pay: '$508.80', uah: '22,916.35 ₴', paid: pay, acct: acct('Card'), act: act } },
+        { cells: { p: person('Б', 'Богдан', 'DEV', 'FOP 6%'), packs: '4', base: '$640.00', fop: '$38.40', pay: '$678.40', uah: '30,555.14 ₴', paid: pay, acct: acct('Card'), act: act } },
+        { cells: { p: person('А', 'Анастасія', 'LP', 'FOP 6%'), packs: '4', base: '$400.00', fop: '$24.00', pay: '$424.00', uah: '19,096.96 ₴', paid: pay, acct: h('span', { className: 'lb-muted' }, 'No card or IBAN · add in Team'), act: act } },
+        { kind: 'total', cells: { p: 'Total · 4 people', packs: '4', base: '$1,580.00', fop: '$91.20', pay: '$1,671.20', uah: '75,270.85 ₴', paid: '', acct: '', act: '' } }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

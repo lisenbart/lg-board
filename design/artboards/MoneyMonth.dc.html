@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--bg:#f6f7fb;--surface:#ffffff;--surface-sunken:#f1f2f7;--surface-total:#e9ebf3;--line:#d0d4e4;--line-soft:#e6e8f0;--ink:#323338;--ink-muted:#676879;--accent:#0073ea;--accent-soft:#e6f1fd;--on-accent:#ffffff;--danger:#c0262d;--sidebar:#292f4c;--sidebar-ink:#ffffff;--sidebar-ink-muted:#9aa0bd;--sidebar-active:#3a4166;--client-superplay:#7aa7ff;--client-playtika:#3b82f6;--client-slotomania:#fdab3d;--phase-start:#c4510a;--phase-work:#2563c9;--phase-review:#0b6fa8;--phase-review-stripe:#1b86c2;--phase-client:#6d28d9;--phase-fix:#c0262d;--phase-done:#15803d;--phase-paused:#66647f;--phase-cancelled:#171717;--tone-start:#fff4ea;--tone-fix:#fdf1f2;--shadow-pop:0 6px 18px rgba(50, 51, 56, 0.12);--space-half:4px;--space-1:8px;--space-2:12px;--space-3:16px;--space-4:24px;--space-5:32px;--radius-sm:4px;--radius-md:8px;--radius-lg:12px;--topbar-h:48px;--toolbar-h:40px;--row-h:36px;--head-h:32px;--pill-w:168px;--sidebar-w:208px;--content-max:1440px;--reading-col:720px;--font-sans:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;--text-page-title:600 16px/20px var(--font-sans);--text-section-title:600 13px/18px var(--font-sans);--text-body:400 13px/18px var(--font-sans);--text-body-strong:500 13px/18px var(--font-sans);--text-small:400 12px/16px var(--font-sans);--text-label:500 11px/14px var(--font-sans);--text-figure:600 20px/24px var(--font-sans);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money — Month</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/lb/tokens.css">
+<link rel="stylesheet" href="ds/lb/components/bundle.css">
+<script src="ds/lb/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--bg)}
+</style>
+</helmet>
+<div style="display: flex; min-height: 900px; font-family: var(--font-sans); color: var(--ink); background: var(--bg);">
+  <div style="flex: none; background: var(--sidebar); display: flex;">
+    <x-import component-from-global-scope="LB.Sidebar" clients="{{clients}}" cabinet="{{cabinet}}" current="Money"></x-import>
+  </div>
+  <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;">
+    <x-import component-from-global-scope="LB.Topbar" title="Money" month="December 2026" notices="{{four}}" me="{{me}}"></x-import>
+    <div style="padding: 0 var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2);">
+      <div style="height: var(--toolbar-h); display: flex; align-items: center; gap: var(--space-3); border-bottom: 1px solid var(--line);">
+        <x-import component-from-global-scope="LB.Segmented" items="{{tabs}}" value="month"></x-import>
+        <div style="flex: 1 1 0;"></div>
+        <x-import component-from-global-scope="LB.Segmented" variant="chips" label="Client" items="{{chips}}" value="all"></x-import>
+      </div>
+      <x-import component-from-global-scope="LB.KpiStrip" variant="cards" items="{{kpis}}"></x-import>
+      <x-import component-from-global-scope="LB.DataTable" columns="{{cols}}" rows="{{rows}}"></x-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = window.React, h = R.createElement;
+    const dot = (c, t) => h('span', { className: 'lb-cell-line' }, h('span', { className: 'lb-dot', style: { background: c } }), t);
+    return {
+      four: 4,
+      me: { name: 'Dmytro', seat: 'DL', initial: 'D' },
+      clients: [
+        { id: 'superplay', name: 'SuperPlay', color: 'var(--client-superplay)', lines: ['MGX', 'Playables'] },
+        { id: 'playtika', name: 'Playtika', color: 'var(--client-playtika)', lines: ['MGX'] },
+        { id: 'slotomania', name: 'Slotomania', color: 'var(--client-slotomania)', lines: ['Playables'] }
+      ],
+      cabinet: ['Money', 'Hours', 'Settings'],
+      tabs: [{ id: 'month', label: 'Month' }, { id: 'payouts', label: 'Payouts' }],
+      chips: [{ id: 'all', label: 'All' }, { id: 'superplay', label: 'SuperPlay', color: 'var(--client-superplay)' }, { id: 'playtika', label: 'Playtika', color: 'var(--client-playtika)' }, { id: 'slotomania', label: 'Slotomania', color: 'var(--client-slotomania)' }],
+      kpis: [{ value: '$1,120.00', label: 'Client in' }, { value: '$1,052.80', label: 'After tax' }, { value: '$616.00', label: 'Crew payable' }, { value: '$436.80', label: 'Studio remainder' }],
+      cols: [
+        { key: 'client', label: 'Client', strong: true },
+        { key: 'in', label: 'Client in', align: 'num', width: 180 },
+        { key: 'tax', label: 'After tax', align: 'num', width: 180 },
+        { key: 'crew', label: 'Crew', align: 'num', width: 180 },
+        { key: 'studio', label: 'Studio', align: 'num', width: 180 }
+      ],
+      rows: [
+        { cells: { client: dot('var(--client-slotomania)', 'Slotomania'), in: '$1,120.00', tax: '$1,052.80', crew: '$616.00', studio: '$436.80' } },
+        { cells: { client: dot('var(--client-playtika)', 'Playtika'), in: '—', tax: '—', crew: '—', studio: '—' } },
+        { cells: { client: dot('var(--client-superplay)', 'SuperPlay'), in: '—', tax: '—', crew: '—', studio: '—' } },
+        { kind: 'total', cells: { client: 'Total', in: '$1,120.00', tax: '$1,052.80', crew: '$616.00', studio: '$436.80' } }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

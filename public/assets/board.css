@@ -1,115 +1,156 @@
 :root {
-  /* ——— Surfaces (studio board) ——— */
+  /* ——— Surfaces (studio board) — Design System v1 ——— */
   --bg: #f6f7fb;
-  --white: #ffffff;
+  --surface: #ffffff;
+  --surface-sunken: #f1f2f7;
+  --surface-total: #e9ebf3;
+  --white: var(--surface);
   --ink: #323338;
-  --muted: #676879;
+  --ink-muted: #676879;
+  --muted: var(--ink-muted);
   --line: #d0d4e4;
-  --blue: #0073ea;
+  --line-soft: #e6e8f0;
+  --blue: #0073ea; /* sole action accent — Design System */
   --blue-hover: #0060b9;
+  --accent: var(--blue);
+  --accent-soft: #e6f1fd;
+  --on-accent: #ffffff;
+  --danger: #c0262d;
   --orange: #fdab3d;
-  --red: #bb3354;
+  --red: var(--danger);
   --purple: #a25ddc;
   --sky: #66ccff;
-  /* LP Check stripes: wide, sky-blue; both dark enough for white text. */
-  --check: #1a9ad8;
-  --check-stripe: #0b78b5;
   --pink: #ff5ac4;
   --navy: #037f4c;
   --sidebar: #292f4c;
+  --sidebar-ink: #ffffff;
+  --sidebar-ink-muted: #9aa0bd;
+  --sidebar-active: #3a4166;
+  --client-superplay: #7aa7ff;
+  --client-playtika: #3b82f6;
+  --client-slotomania: #fdab3d;
   --shadow: 0 6px 18px rgba(50, 51, 56, 0.08);
+  --shadow-pop: 0 6px 18px rgba(50, 51, 56, 0.12);
   --radius: 8px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --fs: 13px;
   --fs-sm: 12px;
   --fs-xs: 11px;
   --fs-title: 16px;
   --fw: 400;
   --fw-med: 500;
-  /* Same fixed width as Next step status grid — every status chip board-wide. */
-  --status-pill-w: 148px;
+  --topbar-h: 48px;
+  --toolbar-h: 40px;
+  --row-h: 36px;
+  --head-h: 32px;
+  --sidebar-w: 208px;
+  /* Fixed status pill width — longest key “Need Fixing · Art/HTML” fits. */
+  --status-pill-w: 168px;
+  --pill-w: var(--status-pill-w);
 
   /*
-   * STATUS STYLE TABLE — single source.
+   * STATUS PHASE TABLE (Design System) — 8 phases.
+   * Legacy --st-* class keys map onto phases so pills speak one language.
+   * Studio-check keys keep the hand-off stripe (--check / --check-stripe).
+   */
+  --phase-start: #c4510a;
+  --phase-work: #2563c9;
+  --phase-review: #0b6fa8;
+  --phase-review-stripe: #1b86c2;
+  --phase-client: #6d28d9;
+  --phase-fix: #c0262d;
+  --phase-done: #15803d;
+  --phase-paused: #66647f;
+  --phase-cancelled: #171717;
+  /* LP/TL hand-off stripe = studio review phase */
+  --check: var(--phase-review);
+  --check-stripe: var(--phase-review-stripe);
+
+  /*
+   * STATUS STYLE TABLE — class keys → phases.
    * Pills (.status-*), Next step (.st-*), notices (.notice-*), row/phone tones
    * MUST read these vars. Do not hardcode hex in those four places again.
    */
-  --st-ready: #ff793d;
-  --st-wip: #4c8bf5;
-  --st-htmlwip: #7b6cf0;
-  --st-mdwip: #65a30d;
-  --st-fix: #e53935;
-  --st-htmlfix: #d81b60;
-  --st-bothfix: #c2185b;
-  --st-tlcheck: #b39ddb;
-  --st-done: #00c875;
-  --st-todev: #5b4cdb;
-  --st-client: #7c3aed;       /* Client / Art · Client */
-  --st-client-html: #6d28d9;  /* HTML · Client */
-  --st-preview: #8b5cf6;      /* Preview · Client (Playtika) */
-  --st-finalize: #5b4cdb;     /* Finalize · MD (same family as to DEV) */
-  --st-sfx: #0f766e;          /* Add SFX · SuperPlay AD sound pass */
-  --st-sfxin: #0d9488;        /* SFX in · sound ready for DEV */
-  --st-closed: #16a34a;
-  --st-paused: #8b88ac;
-  --st-cancelled: #171717;
-  --st-ready-border: #e5672f;
-  --st-wip-border: #3b74d9;
-  --st-htmlwip-border: #6557d4;
-  --st-mdwip-border: #4d7c0f;
-  --st-fix-border: #c62828;
-  --st-htmlfix-border: #ad1457;
-  --st-bothfix-border: #880e4f;
-  --st-tlcheck-border: #9575cd;
-  --st-done-border: #00a861;
-  --st-todev-border: #4a3cc0;
-  --st-client-border: #6d28d9;
+  --st-ready: var(--phase-start);
+  --st-wip: var(--phase-work);
+  --st-htmlwip: var(--phase-work);
+  --st-mdwip: var(--phase-work);
+  --st-fix: var(--phase-fix);
+  --st-htmlfix: var(--phase-fix);
+  --st-bothfix: var(--phase-fix);
+  --st-tlcheck: var(--phase-review);
+  --st-done: var(--phase-review); /* Ready to send / Send · HTML — studio check */
+  --st-todev: var(--phase-work);
+  --st-client: var(--phase-client);
+  --st-client-html: var(--phase-client);
+  --st-preview: var(--phase-client);
+  --st-finalize: var(--phase-work);
+  --st-sfx: var(--phase-work);
+  --st-sfxin: var(--phase-work);
+  --st-closed: var(--phase-done);
+  --st-paused: var(--phase-paused);
+  --st-cancelled: var(--phase-cancelled);
+  --st-ready-border: #a34408;
+  --st-wip-border: #1e4fa8;
+  --st-htmlwip-border: #1e4fa8;
+  --st-mdwip-border: #1e4fa8;
+  --st-fix-border: #9f1f25;
+  --st-htmlfix-border: #9f1f25;
+  --st-bothfix-border: #9f1f25;
+  --st-tlcheck-border: #095a88;
+  --st-done-border: #095a88;
+  --st-todev-border: #1e4fa8;
+  --st-client-border: #5b21b6;
   --st-client-html-border: #5b21b6;
-  --st-preview-border: #7c3aed;
-  --st-finalize-border: #4a3cc0;
-  --st-sfx-border: #0d5f59;
-  --st-sfxin-border: #0f766e;
-  --st-closed-border: #15803d;
-  --st-paused-border: #6f6d8c;
+  --st-preview-border: #5b21b6;
+  --st-finalize-border: #1e4fa8;
+  --st-sfx-border: #1e4fa8;
+  --st-sfxin-border: #1e4fa8;
+  --st-closed-border: #166534;
+  --st-paused-border: #4f4d66;
   --st-cancelled-border: #000;
 
-  /* Soft row / phone washes — one family per status fill */
-  --tone-ready: #fff8ee;
+  /* Soft row / phone washes — quiet; default only tone-fix on Pipeline */
+  --tone-ready: #fff4ea;
   --tone-wip: #f3f8ff;
-  --tone-fix: #fdf3f6;
-  --tone-tlcheck: #fff8e8;
-  --tone-done: #f1fbf6;
+  --tone-fix: #fdf1f2;
+  --tone-tlcheck: #eef8ff;
+  --tone-done: #eef8ff;
   --tone-client: #f6f0ff;
   --tone-closed: #e3f8ec;
   --tone-paused: #f2f2f6;
   --tone-cancelled: #ececec;
   --tone-check: #eef8ff;
-  --tone-todev: #eef4ff;
+  --tone-todev: #f3f8ff;
   --tone-quote: #f7f8fb;
   --tone-ready-hover: #ffefd6;
   --tone-wip-hover: #e7f1ff;
   --tone-fix-hover: #fae6eb;
-  --tone-tlcheck-hover: #ffefc9;
-  --tone-done-hover: #e3f7ec;
+  --tone-tlcheck-hover: #dff2fc;
+  --tone-done-hover: #dff2fc;
   --tone-client-hover: #eee4ff;
   --tone-closed-hover: #d4f3e0;
   --tone-paused-hover: #e8e8ef;
   --tone-cancelled-hover: #e0e0e0;
   --tone-check-hover: #dff2fc;
-  --tone-todev-hover: #e0ebff;
+  --tone-todev-hover: #e7f1ff;
   --tone-quote-hover: #eef0f5;
+  --tone-start: var(--tone-ready);
 
   /* Aliases used elsewhere in the board */
   --wip: var(--st-wip);
-  --green: var(--st-done);
+  --green: var(--phase-done);
 
-  /* Apple Settings island (Client Cabinet + client desk) */
+  /* Apple Settings island (Client Cabinet + client desk) — accent = board blue */
   --ios-bg: #f2f2f7;
   --ios-card: #ffffff;
   --ios-sep: rgba(60, 60, 67, 0.12);
   --ios-label: #3a3a3c;
   --ios-secondary: #8e8e93;
-  --ios-blue: #007aff;
-  --ios-blue-hover: #0066d6;
+  --ios-blue: var(--blue);
+  --ios-blue-hover: var(--blue-hover);
   --ios-red: #ff3b30;
   --ios-fill: rgba(120, 120, 128, 0.12);
   --ios-radius: 12px;
@@ -3868,8 +3909,6 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-fix { background: var(--st-fix); color: #fff; border-color: var(--st-fix-border); }
 .status-btn.is-on.st-htmlfix { background: var(--st-htmlfix); color: #fff; border-color: var(--st-htmlfix-border); }
 .status-btn.is-on.st-bothfix { background: var(--st-bothfix); color: #fff; border-color: var(--st-bothfix-border); }
-.status-btn.is-on.st-tlcheck { background: var(--st-tlcheck); color: #fff; border-color: var(--st-tlcheck-border); }
-.status-btn.is-on.st-done { background: var(--st-done); color: #fff; border-color: var(--st-done-border); }
 .status-btn.is-on.st-appr { background: var(--st-client); color: #fff; border-color: var(--st-client-border); }
 .status-btn.is-on.st-preview { background: var(--st-preview); color: #fff; border-color: var(--st-preview-border); }
 .status-btn.is-on.st-finalize { background: var(--st-finalize); color: #fff; border-color: var(--st-finalize-border); }
@@ -3877,7 +3916,9 @@ body.col-resizing * { cursor: col-resize !important; }
 .status-btn.is-on.st-sfxin { background: var(--st-sfxin); color: #fff; border-color: var(--st-sfxin-border); }
 .status-btn.is-on.st-closed { background: var(--st-closed); color: #fff; border-color: var(--st-closed-border); }
 .status-btn.is-on.st-quote { background: #eef0f5; color: #4b5563; border-color: #c5cad8; }
-.status-btn.is-on.st-check {
+.status-btn.is-on.st-check,
+.status-btn.is-on.st-tlcheck,
+.status-btn.is-on.st-done {
   color: #fff;
   border-color: var(--check-stripe);
   background-color: var(--check);
@@ -4749,8 +4790,11 @@ a.pack-work:hover { background: #e2e4ec; }
 .status-revision { background: var(--st-fix); }
 .status-htmlfix { background: var(--st-htmlfix); }
 .status-bothfix { background: var(--st-bothfix); }
-.status-tlcheck { background: var(--st-tlcheck); }
-.status-check {
+/* Studio-check phase: hand-off stripe everywhere (table, pop, drawer, Guide). */
+.status-check,
+.status-tlcheck,
+.status-done {
+  color: #fff;
   background-color: var(--check);
   background-image: repeating-linear-gradient(
     120deg,
@@ -4758,7 +4802,6 @@ a.pack-work:hover { background: #e2e4ec; }
     var(--check) 15px 36px
   );
 }
-.status-done { background: var(--st-done); }
 .status-todev { background: var(--st-todev); }
 .status-approve { background: var(--st-client); }
 .status-preview { background: var(--st-preview); }
