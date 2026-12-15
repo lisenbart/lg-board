@@ -203,9 +203,13 @@ const state = {
   finApi: null,
   finApiMonth: null,
   finSnapCache: {},
+  moneyClient: "all",
   moneyPeriodFrom: "",
   moneyPeriodTo: "",
   moneyPeriodPreset: "month",
+  moneyPeriodPopOpen: false,
+  moneyPeriodGridYear: 0,
+  moneyPeriodAnchor: "",
   overviewLoading: false,
   slPack: new Set(),
   finApiLoading: null,
@@ -567,12 +571,11 @@ function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Settings · Team";
   if (state.view === "crew") return "Settings · Crew";
-  if (state.view === "overview") return "Money · Overview";
   if (state.view === "payouts") return "Money · Payouts";
   if (state.view === "cabinets") {
     return state.cabinetsScope === "all" ? "Settings · Clients" : `${c.label} · Settings`;
   }
-  if (state.view === "close") return "Money · Month";
+  if (state.view === "close" || state.view === "overview") return "Money · Month";
   if (state.view === "report") return "Hours";
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
@@ -4153,7 +4156,7 @@ function renderPhoneBar() {
   ];
   if (isFinance()) {
     items.push({ view: "report", label: "Hours" });
-    items.push({ view: "overview", label: "Money" });
+    items.push({ view: "close", label: "Money" });
   }
   setHtmlIfChanged(
     bar,
@@ -4171,8 +4174,8 @@ function renderPhoneBar() {
                 state.view !== "payouts" &&
                 state.view !== "cabinets" &&
                 state.view !== "inbox"
-              : item.view === "overview"
-                ? state.view === "overview" || state.view === "close" || state.view === "payouts"
+              : item.view === "close"
+                ? state.view === "close" || state.view === "overview" || state.view === "payouts"
                 : state.view === item.view;
         const count =
           item.count > 0
@@ -4222,9 +4225,10 @@ function renderChrome() {
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
-    // Money · Month/Payouts and Hours are month-scoped — keep the switch.
-    // Overview has its own period range; Settings/Guide are not month-scoped.
+    // Money · Month owns its period picker; Settings/Guide are not month-scoped.
+    // Payouts + Hours still use the topbar month switch.
     monthSwitch.hidden =
+      state.view === "close" ||
       state.view === "overview" ||
       state.view === "cabinets" ||
       state.view === "team" ||
@@ -7707,10 +7711,8 @@ function renderGuide() {
 
 function renderBoard() {
   closeWhoPop();
-  if (state.view === "overview") {
-    renderMoneyOverview();
-    return;
-  }
+  // Legacy Overview tab → merged Money · Month (All clients + period).
+  if (state.view === "overview") state.view = "close";
   if (state.view === "close") {
     renderClose();
     return;
@@ -9517,12 +9519,17 @@ function moneyMonthsBetween(fromYm, toYm) {
 }
 
 function ensureMoneyPeriodDefaults() {
-  const cur = state.month || calendarMonth();
-  const preset = state.moneyPeriodPreset || "month";
+  const cur = calendarMonth();
+  let preset = state.moneyPeriodPreset || "month";
+  if (preset === "custom") preset = "range";
   state.moneyPeriodPreset = preset;
   if (preset === "month") {
     state.moneyPeriodFrom = cur;
     state.moneyPeriodTo = cur;
+  } else if (preset === "last") {
+    const last = shiftMonth(cur, -1);
+    state.moneyPeriodFrom = last;
+    state.moneyPeriodTo = last;
   } else if (preset === "3m") {
     state.moneyPeriodTo = cur;
     state.moneyPeriodFrom = shiftMonth(cur, -2);
@@ -9536,14 +9543,37 @@ function ensureMoneyPeriodDefaults() {
     if (!/^\d{4}-\d{2}$/.test(String(state.moneyPeriodFrom || ""))) state.moneyPeriodFrom = cur;
     if (!/^\d{4}-\d{2}$/.test(String(state.moneyPeriodTo || ""))) state.moneyPeriodTo = cur;
   }
+  if (!state.moneyPeriodGridYear) {
+    state.moneyPeriodGridYear = Number(String(state.moneyPeriodTo || cur).slice(0, 4)) || new Date().getFullYear();
+  }
 }
 
-function moneyPeriodLabel() {
+function monthLabelShort(ym) {
+  const [y, m] = String(ym || "").split("-").map(Number);
+  if (!y || !m) return String(ym || "");
+  return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+function moneyPeriodLabel(short = false) {
   ensureMoneyPeriodDefaults();
   const from = state.moneyPeriodFrom;
   const to = state.moneyPeriodTo;
-  if (from === to) return monthLabel(from);
-  return `${monthLabel(from)} – ${monthLabel(to)}`;
+  const lab = short ? monthLabelShort : monthLabel;
+  if (from === to) return lab(from);
+  return `${lab(from)} – ${lab(to)}`;
+}
+
+function moneyPeriodIsSingle() {
+  ensureMoneyPeriodDefaults();
+  return state.moneyPeriodFrom === state.moneyPeriodTo;
+}
+
+function syncMoneyPeriodToBoardMonth() {
+  ensureMoneyPeriodDefaults();
+  if (moneyPeriodIsSingle() && state.moneyPeriodFrom && state.moneyPeriodFrom !== state.month) {
+    state.month = state.moneyPeriodFrom;
+    localStorage.setItem(MONTH_KEY, state.month);
+  }
 }
 
 function ensureOverviewSnapshots() {
@@ -9575,7 +9605,7 @@ function ensureOverviewSnapshots() {
     )
   ).finally(() => {
     state.overviewLoading = false;
-    if (state.view === "overview") render();
+    if (state.view === "close") render();
   });
   return false;
 }
@@ -9640,89 +9670,173 @@ function aggregateOverviewByClient() {
   return { rows, totals, months, ready };
 }
 
-function moneyPeriodPickerHtml() {
+function moneyPeriodTriggerHtml() {
   ensureMoneyPeriodDefaults();
+  const open = Boolean(state.moneyPeriodPopOpen);
   const preset = state.moneyPeriodPreset || "month";
-  const seg = (id, label) =>
-    `<button type="button" class="ios-seg${preset === id ? " is-on" : ""}" data-period-preset="${id}" role="tab" aria-selected="${preset === id}"><span>${escapeHtml(label)}</span></button>`;
-  return `<div class="money-period">
-      <div class="ios-segment money-period-presets" role="tablist" aria-label="Period">
-        ${seg("month", "This month")}
-        ${seg("3m", "3 months")}
-        ${seg("6m", "6 months")}
-        ${seg("ytd", "YTD")}
-        ${seg("custom", "Custom")}
-      </div>
-      <div class="money-period-range">
-        <label>From <input type="month" class="ios-input money-period-in" data-period-from value="${escapeHtml(state.moneyPeriodFrom)}" aria-label="From month" /></label>
-        <label>To <input type="month" class="ios-input money-period-in" data-period-to value="${escapeHtml(state.moneyPeriodTo)}" aria-label="To month" /></label>
+  const presets = [
+    { id: "month", label: "This month" },
+    { id: "last", label: "Last month" },
+    { id: "3m", label: "Last 3 months" },
+    { id: "6m", label: "Last 6 months" },
+    { id: "ytd", label: "Year to date" },
+  ];
+  const presetRows = presets
+    .map(
+      (p) =>
+        `<button type="button" class="money-period-preset${preset === p.id ? " is-on" : ""}" data-period-preset="${p.id}">${escapeHtml(p.label)}</button>`
+    )
+    .join("");
+  const year = Number(state.moneyPeriodGridYear) || Number(String(state.moneyPeriodTo).slice(0, 4));
+  const from = state.moneyPeriodFrom;
+  const to = state.moneyPeriodTo;
+  const anchor = state.moneyPeriodAnchor || "";
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const ym = `${year}-${String(i + 1).padStart(2, "0")}`;
+    const name = new Date(year, i, 1).toLocaleString("en-US", { month: "short" });
+    const inRange = from && to && ym >= from && ym <= to;
+    const isStart = ym === from;
+    const isEnd = ym === to;
+    const isAnchor = anchor && ym === anchor;
+    return `<button type="button" class="money-cal-month${inRange ? " is-in" : ""}${isStart ? " is-start" : ""}${isEnd ? " is-end" : ""}${isAnchor ? " is-anchor" : ""}" data-period-month="${ym}">${escapeHtml(name)}</button>`;
+  }).join("");
+  const hint = anchor
+    ? `<div class="money-period-hint">Pick end month</div>`
+    : `<div class="money-period-hint">Or pick a month range</div>`;
+  return `<div class="money-period-wrap${open ? " is-open" : ""}">
+      <button type="button" class="btn money-period-trigger" data-period-open aria-expanded="${open}" aria-haspopup="dialog">
+        <span>${escapeHtml(moneyPeriodLabel(true))}</span>
+        <span class="money-period-chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="money-period-pop" role="dialog" aria-label="Period"${open ? "" : " hidden"}>
+        <div class="money-period-pop-presets">${presetRows}</div>
+        <div class="money-period-pop-cal">
+          <div class="money-period-cal-head">
+            <button type="button" class="month-btn" data-cal-year="-1" aria-label="Previous year">‹</button>
+            <strong>${year}</strong>
+            <button type="button" class="month-btn" data-cal-year="1" aria-label="Next year">›</button>
+          </div>
+          <div class="money-period-cal-grid">${months}</div>
+          ${hint}
+        </div>
       </div>
     </div>`;
 }
 
+function applyMoneyPeriodPreset(id) {
+  state.moneyPeriodPreset = id || "month";
+  state.moneyPeriodAnchor = "";
+  ensureMoneyPeriodDefaults();
+  syncMoneyPeriodToBoardMonth();
+  state.moneyPeriodPopOpen = false;
+  state.finSnapCache = {};
+  state.overviewLoading = false;
+  render();
+}
+
+function applyMoneyPeriodRange(fromYm, toYm) {
+  let from = fromYm;
+  let to = toYm;
+  if (from > to) {
+    const tmp = from;
+    from = to;
+    to = tmp;
+  }
+  state.moneyPeriodFrom = from;
+  state.moneyPeriodTo = to;
+  state.moneyPeriodPreset = from === to ? (from === calendarMonth() ? "month" : from === shiftMonth(calendarMonth(), -1) ? "last" : "range") : "range";
+  state.moneyPeriodAnchor = "";
+  state.moneyPeriodPopOpen = false;
+  syncMoneyPeriodToBoardMonth();
+  state.finSnapCache = {};
+  state.overviewLoading = false;
+  render();
+}
+
 function bindMoneyPeriodPicker() {
-  $("board")?.querySelectorAll("[data-period-preset]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const next = btn.dataset.periodPreset || "month";
-      if (next === state.moneyPeriodPreset && next !== "custom") return;
-      state.moneyPeriodPreset = next;
+  const root = $("board");
+  if (!root) return;
+  const wrap = root.querySelector(".money-period-wrap");
+  root.querySelector("[data-period-open]")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.moneyPeriodPopOpen = !state.moneyPeriodPopOpen;
+    if (state.moneyPeriodPopOpen) {
       ensureMoneyPeriodDefaults();
+      state.moneyPeriodGridYear =
+        Number(String(state.moneyPeriodTo || calendarMonth()).slice(0, 4)) || new Date().getFullYear();
+      state.moneyPeriodAnchor = "";
+    }
+    render();
+  });
+  root.querySelectorAll("[data-period-preset]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyMoneyPeriodPreset(btn.dataset.periodPreset || "month");
+    });
+  });
+  root.querySelectorAll("[data-cal-year]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const delta = Number(btn.dataset.calYear) || 0;
+      state.moneyPeriodGridYear = (Number(state.moneyPeriodGridYear) || new Date().getFullYear()) + delta;
+      state.moneyPeriodPopOpen = true;
       render();
     });
   });
-  const onRange = (el, key) => {
-    if (!el) return;
-    el.addEventListener("change", () => {
-      const val = String(el.value || "").slice(0, 7);
-      if (!/^\d{4}-\d{2}$/.test(val)) return;
-      state.moneyPeriodPreset = "custom";
-      state[key] = val;
-      if (state.moneyPeriodFrom > state.moneyPeriodTo) {
-        if (key === "moneyPeriodFrom") state.moneyPeriodTo = val;
-        else state.moneyPeriodFrom = val;
+  root.querySelectorAll("[data-period-month]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const ym = btn.dataset.periodMonth;
+      if (!ym) return;
+      if (!state.moneyPeriodAnchor) {
+        state.moneyPeriodAnchor = ym;
+        state.moneyPeriodPopOpen = true;
+        render();
+        return;
       }
-      render();
+      applyMoneyPeriodRange(state.moneyPeriodAnchor, ym);
     });
-  };
-  onRange($("board")?.querySelector("[data-period-from]"), "moneyPeriodFrom");
-  onRange($("board")?.querySelector("[data-period-to]"), "moneyPeriodTo");
+  });
+  if (state.moneyPeriodPopOpen && wrap) {
+    const onDoc = (ev) => {
+      if (wrap.contains(ev.target)) return;
+      state.moneyPeriodPopOpen = false;
+      state.moneyPeriodAnchor = "";
+      document.removeEventListener("pointerdown", onDoc, true);
+      render();
+    };
+    setTimeout(() => document.addEventListener("pointerdown", onDoc, true), 0);
+  }
 }
 
-function bindOverviewClientRows() {
+function bindMoneyClientRows() {
   $("board")?.querySelectorAll("[data-overview-client]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const cid = btn.dataset.overviewClient;
       if (!cid) return;
+      state.moneyClient = cid;
       setBoardClient(cid);
       state.hoursClient = cid;
-      if (state.moneyPeriodFrom === state.moneyPeriodTo && state.moneyPeriodFrom) {
-        state.month = state.moneyPeriodFrom;
-      }
-      openStudioFinance();
+      state.view = "close";
       render();
     });
   });
 }
 
-function renderMoneyOverview() {
-  if (!isFinance()) {
-    state.view = "board";
-    render();
-    return;
-  }
-  ensureNbu();
-  ensureExcelHours();
-  ensureMoneyPeriodDefaults();
-  const ready = ensureOverviewSnapshots();
-  const { rows, totals, months, ready: readyCount } = aggregateOverviewByClient();
-  const loading = !ready || state.overviewLoading;
-  const period = moneyPeriodLabel();
-  const kpi = `<div class="fin-kpis overview-kpis">
+function moneyKpiStripHtml(totals, period) {
+  return `<div class="fin-kpis overview-kpis">
       <div class="kpi"><b>${usd(totals.clientIn)}</b><span>CLIENT IN · ${escapeHtml(period)}</span></div>
       <div class="kpi"><b>${usd(totals.afterTax)}</b><span>After tax</span></div>
       <div class="kpi"><b>${usd(totals.empl)}</b><span>Crew payable</span></div>
       <div class="kpi"><b>${usd(totals.studio)}</b><span>Studio remainder</span></div>
     </div>`;
+}
+
+function moneyAllClientsBodyHtml() {
+  const ready = ensureOverviewSnapshots();
+  const { rows, totals, months, ready: readyCount } = aggregateOverviewByClient();
+  const loading = !ready || state.overviewLoading;
+  const period = moneyPeriodLabel();
   const bodyRows = rows
     .map((r) => {
       const muted = !r.clientIn ? " muted" : "";
@@ -9740,7 +9854,9 @@ function renderMoneyOverview() {
     : !totals.clientIn
       ? `<div class="fin-empty">No CLIENT IN in ${escapeHtml(period)}.</div>`
       : "";
-  const table = `<section class="group fin-card overview-card">
+  return `${moneyKpiStripHtml(totals, period)}
+    ${status}
+    <section class="group fin-card overview-card">
       <div class="fin-scroll">
         <table class="fin-table overview-table">
           <thead><tr>
@@ -9761,16 +9877,128 @@ function renderMoneyOverview() {
         </table>
       </div>
     </section>`;
-  const body = `<section class="fin money-overview">
-      ${moneyPeriodPickerHtml()}
-      ${kpi}
-      ${status}
-      ${table}
+}
+
+function moneyClientPeriodBooks(cid) {
+  ensureMoneyPeriodDefaults();
+  const months = moneyMonthsBetween(state.moneyPeriodFrom, state.moneyPeriodTo);
+  let clientIn = 0;
+  let afterTax = 0;
+  let empl = 0;
+  let studio = 0;
+  let ready = 0;
+  let fx = nbuRate();
+  let tax = taxPct();
+  const byMonth = [];
+  let latestFin = null;
+  for (const m of months) {
+    const snap = state.finSnapCache[m];
+    if (!snap) continue;
+    ready += 1;
+    const fin = financeFromApi(snap);
+    latestFin = fin;
+    fx = fin.fx || fx;
+    tax = fin.tax ?? tax;
+    const g = (fin.byClient || []).find((row) => row.id === cid) || {};
+    const row = {
+      ym: m,
+      clientIn: Number(g.clientIn) || 0,
+      afterTax: Number(g.afterTax) || 0,
+      empl: Number(g.empl) || 0,
+      studio: Number(g.studio) || 0,
+      label: g.label || clientMeta(cid).label,
+      byLine: g.byLine || [],
+      projects: g.projects || 0,
+      hours: g.hours || 0,
+      money: g.money,
+    };
+    byMonth.push(row);
+    clientIn += row.clientIn;
+    afterTax += row.afterTax;
+    empl += row.empl;
+    studio += row.studio;
+  }
+  return { clientIn, afterTax, empl, studio, byMonth, months, ready, fx, tax, latestFin };
+}
+
+function moneyOneClientBodyHtml(cid) {
+  const readySnaps = ensureOverviewSnapshots();
+  const books = moneyClientPeriodBooks(cid);
+  const period = moneyPeriodLabel();
+  const loading = !readySnaps || state.overviewLoading;
+  const single = moneyPeriodIsSingle();
+  const totals = {
+    clientIn: books.clientIn,
+    afterTax: books.afterTax,
+    empl: books.empl,
+    studio: books.studio,
+  };
+  if (loading) {
+    return `${moneyKpiStripHtml(totals, period)}
+      <div class="fin-empty">Loading ${books.ready}/${books.months.length || 1} months…</div>`;
+  }
+  if (single) {
+    syncMoneyPeriodToBoardMonth();
+    ensureFinanceSnapshot();
+    const fin =
+      state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
+    const pct = taxPercent(fin.tax);
+    return `<section class="fin month-calc">
+        ${finRatesHtml(fin, pct)}
+        ${renderStudio(fin, { rates: false })}
+        ${renderMonthHowIn(fin)}
+      </section>`;
+  }
+  const monthRows = books.byMonth
+    .map(
+      (r) => `<tr class="overview-row" data-period-jump="${escapeHtml(r.ym)}" role="button" tabindex="0">
+        <td>${escapeHtml(monthLabel(r.ym))}</td>
+        <td class="num"><b>${usd(r.clientIn)}</b></td>
+        <td class="num hide-sm">${usd(r.afterTax)}</td>
+        <td class="num hide-sm">${usd(r.empl)}</td>
+        <td class="num">${usd(r.studio)}</td>
+      </tr>`
+    )
+    .join("");
+  const group = {
+    id: cid,
+    label: clientMeta(cid).label,
+    clientIn: books.clientIn,
+    afterTax: books.afterTax,
+    empl: books.empl,
+    studio: books.studio,
+  };
+  const finStub = { fx: books.fx, tax: books.tax, month: period };
+  return `<section class="fin month-calc">
+      ${moneyKpiStripHtml(totals, period)}
+      <section class="group fin-card fin-ledger-card">
+        ${renderStudioGroup(group, finStub)}
+      </section>
+      <section class="group fin-card overview-card">
+        <div class="fin-scroll">
+          <table class="fin-table overview-table">
+            <thead><tr>
+              <th>Month</th>
+              <th class="num">CLIENT IN</th>
+              <th class="num hide-sm">After tax</th>
+              <th class="num hide-sm">Crew</th>
+              <th class="num">Studio</th>
+            </tr></thead>
+            <tbody>${monthRows || `<tr><td colspan="5" class="muted">No CLIENT IN in ${escapeHtml(period)}.</td></tr>`}</tbody>
+          </table>
+        </div>
+      </section>
     </section>`;
-  $("board").innerHTML = moneyPageChrome({ body, clients: false });
-  bindCabinetSectionTabs();
-  bindMoneyPeriodPicker();
-  bindOverviewClientRows();
+}
+
+function bindMoneyPeriodJump() {
+  $("board")?.querySelectorAll("[data-period-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ym = btn.dataset.periodJump;
+      if (!ym) return;
+      applyMoneyPeriodRange(ym, ym);
+    });
+  });
 }
 
 function bindFinanceCopyButtons(root) {
@@ -9790,23 +10018,37 @@ function renderClose() {
     render();
     return;
   }
-  // Money · Month = CLIENT IN → tax → crew → studio + invoice actions when relevant.
+  // Money · Month = client scope (All | one) + period, then calculator / all-client table.
+  if (!state.moneyClient) state.moneyClient = "all";
   ensureNbu();
   ensureExcelHours();
-  ensureFinanceSnapshot();
-  const fin =
-    state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
-  const pct = taxPercent(fin.tax);
-  const finBody = `<section class="fin month-calc">
-      ${finRatesHtml(fin, pct)}
-      ${renderStudio(fin, { rates: false })}
-      ${renderMonthHowIn(fin)}
-    </section>`;
-  $("board").innerHTML = moneyPageChrome({ body: finBody });
+  ensureMoneyPeriodDefaults();
+  const scope = state.moneyClient || "all";
+  if (scope !== "all") {
+    if (scope !== activeClientId()) setBoardClient(scope);
+    state.hoursClient = scope;
+  }
+  // Period owns the board month on Money · Month (after client switch / adoptPreferredMonth).
+  syncMoneyPeriodToBoardMonth();
+  const body =
+    scope === "all"
+      ? `<section class="fin money-overview">${moneyAllClientsBodyHtml()}</section>`
+      : moneyOneClientBodyHtml(scope);
+  $("board").innerHTML = moneyPageChrome({
+    body,
+    clients: true,
+    allClients: true,
+    period: true,
+  });
   bindCabinetSectionTabs();
-  bindMoneyClientSwitch("close");
-  bindStudioPay();
-  bindMonthInvoiceActions();
+  bindMoneyClientSwitch("close", { all: true });
+  bindMoneyPeriodPicker();
+  bindMoneyClientRows();
+  bindMoneyPeriodJump();
+  if (scope !== "all" && moneyPeriodIsSingle()) {
+    bindStudioPay();
+    bindMonthInvoiceActions();
+  }
 }
 
 function renderPayouts() {
@@ -11623,7 +11865,7 @@ function previewCabinetWrite(payload, { archived } = {}) {
 }
 
 function isMoneyView() {
-  return state.view === "overview" || state.view === "close" || state.view === "payouts";
+  return state.view === "close" || state.view === "payouts" || state.view === "overview";
 }
 
 function cabinetSection() {
@@ -11634,8 +11876,7 @@ function cabinetSection() {
 }
 
 function cabinetPageTab() {
-  if (state.view === "overview") return "overview";
-  if (state.view === "close") return "month";
+  if (state.view === "close" || state.view === "overview") return "month";
   if (state.view === "payouts") return "payouts";
   if (state.view === "cabinets") return "clients";
   if (state.view === "team") return "team";
@@ -11652,7 +11893,7 @@ function cabinetSectionTabsHtml() {
   let label = "Cabinet";
   if (sec === "money") {
     label = "Money";
-    parts = [seg("overview", "Overview"), seg("month", "Month"), seg("payouts", "Payouts")];
+    parts = [seg("month", "Month"), seg("payouts", "Payouts")];
   } else if (sec === "settings") {
     label = "Settings";
     parts = isFinance()
@@ -11702,22 +11943,20 @@ function openStudioHours() {
   return true;
 }
 
-function openMoneyOverview() {
-  if (!isFinance()) return false;
-  if (state.view === "overview") return false;
-  state.view = "overview";
-  return true;
-}
-
 function openStudioFinance() {
   if (!isFinance()) return false;
   if (state.view === "close") return false;
   state.view = "close";
+  if (!state.moneyClient) state.moneyClient = "all";
   return true;
 }
 
 function openCabinetMoney() {
-  return openMoneyOverview();
+  if (!isFinance()) return false;
+  state.moneyClient = state.moneyClient || "all";
+  if (state.view === "close") return false;
+  state.view = "close";
+  return true;
 }
 
 function openCabinetHours() {
@@ -11729,21 +11968,38 @@ function openCabinetSettings() {
   return openStudioCrew();
 }
 
-function moneyClientSwitchHtml(aria) {
-  const cid = activeClientId();
-  return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${liveClients()
+function moneyClientSwitchHtml(aria, opts = {}) {
+  const withAll = Boolean(opts.all);
+  const active = withAll ? state.moneyClient || "all" : activeClientId();
+  const allBtn = withAll
+    ? `<button type="button" class="ios-seg${active === "all" ? " is-on" : ""}" data-money-client="all" role="tab" aria-selected="${active === "all"}"><span>All</span></button>`
+    : "";
+  return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${allBtn}${liveClients()
     .map(
       (c) =>
-        `<button type="button" class="ios-seg${c.id === cid ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === cid}"><span>${escapeHtml(c.label)}</span></button>`
+        `<button type="button" class="ios-seg${c.id === active ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === active}"><span>${escapeHtml(c.label)}</span></button>`
     )
     .join("")}</div>`;
 }
 
-function bindMoneyClientSwitch(keepView) {
+function bindMoneyClientSwitch(keepView, opts = {}) {
+  const withAll = Boolean(opts.all);
   $("board")?.querySelectorAll("[data-money-client]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.moneyClient;
-      if (!next || next === activeClientId()) return;
+      if (!next) return;
+      if (withAll) {
+        if (next === (state.moneyClient || "all")) return;
+        state.moneyClient = next;
+        if (next !== "all") {
+          setBoardClient(next);
+          state.hoursClient = next;
+        }
+        state.view = keepView;
+        render();
+        return;
+      }
+      if (next === activeClientId()) return;
       setBoardClient(next);
       state.hoursClient = next;
       state.view = keepView;
@@ -11758,19 +12014,17 @@ function bindCabinetSectionTabs() {
       const next = btn.dataset.cabTab;
       if (!isFinance() && next !== "crew") return;
       const changed =
-        next === "overview"
-          ? openMoneyOverview()
-          : next === "month"
-            ? openStudioFinance()
-            : next === "payouts"
-              ? openStudioPayouts()
-              : next === "clients"
-                ? openStudioClientsHub()
-                : next === "team"
-                  ? openStudioTeam()
-                  : next === "crew"
-                    ? openStudioCrew()
-                    : false;
+        next === "month" || next === "overview"
+          ? openStudioFinance()
+          : next === "payouts"
+            ? openStudioPayouts()
+            : next === "clients"
+              ? openStudioClientsHub()
+              : next === "team"
+                ? openStudioTeam()
+                : next === "crew"
+                  ? openStudioCrew()
+                  : false;
       if (changed) render();
     });
   });
@@ -11794,14 +12048,15 @@ function studioPageHtml({ actions = "", body = "", lead = "" }) {
     </section>`;
 }
 
-function moneyPageChrome({ body = "", actions = "", clients = true }) {
+function moneyPageChrome({ body = "", actions = "", clients = true, allClients = false, period = false }) {
   const tabs = cabinetSectionTabsHtml();
-  const clientSwitch = clients ? moneyClientSwitchHtml("Client") : "";
+  const periodHtml = period ? moneyPeriodTriggerHtml() : "";
+  const clientSwitch = clients ? moneyClientSwitchHtml("Client", { all: allClients }) : "";
   return `<section class="ios-page studio-page money-page">
       <header class="ios-page-header studio-head">
         <div class="studio-head-row">
           ${tabs}
-          <div class="ios-page-actions">${actions}</div>
+          <div class="ios-page-actions">${periodHtml}${actions}</div>
         </div>
         ${clientSwitch}
       </header>
@@ -16436,7 +16691,8 @@ $("who").addEventListener("change", (e) => {
   state.designerFilter = null;
   state.hoursDir = null;
   state.hoursDone = false;
-  state.view = next?.role === "finance" ? "overview" : next?.role === "client" ? "report" : "board";
+  state.view = next?.role === "finance" ? "close" : next?.role === "client" ? "report" : "board";
+  if (next?.role === "finance") state.moneyClient = state.moneyClient || "all";
   setInboxOpen(false);
   if (state.session) writeSession({ ...state.session, seatId: e.target.value });
   const account = accountByEmail(state.session?.email);
@@ -16569,7 +16825,8 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
     return;
   }
   if (view === "overview" || view === "close" || view === "payouts") {
-    state.view = view;
+    state.view = view === "overview" ? "close" : view;
+    if (state.view === "close") state.moneyClient = state.moneyClient || "all";
     render();
     return;
   }
