@@ -291,8 +291,17 @@ function isHoursPage() {
     /^\/(superplay|playtika|slotomania|hours)\/?$/.test(location.pathname)
   );
 }
+function phoneShellQuery() {
+  // Real touch phone in portrait — never mouse/desktop zoom or a narrow desktop window.
+  return window.matchMedia(
+    "(hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 900px)",
+  );
+}
 function isPhone() {
-  return window.matchMedia("(max-width: 980px)").matches && !isHoursPage() && !isClient();
+  if (isHoursPage() || isClient()) return false;
+  // Fine pointer + hover = desktop/laptop (even when the window is zoomed narrow).
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) return false;
+  return phoneShellQuery().matches;
 }
 function phoneBoardOn() {
   // Hard off on the client — live must keep the proven full-width phone-queue.
@@ -17368,11 +17377,14 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#phoneSettingsPop, #phoneSettingsBtn")) return;
   setPhoneSettingsOpen(false);
 });
-window.matchMedia("(max-width: 980px)").addEventListener("change", () => {
-  if (!window.matchMedia("(max-width: 980px)").matches) setNavOpen(false);
+const onPhoneShellChange = () => {
+  if (!isPhone()) setNavOpen(false);
   if (state.db) render();
   paintPushHint();
-});
+};
+phoneShellQuery().addEventListener("change", onPhoneShellChange);
+window.matchMedia("(orientation: portrait)").addEventListener("change", onPhoneShellChange);
+window.matchMedia("(hover: hover) and (pointer: fine)").addEventListener("change", onPhoneShellChange);
 $("delCancel").onclick = () => $("delModal").classList.remove("show");
 $("delConfirm").onclick = () => confirmDeletePerson();
 $("delMove").addEventListener("change", () => {
