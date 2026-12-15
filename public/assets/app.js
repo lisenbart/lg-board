@@ -10030,9 +10030,19 @@ function bindMoneyClientRows() {
   });
 }
 
+function clientDotClass(id) {
+  const key = String(id || "").toLowerCase();
+  if (key === "superplay" || key === "playtika" || key === "slotomania") return ` is-${key}`;
+  return "";
+}
+function clientLabelHtml(id, label) {
+  const text = label || clientMeta(id).label || id || "";
+  if (!id || id === "all") return escapeHtml(text);
+  return `<span class="client-dot-label"><span class="client-dot${clientDotClass(id)}" aria-hidden="true"></span>${escapeHtml(text)}</span>`;
+}
 function moneyKpiStripHtml(totals, period) {
-  return `<div class="fin-kpis overview-kpis">
-      <div class="kpi"><b>${usd(totals.clientIn)}</b><span>CLIENT IN · ${escapeHtml(period)}</span></div>
+  return `<div class="fin-kpis overview-kpis" title="${escapeHtml(period || "")}">
+      <div class="kpi"><b>${usd(totals.clientIn)}</b><span>Client in</span></div>
       <div class="kpi"><b>${usd(totals.afterTax)}</b><span>After tax</span></div>
       <div class="kpi"><b>${usd(totals.empl)}</b><span>Crew payable</span></div>
       <div class="kpi"><b>${usd(totals.studio)}</b><span>Studio remainder</span></div>
@@ -10048,7 +10058,7 @@ function moneyAllClientsBodyHtml() {
     .map((r) => {
       const muted = !r.clientIn ? " muted" : "";
       return `<tr class="overview-row${muted}" data-overview-client="${escapeHtml(r.id)}" role="button" tabindex="0">
-        <td>${escapeHtml(r.label)}</td>
+        <td>${clientLabelHtml(r.id, r.label)}</td>
         <td class="num"><b>${usd(r.clientIn)}</b></td>
         <td class="num hide-sm">${usd(r.afterTax)}</td>
         <td class="num hide-sm">${usd(r.empl)}</td>
@@ -10059,7 +10069,7 @@ function moneyAllClientsBodyHtml() {
   const status = loading
     ? `<div class="fin-empty">Loading ${readyCount}/${months.length || 1} months…</div>`
     : !totals.clientIn
-      ? `<div class="fin-empty">No CLIENT IN in ${escapeHtml(period)}.</div>`
+      ? `<div class="fin-empty">No Client in for ${escapeHtml(period)}.</div>`
       : "";
   return `${moneyKpiStripHtml(totals, period)}
     ${status}
@@ -10068,14 +10078,14 @@ function moneyAllClientsBodyHtml() {
         <table class="fin-table overview-table">
           <thead><tr>
             <th>Client</th>
-            <th class="num">CLIENT IN</th>
+            <th class="num">Client in</th>
             <th class="num hide-sm">After tax</th>
             <th class="num hide-sm">Crew</th>
             <th class="num">Studio</th>
           </tr></thead>
           <tbody>${bodyRows || `<tr><td colspan="5" class="muted">No clients.</td></tr>`}</tbody>
           <tfoot><tr>
-            <td>TOTAL</td>
+            <td>Total</td>
             <td class="num"><b>${usd(totals.clientIn)}</b></td>
             <td class="num hide-sm">${usd(totals.afterTax)}</td>
             <td class="num hide-sm">${usd(totals.empl)}</td>
@@ -10186,12 +10196,12 @@ function moneyOneClientBodyHtml(cid) {
           <table class="fin-table overview-table">
             <thead><tr>
               <th>Month</th>
-              <th class="num">CLIENT IN</th>
+              <th class="num">Client in</th>
               <th class="num hide-sm">After tax</th>
               <th class="num hide-sm">Crew</th>
               <th class="num">Studio</th>
             </tr></thead>
-            <tbody>${monthRows || `<tr><td colspan="5" class="muted">No CLIENT IN in ${escapeHtml(period)}.</td></tr>`}</tbody>
+            <tbody>${monthRows || `<tr><td colspan="5" class="muted">No Client in for ${escapeHtml(period)}.</td></tr>`}</tbody>
           </table>
         </div>
       </section>
@@ -12186,7 +12196,7 @@ function moneyClientSwitchHtml(aria, opts = {}) {
   return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${allBtn}${liveClients()
     .map(
       (c) =>
-        `<button type="button" class="ios-seg${c.id === active ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === active}"><span>${escapeHtml(c.label)}</span></button>`
+        `<button type="button" class="ios-seg${c.id === active ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === active}"><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span>${escapeHtml(c.label)}</span></button>`
     )
     .join("")}</div>`;
 }
@@ -12262,11 +12272,10 @@ function moneyPageChrome({ body = "", actions = "", clients = true, allClients =
   const periodHtml = period ? moneyPeriodTriggerHtml() : "";
   const clientSwitch = clients ? moneyClientSwitchHtml("Client", { all: allClients }) : "";
   return `<section class="ios-page studio-page money-page">
-      <header class="ios-page-header studio-head">
-        <div class="studio-head-row">
-          ${tabs}
-          <div class="ios-page-actions">${periodHtml}${actions}</div>
-        </div>
+      <header class="ios-page-header studio-head money-toolbar">
+        ${tabs}
+        <div class="money-toolbar-spacer" aria-hidden="true"></div>
+        <div class="ios-page-actions money-toolbar-actions">${periodHtml}${actions}</div>
         ${clientSwitch}
       </header>
       <div class="ios-stack">${body}</div>

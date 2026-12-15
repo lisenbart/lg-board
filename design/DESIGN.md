@@ -30,7 +30,8 @@ Need Fixing after client bounce → WIP.
 1. ~~Tokens + phase colours into `public/assets/board.css`~~
 2. ~~Pipeline chrome density~~ (desk-toolbar + desk-meta; LoadChip; KPI plurals)
 3. ~~Status pop anchor / title~~ (under pill; DL/LP “Status”, performers “Next step”)
-4. Money → Hours → Settings → Client door → Phone
-5. Drawer hierarchy, IBAN mask
+4. ~~Money chrome~~ (toolbar row; KPI cards; table density; client dots)
+5. Hours → Settings → Client door → Phone
+6. Drawer hierarchy, IBAN mask
 
 Live cutover only after owner says «переносимо».
