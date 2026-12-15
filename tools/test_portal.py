@@ -446,6 +446,32 @@ def test_studio_clients_registry() -> None:
     check("Playtika line_of fills blank as SGH", client_io.line_of(blank_pt) == "SGH", str(client_io.line_of(blank_pt)))
     heal_db = {"meta": {}, "people": [], "tasks": [dict(blank_pt)]}
     check("ensure_tasks stamps Playtika SGH onto blank line", client_io.ensure_tasks(heal_db) and heal_db["tasks"][0]["line"] == "SGH", str(heal_db["tasks"][0]))
+    dup_people = {
+        "meta": {},
+        "people": [
+            {
+                "id": "client-slotomania",
+                "name": "Slotomania",
+                "role": "client",
+                "email": "superplay@lg-board",
+                "clientId": "superplay",
+                "directions": ["playables"],
+            },
+            dict(client_io.SLOTOMANIA_PERSON),
+            dict(client_io.PLAYTIKA_PERSON),
+        ],
+        "tasks": [],
+    }
+    check(
+        "ensure_people heals + dedupes Slotomania seat",
+        client_io.ensure_people(dup_people)
+        and sum(1 for p in dup_people["people"] if p.get("id") == "client-slotomania") == 1
+        and next(p for p in dup_people["people"] if p["id"] == "client-slotomania")["clientId"]
+        == "slotomania"
+        and next(p for p in dup_people["people"] if p["id"] == "client-slotomania")["email"]
+        == client_io.EMAILS[client_io.SLOTOMANIA],
+        str([p for p in dup_people["people"] if p.get("role") == "client"]),
+    )
     check(
         "Inbox notices filter to the open client",
         "noticeBoardOpts" in js and "taskClient" in js,
@@ -455,10 +481,12 @@ def test_studio_clients_registry() -> None:
         "navCabSettings" in js and "function renderCabinets" in js and "localCabinetList" in js and "previewCabinetWrite" in js,
     )
     check(
-        "Cabinet opens from client name in the sidebar",
-        ('data-nav="cabinet"' in js or 'phone && !open ? "expand" : "cabinet"' in js)
-        and 'nav === "cabinet"' in js
+        "Cabinet opens from Settings nav (not Pipeline client name)",
+        # DL Cabinet = Money | Hours | Settings. Clients hub is Settings · Clients.
+        'id="navCabSettings"' in (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+        and "navCabSettings" in js
         and 'tabs.push({ id: "cabinets", label: "Cabinet" })' not in js
+        and "Settings · Clients" in js
         and "Як це працює · ${clientMeta(cid).label}" in js,
     )
     check(
@@ -469,7 +497,8 @@ def test_studio_clients_registry() -> None:
         "Cabinet MGX/Playables toggles control menu boards",
         'aria-label="Boards in menu"' in js
         and "data-cab-for=" in js
-        and "which boards appear under this client in the side menu" in js
+        and "cab-dir-mgx" in js
+        and "cab-dir-play" in js
         and "cab-dir-block[hidden]" in css,
     )
     check(

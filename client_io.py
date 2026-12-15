@@ -1036,16 +1036,35 @@ def ensure_meta(db: dict) -> bool:
 def ensure_people(db: dict) -> bool:
     people = db.setdefault("people", [])
     dirty = False
-    if not any(str(p.get("email") or "") == EMAILS[SLOTOMANIA] for p in people):
-        people.append(dict(SLOTOMANIA_PERSON))
-        dirty = True
+    # Builtin client seat ids always win over a stale email/clientId copy.
     for person in people:
-        email = str(person.get("email") or "").strip().lower()
-        if person.get("id") in {"client-playtica", "client-playtika"} or email == "playtica@lg-board":
+        pid = str(person.get("id") or "")
+        if pid == "client-slotomania" or person.get("name") == LABELS[SLOTOMANIA]:
+            if person.get("id") != "client-slotomania":
+                person["id"] = "client-slotomania"
+                dirty = True
+            if str(person.get("email") or "").strip().lower() != EMAILS[SLOTOMANIA]:
+                person["email"] = EMAILS[SLOTOMANIA]
+                dirty = True
+            if person.get("clientId") != SLOTOMANIA:
+                person["clientId"] = SLOTOMANIA
+                dirty = True
+            if person.get("name") != LABELS[SLOTOMANIA]:
+                person["name"] = LABELS[SLOTOMANIA]
+                dirty = True
+            if person.get("directions") != ["playables"]:
+                person["directions"] = ["playables"]
+                dirty = True
+            if person.get("role") != "client":
+                person["role"] = "client"
+                dirty = True
+        if person.get("id") in {"client-playtica", "client-playtika"} or str(
+            person.get("email") or ""
+        ).strip().lower() in {EMAILS[PLAYTIKA], "playtica@lg-board"}:
             if person.get("id") != "client-playtika":
                 person["id"] = "client-playtika"
                 dirty = True
-            if email != EMAILS[PLAYTIKA]:
+            if str(person.get("email") or "").strip().lower() != EMAILS[PLAYTIKA]:
                 person["email"] = EMAILS[PLAYTIKA]
                 dirty = True
             if person.get("name") != LABELS[PLAYTIKA]:
@@ -1054,6 +1073,31 @@ def ensure_people(db: dict) -> bool:
             if person.get("clientId") != PLAYTIKA:
                 person["clientId"] = PLAYTIKA
                 dirty = True
+            if person.get("directions") != ["mgx"]:
+                person["directions"] = ["mgx"]
+                dirty = True
+            if person.get("role") != "client":
+                person["role"] = "client"
+                dirty = True
+    # Drop duplicate client seats (same id) — keep the healed row.
+    seen_ids: set[str] = set()
+    deduped: list = []
+    for person in people:
+        pid = str(person.get("id") or "")
+        if not pid:
+            deduped.append(person)
+            continue
+        if pid in seen_ids:
+            dirty = True
+            continue
+        seen_ids.add(pid)
+        deduped.append(person)
+    if len(deduped) != len(people):
+        people[:] = deduped
+        dirty = True
+    if not any(str(p.get("email") or "") == EMAILS[SLOTOMANIA] for p in people):
+        people.append(dict(SLOTOMANIA_PERSON))
+        dirty = True
     if not any(str(p.get("email") or "") == EMAILS[PLAYTIKA] for p in people):
         people.append(dict(PLAYTIKA_PERSON))
         dirty = True
