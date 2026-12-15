@@ -4284,7 +4284,12 @@ function renderChrome() {
   const showSpLogo = clientHours && cid === "superplay";
   if (title) {
     title.hidden = showSpLogo;
-    title.textContent = clientHours ? clientMeta(cid).label : boardHeading();
+    if (clientHours) {
+      const label = clientMeta(cid).label;
+      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">· production board</span>`;
+    } else {
+      title.textContent = boardHeading();
+    }
   }
   if (boardLogo) boardLogo.hidden = !showSpLogo;
   const pill = document.querySelector(".top-row > .pill");
@@ -7306,19 +7311,27 @@ function renderClientReport() {
     : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
   const nameW = savedHoursNameWidth();
   const hoursModeClass = hideHours ? "is-projects" : hideShifts ? "is-no-shifts" : "is-with-shifts";
+  const clientStatusNote = isClient()
+    ? `<p class="client-status-note">Statuses: Ready to Start · WIP · Client review · On Pause · Cancelled · Closed.</p>`
+    : "";
   const reportBody = `
     <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
       <div class="sp-blocks">${sheets}</div>
       ${bankBlock}
+      ${clientStatusNote}
     </section>`;
   $("board").innerHTML =
     isFinance() && !isClient()
       ? wrapDlHours(reportBody, { kpis: topKpis, actions: hoursDownload })
       : `<section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
-      <div class="sp-kpis">${topKpis}</div>
+      <div class="client-door-toolbar">
+        <div class="sp-kpis">${topKpis}</div>
+        <div class="client-door-spacer" aria-hidden="true"></div>
+        <div class="sp-download">${hoursDownload}</div>
+      </div>
       <div class="sp-blocks">${sheets}</div>
-      <div class="sp-download">${hoursDownload}</div>
       ${bankBlock}
+      ${clientStatusNote}
     </section>`;
   if (isFinance() && !isClient()) {
     bindMoneyClientSwitch("report");
@@ -8011,7 +8024,32 @@ function bindTimeEdits() {
   });
 }
 
+/** Client door display layer — internal keys unchanged; 6 labels only. */
+function clientDoorPhase(t) {
+  const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
+  if (key === "paused") return "paused";
+  if (key === "cancelled") return "cancelled";
+  if (key === "closed") return "done";
+  if (key === "new" || key === "quote") return "start";
+  if (key === "approve" || key === "clientart" || key === "preview") return "client";
+  // Studio loops + Need Fixing (+ studio review) → WIP for the client.
+  return "work";
+}
+function clientDoorMark(t) {
+  const ph = clientDoorPhase(t);
+  const map = {
+    start: { cls: "ready", label: "Ready to Start" },
+    work: { cls: "wip", label: "WIP" },
+    client: { cls: "appr", label: "Client review" },
+    done: { cls: "closed", label: "Closed" },
+    paused: { cls: "paused", label: "On Pause" },
+    cancelled: { cls: "cancelled", label: "Cancelled" },
+  };
+  const hit = map[ph] || map.work;
+  return { cls: hit.cls, label: hit.label, title: hit.label };
+}
 function statusMark(t) {
+  if (isClient()) return clientDoorMark(t);
   const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
   const html = isPlayables(t) && playableInHtml(t);
   const title = statusText(key, t);
