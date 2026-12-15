@@ -6903,7 +6903,7 @@ function playtikaBankBlockHtml(bank) {
   const warn = Number(bank.warnBelow) || 40;
   // No Save — type Carry/Orders like a calculator; Total/Left live, values autosave.
   return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}" data-used="${used}" data-warn="${warn}">
-      <header class="pt-bank-head"><h3>Hour bank</h3></header>
+      <header class="pt-bank-head"><h3>Hour bank · ${escapeHtml(clientMeta("playtika").label)}</h3></header>
       <div class="pt-bank-edit pt-bank-tiles">
         ${playtikaBankTile({ key: "carry", label: "Carry", value: carry, edit })}
         ${playtikaBankTile({ key: "orders", label: "Orders", value: orderHours, edit })}
@@ -7104,31 +7104,40 @@ function renderClientReport() {
   // Full month list — no Search strip on Hours.
   const tasks = reportSortedTasks(scoped);
   const year = String(state.month || "").slice(0, 4) || "2026";
-  const wrapDlHours = (inner) => {
+  const hoursDownload = `<button type="button" class="btn" id="btnHoursXlsx">Download Excel</button>`;
+  const wrapDlHours = (inner, chrome = {}) => {
     if (!(isFinance() && !isClient())) return inner;
-    return hoursPageChrome({ body: inner });
+    return hoursPageChrome({ body: inner, actions: chrome.actions || "", kpis: chrome.kpis || "" });
   };
   if (!all.length) {
-    $("board").innerHTML = wrapDlHours(`
+    $("board").innerHTML = wrapDlHours(
+      `
       <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>
-      ${bank ? playtikaBankBlockHtml(bank) : ""}`);
+      ${bank ? playtikaBankBlockHtml(bank) : ""}`,
+      { actions: hoursDownload }
+    );
     if (isFinance() && !isClient()) {
       bindCabinetSectionTabs();
       bindMoneyClientSwitch("report");
     }
+    bindHoursDownload();
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
   if (!tasks.length) {
-    $("board").innerHTML = wrapDlHours(`
+    $("board").innerHTML = wrapDlHours(
+      `
       <div class="sp-empty">${
         hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
       }</div>
-      ${bank ? playtikaBankBlockHtml(bank) : ""}`);
+      ${bank ? playtikaBankBlockHtml(bank) : ""}`,
+      { actions: hoursDownload }
+    );
     if (isFinance() && !isClient()) {
       bindCabinetSectionTabs();
       bindMoneyClientSwitch("report");
     }
+    bindHoursDownload();
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
@@ -7196,18 +7205,18 @@ function renderClientReport() {
   const dirTotalRow = (label, block) =>
     hideHours
       ? `<tr class="sp-dir-total">
-            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st sp-hours">${reportProjectCount(block)}</td>
           </tr>`
       : hideShifts
         ? `<tr class="sp-dir-total">
-            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st"></td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
           </tr>`
         : `<tr class="sp-dir-total">
-            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st"></td>
             <td class="sp-num">${fmtReportNum(block.shifts, 1)}</td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
@@ -7217,21 +7226,21 @@ function renderClientReport() {
   // client view (name+status) · Playtika/Slotomania (hours, no shifts) · SuperPlay (shifts+hours).
   const hoursCols = hideHours
     ? [
-        { sort: "name", label: `${year} PROJECT NAME`, cls: "sp-name", col: "sp-col-name" },
-        { sort: "status", label: "STATUS", cls: "sp-st", col: "sp-col-st" },
+        { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
+        { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
       ]
     : hideShifts
       ? [
-          { sort: "name", label: `${year} PROJECT NAME`, cls: "sp-name", col: "sp-col-name" },
-          { sort: "status", label: "STATUS", cls: "sp-st", col: "sp-col-st" },
-          { sort: "hours", label: "HOURS", cls: "sp-num", col: "sp-col-num" },
+          { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
+          { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+          { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
           { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
         ]
       : [
-          { sort: "name", label: `${year} PROJECT NAME`, cls: "sp-name", col: "sp-col-name" },
-          { sort: "status", label: "STATUS", cls: "sp-st", col: "sp-col-st" },
-          { sort: "shifts", label: "SHIFTS", cls: "sp-num", col: "sp-col-num" },
-          { sort: "hours", label: "HOURS", cls: "sp-num", col: "sp-col-num" },
+          { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
+          { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+          { sort: "shifts", label: "Shifts", cls: "sp-num", col: "sp-col-num" },
+          { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
           { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
         ];
   const sheetHtml = (kind, label, block) => {
@@ -7257,8 +7266,8 @@ function renderClientReport() {
       </div>`;
   };
   const sheets = [
-    showMgx ? sheetHtml("mgx", "MGX TOTAL", mgx) : "",
-    showPlay ? sheetHtml("play", "Playable TOTAL", play) : "",
+    showMgx ? sheetHtml("mgx", "MGX total", mgx) : "",
+    showPlay ? sheetHtml("play", "Playable total", play) : "",
   ]
     .filter(Boolean)
     .join("");
@@ -7274,20 +7283,23 @@ function renderClientReport() {
   const bankBlock = bank ? playtikaBankBlockHtml(bank) : "";
   const topKpis = hideHours
     ? `${dirKpis}${clientDoneKpi}`
-    : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}`;
+    : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
   const nameW = savedHoursNameWidth();
   const hoursModeClass = hideHours ? "is-projects" : hideShifts ? "is-no-shifts" : "is-with-shifts";
-  $("board").innerHTML = wrapDlHours(`
+  const reportBody = `
     <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
-      <div class="sp-kpis">
-        ${topKpis}
-      </div>
       <div class="sp-blocks">${sheets}</div>
-      <div class="sp-download">
-        <button type="button" class="btn green" id="btnHoursXlsx">Download Excel</button>
-      </div>
       ${bankBlock}
-    </section>`);
+    </section>`;
+  $("board").innerHTML =
+    isFinance() && !isClient()
+      ? wrapDlHours(reportBody, { kpis: topKpis, actions: hoursDownload })
+      : `<section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
+      <div class="sp-kpis">${topKpis}</div>
+      <div class="sp-blocks">${sheets}</div>
+      <div class="sp-download">${hoursDownload}</div>
+      ${bankBlock}
+    </section>`;
   if (isFinance() && !isClient()) {
     bindMoneyClientSwitch("report");
   }
@@ -12282,16 +12294,15 @@ function moneyPageChrome({ body = "", actions = "", clients = true, allClients =
     </section>`;
 }
 
-function hoursPageChrome({ body = "", actions = "" }) {
+function hoursPageChrome({ body = "", actions = "", kpis = "" }) {
   // Hours = client reconciliation list — not Money tabs.
   const clients = moneyClientSwitchHtml("Client");
   return `<section class="ios-page studio-page hours-page">
-      <header class="ios-page-header studio-head">
-        <div class="studio-head-row">
-          <div class="ios-page-title">Hours</div>
-          <div class="ios-page-actions">${actions}</div>
-        </div>
+      <header class="ios-page-header studio-head hours-toolbar">
         ${clients}
+        ${kpis ? `<div class="hours-toolbar-kpis sp-kpis">${kpis}</div>` : ""}
+        <div class="hours-toolbar-spacer" aria-hidden="true"></div>
+        <div class="ios-page-actions hours-toolbar-actions">${actions}</div>
       </header>
       <div class="ios-stack">${body}</div>
     </section>`;
