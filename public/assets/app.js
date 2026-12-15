@@ -66,6 +66,9 @@ const NAME_WIDTH_MIN = 240;
 const XL_NAME_WIDTH_KEY = "lg-xl-name-width";
 const XL_NAME_WIDTH_DEFAULT = 420;
 const XL_NAME_WIDTH_MIN = 200;
+const HOURS_NAME_WIDTH_KEY = "lg-hours-name-width";
+const HOURS_NAME_WIDTH_DEFAULT = 420;
+const HOURS_NAME_WIDTH_MIN = 200;
 
 // LP/DL override list — full MGX vocabulary including Client (approve).
 const MGX_OPS_STATUSES = ["new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"];
@@ -6397,7 +6400,11 @@ function reportSortTh(key, label, extraClass = "") {
   const on = sort.key === key;
   const aria = on ? (sort.dir === "desc" ? "descending" : "ascending") : "none";
   const mark = on ? (sort.dir === "desc" ? "↓" : "↑") : "";
-  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button></th>`;
+  const splitter =
+    key === "name"
+      ? `<span class="sp-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
+      : "";
+  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button>${splitter}</th>`;
 }
 
 function loadTone(hours, fair) {
@@ -7150,72 +7157,41 @@ function renderClientReport() {
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
           </tr>`;
-  const sheetHtml = (kind, label, block) =>
-    hideHours
-      ? `<div class="sp-sheet sp-sheet-${kind}">
+  // One Hours table construct for every client — only the numeric columns change:
+  // client view (name+status) · Playtika/Slotomania (hours, no shifts) · SuperPlay (shifts+hours).
+  const hoursCols = hideHours
+    ? [
+        { sort: "name", label: `${year} PROJECT NAME`, cls: "sp-name", col: "sp-col-name" },
+        { sort: "status", label: "STATUS", cls: "sp-st", col: "sp-col-st" },
+      ]
+    : hideShifts
+      ? [
+          { sort: "name", label: `${year} PROJECT NAME`, cls: "sp-name", col: "sp-col-name" },
+          { sort: "status", label: "STATUS", cls: "sp-st", col: "sp-col-st" },
+          { sort: "hours", label: "HOURS", cls: "sp-num", col: "sp-col-num" },
+          { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
+        ]
+      : [
+          { sort: "name", label: `${year} PROJECT NAME`, cls: "sp-name", col: "sp-col-name" },
+          { sort: "status", label: "STATUS", cls: "sp-st", col: "sp-col-st" },
+          { sort: "shifts", label: "SHIFTS", cls: "sp-num", col: "sp-col-num" },
+          { sort: "hours", label: "HOURS", cls: "sp-num", col: "sp-col-num" },
+          { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
+        ];
+  const sheetHtml = (kind, label, block) => {
+    const cols = hoursCols.map((c) => `<col class="${escapeHtml(c.col)}" />`).join("");
+    const heads = hoursCols
+      .map((c) =>
+        c.sort
+          ? reportSortTh(c.sort, c.label, c.cls)
+          : `<th class="${escapeHtml(c.cls)}"></th>`
+      )
+      .join("");
+    return `<div class="sp-sheet sp-sheet-${kind}">
         <div class="sp-scroll">
           <table class="sp-table">
-            <colgroup>
-              <col class="sp-col-name" />
-              <col class="sp-col-st" />
-            </colgroup>
-            <thead>
-              <tr>
-                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
-                ${reportSortTh("status", "STATUS", "sp-st")}
-              </tr>
-            </thead>
-            <tbody>
-              ${block.rows.map(sectionHtml).join("")}
-              ${dirTotalRow(label, block)}
-            </tbody>
-          </table>
-        </div>
-      </div>`
-      : hideShifts
-        ? `<div class="sp-sheet sp-sheet-${kind}">
-        <div class="sp-scroll">
-          <table class="sp-table">
-            <colgroup>
-              <col class="sp-col-name" />
-              <col class="sp-col-st" />
-              <col class="sp-col-num" />
-              <col class="sp-col-num" />
-            </colgroup>
-            <thead>
-              <tr>
-                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
-                ${reportSortTh("status", "STATUS", "sp-st")}
-                ${reportSortTh("hours", "HOURS", "sp-num")}
-                <th class="sp-num sp-sum-h"></th>
-              </tr>
-            </thead>
-            <tbody>
-              ${block.rows.map(sectionHtml).join("")}
-              ${dirTotalRow(label, block)}
-            </tbody>
-          </table>
-        </div>
-      </div>`
-        : `<div class="sp-sheet sp-sheet-${kind}">
-        <div class="sp-scroll">
-          <table class="sp-table">
-            <colgroup>
-              <col class="sp-col-name" />
-              <col class="sp-col-st" />
-              <col class="sp-col-num" />
-              <col class="sp-col-num" />
-              <col class="sp-col-num" />
-            </colgroup>
-            <thead>
-              <tr>
-                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
-                ${reportSortTh("status", "STATUS", "sp-st")}
-                ${reportSortTh("shifts", "SHIFTS", "sp-num")}
-                ${reportSortTh("hours", "HOURS", "sp-num")}
-                <th class="sp-num sp-sum-h"></th>
-              </tr>
-            </thead>
+            <colgroup>${cols}</colgroup>
+            <thead><tr>${heads}</tr></thead>
             <tbody>
               ${block.rows.map(sectionHtml).join("")}
               ${dirTotalRow(label, block)}
@@ -7223,6 +7199,7 @@ function renderClientReport() {
           </table>
         </div>
       </div>`;
+  };
   const sheets = [
     showMgx ? sheetHtml("mgx", "MGX TOTAL", mgx) : "",
     showPlay ? sheetHtml("play", "Playable TOTAL", play) : "",
@@ -7242,8 +7219,9 @@ function renderClientReport() {
   const topKpis = hideHours
     ? `${dirKpis}${clientDoneKpi}`
     : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}`;
+  const nameW = savedHoursNameWidth();
   $("board").innerHTML = wrapDlHours(`
-    <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}">
+    <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
       <div class="sp-kpis">
         ${topKpis}
       </div>
@@ -7264,7 +7242,8 @@ function renderClientReport() {
     });
   });
   $("board").querySelectorAll("[data-report-sort]").forEach((th) => {
-    th.addEventListener("click", () => {
+    th.addEventListener("click", (e) => {
+      if (e.target.closest(".sp-col-splitter")) return;
       setReportSort(th.dataset.reportSort);
       render();
     });
@@ -7273,6 +7252,7 @@ function renderClientReport() {
     state.hoursDone = !state.hoursDone;
     render();
   });
+  bindHoursNameSplitters($("board")?.querySelector(".sp-report"));
   bindHoursDownload();
   if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
 }
@@ -9299,6 +9279,83 @@ function bindXlSplitter(wrap) {
     e.stopPropagation();
     lastTapAt = 0;
     resetWidth();
+  });
+}
+
+function savedHoursNameWidth() {
+  const n = Number(localStorage.getItem(HOURS_NAME_WIDTH_KEY));
+  if (!Number.isFinite(n)) return HOURS_NAME_WIDTH_DEFAULT;
+  return n >= HOURS_NAME_WIDTH_MIN ? n : HOURS_NAME_WIDTH_DEFAULT;
+}
+
+function hoursNameWidthMax(report) {
+  const scroll = report?.querySelector(".sp-scroll");
+  const visible = scroll?.clientWidth || report?.clientWidth || 0;
+  return Math.max(HOURS_NAME_WIDTH_MIN, visible - 220);
+}
+
+function applyHoursNameWidth(report, px) {
+  if (!report) return;
+  const max = hoursNameWidthMax(report);
+  const w = Math.round(Math.min(Math.max(HOURS_NAME_WIDTH_MIN, px), max));
+  report.style.setProperty("--sp-name-width", `${w}px`);
+  localStorage.setItem(HOURS_NAME_WIDTH_KEY, String(w));
+}
+
+function bindHoursNameSplitters(report) {
+  if (!report) return;
+  report.querySelectorAll(".sp-col-splitter").forEach((handle) => {
+    if (handle.dataset.bound) return;
+    handle.dataset.bound = "1";
+    let lastTapAt = 0;
+    const resetWidth = () => applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const startX = e.clientX;
+      const startW =
+        parseFloat(getComputedStyle(report).getPropertyValue("--sp-name-width")) || HOURS_NAME_WIDTH_DEFAULT;
+      let dragging = false;
+      const onMove = (ev) => {
+        if (!dragging) {
+          if (Math.abs(ev.clientX - startX) < 4) return;
+          dragging = true;
+          lastTapAt = 0;
+          try {
+            handle.setPointerCapture(e.pointerId);
+          } catch (_) {}
+          report.classList.add("is-resizing");
+          document.body.classList.add("col-resizing");
+        }
+        applyHoursNameWidth(report, startW + (ev.clientX - startX));
+      };
+      const onUp = () => {
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+        if (dragging) {
+          report.classList.remove("is-resizing");
+          document.body.classList.remove("col-resizing");
+          return;
+        }
+        const now = Date.now();
+        if (now - lastTapAt < 450) {
+          resetWidth();
+          lastTapAt = 0;
+        } else {
+          lastTapAt = now;
+        }
+      };
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    });
+    handle.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastTapAt = 0;
+      resetWidth();
+    });
   });
 }
 

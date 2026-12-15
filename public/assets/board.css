@@ -5089,6 +5089,7 @@ html.phone-ui .ios-footnote {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  --sp-name-width: 420px;
   --sp-head: #eaf1f7;
   --sp-sec: #dce7f1;
   --sp-sec-sum: #cad9e8;
@@ -5300,7 +5301,10 @@ html.phone-ui .ios-footnote {
   width: 100%;
   font-size: 13px;
 }
-.sp-table col.sp-col-name { width: auto; }
+.sp-table col.sp-col-name {
+  width: var(--sp-name-width);
+  min-width: var(--sp-name-width);
+}
 /* Status col must fit --status-pill-w (148px). Old 5.6rem let pills paint over SHIFTS. */
 .sp-table col.sp-col-st { width: calc(var(--status-pill-w) + 12px); }
 .sp-report.is-projects .sp-table col.sp-col-st,
@@ -5320,10 +5324,39 @@ html.phone-ui .ios-footnote {
   font-size: 12px;
 }
 .sp-table thead th.sp-name {
+  position: relative;
   background: var(--sp-head);
   text-align: center;
   font-weight: 500;
+  /* Anchor for .sp-col-splitter on the right edge. */
 }
+.sp-col-splitter {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  bottom: 0;
+  width: 12px;
+  cursor: col-resize;
+  z-index: 5;
+  touch-action: none;
+}
+.sp-col-splitter::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 5px;
+  width: 2px;
+  border-radius: 2px;
+  background: #c5c7d0;
+}
+.sp-col-splitter:hover::after,
+.sp-report.is-resizing .sp-col-splitter::after {
+  background: var(--blue);
+  width: 3px;
+  left: 4px;
+}
+.sp-report.is-resizing .sp-table { pointer-events: none; }
 .sp-table th.sp-name, .sp-table td.sp-name {
   text-align: left;
   overflow: hidden;
