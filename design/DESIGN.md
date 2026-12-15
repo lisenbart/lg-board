@@ -35,7 +35,7 @@ Need Fixing after client bounce → WIP.
 5. ~~Hours chrome~~ (client chips + KPI + Download Excel toolbar; table/bank density)
 6. ~~Settings chrome~~ (Clients/Team/Crew toolbar; Team table rows; Crew section cards)
 7. ~~Client door~~ (DS shell; 6-status display layer; KPI toolbar)
-8. Phone
+8. ~~Phone chrome~~ (white cards; pill carries phase; DS dirs/chips)
 9. Drawer hierarchy, IBAN mask; Payouts people polish
 
 Live cutover only after owner says «переносимо».
