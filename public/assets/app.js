@@ -1401,31 +1401,71 @@ function openLoginGate() {
   setNavOpen(false);
   setPhoneSettingsOpen(false);
 }
-function loginDoorsHtml(active) {
+function loginDoorLabel(active) {
+  if (active === "client") return "Client";
+  if (active === "studio") return "Studio";
+  if (active === "mirror") return "Mirror";
+  return "Client / Studio";
+}
+function loginDoorPopHtml(active) {
   const on = String(active || "");
-  return `<div class="home-doors" id="homeDoors" role="tablist" aria-label="Door">
-      <button type="button" class="home-door${on === "client" ? " is-on" : ""}" id="doorClient" role="tab" aria-selected="${on === "client" ? "true" : "false"}"><strong>Client</strong></button>
-      <button type="button" class="home-door is-studio${on === "studio" ? " is-on" : ""}" id="doorStudio" role="tab" aria-selected="${on === "studio" ? "true" : "false"}"><strong>Studio</strong></button>
+  return `<div class="login-door-pop" id="loginDoorPop">
+      <button type="button" class="login-door-trigger" id="loginDoorTrigger" aria-haspopup="listbox" aria-expanded="false">
+        <span class="login-door-trigger-label">${escapeHtml(loginDoorLabel(on))}</span>
+        <span class="login-door-trigger-chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="login-door-menu" id="loginDoorMenu" hidden role="listbox">
+        <button type="button" class="login-door-opt${on === "client" ? " is-on" : ""}" role="option" data-door="client" aria-selected="${on === "client" ? "true" : "false"}">Client</button>
+        <button type="button" class="login-door-opt${on === "studio" ? " is-on" : ""}" role="option" data-door="studio" aria-selected="${on === "studio" ? "true" : "false"}">Studio</button>
+      </div>
     </div>`;
 }
-function bindLoginDoors() {
-  $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
-  $("doorStudio")?.addEventListener("click", () => showStudioRoster());
-  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
+function setLoginDoorMenuOpen(on) {
+  const menu = $("loginDoorMenu");
+  const btn = $("loginDoorTrigger");
+  if (!menu || !btn) return;
+  menu.hidden = !on;
+  btn.setAttribute("aria-expanded", on ? "true" : "false");
+  btn.classList.toggle("is-open", Boolean(on));
+}
+function bindLoginDoorPop() {
+  const pop = $("loginDoorPop");
+  if (!pop) return;
+  $("loginDoorTrigger")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const menu = $("loginDoorMenu");
+    setLoginDoorMenuOpen(Boolean(menu?.hidden));
+  });
+  pop.querySelectorAll(".login-door-opt").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setLoginDoorMenuOpen(false);
+      const door = el.dataset.door;
+      if (door === "studio") showStudioRoster();
+      else if (door === "mirror") showDoorForm("mirror");
+      else showDoorForm("client");
+    });
+  });
 }
 function paintMirrorDoorIfNeeded(pack) {
   // Live never offers Mirror. Only a real mirror process may add that door.
-  const doors = $("homeDoors");
-  if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
+  const menu = $("loginDoorMenu");
+  if (!pack?.mirror || pack.canary || !menu || menu.querySelector('[data-door="mirror"]')) return;
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "home-door is-studio";
-  btn.id = "doorMirror";
-  btn.setAttribute("role", "tab");
-  btn.innerHTML = "<strong>Mirror</strong>";
-  btn.addEventListener("click", () => showDoorForm("mirror"));
-  doors.appendChild(btn);
-  doors.classList.add("has-3");
+  btn.className = "login-door-opt";
+  btn.dataset.door = "mirror";
+  btn.setAttribute("role", "option");
+  btn.textContent = "Mirror";
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setLoginDoorMenuOpen(false);
+    showDoorForm("mirror");
+  });
+  menu.appendChild(btn);
 }
 function showHome() {
   state.loginDoor = null;
@@ -1436,8 +1476,8 @@ function showHome() {
   $("loginLead").textContent = "";
   document.title = "Lisenbart Board";
   $("loginCard")?.classList.add("is-home");
-  $("loginAccounts").innerHTML = loginDoorsHtml("");
-  bindLoginDoors();
+  $("loginAccounts").innerHTML = `<div class="login-head is-home-only">${loginDoorPopHtml("")}</div>`;
+  bindLoginDoorPop();
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
@@ -1526,10 +1566,12 @@ function loginBackHome() {
 function paintStudioSeats(roles, error) {
   const list = roles && roles.length ? roles : STUDIO_ROLES;
   const pinless = isPinlessLogin();
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   $("loginAccounts").innerHTML =
-    loginDoorsHtml("studio") +
+    `<div class="login-head"><h1 class="login-head-title">Pick your seat</h1>${loginDoorPopHtml("studio")}</div>` +
     `<div class="login-seat-card">` +
-    (pinless ? `<p class="login-lead-inline">Canary · no PIN</p>` : "") +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
     `<div class="login-seat-list">` +
     list
@@ -1544,7 +1586,7 @@ function paintStudioSeats(roles, error) {
       })
       .join("") +
     `</div></div>`;
-  bindLoginDoors();
+  bindLoginDoorPop();
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
@@ -1571,10 +1613,9 @@ function showStudioRoster(error) {
   state.loginRole = null;
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = !isPinlessLogin();
-  $("loginLead").textContent = isPinlessLogin() ? "Canary · no PIN" : "";
-  $("loginTitle").textContent = "Pick your seat";
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   document.title = "Studio — Lisenbart Board";
   // Ensure /api/version pinless flag is warm before seat clicks.
   if (state.features?.pinless == null) {
@@ -1606,21 +1647,14 @@ function showStudioPin(role, error) {
   }
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
-  $("loginTitle").textContent = role.label || "Studio";
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   const isDl = role.role === "finance";
   const paint = (meta) => {
     const gate = Boolean(isDl && meta?.gate);
     const wantPassword = Boolean(gate && meta?.password);
     const wantGoogle = Boolean(isDl && meta?.google);
-    const lead = gate
-      ? wantPassword
-        ? "DL password — not the desk PIN"
-        : "Continue with Google for DL"
-      : "";
-    $("loginLead").hidden = !lead;
-    $("loginLead").textContent = lead;
     const passwordField = wantPassword
       ? `<label class="login-pin-lab" for="loginOwnerPassword">Password</label>
       <input id="loginOwnerPassword" class="login-pin" type="password" autocomplete="current-password" />`
@@ -1633,7 +1667,7 @@ function showStudioPin(role, error) {
       ? `<a class="btn ghost login-google" id="loginGoogle" href="/api/owner/google/start">Continue with Google</a>`
       : "";
     $("loginAccounts").innerHTML = `
-    ${loginDoorsHtml("studio")}
+    <div class="login-head"><h1 class="login-head-title">${escapeHtml(role.label || "Studio")}</h1>${loginDoorPopHtml("studio")}</div>
     <div class="login-seat-card">
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
@@ -1645,7 +1679,7 @@ function showStudioPin(role, error) {
     </form>
     </div>
   `;
-    bindLoginDoors();
+    bindLoginDoorPop();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1655,8 +1689,10 @@ function showStudioPin(role, error) {
     (wantPassword ? $("loginOwnerPassword") : $("loginPin"))?.focus();
   };
   if (isDl) {
-    $("loginLead").textContent = "Checking DL lock…";
-    $("loginAccounts").innerHTML = `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>`;
+    $("loginAccounts").innerHTML = `
+      <div class="login-head"><h1 class="login-head-title">${escapeHtml(role.label || "DL")}</h1>${loginDoorPopHtml("studio")}</div>
+      <div class="login-seat-card"><button type="button" class="btn ghost login-back" id="loginBack">Back</button></div>`;
+    bindLoginDoorPop();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     loadOwnerAuthMeta().then(paint);
   } else {
@@ -1665,27 +1701,11 @@ function showStudioPin(role, error) {
 }
 function showSeatPicker(seats) {
   openLoginGate();
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
-  const roles = [...new Set(seats.map((p) => p.role).filter(Boolean))];
-  const mixed = roles.length > 1;
-  if (!mixed && roles[0] === "designer") {
-    $("loginTitle").textContent = "MD";
-    $("loginLead").textContent = "Who is at the desk?";
-  } else {
-    $("loginTitle").textContent = "Who is at the desk?";
-    const bits = [];
-    if (roles.includes("finance")) bits.push("DL");
-    if (roles.includes("manager")) bits.push("LP");
-    if (roles.includes("teamlead")) bits.push("TL");
-    if (roles.includes("designer")) bits.push("a designer");
-    if (roles.includes("art_director")) bits.push("an art director");
-    if (roles.includes("programmer")) bits.push("a programmer");
-    $("loginLead").textContent =
-      bits.length > 1 ? `Pick ${bits.slice(0, -1).join(", ")} or ${bits[bits.length - 1]}` : "Pick a seat";
-  }
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   $("loginAccounts").innerHTML =
-    loginDoorsHtml("studio") +
+    `<div class="login-head"><h1 class="login-head-title">Who is at the desk?</h1>${loginDoorPopHtml("studio")}</div>` +
     `<div class="login-seat-card">` +
     `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
     `<div class="login-seat-list">` +
@@ -1702,7 +1722,7 @@ function showSeatPicker(seats) {
       })
       .join("") +
     `</div></div>`;
-  bindLoginDoors();
+  bindLoginDoorPop();
   $("loginBack")?.addEventListener("click", () =>
     isPinlessLogin() ? showStudioRoster() : showStudioPin(state.loginRole)
   );
@@ -1720,12 +1740,12 @@ function paintPinlessClientSeats(error) {
           id,
           label: clientMeta(id).label || id,
         }));
-  $("loginTitle").textContent = "Client";
-  $("loginLead").hidden = false;
-  $("loginLead").textContent = "Canary test — pick a cabinet, no PIN";
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   document.title = "Client — Lisenbart Board";
   $("loginAccounts").innerHTML =
-    loginDoorsHtml("client") +
+    `<div class="login-head"><h1 class="login-head-title">Client</h1>${loginDoorPopHtml("client")}</div>` +
     `<div class="login-seat-card">` +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
     `<div class="login-seat-list">` +
@@ -1741,7 +1761,7 @@ function paintPinlessClientSeats(error) {
       })
       .join("") +
     `</div></div>`;
-  bindLoginDoors();
+  bindLoginDoorPop();
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const cid = el.dataset.client;
@@ -1760,8 +1780,9 @@ function showDoorForm(door, error) {
   }
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   if (door === "client" && isPinlessLogin()) {
     const pageClient = pathClientId();
     if (pageClient && !error) {
@@ -1779,11 +1800,12 @@ function showDoorForm(door, error) {
       submitDoorLogin();
       return;
     }
-    $("loginTitle").textContent = "Mirror desk";
-    $("loginLead").textContent = "Studio PIN required — same as the live desk.";
     document.title = "Mirror desk";
+    $("loginTitle").hidden = true;
+    $("loginLead").hidden = true;
+    $("loginLead").textContent = "";
     $("loginAccounts").innerHTML = `
-    ${loginDoorsHtml("studio")}
+    <div class="login-head"><h1 class="login-head-title">Mirror desk</h1>${loginDoorPopHtml("mirror")}</div>
     <div class="login-seat-card">
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
@@ -1794,7 +1816,7 @@ function showDoorForm(door, error) {
     </form>
     </div>
   `;
-    bindLoginDoors();
+    bindLoginDoorPop();
     $("loginBack")?.addEventListener("click", loginBackHome);
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1805,17 +1827,16 @@ function showDoorForm(door, error) {
     return;
   }
   const pageClient = pathClientId();
-  $("loginTitle").textContent = "Sign in";
-  $("loginLead").textContent = pageClient
-    ? "Type the PIN you were given."
-    : "Type the login and PIN you were given.";
   document.title = "Sign in";
   const loginField = pageClient
     ? ""
     : `<label class="login-pin-lab" for="loginEmail">Login</label>
       <input id="loginEmail" class="login-pin login-email" type="text" autocomplete="off" spellcheck="false" />`;
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   $("loginAccounts").innerHTML = `
-    ${loginDoorsHtml("client")}
+    <div class="login-head"><h1 class="login-head-title">Sign in</h1>${loginDoorPopHtml("client")}</div>
     <div class="login-seat-card">
     <form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
@@ -1827,7 +1848,7 @@ function showDoorForm(door, error) {
     </form>
     </div>
   `;
-  bindLoginDoors();
+  bindLoginDoorPop();
   $("loginBack")?.addEventListener("click", loginBackHome);
   $("loginForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -17514,6 +17535,12 @@ document.addEventListener("click", (e) => {
   if (!phoneSettingsOpen()) return;
   if (e.target.closest("#phoneSettingsPop, #phoneSettingsBtn")) return;
   setPhoneSettingsOpen(false);
+});
+document.addEventListener("click", (e) => {
+  const menu = $("loginDoorMenu");
+  if (!menu || menu.hidden) return;
+  if (e.target.closest("#loginDoorPop")) return;
+  setLoginDoorMenuOpen(false);
 });
 const onPhoneShellChange = () => {
   if (!isPhone()) setNavOpen(false);
