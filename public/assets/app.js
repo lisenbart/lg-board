@@ -575,7 +575,7 @@ function boardHeading() {
   if (state.view === "cabinets") {
     return state.cabinetsScope === "all" ? "Settings · Clients" : `${c.label} · Settings`;
   }
-  if (state.view === "close" || state.view === "overview") return "Money · Month";
+  if (state.view === "close" || state.view === "overview") return "Money";
   if (state.view === "report") return "Hours";
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
@@ -3794,6 +3794,18 @@ function setMonth(ym) {
   state.hoursDir = null;
   state.hoursDone = false;
   localStorage.setItem(MONTH_KEY, ym);
+  // On Money, topbar month is the quick single-month jump — keep the period pop in sync.
+  if (state.view === "close" || state.view === "overview") {
+    const cur = calendarMonth();
+    state.moneyPeriodFrom = ym;
+    state.moneyPeriodTo = ym;
+    state.moneyPeriodPreset =
+      ym === cur ? "month" : ym === shiftMonth(cur, -1) ? "last" : "range";
+    state.moneyPeriodPopOpen = false;
+    state.moneyPeriodAnchor = "";
+    state.finSnapCache = {};
+    state.overviewLoading = false;
+  }
   render();
 }
 
@@ -4225,11 +4237,8 @@ function renderChrome() {
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
-    // Money · Month owns its period picker; Settings/Guide are not month-scoped.
-    // Payouts + Hours still use the topbar month switch.
+    // Topbar month next to Money / Hours / Pipeline. Settings/Guide are not month-scoped.
     monthSwitch.hidden =
-      state.view === "close" ||
-      state.view === "overview" ||
       state.view === "cabinets" ||
       state.view === "team" ||
       state.view === "crew" ||
