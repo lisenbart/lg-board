@@ -737,6 +737,26 @@ function firstWorkBoard() {
   }
   return null;
 }
+/** After login /me: land on the first client+line with work this month (performers: own work). */
+function adoptWorkBoard() {
+  try {
+    const hit = firstWorkBoard();
+    if (!hit) {
+      syncBoardClient();
+      return;
+    }
+    setBoardClient(hit.clientId);
+    if (hit.direction && hit.direction !== state.direction) {
+      state.direction = hit.direction;
+      localStorage.setItem(DIR_KEY, hit.direction);
+    }
+  } catch (err) {
+    console.warn("adoptWorkBoard", err);
+    try {
+      syncBoardClient();
+    } catch (_) {}
+  }
+}
 function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Settings · Team";
@@ -1908,7 +1928,6 @@ async function submitDoorLogin(seatId) {
     state.month = calendarMonth();
     await refreshClientRegistry({ quiet: true });
     adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
-    adoptWorkBoard();
     if (!applySession(sess)) {
       if (door === "studio" && state.loginRole) {
         showStudioPin(state.loginRole, "Could not open this seat");
@@ -1917,6 +1936,7 @@ async function submitDoorLogin(seatId) {
       showDoorForm(door, "Could not open this seat");
       return;
     }
+    adoptWorkBoard();
     if (sess.role === "client" || door === "client") {
       const want = clientLink(sess.clientId || sessionClientId() || "superplay");
       const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
@@ -17905,11 +17925,11 @@ probeStudioApi()
     state.month = calendarMonth();
     await refreshClientRegistry({ quiet: true });
     adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
-    adoptWorkBoard();
     if (!applySession(meOut.session)) {
       showLogin();
       return;
     }
+    adoptWorkBoard();
     if (meOut.session.role === "client" || String(meOut.session.email || "").includes("@lg-board")) {
       const want = clientLink(meOut.session.clientId || (String(meOut.session.email || "").includes("slotomania") ? "slotomania" : "superplay"));
       const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
