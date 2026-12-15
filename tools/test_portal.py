@@ -623,6 +623,7 @@ def test_studio_clients_registry() -> None:
         "Cabinet page tabs switch Money and Settings sections",
         "cabinetSectionTabsHtml" in js
         and 'data-cab-tab="${id}"' in js
+        and 'seg("overview", "Overview")' in js
         and 'seg("month", "Month")' in js
         and 'seg("payouts", "Payouts")' in js
         and 'seg("clients", "Clients")' in js
@@ -630,9 +631,11 @@ def test_studio_clients_registry() -> None:
         and 'seg("crew", "Crew")' in js
         and "cabinetAddCardHtml" in js
         and "openStudioClientsHub" in js
+        and "openMoneyOverview" in js
         and "openStudioPayouts" in js
+        and "function renderMoneyOverview" in js
         and "function renderPayouts" in js
-        and "cabinetsScope === \"all\") return \"clients\"" in js,
+        and "moneyPeriodPreset" in js,
     )
     check(
         "Crew is separate from Team pay",
