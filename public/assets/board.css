@@ -9388,33 +9388,31 @@ html.rail-slim:not(.phone-ui):not(.hours-host) .main {
 html.rail-slim:not(.phone-ui):not(.hours-host) .sidebar {
   grid-column: 1;
   grid-row: 1;
-  position: relative;
-  left: auto;
-  top: auto;
-  bottom: auto;
-  width: 100%;
-  max-width: none;
-  height: auto;
-  min-height: 0;
-  z-index: 28;
-  transition: box-shadow 0.18s ease;
-  box-shadow: none;
-  overflow: hidden;
-}
-/* Hover flyout: grow over the desk from the slim track (pin uses real grid width). */
-html.rail-slim.rail-open:not(.rail-pinned):not(.phone-ui):not(.hours-host) .sidebar {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
-  width: var(--sidebar-w);
+  width: var(--sidebar-slim);
+  max-width: none;
   height: auto;
-  box-shadow: 12px 0 36px rgba(28, 20, 51, 0.32);
+  min-height: 0;
+  z-index: 28;
+  box-shadow: none;
   overflow: hidden;
+  will-change: width;
+  transition:
+    width 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Hover / pin open: same absolute rail, width animates to full. */
+html.rail-slim.rail-open:not(.phone-ui):not(.hours-host) .sidebar,
+html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar {
+  width: var(--sidebar-w);
+}
+html.rail-slim.rail-open:not(.rail-pinned):not(.phone-ui):not(.hours-host) .sidebar {
+  box-shadow: 12px 0 36px rgba(28, 20, 51, 0.32);
 }
 html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar {
-  position: relative;
-  width: 100%;
   box-shadow: none;
 }
 

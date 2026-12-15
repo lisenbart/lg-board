@@ -17419,7 +17419,7 @@ $("railPin")?.addEventListener("click", (e) => {
     if (!deskRailOn() || railPinned()) return;
     if (phoneSettingsOpen()) return;
     clearTimeout(railLeaveTimer);
-    railLeaveTimer = window.setTimeout(() => collapseRailFlyout(), 280);
+    railLeaveTimer = window.setTimeout(() => collapseRailFlyout(), 160);
   });
 })();
 document.addEventListener("keydown", (e) => {
