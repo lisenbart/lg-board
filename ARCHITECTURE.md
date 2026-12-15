@@ -94,8 +94,8 @@
 | Sidebar Pipeline | locked | Pipeline = clients×dirs; Cabinet = Money/Hours/Settings (DL) / Settings (LP); performers = Pipeline only |
 | Cabinet Money | locked | DL-only Month/Payouts; Finance snapshot SoT; no Overview tab (`tools/test_money_structure.py`) |
 | Hours (+ Playtika bank) | locked | reconciliation list; DL bank edit; no Money tabs (`tools/test_hours_structure.py`) |
-| Settings Team / Crew | open | Employees SoT |
-| Pipeline sheet + status pop | open | Work only / `system/WORK.md` |
-| Client doors | open | той самий Hours-контракт, свій clientId |
+| Settings Team / Crew | locked | DL Clients/Team/Crew; LP Crew only; Team=people SoT (`tools/test_settings_structure.py`) |
+| Pipeline sheet + status pop | locked | Work board; status pill → pop only (`tools/test_pipeline_structure.py`) |
+| Client doors | locked | Hours contract per clientId; no Money/Settings (`tools/test_client_doors_structure.py`) |
 
 Дизайн (візуал) — лише коли всі рядки **locked**.

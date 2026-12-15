@@ -12081,6 +12081,7 @@ function cabinetSectionTabsHtml() {
 }
 
 function openStudioClientsHub() {
+  if (!isFinance()) return false;
   if (state.view === "cabinets" && state.cabinetsScope === "all") return false;
   state.view = "cabinets";
   state.cabinetsScope = "all";
@@ -12092,6 +12093,7 @@ function openStudioClientsHub() {
 }
 
 function openStudioTeam() {
+  if (!isFinance()) return false;
   if (state.view === "team") return false;
   state.view = "team";
   return true;
