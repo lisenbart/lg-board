@@ -735,7 +735,7 @@ def test_studio_clients_registry() -> None:
     check("Finance is scoped to the open client", "function financeClient" in js and "function renderBoardsNav" in js)
     check(
         "Slotomania Employeers is per playable",
-        "function renderSlotomaniaEmployees" in js and "function slPackPeople" in js and 'data-nav="finance"' in js,
+        "function renderSlotomaniaEmployees" in js and "function slPackPeople" in js and "navCabMoney" in js,
     )
     check(
         "SuperPlay Employeers is MGX + Hourly Playables + Fixed DM",
@@ -2844,9 +2844,10 @@ def test_playables_desk() -> None:
         check(
             "DL SuperPlay hours stay in the cabinet",
             'id: "report", label: clientMeta(cid).label' in js
-            and 'data-nav="hours"' in js
+            and 'id="navCabHours"' in html
             and 'id="boardsNav"' in html
-            and "function isHoursView" in js,
+            and "function isHoursView" in js
+            and "function openCabinetHours" in js,
         )
         check("sidebar groups SuperPlay and Slotomania", "function renderBoardsNav" in js and "nav-group-h" in css)
         check("client page is /superplay", 'path: "/superplay"' in js and "function clientLink" in js)

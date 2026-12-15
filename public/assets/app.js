@@ -3996,21 +3996,6 @@ function openClientNav(btn) {
     setNavOpen(false);
     setBoardClient(cid);
     setDirection(dir);
-    return;
-  }
-  // Legacy: Hours / Finance / Cabinet no longer nest under Pipeline for DL.
-  if (!isFinance()) return;
-  if (nav === "cabinet" || nav === "finance" || nav === "hours") {
-    setBoardClient(cid);
-    state.hoursClient = cid;
-    if (nav === "cabinet") {
-      state.view = "cabinets";
-      state.cabinetsScope = "client";
-      state.cabinetList = null;
-    } else if (nav === "finance") state.view = "close";
-    else state.view = "report";
-    setNavOpen(false);
-    render();
   }
 }
 

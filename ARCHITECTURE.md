@@ -91,7 +91,7 @@
 |----------|--------|-------|
 | SYSTEM audit (`tools/audit_backend_system.py`) | locked | portal seats 1×builtin, Finance picture, rates |
 | Login / session gate | locked | cold UI: Studio seats + `/superplay\|playtika\|slotomania` (`tools/test_login_gate.py`) |
-| Sidebar Pipeline | open | лише Work-навігація |
+| Sidebar Pipeline | locked | Pipeline = clients×dirs; Cabinet = Money/Hours/Settings (DL) / Settings (LP); performers = Pipeline only |
 | Cabinet Money | open | лише Finance display + DL edits |
 | Hours (+ Playtika bank) | open | reconciliation list, не другий калькулятор |
 | Settings Team / Crew | open | Employees SoT |
