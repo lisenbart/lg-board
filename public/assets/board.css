@@ -8576,18 +8576,17 @@ a { color: var(--link); }
 }
 .brand-logo { display: none !important; }
 .brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  display: block;
   flex: none;
+  object-fit: contain;
+  object-position: center;
+  image-rendering: auto;
 }
 .brand-word {
   font-family: var(--font-display);
@@ -9149,7 +9148,6 @@ button.pill,
 button.nav-group-h,
 .nav-group-h,
 .avatar,
-.brand-mark,
 .dep-playables,
 .dep-MGX,
 .notice-chip,
