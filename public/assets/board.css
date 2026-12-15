@@ -9124,3 +9124,224 @@ button.login-go:hover,
   color: var(--ink);
   font-weight: 700;
 }
+
+
+/* === Brand Arcade type vertical align fix ===
+   Fixed pill/btn heights + leftover vertical padding + body line-height
+   made DM Sans sit high in almost every compact control. */
+button,
+input,
+select,
+textarea {
+  line-height: 1.2;
+}
+
+.pill,
+button.pill,
+.status-btn,
+.status-pop-grid .status-btn,
+.btn,
+.month-btn,
+.month-now,
+.view-tab,
+.ios-seg,
+.nav-item,
+button.nav-group-h,
+.nav-group-h,
+.avatar,
+.brand-mark,
+.dep-playables,
+.dep-MGX,
+.notice-chip,
+.load-chip,
+.lb-load,
+.inbox-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.pill,
+button.pill {
+  height: var(--pill-h);
+  min-height: var(--pill-h);
+  padding: 0 var(--space-2);
+  vertical-align: middle;
+}
+
+.pill.line-DD,
+.pill.line-DX,
+.pill.line-DS,
+.pill.line-DM,
+.pill[class*="line-"] {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+}
+
+.status-btn,
+.status-pop-grid .status-btn {
+  height: var(--pill-h);
+  min-height: var(--pill-h);
+  padding: 0 11px;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  vertical-align: middle;
+}
+
+.month-switch {
+  display: inline-flex;
+  align-items: stretch;
+  height: 32px;
+}
+.month-btn {
+  width: 30px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.month-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  height: auto;
+  padding: 0 8px;
+}
+.month-now strong {
+  display: block;
+  line-height: 1;
+  padding: 0;
+  margin: 0;
+  font-weight: 700;
+}
+
+.search {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 28px 0 10px;
+  line-height: 32px;
+}
+
+.nav-item,
+button.nav-group-h,
+.nav-group-h {
+  display: flex;
+  justify-content: flex-start;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+}
+.nav-item {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.nav-group-h .name,
+.nav-item .name {
+  line-height: 1.15;
+}
+
+.view-tab,
+.ios-seg {
+  justify-content: center;
+  padding: 0 2px;
+  line-height: 1.15;
+}
+
+.avatar {
+  line-height: 1;
+  padding: 0;
+}
+
+/* Compact headers / KPI / rail foot */
+.pin-head,
+.io h3,
+.desk-meta,
+.side-foot,
+.who-stack,
+.kpi-chip,
+.lb-kpi,
+.desk-meta .kpi-strip,
+.desk-meta .kpi-strip button.kpi-chip {
+  align-items: center;
+}
+.desk-meta .kpi-strip,
+.kpi-strip {
+  display: flex;
+  align-items: center;
+}
+.desk-meta .kpi-strip button.kpi-chip,
+.kpi-strip button.kpi-chip,
+.kpi-chip {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1.15;
+}
+.kpi-chip b,
+.lb-kpi b,
+.desk-meta .kpi-strip b {
+  line-height: 1;
+}
+
+/* Pipeline + table column heads sit on mid-line */
+.cols {
+  min-height: var(--head-h);
+  height: var(--head-h);
+  align-items: center;
+}
+.cols .cell,
+.cols .frozen,
+.cols .meta {
+  align-items: center;
+  line-height: 1.15;
+}
+.cols .cell {
+  display: flex;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.xl-table thead th,
+.money-page .fin-table th,
+.settings-page .team-table th,
+.sp-table th {
+  vertical-align: middle;
+  line-height: 1.15;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.status-pop-phase {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+  min-height: var(--pill-h);
+  padding-top: 0;
+}
+
+.board-title {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.1;
+}
+.board-title-sub {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.top-row .who,
+.who.top-who,
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+}
