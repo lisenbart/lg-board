@@ -10242,7 +10242,7 @@ function openPersonCard(personId) {
   }
   bg.hidden = false;
   bg.classList.add("show");
-  bindLinkRows($("personCardBody") || document);
+  bindLinkRows(body);
 
 }
 
