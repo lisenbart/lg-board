@@ -24,6 +24,11 @@ Breaking this remounts Money → lag, value jump, Unassigned flash.
 
 MGX **Unassigned** = leftover hours without a person from the Finance snapshot. Not an NBU side-effect. Fix remount races; do not hide real unassigned hours to paper over a remount bug.
 
+## FOP acts vs person profile
+
+- **Acts** (pick packs, draft, status, download) stay on Money / Finance APIs.
+- **Person FOP / bank / Drive folders** → Team person card · **Employees**. Read `.cursor/prompts/front-employees-person-card.md` and `system/EMPLOYEES.md` before changing those fields.
+
 ## Out of scope here
 
-Pipeline status, Crew chips, Client doors — other SYSTEM modules / prompts.
+Pipeline status, Crew chips, Client doors, person-card FOP onboarding — other SYSTEM modules / prompts.

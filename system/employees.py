@@ -6,6 +6,9 @@ Source of truth for a person. Finance / FOP acts only *read* profile fields
 PIN secrets live in data/secrets/pins.json via auth_io — not in git.
 
 SoT read: roster(db) — studio people (not client portal seats).
+
+Desk UX + onboarding contract (person card Pay/FOP, SEED_PROFILES,
+FOP_CARD_APPLY, live GitHub studio): ``system/EMPLOYEES.md``.
 """
 
 from __future__ import annotations
@@ -55,6 +58,8 @@ apply_bank_card_fixes = finance_io.apply_bank_card_fixes
 fop_profile = fop_io.profile
 is_fop = fop_io.is_fop
 ensure_fop_profiles = fop_io.ensure_profiles
+SEED_PROFILES = fop_io.SEED_PROFILES
+FOP_CARD_APPLY = fop_io.FOP_CARD_APPLY
 person_is_fop = finance_io.person_is_fop
 
 effective_pin = auth_io.effective_pin
@@ -206,6 +211,8 @@ __all__ = [
     "fop_profile",
     "is_fop",
     "ensure_fop_profiles",
+    "SEED_PROFILES",
+    "FOP_CARD_APPLY",
     "person_is_fop",
     "effective_pin",
     "set_person_pin",

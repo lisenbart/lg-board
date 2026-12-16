@@ -1,0 +1,109 @@
+# SYSTEM · Employees
+
+People roster, roles, PIN, bank, and **FOP profile** — the source of truth for a person.
+
+Facade: `system.employees` (under the hood: `auth_io`, `fop_io`, `finance_io` bank helpers, `direction_io` crew).
+
+Desk **Team → person card** is the Employees UI. Finance / FOP acts only **read** profile fields; they must not invent a second home for legal name, ІПН, IBAN, or Drive folders.
+
+---
+
+## Person card (SoT fields)
+
+`POST /api/people/update` writes the card. Front: `openPersonCard` / `savePersonCard` in `public/assets/app.js`.
+
+### Studio
+
+| Field | Person key | UI |
+| --- | --- | --- |
+| Display name | `name` | `#pcName` |
+| Role / job | `role` / job switch | `#pcJob` |
+| PIN | secrets (`pins.json`) | `#pcPin` |
+| Email | `email` | `#pcEmail` (fallback `fop.email`) |
+
+### Pay (mirrored from FOP when empty)
+
+| Field | Person key | UI | FOP mirror |
+| --- | --- | --- | --- |
+| Legal name | `legalName` | `#pcLegal` | `fop.legalName` |
+| Phone | `phone` | `#pcPhone` | `fop.phone` |
+| Bank | `bank` | `#pcBank` | `fop.bank` |
+| Bank card | `bankCard` | `#pcCard` | — |
+| IBAN | `iban` | `#pcIban` | `fop.iban` |
+| Tax ID (ІПН) | `taxId` | `#pcTax` | `fop.rnokpp` |
+
+### FOP block (`person.fop`)
+
+Required for an enabled contractor (same shape as Yulia / `artdir2`):
+
+| Key | UI | Notes |
+| --- | --- | --- |
+| `enabled` | `#pcFopOn` | |
+| `seat` | `#pcFopSeat` | `AD` / `DEV` / `LP` |
+| `rateUsd` | `#pcFopRate` | seat rate |
+| `contractNo` | `#pcFopContract` | e.g. `16/12/26` |
+| `contractDate` | `#pcFopContractDate` | ISO date |
+| `workTitle` | `#pcFopWork` | act/contract wording |
+| `workPhrase` | (seed / docs) | lowercase phrase in contract body |
+| `legalName` | `#pcFopLegal` | |
+| `shortName` | `#pcFopShort` | |
+| `edrpou` | `#pcFopEdrpou` | EDR record id |
+| `edrpouDate` | `#pcFopEdrpouDate` | `DD.MM.YYYY` |
+| `rnokpp` | from `#pcTax` | ІПН |
+| `address` | `#pcFopAddress` | |
+| `iban` | `#pcFopIban` | |
+| `bank` | `#pcFopBank` | |
+| `mfo` | `#pcFopMfo` | |
+| `bankEdrpou` | `#pcFopBankEdrpou` | bank ЄДРПОУ |
+| `email` / `phone` | from Studio / Pay | also stored on `fop` |
+| `driveFolderId` | `#pcFopDrive` | person FOP root on Drive |
+| `agreementFolderId` | `#pcFopAgreement` | договір folder |
+| `actsFolderId` | `#pcFopActs` | акти folder |
+| `taxNote` | `#pcFopTaxNote` | e.g. 3 група 5% без ПДВ |
+| `actSeq` | (system) | last act counter — do not hand-edit lightly |
+
+**Onboarding rule:** Drive docs alone are not enough. The person card (Pay + FOP) must be filled in the same pass — or `ensure_profiles` must force-apply a complete seed. A card with only `workTitle` is a bug.
+
+---
+
+## Seed profiles (`fop_io.SEED_PROFILES`)
+
+Known FOP executors are seeded here and merged by `ensure_profiles` / `system.employees.ensure_fop_profiles`:
+
+| Person id | Seat | Status |
+| --- | --- | --- |
+| `artdir2` (Юля) | AD | Full pack — template reference |
+| `manager` (Анастасія) | LP | Full pack — contract `16/12/26`, work **Продюсування інтерактивних рекламних анімацій** |
+| `programmer1` (Богдан) | DEV | Flag + work title until Drive pack is ready |
+
+### Merge behaviour
+
+1. **Missing keys only** for ordinary seeds — never wipe hand edits.
+2. **`FOP_CARD_APPLY` stamps** — once per stamp value, force-write the full seed onto `person.fop` and mirror Pay fields (`legalName`, `taxId`, `iban`, `bank`, `email`, `phone`). Bump the stamp string when a new onboarding pack must overwrite a half-empty live card.
+3. **`deploy/update.sh`** must call `fop_io.ensure_profiles(db)` and write `data/db.json` when dirty — same as server boot heal.
+4. Keep `actSeq` as `max(seed, live)` on force-apply so drafted acts are not renumbered downward.
+
+### Templates & Drive
+
+- Act: `data/finance/templates/act_fop.docx`
+- Contract: `data/finance/templates/contract_fop.docx` (Yulia skeleton; executor block replaced per pack)
+- Anastasiia Drive: root `1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY` · agreement `1rznMky1Y5s7hod_Ujoy027FgCggLuDlv` · acts `1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4`
+
+---
+
+## Live deploy (do not lose on migrate)
+
+The production desk (`board.lisenbart.games`) pulls **GitHub `lisenbart/lg-board` branch `studio`**.
+
+- FOP seed / person-card / `ensure_profiles` / `update.sh` changes that should hit live **must be pushed to GitHub `studio`**.
+- Cursor Origin / canary alone does **not** fill the live person card.
+- After deploy: hard-refresh; card should show the same density as Yulia’s.
+
+---
+
+## Out of scope here
+
+- FOP **act** build / status / PDF / Drive upload → **Finance** (`system/FINANCE.md`)
+- Task hours / assignees → **Work**
+- Client bill rates → **Client**
+- Money NBU/Tax remount rules → **Finance**

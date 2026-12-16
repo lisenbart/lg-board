@@ -95,6 +95,7 @@
 | Cabinet Money | locked | DL-only Month/Payouts; Finance snapshot SoT; no Overview tab; NBU/Tax edit without remount (`system/FINANCE.md`, `tools/test_money_structure.py`) |
 | Hours (+ Playtika bank) | locked | reconciliation list; DL bank edit; no Money tabs (`tools/test_hours_structure.py`) |
 | Settings Team / Crew | locked | DL Clients/Team/Crew; LP Crew only; Team=people SoT (`tools/test_settings_structure.py`) |
+| Employees · person card FOP | locked | Pay+FOP pack like Yulia; `SEED_PROFILES` + `FOP_CARD_APPLY`; live = GitHub `studio` (`system/EMPLOYEES.md`, `tools/test_fop_person_card.py`, `.cursor/prompts/front-employees-person-card.md`) |
 | Pipeline sheet + status pop | locked | Work board; status pill → pop only (`tools/test_pipeline_structure.py`) |
 | Client doors | locked | Hours contract per clientId; no Money/Settings (`tools/test_client_doors_structure.py`) |
 

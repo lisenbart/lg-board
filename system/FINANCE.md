@@ -33,18 +33,31 @@ Month picture: `system.finance.picture(db, month)` → `GET /api/finance/snapsho
 
 ---
 
-## FOP contractors (seed)
+## FOP acts (money documents)
 
-Enabled FOP people live in `fop_io.SEED_PROFILES` (Employees SoT via `ensure_profiles`). Docs:
+Finance owns **acts**: draft → sign → pay, DOCX/PDF, Drive upload of the act file, open-pack selection, FX on the act.
 
-- Act template: `data/finance/templates/act_fop.docx`
-- Contract template: `data/finance/templates/contract_fop.docx` (same skeleton as Yulia; executor block replaced per pack)
-- Drive: `driveFolderId` (root) · `agreementFolderId` · `actsFolderId`
+Person legal / bank / contract / Drive **folders** are **Employees SoT** — see `system/EMPLOYEES.md`. Do not store a second profile copy under Money.
 
-LP Anastasiia (`manager`): contract `16/12/26`, work title **Продюсування інтерактивних рекламних анімацій** (editable).
+### Templates (Finance assets, filled from Employees pack)
+
+- Act: `data/finance/templates/act_fop.docx`
+- Contract: `data/finance/templates/contract_fop.docx` (Yulia skeleton; executor block replaced per `person.fop`)
+
+### Seed pointers (profile lives on Employees)
+
+Enabled packs: `fop_io.SEED_PROFILES` via `system.employees.ensure_fop_profiles`.
+
+| Id | Seat | Contract | Work title (default) |
+| --- | --- | --- | --- |
+| `artdir2` Юля | AD | `09/12/26` | Створення художнього оформлення (арту)… |
+| `manager` Анастасія | LP | `16/12/26` | Продюсування інтерактивних рекламних анімацій |
+| `programmer1` Богдан | DEV | — | flag until Drive pack ready |
+
+Onboarding a new FOP seat: fill **Employees person card** (same density as Yulia) in the same pass as Drive docs. Half-empty card with only `workTitle` is forbidden — `FOP_CARD_APPLY` + `deploy/update.sh` exist to heal live `db.json`. Live desk deploys from **GitHub `lisenbart/lg-board` `studio`**.
 
 ## Out of scope here
 
-- Person profile / bank / FOP profile edits → **Employees**
+- Person profile / bank / FOP profile edits → **Employees** (`system/EMPLOYEES.md`, Team person card)
 - Task hours / assignees → **Work**
 - Client bill rates / money terms → **Client**
