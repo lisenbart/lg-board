@@ -80,7 +80,39 @@
       "directions": [
         "mgx",
         "playables"
-      ]
+      ],
+      "legalName": "Верлінська Анастасія Олегівна",
+      "taxId": "3265003800",
+      "iban": "UA933220010000026002340074142",
+      "bank": "АТ «Універсал Банк»",
+      "email": "averlinskaya@gmail.com",
+      "phone": "+380676589797",
+      "fop": {
+        "enabled": true,
+        "seat": "LP",
+        "rateUsd": 100.0,
+        "contractNo": "16/12/26",
+        "contractDate": "2026-12-16",
+        "workTitle": "Продюсування інтерактивних рекламних анімацій",
+        "workPhrase": "продюсування інтерактивних рекламних анімацій",
+        "legalName": "Верлінська Анастасія Олегівна",
+        "shortName": "Верлінська А.О.",
+        "edrpou": "24150000000098167",
+        "edrpouDate": "12.03.2019",
+        "rnokpp": "3265003800",
+        "address": "04052, місто Київ, вул. Глибочицька, буд. 13, кв. 84",
+        "iban": "UA933220010000026002340074142",
+        "bank": "АТ «Універсал Банк»",
+        "mfo": "322001",
+        "bankEdrpou": "21133352",
+        "email": "averlinskaya@gmail.com",
+        "phone": "+380676589797",
+        "taxNote": "Платник єдиного податку 3 групи, 5%, без ПДВ",
+        "driveFolderId": "1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY",
+        "actsFolderId": "1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4",
+        "agreementFolderId": "1rznMky1Y5s7hod_Ujoy027FgCggLuDlv",
+        "actSeq": 0
+      }
     },
     {
       "id": "teamlead",

@@ -10163,17 +10163,17 @@ function openPersonCard(personId) {
           <label>Display name <input id="pcName" value="${escapeHtml(p.name || "")}" /></label>
           ${jobField}
           <label>PIN <input id="pcPin" value="${escapeHtml(p.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 digits" /></label>
-          <label>Email <input id="pcEmail" value="${escapeHtml(p.email || "")}" /></label>
+          <label>Email <input id="pcEmail" value="${escapeHtml(p.email || fop.email || "")}" /></label>
         </div>
       </section>
       <section class="person-card-sec">
         <h4>Pay</h4>
         <div class="person-card-grid">
-          <label>Legal name <input id="pcLegal" value="${escapeHtml(p.legalName || "")}" /></label>
-          <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || "")}" /></label>
-          <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || "")}" /></label>
+          <label>Legal name <input id="pcLegal" value="${escapeHtml(p.legalName || fop.legalName || "")}" /></label>
+          <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || fop.phone || "")}" /></label>
+          <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || fop.bank || "")}" /></label>
           <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
-          <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
+          <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || fop.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
           <label>Tax ID (ІПН) <input id="pcTax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" /></label>
         </div>
       </section>
@@ -10191,14 +10191,17 @@ function openPersonCard(personId) {
           <label>Contract No <input id="pcFopContract" value="${escapeHtml(fop.contractNo || "")}" /></label>
           <label>Contract date <input id="pcFopContractDate" type="date" value="${escapeHtml(String(fop.contractDate || "").slice(0, 10))}" /></label>
           <label class="span-2">Work title <input id="pcFopWork" value="${escapeHtml(fop.workTitle || "")}" /></label>
-          <label class="span-2">FOP legal name <input id="pcFopLegal" value="${escapeHtml(fop.legalName || "")}" /></label>
+          <label class="span-2">FOP legal name <input id="pcFopLegal" value="${escapeHtml(fop.legalName || p.legalName || "")}" /></label>
           <label>Short name <input id="pcFopShort" value="${escapeHtml(fop.shortName || "")}" /></label>
           <label>EDRPOU <input id="pcFopEdrpou" value="${escapeHtml(fop.edrpou || "")}" /></label>
+          <label>EDR date <input id="pcFopEdrpouDate" value="${escapeHtml(fop.edrpouDate || "")}" placeholder="DD.MM.YYYY" /></label>
           <label class="span-2">Address <input id="pcFopAddress" value="${escapeHtml(fop.address || "")}" /></label>
-          <label class="span-2">FOP IBAN <input id="pcFopIban" value="${escapeHtml(fop.iban || "")}" spellcheck="false" /></label>
-          <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || "")}" /></label>
+          <label class="span-2">FOP IBAN <input id="pcFopIban" value="${escapeHtml(fop.iban || p.iban || "")}" spellcheck="false" /></label>
+          <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || p.bank || "")}" /></label>
           <label>MFO <input id="pcFopMfo" value="${escapeHtml(fop.mfo || "")}" /></label>
+          <label>Bank EDRPOU <input id="pcFopBankEdrpou" value="${escapeHtml(fop.bankEdrpou || "")}" /></label>
           <label class="span-2">Drive folder id <input id="pcFopDrive" value="${escapeHtml(fop.driveFolderId || "")}" /></label>
+          <label class="span-2">Agreement folder id <input id="pcFopAgreement" value="${escapeHtml(fop.agreementFolderId || "")}" /></label>
           <label class="span-2">ACTs folder id <input id="pcFopActs" value="${escapeHtml(fop.actsFolderId || "")}" /></label>
           <label class="span-2">Tax note <input id="pcFopTaxNote" value="${escapeHtml(fop.taxNote || "")}" /></label>
         </div>
@@ -10245,11 +10248,16 @@ async function savePersonCard() {
       legalName: $("pcFopLegal")?.value || "",
       shortName: $("pcFopShort")?.value || "",
       edrpou: $("pcFopEdrpou")?.value || "",
+      edrpouDate: $("pcFopEdrpouDate")?.value || "",
       address: $("pcFopAddress")?.value || "",
       iban: normalizeIban($("pcFopIban")?.value || ""),
       bank: $("pcFopBank")?.value || "",
       mfo: $("pcFopMfo")?.value || "",
+      bankEdrpou: $("pcFopBankEdrpou")?.value || "",
+      phone: $("pcPhone")?.value || "",
+      email: $("pcEmail")?.value || "",
       driveFolderId: $("pcFopDrive")?.value || "",
+      agreementFolderId: $("pcFopAgreement")?.value || "",
       actsFolderId: $("pcFopActs")?.value || "",
       taxNote: $("pcFopTaxNote")?.value || "",
       rnokpp: String($("pcTax")?.value || "").trim(),
