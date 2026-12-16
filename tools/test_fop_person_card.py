@@ -158,7 +158,13 @@ def main() -> int:
         ('id="pcFopIban"', "FOP IBAN field"),
         ('id="pcFopEdrpouDate"', "EDR date field"),
         ('id="pcFopBankEdrpou"', "Bank EDRPOU field"),
-        ('id="pcFopAgreement"', "Agreement folder field"),
+        ("pcDriveFolderFieldHtml", "Drive folder Copy/Open helper"),
+        ("driveFolderHref", "Drive folder href helper"),
+        ('data-drive-folder="1"', "Drive folder link-row marker"),
+        ("pcDriveFolderFieldHtml(\"pcFopDrive\"", "Drive root uses Copy/Open row"),
+        ("pcDriveFolderFieldHtml(\"pcFopAgreement\"", "Agreement uses Copy/Open row"),
+        ("pcDriveFolderFieldHtml(\"pcFopActs\"", "ACTs uses Copy/Open row"),
+        ("bindLinkRows(body)", "person card binds Copy/Open"),
         ("agreementFolderId:", "savePersonCard writes agreementFolderId"),
         ("bankEdrpou:", "savePersonCard writes bankEdrpou"),
         ("fop.legalName ||", "Pay/FOP display fallbacks"),
@@ -167,7 +173,13 @@ def main() -> int:
             fail(f"person card UI: {msg} missing ({needle})")
             break
     else:
-        ok("person card UI + save payload")
+        ok("person card UI + save payload + Drive Copy/Open")
+
+    emp_md = employees_md.read_text(encoding="utf-8") if employees_md.is_file() else ""
+    if "Copy / Open" not in emp_md and "pcDriveFolderFieldHtml" not in emp_md:
+        fail("system/EMPLOYEES.md must document Drive Copy/Open on folder ids")
+    else:
+        ok("EMPLOYEES.md documents Drive Copy/Open")
 
     # --- Deploy writes profiles into live db ---
     update = (ROOT / "deploy" / "update.sh").read_text(encoding="utf-8")

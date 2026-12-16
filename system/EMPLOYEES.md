@@ -56,9 +56,20 @@ Required for an enabled contractor (same shape as Yulia / `artdir2`):
 | `mfo` | `#pcFopMfo` | |
 | `bankEdrpou` | `#pcFopBankEdrpou` | bank ЄДРПОУ |
 | `email` / `phone` | from Studio / Pay | also stored on `fop` |
-| `driveFolderId` | `#pcFopDrive` | person FOP root on Drive |
-| `agreementFolderId` | `#pcFopAgreement` | договір folder |
-| `actsFolderId` | `#pcFopActs` | акти folder |
+| `driveFolderId` | `#pcFopDrive` | person FOP root on Drive · **Copy / Open** |
+| `agreementFolderId` | `#pcFopAgreement` | договір folder · **Copy / Open** |
+| `actsFolderId` | `#pcFopActs` | акти folder · **Copy / Open** |
+
+### Drive folder id fields (Copy / Open)
+
+Any person-card field that stores a Google Drive **folder id** (or folder URL) must use the shared link-row actions:
+
+- **Copy** — clipboard gets the Drive folder URL (`https://drive.google.com/drive/folders/…`), not only the bare id.
+- **Open** — new tab to that folder (`target="_blank"`).
+- Empty id → both actions disabled.
+- Helpers: `pcDriveFolderFieldHtml`, `driveFolderHref`, `bindLinkRows` on `data-drive-folder` rows (same pattern as task link rows).
+
+Do not ship a bare `<input>` for these three ids without Copy/Open — desk and design system both require the actions.
 | `taxNote` | `#pcFopTaxNote` | e.g. 3 група 5% без ПДВ |
 | `actSeq` | (system) | last act counter — do not hand-edit lightly |
 

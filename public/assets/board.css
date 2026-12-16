@@ -2313,6 +2313,21 @@ body.col-resizing * { cursor: col-resize !important; }
   color: var(--ink);
   background: #fff;
 }
+.person-card-grid .pc-drive-field .link-row {
+  margin-top: 0;
+}
+.person-card-grid .pc-drive-field .link-row-input {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+}
+.person-card-grid .pc-drive-field .link-row-actions .btn {
+  min-height: 34px;
+  padding: 6px 10px;
+}
 .person-card-foot {
   display: flex;
   align-items: center;

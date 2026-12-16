@@ -1530,6 +1530,34 @@ function hrefOf(url) {
   }
 }
 
+/** Bare Drive folder id or full folder URL → https Drive folders link. */
+function driveFolderHref(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  const fromUrl = normalizeDriveFolder(text) || hrefOf(text);
+  if (fromUrl) return fromUrl;
+  if (/^[a-zA-Z0-9_-]{10,}$/.test(text)) {
+    return `https://drive.google.com/drive/folders/${text}`;
+  }
+  return "";
+}
+
+function pcDriveFolderFieldHtml(id, label, value) {
+  const raw = String(value || "").trim();
+  const href = driveFolderHref(raw);
+  const off = href ? "" : "disabled";
+  const openOff = href ? "" : `aria-disabled="true" tabindex="-1"`;
+  return `<label class="span-2 pc-drive-field">${escapeHtml(label)}
+    <div class="link-row" data-link-row="${escapeHtml(id)}" data-drive-folder="1">
+      <input id="${escapeHtml(id)}" class="link-row-input" value="${escapeHtml(raw)}" spellcheck="false" autocomplete="off" />
+      <div class="link-row-actions">
+        <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} title="Copy Drive link">Copy</button>
+        <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} title="Open Drive folder">Open</a>
+      </div>
+    </div>
+  </label>`;
+}
+
 function firstUrl(text) {
   const raw = String(text || "");
   const found = raw.match(/https?:\/\/[^\s<>"'`]+/i);
@@ -1584,8 +1612,12 @@ function linkRowHtml({ id, value, placeholder, canPaste, emptyText, updatedAt })
 function syncLinkRow(row) {
   if (!row) return "";
   const raw = String(row.querySelector("input")?.value || "").trim();
-  const href = hrefOf(raw);
-  const host = linkHostLabel(raw);
+  const href = row.hasAttribute("data-drive-folder") ? driveFolderHref(raw) : hrefOf(raw);
+  const host = row.hasAttribute("data-drive-folder")
+    ? href
+      ? "Google Drive"
+      : ""
+    : linkHostLabel(raw);
   const copy = row.querySelector(".link-copy");
   const open = row.querySelector(".link-open");
   const chip = row.querySelector(".link-host");
@@ -1636,7 +1668,7 @@ function bindLinkRows(root, onMainInput) {
     }
     copy?.addEventListener("click", async () => {
       const raw = syncLinkRow(row);
-      const href = hrefOf(raw);
+      const href = row.hasAttribute("data-drive-folder") ? driveFolderHref(raw) : hrefOf(raw);
       const ok = await copyText(href || raw);
       toast(ok ? "Copied" : "Could not copy");
       if (ok) {
@@ -1647,10 +1679,11 @@ function bindLinkRows(root, onMainInput) {
       }
     });
     open?.addEventListener("click", (e) => {
-      const href = hrefOf(syncLinkRow(row));
+      const raw = syncLinkRow(row);
+      const href = row.hasAttribute("data-drive-folder") ? driveFolderHref(raw) : hrefOf(raw);
       if (!href) {
         e.preventDefault();
-        toast("Paste a link first");
+        toast(row.hasAttribute("data-drive-folder") ? "Paste a Drive folder id first" : "Paste a link first");
       }
     });
   });
@@ -10200,15 +10233,17 @@ function openPersonCard(personId) {
           <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || p.bank || "")}" /></label>
           <label>MFO <input id="pcFopMfo" value="${escapeHtml(fop.mfo || "")}" /></label>
           <label>Bank EDRPOU <input id="pcFopBankEdrpou" value="${escapeHtml(fop.bankEdrpou || "")}" /></label>
-          <label class="span-2">Drive folder id <input id="pcFopDrive" value="${escapeHtml(fop.driveFolderId || "")}" /></label>
-          <label class="span-2">Agreement folder id <input id="pcFopAgreement" value="${escapeHtml(fop.agreementFolderId || "")}" /></label>
-          <label class="span-2">ACTs folder id <input id="pcFopActs" value="${escapeHtml(fop.actsFolderId || "")}" /></label>
+          ${pcDriveFolderFieldHtml("pcFopDrive", "Drive folder id", fop.driveFolderId || "")}
+          ${pcDriveFolderFieldHtml("pcFopAgreement", "Agreement folder id", fop.agreementFolderId || "")}
+          ${pcDriveFolderFieldHtml("pcFopActs", "ACTs folder id", fop.actsFolderId || "")}
           <label class="span-2">Tax note <input id="pcFopTaxNote" value="${escapeHtml(fop.taxNote || "")}" /></label>
         </div>
       </section>`;
   }
   bg.hidden = false;
   bg.classList.add("show");
+  bindLinkRows($("personCardBody") || document);
+
 }
 
 async function savePersonCard() {
