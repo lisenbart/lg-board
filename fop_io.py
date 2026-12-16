@@ -128,7 +128,7 @@ SEED_PROFILES = {
 # One-shot stamps: force-write full seed onto the person card (Pay + FOP),
 # then never overwrite hand edits again until the stamp value changes.
 FOP_CARD_APPLY = {
-    "manager": "2026-12-16-anastasiia-fop-card",
+    "manager": "2026-12-16-anastasiia-fop-card-v2",
 }
 
 UA_ONES = [
