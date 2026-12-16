@@ -24,7 +24,26 @@ import finance_io
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATE_PATH = ROOT / "data" / "finance" / "templates" / "act_fop.docx"
+CONTRACT_TEMPLATE_PATH = ROOT / "data" / "finance" / "templates" / "contract_fop.docx"
 ACTS_DIR = ROOT / "data" / "fop_acts"
+
+# Act/contract DOCX templates were authored on Yulia's pack — replace these
+# strings when rendering for another executor.
+_TEMPLATE_EXECUTOR = {
+    "legalName": "Пахомова Юлія Олегівна",
+    "shortName": "Пахомова Ю.О.",
+    "edrpou": "201160000000000176427",
+    "edrpouDate": "08.12.2026",
+    "rnokpp": "3311309863",
+    "address": "69068, Запорізька обл., місто Запоріжжя, вул. Деповська, буд. 83, кв. 129",
+    "iban": "UA223052990000026003020225467",
+    "bank": "АТ КБ «ПриватБанк»",
+    "mfo": "305299",
+    "email": "yulia.pakhomova90@gmail.com",
+    "workPhrase": "створення художнього оформлення (арту) для інтерактивних рекламних анімацій",
+    "workTitleLong": "Створення художнього оформлення (арту) інтерактивної рекламної анімації",
+    "workTitleShort": "Створення художнього оформлення (арту) інтерактивної реклами",
+}
 
 # Single SoT with Finance TAX_PCT / FOP_PCT (no second 0.06 literal).
 FOP_PCT = float(finance_io.TAX_PCT)
@@ -69,7 +88,7 @@ SEED_PROFILES = {
         "actsFolderId": "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C",
         "actSeq": 0,
     },
-    # Bohdan / Anastasiia: flag only — contract/docs filled when their Drive packs are ready.
+    # Bohdan: flag only — contract/docs filled when Drive pack is ready.
     "programmer1": {
         "enabled": True,
         "seat": "DEV",
@@ -81,7 +100,26 @@ SEED_PROFILES = {
         "enabled": True,
         "seat": "LP",
         "rateUsd": float(finance_io.PLAYABLE_FIXED_LP),
+        "contractNo": "16/12/26",
+        "contractDate": "2026-12-16",
+        # LP quals (KVED 73.11 / 70.22 / 59.xx) — Dmytro may refine later.
         "workTitle": "Продюсування інтерактивних рекламних анімацій",
+        "workPhrase": "продюсування інтерактивних рекламних анімацій",
+        "legalName": "Верлінська Анастасія Олегівна",
+        "shortName": "Верлінська А.О.",
+        "edrpou": "24150000000098167",
+        "edrpouDate": "12.03.2019",
+        "rnokpp": "3265003800",
+        "address": "04052, місто Київ, вул. Глибочицька, буд. 13, кв. 84",
+        "iban": "UA933220010000026002340074142",
+        "bank": "АТ «Універсал Банк»",
+        "mfo": "322001",
+        "bankEdrpou": "21133352",
+        "email": "averlinskaya@gmail.com",
+        "taxNote": "Платник єдиного податку 3 групи, 5%, без ПДВ",
+        "driveFolderId": "1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY",
+        "actsFolderId": "1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4",
+        "agreementFolderId": "1rznMky1Y5s7hod_Ujoy027FgCggLuDlv",
         "actSeq": 0,
     },
 }
@@ -569,6 +607,96 @@ def _fill_underscores(xml: str, values: list[str]) -> str:
     return "".join(chunks)
 
 
+def _executor_replacements(pack: dict | None) -> list[tuple[str, str]]:
+    """Map Yulia-authored template strings → this executor's FOP pack."""
+    pack = pack or {}
+    t = _TEMPLATE_EXECUTOR
+    legal = str(pack.get("legalName") or t["legalName"]).strip()
+    short = str(pack.get("shortName") or t["shortName"]).strip()
+    edrpou = str(pack.get("edrpou") or t["edrpou"]).strip()
+    edrpou_date = str(pack.get("edrpouDate") or t["edrpouDate"]).strip()
+    rnokpp = str(pack.get("rnokpp") or t["rnokpp"]).strip()
+    address = str(pack.get("address") or t["address"]).strip()
+    iban = str(pack.get("iban") or t["iban"]).strip()
+    bank = str(pack.get("bank") or t["bank"]).strip()
+    mfo = str(pack.get("mfo") or t["mfo"]).strip()
+    email = str(pack.get("email") or t["email"]).strip()
+    work_phrase = str(pack.get("workPhrase") or pack.get("workTitle") or t["workPhrase"]).strip()
+    work_title = str(pack.get("workTitle") or t["workTitleLong"]).strip()
+    tax_note = str(pack.get("taxNote") or "Платник єдиного податку 3 групи, 5%, без ПДВ").strip()
+    return [
+        (t["legalName"], legal),
+        (f"ФОП {t['legalName']}", f"ФОП {legal}"),
+        (t["shortName"], short),
+        (t["edrpou"], edrpou),
+        (t["edrpouDate"], edrpou_date),
+        (t["rnokpp"], rnokpp),
+        (t["address"], address),
+        (t["iban"], iban),
+        (t["bank"], bank),
+        (t["mfo"], mfo),
+        (t["email"], email),
+        (t["workPhrase"], work_phrase),
+        (t["workTitleLong"], work_title),
+        (t["workTitleShort"], work_title),
+        ("Платник єдиного податку 3 групи, 5%, без ПДВ", tax_note),
+    ]
+
+
+def _rewrite_docx(src: bytes, replacements: list[tuple[str, str]]) -> bytes:
+    zin = zipfile.ZipFile(BytesIO(src))
+    xmls = {}
+    for name in zin.namelist():
+        if name.startswith("word/") and name.endswith(".xml"):
+            xmls[name] = zin.read(name).decode("utf-8")
+    body = xmls.get("word/document.xml", "")
+    for old, new in replacements:
+        body = _replace_in_xml(body, old, new)
+    body = _strip_marker_highlights(body)
+    xmls["word/document.xml"] = body
+    for name, chunk in list(xmls.items()):
+        if name != "word/document.xml":
+            xmls[name] = _strip_marker_highlights(chunk)
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            data = xmls.get(info.filename)
+            if data is None:
+                data = zin.read(info.filename)
+            else:
+                data = data.encode("utf-8")
+            zout.writestr(info, data)
+    return out.getvalue()
+
+
+def render_contract_docx(*, pack: dict, contract_no: str, contract_date: date) -> bytes:
+    if not CONTRACT_TEMPLATE_PATH.exists():
+        raise FileNotFoundError(f"FOP contract template missing: {CONTRACT_TEMPLATE_PATH}")
+    src = CONTRACT_TEMPLATE_PATH.read_bytes()
+    # Template is Yulia's signed pack: № 09/12/26 · 09 грудня 2026.
+    ua_months_gen = {
+        1: "січня",
+        2: "лютого",
+        3: "березня",
+        4: "квітня",
+        5: "травня",
+        6: "червня",
+        7: "липня",
+        8: "серпня",
+        9: "вересня",
+        10: "жовтня",
+        11: "листопада",
+        12: "грудня",
+    }
+    date_ua = f"{contract_date.day} {ua_months_gen[contract_date.month]} {contract_date.year} року"
+    replacements = [
+        ("Договір № 09/12/26", f"Договір № {contract_no}"),
+        ("09 грудня 2026 року", date_ua),
+        *_executor_replacements(pack),
+    ]
+    return _rewrite_docx(src, replacements)
+
+
 def render_act_docx(
     *,
     act_no: str,
@@ -581,16 +709,11 @@ def render_act_docx(
     unit_uah: float,
     total_uah: float,
     work_title: str,
+    pack: dict | None = None,
 ) -> bytes:
     if not TEMPLATE_PATH.exists():
         raise FileNotFoundError(f"FOP act template missing: {TEMPLATE_PATH}")
     src = TEMPLATE_PATH.read_bytes()
-    zin = zipfile.ZipFile(BytesIO(src))
-    xmls = {}
-    for name in zin.namelist():
-        if name.startswith("word/") and name.endswith(".xml"):
-            xmls[name] = zin.read(name).decode("utf-8")
-    body = xmls.get("word/document.xml", "")
 
     words = uah_in_words(total_uah)
     qty_s = str(int(qty))
@@ -605,6 +728,7 @@ def render_act_docx(
             "з 09.12.2026 року по 31.12.2026 року включно",
             f"з {_fmt_dot(period_from)} року по {_fmt_dot(period_to)} року включно",
         ),
+        *_executor_replacements(pack),
         (
             "Створення художнього оформлення (арту) інтерактивної рекламної анімації",
             work_title,
@@ -620,24 +744,7 @@ def render_act_docx(
         ("«TOTAL_UAH»", total_s),
         ("«TOTAL_WORDS»", words),
     ]
-    for old, new in replacements:
-        body = _replace_in_xml(body, old, new)
-    body = _strip_marker_highlights(body)
-    xmls["word/document.xml"] = body
-    for name, chunk in list(xmls.items()):
-        if name != "word/document.xml":
-            xmls[name] = _strip_marker_highlights(chunk)
-
-    out = BytesIO()
-    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-        for info in zin.infolist():
-            data = xmls.get(info.filename)
-            if data is None:
-                data = zin.read(info.filename)
-            else:
-                data = data.encode("utf-8")
-            zout.writestr(info, data)
-    return out.getvalue()
+    return _rewrite_docx(src, replacements)
 
 
 def build_act(
@@ -699,6 +806,7 @@ def build_act(
         unit_uah=unit_uah,
         total_uah=total_uah,
         work_title=work_title,
+        pack=pack,
     )
 
     ACTS_DIR.mkdir(parents=True, exist_ok=True)

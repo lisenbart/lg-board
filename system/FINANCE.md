@@ -33,6 +33,16 @@ Month picture: `system.finance.picture(db, month)` → `GET /api/finance/snapsho
 
 ---
 
+## FOP contractors (seed)
+
+Enabled FOP people live in `fop_io.SEED_PROFILES` (Employees SoT via `ensure_profiles`). Docs:
+
+- Act template: `data/finance/templates/act_fop.docx`
+- Contract template: `data/finance/templates/contract_fop.docx` (same skeleton as Yulia; executor block replaced per pack)
+- Drive: `driveFolderId` (root) · `agreementFolderId` · `actsFolderId`
+
+LP Anastasiia (`manager`): contract `16/12/26`, work title **Продюсування інтерактивних рекламних анімацій** (editable).
+
 ## Out of scope here
 
 - Person profile / bank / FOP profile edits → **Employees**
