@@ -116,12 +116,19 @@ SEED_PROFILES = {
         "mfo": "322001",
         "bankEdrpou": "21133352",
         "email": "averlinskaya@gmail.com",
+        "phone": "+380676589797",
         "taxNote": "Платник єдиного податку 3 групи, 5%, без ПДВ",
         "driveFolderId": "1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY",
         "actsFolderId": "1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4",
         "agreementFolderId": "1rznMky1Y5s7hod_Ujoy027FgCggLuDlv",
         "actSeq": 0,
     },
+}
+
+# One-shot stamps: force-write full seed onto the person card (Pay + FOP),
+# then never overwrite hand edits again until the stamp value changes.
+FOP_CARD_APPLY = {
+    "manager": "2026-12-16-anastasiia-fop-card",
 }
 
 UA_ONES = [
@@ -218,18 +225,68 @@ def is_fop(person: dict | None) -> bool:
     return str((person or {}).get("id") or "") in SEED_PROFILES
 
 
+def _mirror_fop_onto_person_card(person: dict, fop: dict, *, overwrite: bool = False) -> bool:
+    """Copy FOP identity into the person Pay card fields (Employees SoT)."""
+    dirty = False
+    mapping = (
+        ("legalName", "legalName"),
+        ("iban", "iban"),
+        ("bank", "bank"),
+        ("email", "email"),
+        ("phone", "phone"),
+        ("rnokpp", "taxId"),
+    )
+    for fop_key, person_key in mapping:
+        val = str(fop.get(fop_key) or "").strip()
+        if not val:
+            continue
+        cur = str(person.get(person_key) or "").strip()
+        if cur == val:
+            continue
+        if cur and not overwrite:
+            continue
+        person[person_key] = val
+        dirty = True
+    return dirty
+
+
 def ensure_profiles(db: dict) -> bool:
-    """Attach FOP profiles to known people. Never disables a hand-edited profile."""
+    """Attach FOP profiles to known people and mirror onto the person card.
+
+    Missing keys are filled from SEED_PROFILES. For ids in FOP_CARD_APPLY, the
+    full seed is written onto person.fop + Pay fields once per stamp (so
+    Anastasiia's card is not left empty after Drive-only onboarding).
+    """
     dirty = False
     people = db.setdefault("people", [])
     by_id = {str(p.get("id") or ""): p for p in people}
+    meta = db.setdefault("meta", {})
+    applied = meta.setdefault("fopCardApplied", {})
+    if not isinstance(applied, dict):
+        applied = {}
+        meta["fopCardApplied"] = applied
     for pid, seed in SEED_PROFILES.items():
         person = by_id.get(pid)
         if not person:
             continue
         cur = profile(person)
+        stamp = FOP_CARD_APPLY.get(pid)
+        force = bool(stamp) and applied.get(pid) != stamp
+        if force:
+            merged = deepcopy(seed)
+            # Keep a higher act counter if acts were already drafted.
+            try:
+                merged["actSeq"] = max(int(seed.get("actSeq") or 0), int(cur.get("actSeq") or 0))
+            except (TypeError, ValueError):
+                merged["actSeq"] = int(seed.get("actSeq") or 0)
+            person["fop"] = merged
+            _mirror_fop_onto_person_card(person, merged, overwrite=True)
+            applied[pid] = stamp
+            dirty = True
+            continue
         if not cur:
             person["fop"] = deepcopy(seed)
+            _mirror_fop_onto_person_card(person, person["fop"], overwrite=True)
             dirty = True
             continue
         # Fill missing keys only.
@@ -238,7 +295,8 @@ def ensure_profiles(db: dict) -> bool:
                 cur[key] = deepcopy(val)
                 dirty = True
         person["fop"] = cur
-    meta = db.setdefault("meta", {})
+        if _mirror_fop_onto_person_card(person, cur, overwrite=False):
+            dirty = True
     if "fopActs" not in meta:
         meta["fopActs"] = []
         dirty = True

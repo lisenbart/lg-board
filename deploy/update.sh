@@ -92,11 +92,18 @@ from pathlib import Path
 import client_io
 import excel_io
 import finance_io
+import fop_io
 db = json.loads(Path("data/db.json").read_text(encoding="utf-8"))
 ym = str((db.get("meta") or {}).get("month") or "2026-10")
+dirty = False
 if client_io.actualize_slotomania(db):
-    Path("data/db.json").write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    dirty = True
     print("[update] Slotomania audit applied (Characters dropped · invoices linked)", flush=True)
+if fop_io.ensure_profiles(db):
+    dirty = True
+    print("[update] FOP profiles / person cards applied from seed", flush=True)
+if dirty:
+    Path("data/db.json").write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 excel_io.write_month(db, ym)
 print("[update] MGX check seats rewritten", flush=True)
 try:
