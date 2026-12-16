@@ -10207,7 +10207,10 @@ function ensureFinanceSnapshot() {
       state.finApi = snap;
       state.finApiMonth = state.month;
       state.finSnapCache[state.month] = snap;
-      if (isMoneyView()) render();
+      if (isMoneyView()) {
+        if (financeRatesBusy()) refreshFinanceFxViews();
+        else render();
+      }
     })
     .catch(() => {
       state.finApiLoading = null;
@@ -11028,13 +11031,26 @@ function renderStudioGroup(group, fin) {
 
 function finNbuFieldHtml(fx, { label = "NBU USD/UAH" } = {}) {
   const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
-  return `<label>${escapeHtml(label)} <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="NBU USD/UAH" /></label>`;
+  return `<label class="fin-rate-label">${escapeHtml(label)} <span class="fin-rate-field">
+      <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="NBU USD/UAH" />
+      <span class="fin-rate-steppers" aria-hidden="true">
+        <button type="button" class="fin-rate-step" data-fin-nudge="nbu" data-dir="1" tabindex="-1">▴</button>
+        <button type="button" class="fin-rate-step" data-fin-nudge="nbu" data-dir="-1" tabindex="-1">▾</button>
+      </span>
+    </span></label>`;
 }
 
 function finRatesHtml(fin, pct) {
   return `<div class="fin-rates is-quiet">
       ${finNbuFieldHtml(fin.fx, { label: "NBU" })}
-      <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(pct))}" aria-label="Tax percent" /><span>%</span></span></label>
+      <label class="fin-rate-label">Tax <span class="fin-tax-line fin-rate-field">
+        <input id="finTaxPct" class="fin-tax-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(pct))}" aria-label="Tax percent" />
+        <span class="fin-rate-steppers" aria-hidden="true">
+          <button type="button" class="fin-rate-step" data-fin-nudge="tax" data-dir="1" tabindex="-1">▴</button>
+          <button type="button" class="fin-rate-step" data-fin-nudge="tax" data-dir="-1" tabindex="-1">▾</button>
+        </span>
+        <span>%</span>
+      </span></label>
     </div>`;
 }
 
@@ -11136,8 +11152,9 @@ async function saveTaxPct(opts = {}) {
       toast(out.error || "Could not save tax");
       return;
     }
-    applyState(out.state, { render: false });
+    applyState(out.state, { render: false, keepFinance: true });
     if (state.db?.meta) state.db.meta.taxPct = fraction;
+    if (state.finApi) state.finApi.taxPct = fraction;
     if (el && document.activeElement !== el) el.value = String(parsed);
     refreshFinanceFxViews();
   } finally {
@@ -12348,6 +12365,9 @@ function applyNbuLocal(rate) {
   if (!state.db.meta) state.db.meta = {};
   state.db.meta.nbuRate = rate;
   state.nbu = { rate, date: "", source: "manual" };
+  if (state.finApi) {
+    state.finApi.nbu = { ...(state.finApi.nbu || {}), rate, source: "manual" };
+  }
 }
 
 function nudgeFinRate(el, delta, { min = 0, max = Infinity, digits = 2 } = {}) {
@@ -12372,17 +12392,19 @@ function bindFinRateFields({ refresh } = {}) {
     let timer = 0;
     const saveSoon = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => saveNbuRate({ silent: true }), 250);
+      timer = setTimeout(() => saveNbuRate({ silent: true }), 400);
+    };
+    const bump = (dir) => {
+      const next = nudgeFinRate(nbu, dir * 0.01, { min: 0.01, digits: 2 });
+      if (next != null) applyNbuLocal(next);
+      paint();
+      saveSoon();
     };
     nbu.addEventListener("input", () => {
       const rate = parseRate(nbu.value);
-      if (rate !== null && rate !== false && rate > 0) applyNbuLocal(rate);
+      if (typeof rate === "number" && rate > 0) applyNbuLocal(rate);
       paint();
       saveSoon();
-    });
-    nbu.addEventListener("change", () => {
-      clearTimeout(timer);
-      saveNbuRate({ silent: true });
     });
     nbu.addEventListener("blur", () => {
       clearTimeout(timer);
@@ -12391,10 +12413,7 @@ function bindFinRateFields({ refresh } = {}) {
     nbu.addEventListener("keydown", (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
-        const next = nudgeFinRate(nbu, e.key === "ArrowUp" ? 0.01 : -0.01, { min: 0.01, digits: 2 });
-        if (next != null) applyNbuLocal(next);
-        paint();
-        saveSoon();
+        bump(e.key === "ArrowUp" ? 1 : -1);
         return;
       }
       if (e.key === "Enter") {
@@ -12404,25 +12423,37 @@ function bindFinRateFields({ refresh } = {}) {
         nbu.blur();
       }
     });
+    nbu.closest(".fin-rates, .fin-rate-label, section")?.querySelectorAll('[data-fin-nudge="nbu"]').forEach((btn) => {
+      if (btn.dataset.boundFin === "1") return;
+      btn.dataset.boundFin = "1";
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => bump(Number(btn.dataset.dir) || 1));
+    });
   }
   if (tax && tax.dataset.boundFin !== "1") {
     tax.dataset.boundFin = "1";
     let timer = 0;
     const saveSoon = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => saveTaxPct({ silent: true }), 250);
+      timer = setTimeout(() => saveTaxPct({ silent: true }), 400);
+    };
+    const bump = (dir) => {
+      const next = nudgeFinRate(tax, dir * 0.1, { min: 0, max: 100, digits: 1 });
+      if (typeof next === "number" && state.db?.meta) {
+        state.db.meta.taxPct = next / 100;
+        if (state.finApi) state.finApi.taxPct = next / 100;
+      }
+      paint();
+      saveSoon();
     };
     tax.addEventListener("input", () => {
       const parsed = parseRate(tax.value);
       if (typeof parsed === "number" && parsed <= 100 && state.db?.meta) {
         state.db.meta.taxPct = parsed / 100;
+        if (state.finApi) state.finApi.taxPct = parsed / 100;
       }
       paint();
       saveSoon();
-    });
-    tax.addEventListener("change", () => {
-      clearTimeout(timer);
-      saveTaxPct({ silent: true });
     });
     tax.addEventListener("blur", () => {
       clearTimeout(timer);
@@ -12431,10 +12462,7 @@ function bindFinRateFields({ refresh } = {}) {
     tax.addEventListener("keydown", (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
-        const next = nudgeFinRate(tax, e.key === "ArrowUp" ? 0.1 : -0.1, { min: 0, max: 100, digits: 1 });
-        if (typeof next === "number" && state.db?.meta) state.db.meta.taxPct = next / 100;
-        paint();
-        saveSoon();
+        bump(e.key === "ArrowUp" ? 1 : -1);
         return;
       }
       if (e.key === "Enter") {
@@ -12443,6 +12471,12 @@ function bindFinRateFields({ refresh } = {}) {
         saveTaxPct({ silent: true });
         tax.blur();
       }
+    });
+    tax.closest(".fin-rates, .fin-rate-label, section")?.querySelectorAll('[data-fin-nudge="tax"]').forEach((btn) => {
+      if (btn.dataset.boundFin === "1") return;
+      btn.dataset.boundFin = "1";
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => bump(Number(btn.dataset.dir) || 1));
     });
   }
 }
@@ -12470,7 +12504,7 @@ async function saveNbuRate(opts = {}) {
       return;
     }
     // Keep the field mounted — full render fights typing / arrow nudges.
-    applyState(out.state, { render: false });
+    applyState(out.state, { render: false, keepFinance: true });
     applyNbuLocal(rate);
     if (el && document.activeElement !== el) el.value = String(rate);
     refreshFinanceFxViews();
@@ -17054,11 +17088,13 @@ function applyState(db, opts = {}) {
   // crew members the user just removed / is still editing.
   if (db && crewGuardingLocal()) preserveLocalCrewsOver(db);
   state.db = db;
-  state.finApi = null;
-  state.finApiMonth = null;
-  state.finApiLoading = null;
-  state.finSnapCache = {};
-  state.overviewLoading = false;
+  if (!opts.keepFinance) {
+    state.finApi = null;
+    state.finApiMonth = null;
+    state.finApiLoading = null;
+    state.finSnapCache = {};
+    state.overviewLoading = false;
+  }
   state.selected = new Set([...state.selected].filter((id) => db.tasks.some((t) => t.id === id)));
   paintAppBadge();
   if (opts.render === false) return;
@@ -17424,7 +17460,7 @@ function applyRemoteState(db) {
     applyState(db, { render: false });
     if (!crewGuardingLocal()) refreshCrewCardsFromState();
   } else if (financeRatesBusy()) {
-    applyState(db, { render: false });
+    applyState(db, { render: false, keepFinance: true });
     refreshFinanceFxViews();
   } else {
     applyState(db);
