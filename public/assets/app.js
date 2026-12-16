@@ -11026,10 +11026,15 @@ function renderStudioGroup(group, fin) {
     </div>`;
 }
 
+function finNbuFieldHtml(fx, { label = "NBU USD/UAH" } = {}) {
+  const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
+  return `<label>${escapeHtml(label)} <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="NBU USD/UAH" /></label>`;
+}
+
 function finRatesHtml(fin, pct) {
   return `<div class="fin-rates is-quiet">
-      <label>NBU <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" aria-label="NBU USD/UAH" /></label>
-      <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" aria-label="Tax percent" /><span>%</span></span></label>
+      ${finNbuFieldHtml(fin.fx, { label: "NBU" })}
+      <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(pct))}" aria-label="Tax percent" /><span>%</span></span></label>
     </div>`;
 }
 
@@ -11081,10 +11086,7 @@ function studioTaxFraction() {
 }
 
 function bindStudioPay() {
-  $("finNbu")?.addEventListener("input", refreshStudioMoney);
-  $("finNbu")?.addEventListener("change", () => saveNbuRate({ silent: true }));
-  $("finTaxPct")?.addEventListener("input", refreshStudioMoney);
-  $("finTaxPct")?.addEventListener("change", () => saveTaxPct({ silent: true }));
+  bindFinRateFields({ refresh: refreshStudioMoney });
 }
 
 function refreshStudioMoney() {
@@ -11112,22 +11114,35 @@ function refreshStudioMoney() {
 }
 
 async function saveTaxPct(opts = {}) {
-  const parsed = parseRate($("finTaxPct")?.value);
-  if (parsed === null || parsed === false || parsed > 100) {
-    toast("Tax must be 0–100%");
+  const el = $("finTaxPct");
+  const parsed = parseRate(el?.value);
+  if (parsed === null) return;
+  if (parsed === false || parsed > 100) {
+    if (!opts.silent) toast("Tax must be 0–100%");
     return;
   }
   const fraction = parsed / 100;
-  const out = await api("/api/meta/update", {
-    role: me().role,
-    month: state.month,
-    taxPct: fraction,
-  });
-  if (out.error || !out.state) {
-    toast(out.error || "Could not save tax");
-    return;
+  if (state.db?.meta) state.db.meta.taxPct = fraction;
+  refreshFinanceFxViews();
+  const seq = (state._taxSaveSeq = (state._taxSaveSeq || 0) + 1);
+  try {
+    const out = await api("/api/meta/update", {
+      role: me().role,
+      month: state.month,
+      taxPct: fraction,
+    });
+    if (seq !== state._taxSaveSeq) return;
+    if (out.error || !out.state) {
+      toast(out.error || "Could not save tax");
+      return;
+    }
+    applyState(out.state, { render: false });
+    if (state.db?.meta) state.db.meta.taxPct = fraction;
+    if (el && document.activeElement !== el) el.value = String(parsed);
+    refreshFinanceFxViews();
+  } finally {
+    if (seq === state._taxSaveSeq) state._taxSaveSeq = 0;
   }
-  applyState(out.state);
 }
 
 function payCopy(row) {
@@ -11227,7 +11242,7 @@ function renderEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        ${finNbuFieldHtml(fin.fx)}
       </div>
       ${blocks}
     </section>`;
@@ -11319,7 +11334,7 @@ function renderSuperPlayEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fx}" /></label>
+        ${finNbuFieldHtml(fx)}
       </div>
       ${mgxBlock}
       ${hourlyTable}
@@ -11506,7 +11521,7 @@ function renderSlotomaniaEmployees(fin) {
   return `
     <section class="group fin-card sl-playables">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        ${finNbuFieldHtml(fin.fx)}
       </div>
       ${kpis}
       ${packBar}
@@ -11590,8 +11605,7 @@ function bindEmployeePay() {
       refreshPayCopyButton(el.closest("tr"));
     });
   });
-  $("finNbu")?.addEventListener("input", refreshEmployeePay);
-  $("finNbu")?.addEventListener("change", () => saveNbuRate({ silent: true }));
+  bindFinRateFields({ refresh: refreshEmployeePay });
   root.querySelectorAll(".sl-pack-pick").forEach((el) => {
     el.addEventListener("change", () => {
       const id = el.dataset.id;
@@ -12121,12 +12135,12 @@ async function submitFopActDraft(personId) {
     return;
   }
   const actDate = $("fopActDate")?.value || "";
-  const nbu = Number($("finNbu")?.value);
+  const nbu = parseRate($("finNbu")?.value);
   const out = await api("/api/fop/act/draft", {
     personId,
     taskIds,
     actDate,
-    nbuRate: Number.isFinite(nbu) && nbu > 0 ? nbu : undefined,
+    nbuRate: typeof nbu === "number" && nbu > 0 ? nbu : undefined,
   });
   if (out.error || !out.ok) {
     toast(out.error || "Could not draft act");
@@ -12311,28 +12325,158 @@ function ensureNbu() {
     .then((nbu) => {
       if (!nbu || !nbu.rate) return;
       state.nbu = nbu;
-      if (isMoneyView()) render();
+      if (isMoneyView() && !financeRatesBusy()) render();
     })
     .catch(() => {});
 }
 
-async function saveNbuRate(opts = {}) {
-  const rate = parseRate($("finNbu")?.value);
-  if (rate === null || rate === false || rate <= 0) {
-    toast("NBU rate must be more than 0");
-    return;
-  }
-  const out = await api("/api/meta/update", {
-    role: me().role,
-    month: state.month,
-    nbuRate: rate,
-  });
-  if (out.error || !out.state) {
-    toast(out.error || "Could not save NBU rate");
-    return;
-  }
+function financeRatesBusy() {
+  const el = document.activeElement;
+  if (el && (el.id === "finNbu" || el.id === "finTaxPct")) return true;
+  // Soft-apply while a rate save is in flight so a remote poll cannot remount
+  // the field and wipe the value the user just typed.
+  return Boolean(state._nbuSaveSeq || state._taxSaveSeq);
+}
+
+function refreshFinanceFxViews() {
+  refreshStudioMoney();
+  refreshEmployeePay();
+}
+
+function applyNbuLocal(rate) {
+  if (!state.db) state.db = { meta: {}, tasks: [], people: [] };
+  if (!state.db.meta) state.db.meta = {};
+  state.db.meta.nbuRate = rate;
   state.nbu = { rate, date: "", source: "manual" };
-  applyState(out.state);
+}
+
+function nudgeFinRate(el, delta, { min = 0, max = Infinity, digits = 2 } = {}) {
+  if (!el) return null;
+  const cur = parseRate(el.value);
+  const base = cur === null || cur === false ? (el.id === "finTaxPct" ? taxPercent(taxPct()) : nbuRate()) : cur;
+  const factor = 10 ** digits;
+  const next = Math.min(max, Math.max(min, Math.round((base + delta) * factor) / factor));
+  el.value = String(next);
+  return next;
+}
+
+function bindFinRateFields({ refresh } = {}) {
+  const nbu = $("finNbu");
+  const tax = $("finTaxPct");
+  const paint = () => {
+    if (typeof refresh === "function") refresh();
+    else refreshFinanceFxViews();
+  };
+  if (nbu && nbu.dataset.boundFin !== "1") {
+    nbu.dataset.boundFin = "1";
+    let timer = 0;
+    const saveSoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => saveNbuRate({ silent: true }), 250);
+    };
+    nbu.addEventListener("input", () => {
+      const rate = parseRate(nbu.value);
+      if (rate !== null && rate !== false && rate > 0) applyNbuLocal(rate);
+      paint();
+      saveSoon();
+    });
+    nbu.addEventListener("change", () => {
+      clearTimeout(timer);
+      saveNbuRate({ silent: true });
+    });
+    nbu.addEventListener("blur", () => {
+      clearTimeout(timer);
+      saveNbuRate({ silent: true });
+    });
+    nbu.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = nudgeFinRate(nbu, e.key === "ArrowUp" ? 0.01 : -0.01, { min: 0.01, digits: 2 });
+        if (next != null) applyNbuLocal(next);
+        paint();
+        saveSoon();
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(timer);
+        saveNbuRate({ silent: true });
+        nbu.blur();
+      }
+    });
+  }
+  if (tax && tax.dataset.boundFin !== "1") {
+    tax.dataset.boundFin = "1";
+    let timer = 0;
+    const saveSoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => saveTaxPct({ silent: true }), 250);
+    };
+    tax.addEventListener("input", () => {
+      const parsed = parseRate(tax.value);
+      if (typeof parsed === "number" && parsed <= 100 && state.db?.meta) {
+        state.db.meta.taxPct = parsed / 100;
+      }
+      paint();
+      saveSoon();
+    });
+    tax.addEventListener("change", () => {
+      clearTimeout(timer);
+      saveTaxPct({ silent: true });
+    });
+    tax.addEventListener("blur", () => {
+      clearTimeout(timer);
+      saveTaxPct({ silent: true });
+    });
+    tax.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = nudgeFinRate(tax, e.key === "ArrowUp" ? 0.1 : -0.1, { min: 0, max: 100, digits: 1 });
+        if (typeof next === "number" && state.db?.meta) state.db.meta.taxPct = next / 100;
+        paint();
+        saveSoon();
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(timer);
+        saveTaxPct({ silent: true });
+        tax.blur();
+      }
+    });
+  }
+}
+
+async function saveNbuRate(opts = {}) {
+  const el = $("finNbu");
+  const rate = parseRate(el?.value);
+  if (rate === null) return;
+  if (rate === false || rate <= 0) {
+    if (!opts.silent) toast("NBU rate must be more than 0");
+    return;
+  }
+  applyNbuLocal(rate);
+  refreshFinanceFxViews();
+  const seq = (state._nbuSaveSeq = (state._nbuSaveSeq || 0) + 1);
+  try {
+    const out = await api("/api/meta/update", {
+      role: me().role,
+      month: state.month,
+      nbuRate: rate,
+    });
+    if (seq !== state._nbuSaveSeq) return;
+    if (out.error || !out.state) {
+      toast(out.error || "Could not save NBU rate");
+      return;
+    }
+    // Keep the field mounted — full render fights typing / arrow nudges.
+    applyState(out.state, { render: false });
+    applyNbuLocal(rate);
+    if (el && document.activeElement !== el) el.value = String(rate);
+    refreshFinanceFxViews();
+  } finally {
+    if (seq === state._nbuSaveSeq) state._nbuSaveSeq = 0;
+  }
 }
 
 async function saveEmployeeRates(opts = {}) {
@@ -17275,9 +17419,13 @@ function applyRemoteState(db) {
   const prev = drawerOpen ? state.db?.tasks?.find((row) => row.id === openId) : null;
   // Crew page: soft update only — full remount flashes chips and kills Add+.
   // applyState itself preserves local crews while crewGuardingLocal().
+  // Money rates: never remount while NBU/Tax is focused (typing / arrows).
   if (state.view === "crew") {
     applyState(db, { render: false });
     if (!crewGuardingLocal()) refreshCrewCardsFromState();
+  } else if (financeRatesBusy()) {
+    applyState(db, { render: false });
+    refreshFinanceFxViews();
   } else {
     applyState(db);
   }
