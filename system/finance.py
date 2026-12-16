@@ -5,6 +5,8 @@ Writes money flags (employeePaid, crewPaid), invoice files, FOP acts.
 
 Does not own: person profile edits (Employees), task status pipeline (Work),
 cabinet terms (Client).
+
+Desk UX contract for NBU/Tax edits (no Money remount): ``system/FINANCE.md``.
 """
 
 from __future__ import annotations

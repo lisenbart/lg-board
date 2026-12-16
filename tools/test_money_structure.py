@@ -34,6 +34,7 @@ def main() -> int:
     # Static structure (no Overview tab; Money helpers present)
     js = (ROOT / "public/assets/app.js").read_text(encoding="utf-8")
     html = (ROOT / "public/index.html").read_text(encoding="utf-8")
+    finance_md = (ROOT / "system/FINANCE.md").read_text(encoding="utf-8")
     if 'seg("overview", "Overview")' in js:
         fail("legacy Overview Money tab still rendered")
     elif 'seg("month", "Month")' not in js or 'seg("payouts", "Payouts")' not in js:
@@ -44,6 +45,24 @@ def main() -> int:
         fail("navCabMoney missing in shell")
     else:
         ok("static Money IA (Month/Payouts, no Overview)")
+
+    # NBU / Tax edit contract (system/FINANCE.md) — no remount on rate save
+    nbu_checks = [
+        ('id="finNbu" class="fin-nbu-in" type="text"', "NBU field must be type=text"),
+        ("function bindFinRateFields", "bindFinRateFields helper missing"),
+        ("function financeRatesBusy", "financeRatesBusy helper missing"),
+        ("keepFinance: true", "rate save must applyState with keepFinance"),
+        ("data-fin-nudge", "custom NBU/Tax steppers missing"),
+    ]
+    nbu_fail = next((msg for needle, msg in nbu_checks if needle not in js), "")
+    if 'type="number" min="0" step="0.01" value="${fin.fx}"' in js or 'id="finNbu" type="number"' in js:
+        fail("legacy type=number NBU input still present")
+    elif nbu_fail:
+        fail(nbu_fail)
+    elif "keepFinance" not in finance_md or "financeRatesBusy" not in finance_md:
+        fail("system/FINANCE.md must document keepFinance / financeRatesBusy")
+    else:
+        ok("NBU/Tax edit lock (text field, keepFinance, no remount)")
 
     try:
         urllib.request.urlopen(BASE + "/api/version", timeout=3).read()
