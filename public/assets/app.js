@@ -4219,20 +4219,22 @@ function renderChrome() {
       state.view === "cabinets" ||
       state.view === "team" ||
       state.view === "close" ||
-      state.view === "guide";
+      state.view === "guide" ||
+      state.view === "ownerFinance";
   }
   renderBoardsNav();
   renderMonth();
   $("sideFoot").innerHTML = "";
   ensureDriveStatus();
 
-  // Cabinet is opened from the client title in the sidebar, not a desk tab.
+  // Cabinet / Studio pages are not desk tabs (Pipeline · Excel · Guide).
   const deskView =
     state.view !== "close" &&
     state.view !== "team" &&
     state.view !== "report" &&
     state.view !== "inbox" &&
-    state.view !== "cabinets";
+    state.view !== "cabinets" &&
+    state.view !== "ownerFinance";
   const tabs = [];
   if (isClient()) {
     tabs.push({ id: "report", label: clientMeta(cid).label });
@@ -4249,7 +4251,7 @@ function renderChrome() {
     state.view = "board";
     if (canOps()) state.designerFilter = "readySend";
   }
-  if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets"].includes(state.view)) state.view = "board";
+  if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets", "ownerFinance"].includes(state.view)) state.view = "board";
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
   if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
   const views = $("views");
@@ -4592,7 +4594,15 @@ function kpiChipHtml({ id, value, label, on, title, pressable, extraClass, attrs
 }
 
 function renderKpis() {
-  if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "guide" || state.view === "report" || state.view === "inbox") {
+  if (
+    state.view === "close" ||
+    state.view === "team" ||
+    state.view === "cabinets" ||
+    state.view === "guide" ||
+    state.view === "report" ||
+    state.view === "inbox" ||
+    state.view === "ownerFinance"
+  ) {
     $("kpis").innerHTML = "";
     renderPlaytikaBankPanel();
     return;
@@ -6414,7 +6424,8 @@ function renderLoad() {
     state.view === "cabinets" ||
     state.view === "excel" ||
     state.view === "guide" ||
-    state.view === "report"
+    state.view === "report" ||
+    state.view === "ownerFinance"
   ) {
     box.hidden = true;
     box.innerHTML = "";

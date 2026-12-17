@@ -4,9 +4,10 @@ Owner-only Cabinet page. Do not show to manager/crew. Server returns 403 without
 
 ## Visibility
 
-- Nav `#navCabOwnerFinance` (desktop Cabinet) and phone bar **Фінанси** only when `canOwnerFinance()` (DL owner — never manager/crew).
+- Nav `#navCabOwnerFinance` (desktop Cabinet / Studio) and phone bar **Фінанси** only when `canOwnerFinance()` (DL owner — never manager/crew).
 - Phone bar: `renderPhoneBar` pushes `{ view: "ownerFinance" }`; `#phoneBar` handler must call `openOwnerFinance()` — a bare tab with no handler is forbidden.
 - View id: `ownerFinance`.
+- Studio page chrome only: no Pipeline · Excel · Guide tabs, no KPI strip, no Load strip, no topbar month switch.
 
 ## APIs (owner session cookie)
 
