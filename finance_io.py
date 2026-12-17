@@ -111,12 +111,41 @@ def usd_in_words(amount: float) -> str:
 
 
 def fetch_nbu(force: bool = False) -> dict:
+    """USD/UAH for Money · snapshot · Excel.
+
+    Prefer **Monobank** public ``/bank/currency`` (same as Owner Finance — no token).
+    Fall back to bank.gov.ua NBU, then ``FALLBACK_NBU``. Manual ``meta.nbuRate`` is
+    no longer the primary source (see ``_nbu_from``).
+    """
     now = time.time()
     cached = _NBU_CACHE.get("data")
     if cached and not force:
-        ttl = 3600 if cached.get("source") == "NBU" else 60
+        src = str(cached.get("source") or "")
+        ttl = 1800 if src == "monobank" else (3600 if src == "NBU" else 60)
         if now - float(_NBU_CACHE.get("at") or 0) < ttl:
             return dict(cached)
+
+    # 1) Monobank commercial USD→UAH (public endpoint).
+    try:
+        import monobank_io
+
+        pack = monobank_io.fetch_usd_uah(force=force)
+        rate = float(pack.get("usdUah") or 0)
+        if rate > 0:
+            at = str(pack.get("at") or "")
+            data = {
+                "rate": round(rate, 4),
+                "date": at[:10] if at else "",
+                "source": "monobank",
+                "cached": bool(pack.get("cached")),
+            }
+            _NBU_CACHE["at"] = now
+            _NBU_CACHE["data"] = data
+            return dict(data)
+    except Exception:
+        pass
+
+    # 2) Official NBU.
     try:
         req = Request(NBU_URL, headers={"User-Agent": "LG-Board/1.0"})
         with urlopen(req, timeout=2) as res:
@@ -141,7 +170,6 @@ def fetch_nbu(force: bool = False) -> dict:
     _NBU_CACHE["at"] = now
     _NBU_CACHE["data"] = data
     return dict(data)
-
 
 def slotomania_playables(db: dict, month: str, meta: dict | None = None, nbu: dict | None = None) -> dict:
     """One pack per Slotomania playable: who to pay, Due / Paid / Waiting."""
@@ -583,9 +611,22 @@ def person_rate(person: dict | None, default: float | None = None, meta: dict | 
 
 
 def _nbu_from(db: dict, nbu: dict | None = None) -> dict:
+    """Resolve FX: explicit pack → live Monobank/NBU → legacy meta.nbuRate → fallback."""
     if nbu and nbu.get("rate"):
-        return nbu
-    meta = db.get("meta") or {}
+        try:
+            rate = float(nbu.get("rate"))
+            if rate > 0:
+                return {
+                    "rate": round(rate, 4),
+                    "date": str(nbu.get("date") or ""),
+                    "source": str(nbu.get("source") or "passed"),
+                }
+        except (TypeError, ValueError):
+            pass
+    live = fetch_nbu()
+    if float(live.get("rate") or 0) > 0 and str(live.get("source") or "") != "fallback":
+        return live
+    meta = (db or {}).get("meta") or {}
     if meta.get("nbuRate"):
         try:
             rate = float(meta.get("nbuRate"))
@@ -593,8 +634,11 @@ def _nbu_from(db: dict, nbu: dict | None = None) -> dict:
                 return {"rate": round(rate, 4), "date": "", "source": "manual"}
         except (TypeError, ValueError):
             pass
-    return fetch_nbu()
-
+    return live if float(live.get("rate") or 0) > 0 else {
+        "rate": FALLBACK_NBU,
+        "date": "",
+        "source": "fallback",
+    }
 
 def _by_pay_order(people: list[dict]) -> list[dict]:
     return sorted(people, key=lambda p: (p.get("payOrder") or 99, p.get("name") or ""))

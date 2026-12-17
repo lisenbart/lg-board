@@ -2212,10 +2212,13 @@ function uah(n) {
   return `${(Number(n) || 0).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴`;
 }
 function nbuRate() {
-  const manual = Number(state.db?.meta?.nbuRate);
-  if (Number.isFinite(manual) && manual > 0) return manual;
+  // Live Monobank (or NBU fallback) from /api/nbu — not the old manual meta field.
   const live = Number(state.nbu?.rate);
   if (Number.isFinite(live) && live > 0) return live;
+  const snap = Number(state.finApi?.nbu?.rate);
+  if (Number.isFinite(snap) && snap > 0) return snap;
+  const manual = Number(state.db?.meta?.nbuRate);
+  if (Number.isFinite(manual) && manual > 0) return manual;
   return 41.2;
 }
 function taxPct() {
@@ -9732,9 +9735,19 @@ function renderStudioGroup(group, fin) {
     </div>`;
 }
 
+
+function finNbuFieldHtml(fx, { label = "Mono USD/UAH" } = {}) {
+  const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
+  const src = String(state.nbu?.source || state.finApi?.nbu?.source || "").toLowerCase();
+  const srcLab = src === "monobank" ? "Monobank" : src === "nbu" ? "NBU fallback" : src === "fallback" ? "fallback" : src || "live";
+  return `<label class="fin-rate-label">${escapeHtml(label)} <span class="fin-rate-field">
+      <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="Monobank USD/UAH" readonly tabindex="-1" />
+    </span><span class="muted fin-fx-src">${escapeHtml(srcLab)}</span></label>`;
+}
+
 function finRatesHtml(fin, pct) {
   return `<div class="fin-rates is-quiet">
-      <label>NBU <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" aria-label="NBU USD/UAH" /></label>
+      ${finNbuFieldHtml(fin.fx, { label: "Mono" })}
       <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" aria-label="Tax percent" /><span>%</span></span></label>
     </div>`;
 }
@@ -9788,9 +9801,7 @@ function studioTaxFraction() {
 }
 
 function bindStudioPay() {
-  $("finNbu")?.addEventListener("input", refreshStudioMoney);
-  $("finNbu")?.addEventListener("change", () => saveNbuRate({ silent: true }));
-  $("finTaxPct")?.addEventListener("input", refreshStudioMoney);
+    $("finTaxPct")?.addEventListener("input", refreshStudioMoney);
   $("finTaxPct")?.addEventListener("change", () => saveTaxPct({ silent: true }));
 }
 
@@ -9961,7 +9972,7 @@ function renderEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        ${finNbuFieldHtml(fin.fx, { label: "Mono" })}
       </div>
       ${blocks}
     </section>`;
@@ -10059,7 +10070,7 @@ function renderSuperPlayEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fx}" /></label>
+        ${finNbuFieldHtml(fx, { label: "Mono" })}
       </div>
       ${mgxBlock}
       ${hourlyTable}
@@ -10278,7 +10289,7 @@ function renderSlotomaniaEmployees(fin) {
   return `
     <section class="group fin-card sl-playables">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        ${finNbuFieldHtml(fin.fx, { label: "Mono" })}
       </div>
       ${kpis}
       ${packBar}
@@ -10363,9 +10374,7 @@ function bindEmployeePay() {
       refreshPayCopyButton(el.closest("tr"));
     });
   });
-  $("finNbu")?.addEventListener("input", refreshEmployeePay);
-  $("finNbu")?.addEventListener("change", () => saveNbuRate({ silent: true }));
-  root.querySelectorAll(".sl-pack-pick").forEach((el) => {
+    root.querySelectorAll(".sl-pack-pick").forEach((el) => {
     el.addEventListener("change", () => {
       const id = el.dataset.id;
       if (!id) return;
@@ -11039,14 +11048,29 @@ async function stampEmployeePaid(personId, dir, paid, mode) {
 }
 
 function ensureNbu() {
-  if (state.nbu || state.db?.meta?.nbuRate) return;
-  state.nbu = { rate: 41.2, date: "", source: "fallback" };
+  // Always refresh live FX (Monobank). Do not stick on a stale meta.nbuRate.
+  if (!state.nbu) state.nbu = { rate: 41.2, date: "", source: "fallback" };
+  if (state._nbuFetchAt && Date.now() - state._nbuFetchAt < 60_000 && state.nbu?.source === "monobank") return;
+  state._nbuFetchAt = Date.now();
   fetch("/api/nbu")
     .then((r) => r.json())
     .then((nbu) => {
       if (!nbu || !nbu.rate) return;
-      state.nbu = nbu;
-      if (state.view === "close") render();
+      const prev = Number(state.nbu?.rate) || 0;
+      const next = Number(nbu.rate) || 0;
+      state.nbu = { ...nbu, rate: next };
+      if (!state.db) state.db = { meta: {}, tasks: [], people: [] };
+      if (!state.db.meta) state.db.meta = {};
+      state.db.meta.nbuRate = next;
+      if (state.finApi) state.finApi.nbu = { ...(state.finApi.nbu || {}), ...nbu, rate: next };
+      const el = $("finNbu");
+      if (el) el.value = String(next);
+      if ((state.view === "close" || state.view === "payouts") && Math.abs(next - prev) > 0.0005) {
+        if (typeof refreshEmployeePay === "function") refreshEmployeePay();
+        if (typeof refreshStudioMoney === "function") refreshStudioMoney();
+      } else if (state.view === "close" && !prev) {
+        render();
+      }
     })
     .catch(() => {});
 }
@@ -11105,23 +11129,8 @@ async function createMonthInvoices() {
 }
 
 async function saveNbuRate(opts = {}) {
-  const rate = parseRate($("finNbu")?.value);
-  if (rate === null || rate === false || rate <= 0) {
-    toast("NBU rate must be more than 0");
-    return;
-  }
-  const out = await api("/api/meta/update", {
-    role: me().role,
-    month: state.month,
-    nbuRate: rate,
-  });
-  if (out.error || !out.state) {
-    toast(out.error || "Could not save NBU rate");
-    return;
-  }
-  state.nbu = { rate, date: "", source: "manual" };
-  applyState(out.state);
-  if (!opts.silent) toast(`NBU ${rate} ₴ / $`);
+  // FX is Monobank read-only — ignore manual save attempts.
+  return;
 }
 
 async function saveEmployeeRates(opts = {}) {

@@ -8,17 +8,14 @@ Use this when changing Cabinet Money / NBU / Tax / Employees pay UAH / Studio le
 - Front **displays** `GET /api/finance/snapshot` and **writes** rate meta via `/api/meta/update`. Do not rebuild snapshot math in the desk.
 - Read `system/FINANCE.md` before changing NBU/Tax or Money remount behavior.
 
-## NBU / Tax (hard rule)
+## FX (Monobank) + Tax (hard rule)
 
-Editing NBU USD/UAH or Tax must stay on the mounted field:
+- **USD/UAH = Monobank** via `GET /api/nbu` / snapshot `nbu`. `#finNbu` is **readonly** (label Mono). Do not reintroduce manual FX typing or NBU steppers.
+- **Tax** stays editable: `type="text"` + ▴▾, instant paint, debounced `/api/meta/update`, then `applyState(…, { render: false, keepFinance: true })`.
+- `financeRatesBusy()` = Tax focus / tax save in flight only — soft-apply, never full Money remount.
+- Do not toast on silent tax saves.
 
-- `type="text"` + `inputmode="decimal"` (+ custom ▴▾), never native `type="number"`.
-- Paint UAH **immediately** from the field; debounce API save.
-- After save: `applyState(…, { render: false, keepFinance: true })` — **never** clear `finApi` on a rate-only ack.
-- While `financeRatesBusy()` (focus or in-flight save): no full Money `render()` from live-sync or snapshot fetch.
-- Do not toast on silent rate saves.
-
-Breaking this remounts Money → lag, value jump, Unassigned flash.
+Breaking Tax remount rules → lag, value jump, Unassigned flash.
 
 ## Unassigned
 
