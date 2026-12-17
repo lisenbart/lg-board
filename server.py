@@ -2727,6 +2727,27 @@ class Handler(SimpleHTTPRequestHandler):
         queued = deploy_io.schedule_update()
         self._json(202, {"ok": True, "accepted": True, "queued": queued, "build": BUILD})
 
+    def _handle_monobank_hook(self) -> None:
+        """Monobank StatementItem webhook — ingest only, no payments."""
+        raw = self._read_raw(max_bytes=200_000)
+        payload: dict = {}
+        if raw.strip():
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._json(400, {"error": "not json"})
+                return
+            if not isinstance(data, dict):
+                self._json(400, {"error": "payload must be an object"})
+                return
+            payload = data
+        try:
+            out = owner_finance_io.ingest_webhook(payload)
+        except Exception as e:
+            self._json(500, {"error": str(e)[:200]})
+            return
+        self._json(200, out)
+
     def _handle_video_bytes(self) -> None:
         sess = self._session()
         if not sess:
