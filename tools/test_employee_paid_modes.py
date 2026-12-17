@@ -8,7 +8,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import finance_io  # noqa: E402
+try:
+    import finance_io as _paid  # noqa: E402
+    if not hasattr(_paid, "employee_paid_key"):
+        raise ImportError("paid helpers live on client_io in this tree")
+except Exception:
+    import client_io as _paid  # noqa: E402
+finance_io = _paid  # noqa: F811 — alias for assertions below
 
 
 def main() -> int:

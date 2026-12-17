@@ -1115,8 +1115,16 @@ def set_crew_paid(db: dict, ids, paid: bool, at: str = "") -> int:
     return n
 
 
+
 def employee_paid_map(db: dict | None, client_id: str, month: str) -> dict:
-    """meta.employeePaid[client][month] → { personId or dir:personId → stamp }."""
+    """meta.employeePaid[client][month] → { payKey → stamp }.
+
+    Keys (newest first):
+      - ``hourly:{dir}:{personId}`` — hours payout (MGX / Playables hourly / …)
+      - ``fixed:{dir}:{personId}`` — SuperPlay Playables fixed DM seats
+      - legacy ``{dir}:{personId}`` / bare ``personId`` — treated as **hourly** only
+    Hourly and fixed Paid must never share a key.
+    """
     cid = norm(client_id) or SUPERPLAY
     ym = str(month or "").strip()
     root = ((db or {}).get("meta") or {}).get("employeePaid")
@@ -1129,21 +1137,61 @@ def employee_paid_map(db: dict | None, client_id: str, month: str) -> dict:
     return dict(by_month) if isinstance(by_month, dict) else {}
 
 
-def employee_paid_key(person_id: str, direction: str = "") -> str:
+def norm_employee_pay_mode(mode: str | None) -> str:
+    raw = str(mode or "").strip().lower()
+    if raw in {"fixed", "fix", "f", "pack", "dm"}:
+        return "fixed"
+    return "hourly"
+
+
+def employee_paid_key(person_id: str, direction: str = "", mode: str = "hourly") -> str:
+    """SoT key for one person Paid stamp on Money · Payouts.
+
+    ``mode`` is ``hourly`` or ``fixed`` — Playables hours and fixed DM are
+    different payouts and must not flip together.
+    """
     pid = str(person_id or "").strip()
     direction = str(direction or "").strip().lower()
+    pay_mode = norm_employee_pay_mode(mode)
     if direction in {"mgx", "playables", "slotomania"}:
-        return f"{direction}:{pid}"
+        return f"{pay_mode}:{direction}:{pid}"
+    if pay_mode == "fixed":
+        return f"fixed:{pid}"
     return pid
 
 
-def is_employee_paid(db: dict | None, client_id: str, month: str, person_id: str, direction: str = "") -> bool:
+def employee_paid_legacy_keys(person_id: str, direction: str = "") -> list[str]:
+    """Pre-mode keys that counted as hourly before hourly/fixed split."""
+    pid = str(person_id or "").strip()
+    direction = str(direction or "").strip().lower()
+    out: list[str] = []
+    if direction in {"mgx", "playables", "slotomania"}:
+        out.append(f"{direction}:{pid}")
+    if pid:
+        out.append(pid)
+    return out
+
+
+def is_employee_paid(
+    db: dict | None,
+    client_id: str,
+    month: str,
+    person_id: str,
+    direction: str = "",
+    mode: str = "hourly",
+) -> bool:
     paid = employee_paid_map(db, client_id, month)
-    key = employee_paid_key(person_id, direction)
+    pay_mode = norm_employee_pay_mode(mode)
+    key = employee_paid_key(person_id, direction, pay_mode)
     if key in paid:
         return True
-    # Direction-less stamp still counts for a direction row.
-    return str(person_id or "").strip() in paid
+    # Legacy dir:person / bare person only apply to hourly — never to fixed DM.
+    if pay_mode != "hourly":
+        return False
+    for legacy in employee_paid_legacy_keys(person_id, direction):
+        if legacy in paid:
+            return True
+    return False
 
 
 def set_employee_paid(
@@ -1154,13 +1202,15 @@ def set_employee_paid(
     paid: bool,
     direction: str = "",
     at: str = "",
+    mode: str = "hourly",
 ) -> int:
-    """Toggle Paid for one person on Finance Employeers (SuperPlay / Playtika / month)."""
+    """Toggle Paid for one person on Money · Payouts (hours vs fixed separately)."""
     cid = norm(client_id) or SUPERPLAY
     ym = str(month or "").strip()
     pid = str(person_id or "").strip()
     if not ym or not pid:
         return 0
+    pay_mode = norm_employee_pay_mode(mode)
     stamp = str(at or "").strip() or _utc_stamp()
     meta = db.setdefault("meta", {})
     root = meta.setdefault("employeePaid", {})
@@ -1175,17 +1225,29 @@ def set_employee_paid(
     if not isinstance(by_month, dict):
         by_month = {}
         by_client[ym] = by_month
-    key = employee_paid_key(pid, direction)
+    key = employee_paid_key(pid, direction, pay_mode)
+    legacy = employee_paid_legacy_keys(pid, direction) if pay_mode == "hourly" else []
     if paid:
-        if key in by_month:
-            return 0
-        by_month[key] = stamp
-        return 1
-    if key not in by_month and pid not in by_month:
+        changed = 0
+        if key not in by_month:
+            by_month[key] = stamp
+            changed = 1
+        # Drop ambiguous legacy keys so they cannot light up the other mode.
+        for old in legacy:
+            if old in by_month and old != key:
+                by_month.pop(old, None)
+                changed = 1
+        return changed
+    changed = 0
+    if key in by_month:
+        by_month.pop(key, None)
+        changed = 1
+    for old in legacy:
+        if old in by_month:
+            by_month.pop(old, None)
+            changed = 1
+    if not changed:
         return 0
-    by_month.pop(key, None)
-    if key != pid:
-        by_month.pop(pid, None)
     if not by_month:
         by_client.pop(ym, None)
     if not by_client:
