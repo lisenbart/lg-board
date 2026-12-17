@@ -6,7 +6,7 @@ Writes money flags (employeePaid, crewPaid), invoice files, FOP acts.
 Does not own: person profile edits (Employees), task status pipeline (Work),
 cabinet terms (Client).
 
-Desk UX contract for NBU/Tax edits (no Money remount): ``system/FINANCE.md``.
+Desk UX: Monobank FX (readonly) + Tax edits (no Money remount) — ``system/FINANCE.md``.
 FOP person profile / card SoT: ``system/EMPLOYEES.md`` (Finance only builds acts).
 """
 

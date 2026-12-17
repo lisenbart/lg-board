@@ -2815,10 +2815,13 @@ function uah(n) {
   return `${(Number(n) || 0).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴`;
 }
 function nbuRate() {
-  const manual = Number(state.db?.meta?.nbuRate);
-  if (Number.isFinite(manual) && manual > 0) return manual;
+  // Live Monobank (or NBU fallback) from /api/nbu — not the old manual meta field.
   const live = Number(state.nbu?.rate);
   if (Number.isFinite(live) && live > 0) return live;
+  const snap = Number(state.finApi?.nbu?.rate);
+  if (Number.isFinite(snap) && snap > 0) return snap;
+  const manual = Number(state.db?.meta?.nbuRate);
+  if (Number.isFinite(manual) && manual > 0) return manual;
   return 41.2;
 }
 function taxPct() {
@@ -11097,20 +11100,19 @@ function renderStudioGroup(group, fin) {
     </div>`;
 }
 
-function finNbuFieldHtml(fx, { label = "NBU USD/UAH" } = {}) {
+function finNbuFieldHtml(fx, { label = "Mono USD/UAH" } = {}) {
   const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
+  const src = String(state.nbu?.source || state.finApi?.nbu?.source || "").toLowerCase();
+  const srcLab = src === "monobank" ? "Monobank" : src === "nbu" ? "NBU fallback" : src === "fallback" ? "fallback" : src || "live";
+  // Read-only: FX comes from Monobank via /api/nbu — no manual typing.
   return `<label class="fin-rate-label">${escapeHtml(label)} <span class="fin-rate-field">
-      <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="NBU USD/UAH" />
-      <span class="fin-rate-steppers" aria-hidden="true">
-        <button type="button" class="fin-rate-step" data-fin-nudge="nbu" data-dir="1" tabindex="-1">▴</button>
-        <button type="button" class="fin-rate-step" data-fin-nudge="nbu" data-dir="-1" tabindex="-1">▾</button>
-      </span>
-    </span></label>`;
+      <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="Monobank USD/UAH" readonly tabindex="-1" />
+    </span><span class="muted fin-fx-src">${escapeHtml(srcLab)}</span></label>`;
 }
 
 function finRatesHtml(fin, pct) {
   return `<div class="fin-rates is-quiet">
-      ${finNbuFieldHtml(fin.fx, { label: "NBU" })}
+      ${finNbuFieldHtml(fin.fx, { label: "Mono" })}
       <label class="fin-rate-label">Tax <span class="fin-tax-line fin-rate-field">
         <input id="finTaxPct" class="fin-tax-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(pct))}" aria-label="Tax percent" />
         <span class="fin-rate-steppers" aria-hidden="true">
@@ -12417,24 +12419,34 @@ async function stampEmployeePaid(personId, dir, paid, mode) {
 }
 
 function ensureNbu() {
-  if (state.nbu || state.db?.meta?.nbuRate) return;
-  state.nbu = { rate: 41.2, date: "", source: "fallback" };
+  // Always refresh live FX (Monobank). Do not stick on a stale meta.nbuRate.
+  if (!state.nbu) state.nbu = { rate: 41.2, date: "", source: "fallback" };
+  if (state._nbuFetchAt && Date.now() - state._nbuFetchAt < 60_000 && state.nbu?.source === "monobank") return;
+  state._nbuFetchAt = Date.now();
   fetch("/api/nbu")
     .then((r) => r.json())
     .then((nbu) => {
       if (!nbu || !nbu.rate) return;
-      state.nbu = nbu;
-      if (isMoneyView() && !financeRatesBusy()) render();
+      const prev = Number(state.nbu?.rate) || 0;
+      const next = Number(nbu.rate) || 0;
+      applyNbuLocal(next, nbu.source || "monobank");
+      state.nbu = { ...nbu, rate: next };
+      const el = $("finNbu");
+      if (el) el.value = String(next);
+      if (isMoneyView() && !financeRatesBusy() && Math.abs(next - prev) > 0.0005) {
+        refreshFinanceFxViews();
+      } else if (isMoneyView() && !financeRatesBusy() && !prev) {
+        render();
+      }
     })
     .catch(() => {});
 }
 
 function financeRatesBusy() {
   const el = document.activeElement;
-  if (el && (el.id === "finNbu" || el.id === "finTaxPct")) return true;
-  // Soft-apply while a rate save is in flight so a remote poll cannot remount
-  // the field and wipe the value the user just typed.
-  return Boolean(state._nbuSaveSeq || state._taxSaveSeq);
+  // FX field is read-only (Monobank). Only Tax edits must block remount.
+  if (el && el.id === "finTaxPct") return true;
+  return Boolean(state._taxSaveSeq);
 }
 
 function refreshFinanceFxViews() {
@@ -12442,13 +12454,14 @@ function refreshFinanceFxViews() {
   refreshEmployeePay();
 }
 
-function applyNbuLocal(rate) {
+function applyNbuLocal(rate, source = "monobank") {
   if (!state.db) state.db = { meta: {}, tasks: [], people: [] };
   if (!state.db.meta) state.db.meta = {};
+  // Keep meta in sync for Excel writers that still read nbuRate — source is live Mono.
   state.db.meta.nbuRate = rate;
-  state.nbu = { rate, date: "", source: "manual" };
+  state.nbu = { ...(state.nbu || {}), rate, source };
   if (state.finApi) {
-    state.finApi.nbu = { ...(state.finApi.nbu || {}), rate, source: "manual" };
+    state.finApi.nbu = { ...(state.finApi.nbu || {}), rate, source };
   }
 }
 
@@ -12469,49 +12482,8 @@ function bindFinRateFields({ refresh } = {}) {
     if (typeof refresh === "function") refresh();
     else refreshFinanceFxViews();
   };
-  if (nbu && nbu.dataset.boundFin !== "1") {
-    nbu.dataset.boundFin = "1";
-    let timer = 0;
-    const saveSoon = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => saveNbuRate({ silent: true }), 400);
-    };
-    const bump = (dir) => {
-      const next = nudgeFinRate(nbu, dir * 0.01, { min: 0.01, digits: 2 });
-      if (next != null) applyNbuLocal(next);
-      paint();
-      saveSoon();
-    };
-    nbu.addEventListener("input", () => {
-      const rate = parseRate(nbu.value);
-      if (typeof rate === "number" && rate > 0) applyNbuLocal(rate);
-      paint();
-      saveSoon();
-    });
-    nbu.addEventListener("blur", () => {
-      clearTimeout(timer);
-      saveNbuRate({ silent: true });
-    });
-    nbu.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        e.preventDefault();
-        bump(e.key === "ArrowUp" ? 1 : -1);
-        return;
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        clearTimeout(timer);
-        saveNbuRate({ silent: true });
-        nbu.blur();
-      }
-    });
-    nbu.closest(".fin-rates, .fin-rate-label, section")?.querySelectorAll('[data-fin-nudge="nbu"]').forEach((btn) => {
-      if (btn.dataset.boundFin === "1") return;
-      btn.dataset.boundFin = "1";
-      btn.addEventListener("mousedown", (e) => e.preventDefault());
-      btn.addEventListener("click", () => bump(Number(btn.dataset.dir) || 1));
-    });
-  }
+  // FX is Monobank read-only — mark bound so we never re-attach edit handlers.
+  if (nbu) nbu.dataset.boundFin = "1";
   if (tax && tax.dataset.boundFin !== "1") {
     tax.dataset.boundFin = "1";
     let timer = 0;

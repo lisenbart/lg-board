@@ -8,23 +8,24 @@ Month picture: `system.finance.picture(db, month)` → `GET /api/finance/snapsho
 
 ---
 
-## NBU / Tax rate edit (desk rule — Finance UX)
+## FX (Monobank) + Tax rate edit (desk rule — Finance UX)
 
-`meta.nbuRate` and `meta.taxPct` are Finance inputs. Editing them must **never remount** the Money page.
+**USD/UAH SoT = Monobank** public `/bank/currency` via `finance_io.fetch_nbu` → `GET /api/nbu` (same feed as Owner Finance). No token required for FX. Fallback: bank.gov.ua NBU, then hardcoded. Manual typing of FX on Money is **forbidden** — `#finNbu` is read-only.
+
+`meta.taxPct` stays a Finance input. Editing Tax must **never remount** the Money page. `meta.nbuRate` may be mirrored from live Mono for Excel writers, but must not override live FX when Monobank/NBU answers.
 
 ### Hard rules
 
-1. **Text field**, not `type="number"` — native steppers fight locale/step and jump the value.
-2. **Instant paint** — on input / ▴▾ / ArrowUp·Down, update UAH cells from the live field (`refreshStudioMoney` / `refreshEmployeePay`). Do not wait for the API.
-3. **Debounced save** to `POST /api/meta/update` (NBU ±0.01, Tax ±0.1). Keep focus; do not `toast` on silent saves.
-4. **`applyState(state, { render: false, keepFinance: true })`** after a rate save — must **not** clear `state.finApi` / `finSnapCache`. Clearing the snapshot forces `ensureFinanceSnapshot` → full `render()` → field remount, lag, value jump, and **Unassigned row flash**.
-5. While the rate field is focused **or** a rate save is in flight (`financeRatesBusy()`): live-sync and snapshot callbacks **soft-apply** only (`refreshFinanceFxViews`), never full Money remount.
-6. Custom ▴▾ steppers (±0.01 NBU / ±0.1 Tax) next to the field; keyboard arrows do the same.
+1. **FX field** `#finNbu`: `type="text"` **readonly**, label Mono — filled from `/api/nbu` / snapshot `nbu`. No ▴▾, no `saveNbuRate` from typing.
+2. **Tax field** `#finTaxPct`: `type="text"` + custom ▴▾ (±0.1). Instant paint on input; debounced `POST /api/meta/update`.
+3. **`applyState(state, { render: false, keepFinance: true })`** after a Tax save — must **not** clear `state.finApi` / `finSnapCache`.
+4. While Tax is focused **or** a tax save is in flight (`financeRatesBusy()`): live-sync and snapshot callbacks **soft-apply** only (`refreshFinanceFxViews`), never full Money remount.
+5. Snapshot / Excel / UAH cells use `_nbu_from` → live Monobank first, not a stale manual `meta.nbuRate`.
 
 ### Helpers (desk)
 
-- `finNbuFieldHtml`, `bindFinRateFields`, `saveNbuRate`, `saveTaxPct`
-- `applyNbuLocal` — also patches `state.finApi.nbu` when a snapshot is cached
+- `finNbuFieldHtml` (readonly Mono), `bindFinRateFields` (Tax only), `saveTaxPct`
+- `ensureNbu` → `/api/nbu`; `applyNbuLocal(rate, source)`
 - `financeRatesBusy`, `keepFinance` on `applyState`
 
 ### Unassigned row

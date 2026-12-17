@@ -46,23 +46,29 @@ def main() -> int:
     else:
         ok("static Money IA (Month/Payouts, no Overview)")
 
-    # NBU / Tax edit contract (system/FINANCE.md) — no remount on rate save
-    nbu_checks = [
-        ('id="finNbu" class="fin-nbu-in" type="text"', "NBU field must be type=text"),
+    # FX = Monobank readonly + Tax edit contract (system/FINANCE.md)
+    fx_checks = [
+        ('id="finNbu" class="fin-nbu-in" type="text"', "FX field must be type=text"),
+        ('aria-label="Monobank USD/UAH" readonly', "FX field must be readonly Monobank"),
         ("function bindFinRateFields", "bindFinRateFields helper missing"),
         ("function financeRatesBusy", "financeRatesBusy helper missing"),
-        ("keepFinance: true", "rate save must applyState with keepFinance"),
-        ("data-fin-nudge", "custom NBU/Tax steppers missing"),
+        ("keepFinance: true", "tax save must applyState with keepFinance"),
+        ('data-fin-nudge="tax"', "Tax steppers missing"),
+        ('label: "Mono"', "Mono FX label missing"),
     ]
-    nbu_fail = next((msg for needle, msg in nbu_checks if needle not in js), "")
+    fx_fail = next((msg for needle, msg in fx_checks if needle not in js), "")
     if 'type="number" min="0" step="0.01" value="${fin.fx}"' in js or 'id="finNbu" type="number"' in js:
-        fail("legacy type=number NBU input still present")
-    elif nbu_fail:
-        fail(nbu_fail)
+        fail("legacy type=number FX input still present")
+    elif 'data-fin-nudge="nbu"' in js:
+        fail("manual NBU steppers must stay removed — FX is Monobank readonly")
+    elif fx_fail:
+        fail(fx_fail)
+    elif "Monobank" not in finance_md or "readonly" not in finance_md.lower():
+        fail("system/FINANCE.md must document Monobank FX readonly")
     elif "keepFinance" not in finance_md or "financeRatesBusy" not in finance_md:
         fail("system/FINANCE.md must document keepFinance / financeRatesBusy")
     else:
-        ok("NBU/Tax edit lock (text field, keepFinance, no remount)")
+        ok("Mono FX readonly + Tax edit lock (keepFinance, no remount)")
 
     try:
         urllib.request.urlopen(BASE + "/api/version", timeout=3).read()
