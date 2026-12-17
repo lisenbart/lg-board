@@ -859,7 +859,6 @@ def team_debt(db: dict, month: str, usd_uah: float) -> dict:
         "totalWithFopUah": round((total_usd + fop_cover_usd) * fx, 2),
     }
 
-
 def _quarter_bounds(today: date | None = None) -> tuple[date, date]:
     today = today or datetime.now(timezone.utc).date()
     q = (today.month - 1) // 3
