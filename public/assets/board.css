@@ -11266,8 +11266,23 @@ th, .th, .kpi-label, .sec-label-table { text-transform: none; letter-spacing: 0;
   --group-late: #bb3354;
   --group-week: #fdab3d;
   --group-later: #c5c7d0;
-  --brand-plum: var(--accent, #6b3fa0);
-  --brand-plum-soft: color-mix(in srgb, var(--brand-plum) 14%, #fff);
+}
+html:not(.phone) .pipe-filter.is-on {
+  background: var(--brand-plum-soft) !important;
+  border-color: color-mix(in srgb, var(--brand-plum) 40%, #fff) !important;
+  color: var(--brand-plum) !important;
+}
+html:not(.phone) .desk-hop-menu-item.is-on {
+  background: var(--brand-plum-soft) !important;
+}
+html:not(.phone) .ios-switch.is-on {
+  background: var(--brand-plum) !important;
+}
+html:not(.phone) .btn.primary,
+html:not(.phone) button.btn.primary {
+  background: var(--brand-plum) !important;
+  border-color: var(--brand-plum) !important;
+  color: #fff !important;
 }
 html:not(.phone) .app {
   --sidebar-w: 220px;

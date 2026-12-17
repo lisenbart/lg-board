@@ -1309,11 +1309,10 @@ function fillDeskHopMenu(html) {
 }
 function deskHopAccountFooterHtml() {
   const p = me();
-  const badge = jobMeta(p);
-  const soundOn = soundPrefs.on && soundPrefs.volume > 0;
-  const pingsOn = pushIsOn();
+  const door = STUDIO_ROLES.find((r) => r.role === p?.role);
+  const code = door?.label || jobMeta(p).code || "?";
   const name = displayName(p) || p?.name || "You";
-  const seatLine = [badge.code, ROLE_LABEL[p?.role] || p?.role || ""].filter(Boolean).join(" · ");
+  const seatLine = [code, ROLE_LABEL[p?.role] || p?.role || ""].filter(Boolean).join(" · ");
   return `<div class="desk-hop-account">
     <div class="desk-hop-account-head">
       <strong>${escapeHtml(name)}</strong>
@@ -1355,16 +1354,16 @@ function openDeskHopRolesMenu() {
   const curPerson = (state.db?.people || []).find((p) => p.id === cur);
   const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
   deskHopMenuRole = DESK_HOP_ROLES_MENU;
-  // Seat rows: "CODE · Name · Role" once (FIX2 §1 — no name repeat).
+  // Seat rows: "CODE · Name · Role" once (FIX2 §1 — blurb already embeds name; don't reuse it).
   const seats = roles
     .map((row) => {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
-      const code = JOB_BADGE[row.role]?.code || row.label || "?";
+      const code = row.label || JOB_BADGE[row.role]?.code || "?";
       const who = multi
         ? `${row.people.length} seats`
         : shortPersonName(row.people[0]?.name || "");
-      const roleName = row.blurb || ROLE_LABEL[row.role] || row.label;
+      const roleName = ROLE_LABEL[row.role] || row.role;
       const line = multi ? `${code} · ${roleName} · ${who}` : `${code} · ${who} · ${roleName}`;
       return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(line)}</strong></span></button>`;
     })
