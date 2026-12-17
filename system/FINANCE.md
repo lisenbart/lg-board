@@ -116,7 +116,8 @@ Closed page for the **board owner only** (Dmytro). Not Money · Month / Payouts.
 
 ### Desk
 
-- Cabinet nav **Фінанси** only when `session.ownerFinance`.
+- Cabinet / Studio nav **Фінанси** only when `session.ownerFinance`.
+- No Pipeline · Excel · Guide tabs, KPI strip, Load strip, or topbar month on this page.
 - Team-debt card label: **усі місяці** (range from `teamDebt.months`), never the active desk month alone.
 - APIs: `GET /api/owner/finance/summary`, `POST .../sync|match|settings|webhook`.
 

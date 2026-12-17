@@ -4584,19 +4584,20 @@ function renderChrome() {
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
-    // Topbar month next to Money / Hours / Pipeline. Settings/Guide are not month-scoped.
+    // Topbar month next to Money / Hours / Pipeline. Settings/Guide/Owner Finance are not month-scoped.
     monthSwitch.hidden =
       state.view === "cabinets" ||
       state.view === "team" ||
       state.view === "crew" ||
-      state.view === "guide";
+      state.view === "guide" ||
+      state.view === "ownerFinance";
   }
   renderBoardsNav();
   renderMonth();
   if (!isPhone()) paintSideSettingsFoot();
   ensureDriveStatus();
 
-  // Cabinet is opened from the client title in the sidebar, not a desk tab.
+  // Cabinet / Studio pages are not desk tabs (Pipeline · Excel · Guide).
   const deskView =
     state.view !== "overview" &&
     state.view !== "close" &&
@@ -4605,7 +4606,8 @@ function renderChrome() {
     state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "inbox" &&
-    state.view !== "cabinets";
+    state.view !== "cabinets" &&
+    state.view !== "ownerFinance";
   const tabs = [];
   if (isClient()) {
     tabs.push({ id: "report", label: clientMeta(cid).label });
@@ -4978,7 +4980,8 @@ function renderKpis() {
     state.view === "cabinets" ||
     state.view === "guide" ||
     state.view === "report" ||
-    state.view === "inbox"
+    state.view === "inbox" ||
+    state.view === "ownerFinance"
   ) {
     $("kpis").innerHTML = "";
     renderPlaytikaBankPanel();
@@ -6864,7 +6867,8 @@ function renderLoad() {
     state.view === "cabinets" ||
     state.view === "excel" ||
     state.view === "guide" ||
-    state.view === "report"
+    state.view === "report" ||
+    state.view === "ownerFinance"
   ) {
     box.hidden = true;
     box.innerHTML = "";
