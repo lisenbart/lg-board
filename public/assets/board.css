@@ -11850,3 +11850,148 @@ html:not(.phone) .xl-table thead th {
   min-width: 150px;
   width: 150px;
 }
+
+
+/* ——— Cursor language (desk) ———
+   One rule for the whole in-app desk: no arrow↔hand strobe on labels,
+   no I-beam on button/row text. Hit targets own the cursor; children inherit.
+   Only real fields get the text caret. */
+html.in-app,
+html.in-app body {
+  cursor: default;
+}
+
+html.in-app button,
+html.in-app a,
+html.in-app summary,
+html.in-app label,
+html.in-app .btn,
+html.in-app .pill,
+html.in-app .row,
+html.in-app .chip,
+html.in-app .pipe-filter,
+html.in-app .kpi,
+html.in-app .kpi-chip,
+html.in-app .ios-seg,
+html.in-app .ios-switch,
+html.in-app .ios-btn,
+html.in-app .nav-item,
+html.in-app .nav-group-h,
+html.in-app .nav-label,
+html.in-app .team-row,
+html.in-app .team-chip,
+html.in-app .cab-table-row,
+html.in-app .cab-toggle,
+html.in-app .xl-row,
+html.in-app .fin-table tr.fin-proj,
+html.in-app .overview-row,
+html.in-app .desk-hop-trigger,
+html.in-app .desk-hop-menu-item,
+html.in-app .desk-hop-signout,
+html.in-app .desk-hop-pref .ios-switch,
+html.in-app .status-btn,
+html.in-app .status-pop-btn,
+html.in-app .drawer-more-item,
+html.in-app .urgent-toggle,
+html.in-app .linkish,
+html.in-app .pipe-group-head[data-pipe-toggle],
+html.in-app [role="button"],
+html.in-app [role="menuitem"],
+html.in-app [role="menuitemradio"],
+html.in-app [role="tab"],
+html.in-app [role="switch"],
+html.in-app [data-status-pop],
+html.in-app [data-who-pop],
+html.in-app [data-open-person],
+html.in-app [data-open-cabinet],
+html.in-app [data-nav],
+html.in-app [data-pipe-filter] {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Nested nodes keep the hit-target cursor — never flip to I-beam on label text. */
+html.in-app button *,
+html.in-app a *,
+html.in-app summary *,
+html.in-app label *,
+html.in-app .btn *,
+html.in-app .pill *,
+html.in-app .row *,
+html.in-app .chip *,
+html.in-app .pipe-filter *,
+html.in-app .kpi *,
+html.in-app .kpi-chip *,
+html.in-app .ios-seg *,
+html.in-app .ios-btn *,
+html.in-app .nav-item *,
+html.in-app .nav-group-h *,
+html.in-app .team-row *,
+html.in-app .team-chip *,
+html.in-app .cab-table-row *,
+html.in-app .cab-toggle *,
+html.in-app .xl-row *,
+html.in-app .fin-table tr.fin-proj *,
+html.in-app .overview-row *,
+html.in-app .desk-hop-trigger *,
+html.in-app .desk-hop-menu-item *,
+html.in-app .status-btn *,
+html.in-app .status-pop-btn *,
+html.in-app .drawer-more-item *,
+html.in-app .urgent-toggle *,
+html.in-app .linkish *,
+html.in-app [role="button"] *,
+html.in-app [role="menuitem"] *,
+html.in-app [role="menuitemradio"] *,
+html.in-app [role="tab"] *,
+html.in-app [role="switch"] *,
+html.in-app [data-status-pop] *,
+html.in-app [data-who-pop] *,
+html.in-app [data-open-person] *,
+html.in-app [data-open-cabinet] *,
+html.in-app [data-nav] *,
+html.in-app [data-pipe-filter] * {
+  cursor: inherit !important;
+  user-select: inherit;
+  -webkit-user-select: inherit;
+}
+
+/* Real editors — the only place for the text caret. */
+html.in-app input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="image"]):not([type="range"]):not([type="color"]),
+html.in-app textarea,
+html.in-app select,
+html.in-app [contenteditable="true"] {
+  cursor: text !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+html.in-app input[type="checkbox"],
+html.in-app input[type="radio"],
+html.in-app input[type="file"],
+html.in-app input[type="range"],
+html.in-app input[type="color"] {
+  cursor: pointer !important;
+}
+
+html.in-app :disabled,
+html.in-app [disabled],
+html.in-app [aria-disabled="true"] {
+  cursor: default !important;
+}
+html.in-app :disabled *,
+html.in-app [disabled] *,
+html.in-app [aria-disabled="true"] * {
+  cursor: inherit !important;
+}
+
+/* Keep resize / busy cursors when those modes are active. */
+html.in-app body.col-resizing,
+html.in-app body.col-resizing * {
+  cursor: col-resize !important;
+}
+html.in-app .is-busy,
+html.in-app .is-busy * {
+  cursor: wait !important;
+}
