@@ -20,7 +20,35 @@ def check(cond: bool, msg: str) -> None:
     print("ok:", msg)
 
 
+def lock_front() -> None:
+    """Static desk lock — chrome strip + all-months debt + phone open (DL only)."""
+    js = (ROOT / "public/assets/app.js").read_text(encoding="utf-8")
+    md = (ROOT / "system/FINANCE.md").read_text(encoding="utf-8")
+    prompt = (ROOT / ".cursor/prompts/front-owner-finance.md").read_text(encoding="utf-8")
+
+    check("function canOwnerFinance" in js, "canOwnerFinance helper")
+    check("function openOwnerFinance" in js, "openOwnerFinance helper")
+    check("function paintOwnerFinance" in js, "paintOwnerFinance helper")
+    check("усі місяці" in js, "team debt UI says усі місяці")
+    check('view === "ownerFinance"' in js, "phone/desk ownerFinance view wiring")
+    check("openOwnerFinance()" in js, "phone bar opens ownerFinance")
+
+    kpis = js[js.find("function renderKpis()") : js.find("function renderKpis()") + 700]
+    check("ownerFinance" in kpis, "renderKpis skips ownerFinance")
+    load = js[js.find("function renderLoad()") : js.find("function renderLoad()") + 700]
+    check("ownerFinance" in load, "renderLoad skips ownerFinance")
+    desk = js[js.find("const deskView") : js.find("const deskView") + 500]
+    check("ownerFinance" in desk, "deskView excludes ownerFinance (no Pipeline tabs)")
+
+    check("all board months" in md, "FINANCE.md locks all-months debt")
+    check("No Pipeline" in md or "no Pipeline" in md.lower(), "FINANCE.md locks chrome strip")
+    check("усі місяці" in prompt or "all-months" in prompt, "front prompt locks debt label")
+    check("MONOBANK_TOKEN" in prompt and "localStorage" in prompt, "front prompt forbids token in front")
+
+
 def main() -> None:
+    lock_front()
+
     with tempfile.TemporaryDirectory() as tmp:
         ofi.DATA_DIR = Path(tmp) / "owner_finance"
         ofi.STORE_PATH = ofi.DATA_DIR / "store.json"
