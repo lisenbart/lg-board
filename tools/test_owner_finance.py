@@ -73,6 +73,70 @@ def main() -> None:
             check("mineUah" in summary, "mineUah present")
             check("teamDebt" in summary, "teamDebt present")
             check("taxReserve" in summary, "taxReserve present")
+            debt = summary.get("teamDebt") or {}
+            check(debt.get("scope") == "all", "team debt scope is all months")
+            check(isinstance(debt.get("months"), list), "team debt lists months")
+
+        # All-months debt: unpaid accruals in Nov + Dec must both count.
+        months_db = {
+            "meta": {"month": "2026-12", "employeePaid": {}},
+            "people": [{"id": "anna", "name": "Anna"}],
+            "tasks": [
+                {"id": "t-nov", "month": "2026-11", "clientId": "superplay"},
+                {"id": "t-dec", "month": "2026-12", "clientId": "superplay"},
+            ],
+        }
+        check(
+            ofi.board_months(months_db, prefer="2026-12") == ["2026-11", "2026-12"],
+            "board_months collects task months",
+        )
+
+        snaps = {
+            "2026-11": {
+                "nbu": {"rate": 40.0},
+                "payroll": [
+                    {
+                        "id": "anna",
+                        "name": "Anna",
+                        "payUsdMgx": 100.0,
+                        "payUsdPlay": 0.0,
+                        "payUsdPt": 0.0,
+                    }
+                ],
+                "spPlayableFixed": {"payroll": []},
+                "slPay": {"playables": []},
+            },
+            "2026-12": {
+                "nbu": {"rate": 40.0},
+                "payroll": [
+                    {
+                        "id": "anna",
+                        "name": "Anna",
+                        "payUsdMgx": 50.0,
+                        "payUsdPlay": 0.0,
+                        "payUsdPt": 0.0,
+                    }
+                ],
+                "spPlayableFixed": {"payroll": []},
+                "slPay": {"playables": []},
+            },
+        }
+
+        import finance_io
+
+        real_snap = finance_io.snapshot
+
+        def fake_snap(db, ym, nbu=None):
+            return snaps[ym]
+
+        finance_io.snapshot = fake_snap
+        try:
+            debt_all = ofi.team_debt(months_db, "2026-12", 40.0)
+        finally:
+            finance_io.snapshot = real_snap
+        check(debt_all.get("scope") == "all", "aggregated debt marked all")
+        check(abs(float(debt_all.get("totalUsd") or 0) - 150.0) < 0.01, "Nov+Dec unpaid sum")
+        check(len(debt_all.get("people") or []) == 1, "same person merged across months")
 
         ofi.set_tax_reserve_pct(8)
         check(abs(ofi.tax_reserve_pct() - 0.08) < 1e-9, "tax reserve pct 8%")

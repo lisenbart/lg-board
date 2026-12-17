@@ -13029,7 +13029,7 @@ function paintOwnerFinance(snap) {
       (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
         <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
     )
-    .join("") || `<tr><td colspan="4" class="muted">Немає відкритого боргу за ${escapeHtml(monthLabel(state.month))}.</td></tr>`;
+    .join("") || `<tr><td colspan="4" class="muted">Немає відкритого боргу по всіх місяцях.</td></tr>`;
   const invOptions = (snap.invoices || [])
     .map(
       (i) =>
@@ -13076,7 +13076,11 @@ function paintOwnerFinance(snap) {
       <div class="owner-fin-card">
         <div class="lbl">2 · Борг команді</div>
         <div class="val">${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</div>
-        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · ${escapeHtml(monthLabel(state.month))}</div>
+        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · усі місяці${
+          Array.isArray(debt.months) && debt.months.length
+            ? ` (${escapeHtml(String(debt.months[0]))} → ${escapeHtml(String(debt.months[debt.months.length - 1]))})`
+            : ""
+        }</div>
         ${
           debt.fopCover?.present
             ? `<div class="sub">з них FOP top-up: ${fmtOwnerMoney(debt.fopCover.uah, "UAH")} (${fmtOwnerMoney(debt.fopCover.usd, "USD")})</div>`

@@ -109,14 +109,15 @@ Closed page for the **board owner only** (Dmytro). Not Money · Month / Payouts.
 
 ### Team debt + tax reserve
 
-- Debt = accrued − Paid for SuperPlay / Playtika / Slotomania in the board month (Paid stamps unchanged).
-- FOP 6% employer top-up on unpaid fixed DM seats (`fopUsd`) shows as a separate line when present.
+- Debt = accrued − Paid for SuperPlay / Playtika / Slotomania across **all board months** (not only the desk month). Paid stamps stay per-client / per-month / per-mode — unchanged.
+- FOP 6% employer top-up on unpaid fixed DM seats (`fopUsd`) shows as a separate line when present (summed across those months).
 - Tax reserve = `taxReservePct` (default 6%, owner setting) × client inflows in the current calendar quarter.
 - **Мої гроші** = FOP balances (UAH + USD×FX) − team debt − tax reserve.
 
 ### Desk
 
 - Cabinet nav **Фінанси** only when `session.ownerFinance`.
+- Team-debt card label: **усі місяці** (range from `teamDebt.months`), never the active desk month alone.
 - APIs: `GET /api/owner/finance/summary`, `POST .../sync|match|settings|webhook`.
 
 ---
