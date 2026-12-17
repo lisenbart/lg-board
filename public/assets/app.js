@@ -15802,6 +15802,11 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
     render();
     return;
   }
+  if (view === "ownerFinance") {
+    if (!canOwnerFinance()) return;
+    if (openOwnerFinance()) render();
+    return;
+  }
   if (view === "report") {
     state.hoursClient = activeClientId();
     state.view = "report";
