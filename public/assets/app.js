@@ -7649,8 +7649,8 @@ function renderClientReport() {
   if (!all.length) {
     $("board").innerHTML = wrapDlHours(
       `
-      <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>
-      ${bank ? playtikaBankBlockHtml(bank) : ""}`,
+      ${bank ? playtikaBankBlockHtml(bank) : ""}
+      <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
@@ -7664,10 +7664,10 @@ function renderClientReport() {
   if (!tasks.length) {
     $("board").innerHTML = wrapDlHours(
       `
+      ${bank ? playtikaBankBlockHtml(bank) : ""}
       <div class="sp-empty">${
         hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
-      }</div>
-      ${bank ? playtikaBankBlockHtml(bank) : ""}`,
+      }</div>`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
@@ -7842,7 +7842,7 @@ function renderClientReport() {
   const clientDoneKpi = hideHours
     ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
     : "";
-  // Projects first (Used detail), Hour bank under that list.
+  // FIX2 §6: Hour bank hero on top (width = table), then the project list.
   const bankBlock = bank ? playtikaBankBlockHtml(bank) : "";
   const topKpis = hideHours
     ? `${dirKpis}${clientDoneKpi}`
@@ -7854,8 +7854,8 @@ function renderClientReport() {
     : "";
   const reportBody = `
     <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
-      <div class="sp-blocks">${sheets}</div>
       ${bankBlock}
+      <div class="sp-blocks">${sheets}</div>
       ${clientStatusNote}
     </section>`;
   $("board").innerHTML =
@@ -7869,8 +7869,8 @@ function renderClientReport() {
           <div class="client-door-spacer" aria-hidden="true"></div>
           <div class="sp-download">${hoursDownload}</div>
         </div>
-        ${sheets}
         ${bankBlock}
+        ${sheets}
         ${clientStatusNote.replace('client-status-note', 'door-legend client-status-note')}
       </div>
     </section>`
@@ -7880,8 +7880,8 @@ function renderClientReport() {
         <div class="client-door-spacer" aria-hidden="true"></div>
         <div class="sp-download">${hoursDownload}</div>
       </div>
-      <div class="sp-blocks">${sheets}</div>
       ${bankBlock}
+      <div class="sp-blocks">${sheets}</div>
       ${clientStatusNote}
     </section>`;
   if (isFinance() && !isClient()) {
