@@ -1,6 +1,8 @@
 # Front · Owner Finance (Фінанси)
 
-Owner-only Cabinet page. Do not show to manager/crew. Server returns 403 without owner session — never rely on `hidden` alone.
+**LOCKED** with `system/FINANCE.md` + `tools/test_owner_finance.py` (2026-12-17). Visual polish only unless he unlocks logic.
+
+Owner-only Cabinet / Studio page. Do not show to manager/crew. Server returns 403 without owner session — never rely on `hidden` alone.
 
 ## Visibility
 

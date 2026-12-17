@@ -80,6 +80,8 @@ Onboarding a new FOP seat: fill **Employees person card** (same density as Yulia
 
 ## Owner Finance (особистий кабінет · Фінанси)
 
+**LOCKED** (2026-12-17) — feature slice frozen: access, Monobank read-only, all-months team debt, tax reserve, Studio-page chrome (no Pipeline/KPI/Load). Do not change behavior without an explicit unlock. Polish = visual only unless he asks for logic.
+
 Closed page for the **board owner only** (Dmytro). Not Money · Month / Payouts.
 
 ### Access
