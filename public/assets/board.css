@@ -1,89 +1,122 @@
 :root {
-  /* ——— Brand Arcade v2 (design/system/tokens.css) ——— */
-  --bg: #f4f2f8;
+  /* Surfaces & text */
+  --bg: #f6f7fb;
   --surface: #ffffff;
-  --surface-sunken: #faf9fc;
-  --surface-total: #f0edf6;
+  --surface-sunken: #f6f7fb;
+  --surface-total: #f6f7fb;          /* total rows */
   --white: var(--surface);
-  --ink: #1c1433;
-  --ink-muted: #6b6483;
+  --ink: #323338;                    /* body text (was #1c1433) */
+  --ink-muted: #6f7182;              /* labels, meta — min contrast 4.5:1 on white */
   --muted: var(--ink-muted);
-  --line: #e7e3f0;
-  --line-soft: #f0edf6;
-  --accent: #ffc93c;
+  --line: #e6e9ef;
+  --line-soft: #f0f1f5;
+  --line-strong: #c3c6d4;            /* NEW: inputs, secondary buttons, chips */
+
+  /* Brand */
+  --brand-plum: #8e2a6e;             /* primary action, active tab, active filter, links */
+  --brand-plum-hover: #6f1f56;       /* NEW */
+  --brand-plum-soft: #f7ebf3;        /* active chip background, current item in menus */
+  --brand-ink: #1c1433;              /* NEW: sidebar + hero card */
+  --accent: #ffc93c;                 /* YELLOW — only: logo, sidebar active marker, hero figure, CABINET dot */
   --on-accent: #1c1433;
   --accent-soft: #fff4d1;
-  --brand-plum: #8e2a6e;
-  --brand-plum-soft: #f8e6f2;
-  --link: #6d2bd9;
-  --danger: #d6213a;
+  --primary: var(--brand-plum);      /* NEW: every primary button (was yellow) */
+  --on-primary: #ffffff;             /* NEW */
+  --hero-bg: var(--brand-ink);       /* NEW: the one key-number card per page */
+  --hero-figure: var(--accent);      /* NEW */
+  --hero-label: #b9b2d3;             /* NEW */
+  --link: var(--brand-plum);
+  --blue: var(--link);
+  --blue-hover: var(--brand-plum-hover);
+  --danger: #c9304a;                 /* late dates, Missing, Sign out, owed-to-team */
   --red: var(--danger);
-  --blue: var(--link); /* legacy alias — links / focus use violet */
-  --blue-hover: #5b21b6;
-  --orange: #ffb547;
-  --purple: var(--brand-plum);
-  --sky: #38bdf8;
-  --pink: #ff4d5e;
-  --navy: #22c55e;
-  --green: var(--accent);
+  --success-ink: #037f4c;            /* NEW: "Active" text */
+
+  /* Sidebar (stays dark — user decision) */
   --sidebar: #1c1433;
   --sidebar-ink: #ffffff;
   --sidebar-ink-muted: #b9b2d3;
   --sidebar-label: #9b93b8;
   --sidebar-open: #251b45;
-  --sidebar-active: #2e2350;
-  --client-superplay: #6ea8ff;
-  --client-playtika: #a77bff;
-  --client-slotomania: #ffb547;
-  --shadow: 0 10px 30px rgba(28, 20, 51, 0.08);
-  --shadow-pop: 0 10px 30px rgba(28, 20, 51, 0.16);
-  --radius: 10px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 16px;
-  --fs: 13.5px;
-  --fs-sm: 12.5px;
-  --fs-xs: 11px;
-  --fs-title: 22px;
+  --sidebar-active: #2e2350;         /* + inset 3px var(--accent) marker on the active item */
+
+  /* Clients: dot colour + readable text colour for group titles */
+  --client-superplay: #579bfc;
+  --client-superplay-ink: #2f6fd0;   /* NEW */
+  --client-playtika: #a25ddc;
+  --client-playtika-ink: #8a3fc4;    /* NEW */
+  --client-slotomania: #fdab3d;
+  --client-slotomania-ink: #b86e00;  /* NEW */
+
+  /* Shape & elevation */
+  --shadow: 0 1px 2px rgba(28, 20, 51, 0.04);
+  --shadow-pop: 0 8px 24px rgba(28, 20, 51, 0.14);
+  --radius: 8px;
+  --radius-sm: 6px;                  /* buttons, inputs */
+  --radius-md: 8px;                  /* cards, tables, popovers */
+  --radius-lg: 8px;
+  --radius-pill: 16px;               /* filter chips only */
+  --radius-status: 4px;              /* NEW: status labels — flat rectangles, not pills */
+
+  /* Type — one family, max weight 600 (no 700/800, no display font) */
+  --font-display: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs: 14px;
+  --fs-sm: 13px;
+  --fs-xs: 12px;
+  --fs-title: 20px;
   --fw: 400;
-  --fw-med: 600;
-  --topbar-h: 60px;
-  --toolbar-h: 46px;
+  --fw-med: 500;
+  --fw-bold: 600;                    /* NEW: titles, group titles, KPI numbers */
+
+  /* Layout */
+  --topbar-h: 52px;
+  --toolbar-h: 48px;
   --row-h: 40px;
   --head-h: 34px;
-  --pill-w: 168px;
-  --pill-h: 26px;
+  --pill-w: 140px;                   /* status label width (column 152px) */
+  --pill-h: 28px;
   --status-pill-w: var(--pill-w);
   --sidebar-w: 224px;
-  --sidebar-slim: 64px;
-  --content-max: 1440px;
+  --sidebar-slim: 56px;
+  --content-max: 1120px;             /* every desktop page: left-aligned, never full width */
   --reading-col: 720px;
   --drawer-w: 560px;
-  --font-display: "Bricolage Grotesque", "DM Sans", -apple-system, sans-serif;
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Status phases + on-phase text */
-  --phase-start: #ff9142;
-  --on-phase-start: #2a1300;
-  --phase-work: #3358f4;
-  --on-phase-work: #ffffff;
-  --phase-review: #38bdf8;
-  --phase-review-stripe: #7dd3fc;
-  --on-phase-review: #062f45;
-  --phase-client: #7f39fb;
-  --on-phase-client: #ffffff;
-  --phase-fix: #ff4d5e;
-  --on-phase-fix: #3b0007;
-  --phase-done: #22c55e;
-  --on-phase-done: #052e16;
-  --phase-paused: #d3d1e2;
-  --on-phase-paused: #26243a;
-  --phase-cancelled: #1c1433;
-  --on-phase-cancelled: #ffffff;
+  /* Status phases — white text on every one (user decision), no stripes */
+  --phase-start: #fdab3d;    --on-phase-start: #ffffff;      /* Ready to Start = ORANGE */
+  --phase-work: #0086c0;     --on-phase-work: #ffffff;       /* WIP·*, to DEV, Add SFX, SFX in, Finalize·MD */
+  --phase-review: #a25ddc;   --on-phase-review: #ffffff;     /* Art·LP, HTML·LP, Send·HTML, TL Check, Ready to send, Sent to LP */
+  --phase-review-stripe: #a25ddc;                            /* stripes removed: same as review */
+  --phase-client: #ff158a;   --on-phase-client: #ffffff;     /* Art·Client, HTML·Client, Preview·Client, Client */
+  --phase-fix: #e2445c;      --on-phase-fix: #ffffff;        /* Need Fixing · * */
+  --phase-done: #00c875;     --on-phase-done: #ffffff;       /* Closed */
+  --phase-paused: #333333;   --on-phase-paused: #ffffff;     /* On Pause */
+  --phase-cancelled: #bb3354; --on-phase-cancelled: #ffffff; /* Cancelled */
   --check: var(--phase-review);
-  --check-stripe: var(--phase-review-stripe);
+  --check-stripe: var(--phase-review);
+  /* --st-* and --st-*-border keep their current var(--phase-*) mapping — no change needed. */
 
+  /* Row tones: Calm uses colour-coded groups instead of tinted rows → all neutral */
+  --tone-ready: #ffffff; --tone-wip: #ffffff; --tone-fix: #ffffff; --tone-check: #ffffff;
+  --tone-tlcheck: #ffffff; --tone-done: #ffffff; --tone-todev: #ffffff; --tone-client: #ffffff;
+  --tone-closed: #ffffff; --tone-paused: #ffffff; --tone-cancelled: #ffffff; --tone-quote: #ffffff;
+
+  /* Group colours (left bar 6px + title colour) */
+  --group-late: #e2445c;             /* NEW */
+  --group-week: #2f6fd0;             /* NEW */
+  --group-later: #6f7182;            /* NEW */
+
+  --space-half: 4px; --space-1: 8px; --space-2: 12px; --space-3: 16px; --space-4: 24px; --space-5: 32px;
+
+  /* Legacy iOS-cabinet aliases → now plum, not yellow */
+  --ios-bg: var(--bg); --ios-card: var(--surface); --ios-fill: var(--surface-sunken); --ios-group: var(--surface);
+  --ios-sep: var(--line); --ios-label: var(--ink); --ios-secondary: var(--ink-muted);
+  --ios-blue: var(--primary); --ios-blue-hover: var(--brand-plum-hover);
+  --ios-red: var(--danger); --ios-radius: var(--radius-md); --ios-font: var(--font-sans);
+
+
+  /* Status key → phase (unchanged mapping) */
   --st-ready: var(--phase-start);
   --st-wip: var(--phase-work);
   --st-htmlwip: var(--phase-work);
@@ -123,44 +156,20 @@
   --st-paused-border: var(--phase-paused);
   --st-cancelled-border: var(--phase-cancelled);
 
-  --tone-ready: #fff4ea;
-  --tone-wip: #eef2ff;
-  --tone-fix: #fff1f3;
-  --tone-check: #e0f2fe;
-  --tone-tlcheck: #e0f2fe;
-  --tone-done: #dcfce7;
-  --tone-todev: #eef2ff;
-  --tone-client: #f3e8ff;
-  --tone-closed: #dcfce7;
-  --tone-paused: #f4f3f8;
-  --tone-cancelled: #eceaf3;
-  --tone-quote: #fff4ea;
 
-  --space-half: 4px;
-  --space-1: 8px;
-  --space-2: 12px;
-  --space-3: 16px;
-  --space-4: 24px;
-  --space-5: 32px;
+  /* Legacy colour aliases still referenced in board.css */
+  --orange: var(--phase-start);
+  --purple: var(--brand-plum);
+  --sky: var(--phase-work);
+  --pink: var(--phase-client);
+  --navy: var(--phase-done);
+  --green: var(--accent);
+  --fw-bold: 600;
 
-  /* Legacy iOS-cabinet aliases → Brand Arcade (login / cabinets still read these). */
-  --ios-bg: var(--bg);
-  --ios-card: var(--surface);
-  --ios-fill: var(--surface-sunken);
-  --ios-group: var(--surface);
-  --ios-sep: var(--line);
-  --ios-label: var(--ink);
-  --ios-secondary: var(--ink-muted);
-  --ios-blue: var(--accent);
-  --ios-blue-hover: #f0b820;
-  --ios-red: var(--danger);
-  --ios-radius: var(--radius-lg);
-  --ios-font: var(--font-sans);
-
-  font-family: var(--font-sans);
-}
+  font-family: var(--font-sans);}
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body {
   margin: 0;
   height: 100%;
@@ -1292,9 +1301,9 @@ button.nav-group-h.nav-client.active .nav-cab-cue,
 .view-tab.active,
 .fin-tab.active {
   background: transparent;
-  color: var(--blue);
+  color: var(--brand-plum);
   border-color: transparent;
-  border-bottom-color: var(--blue);
+  border-bottom-color: var(--brand-plum);
   font-weight: 600;
   box-shadow: none;
   z-index: 2;
@@ -8820,40 +8829,43 @@ button.nav-group-h,
 }
 
 .btn {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   height: 32px;
   min-height: 32px;
-  padding: 0 var(--space-3);
+  padding: 0 14px;
   font-size: 13px;
-  font-weight: 600;
-  border: 1px solid var(--line);
+  font-weight: 500;
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
 }
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  font-weight: 800;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
 }
-.btn.primary:hover { filter: brightness(0.96); background: var(--accent); }
-.btn.primary:disabled:hover { background: var(--accent); filter: none; }
+.btn.primary:hover { filter: none; background: var(--brand-plum-hover); border-color: var(--brand-plum-hover); }
+.btn.primary:disabled:hover { background: var(--primary); filter: none; }
 .btn.green {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  font-weight: 800;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
 }
 .btn.ghost { background: var(--bg); border-color: transparent; }
 .btn.danger { background: transparent; color: var(--danger); border-color: transparent; }
 
-/* Status pills — phase fill + on-phase text, capsule */
+/* Status pills — flat Calm rectangles, white text */
 .pill {
   height: var(--pill-h);
-  border-radius: var(--radius-pill);
-  font-size: 12.5px;
-  font-weight: 700;
+  width: var(--pill-w);
+  max-width: var(--pill-w);
+  border-radius: var(--radius-status);
+  font-size: 13px;
+  font-weight: 500;
   padding: 0 var(--space-2);
+  justify-content: center;
 }
 .pill.line-DD, .pill.line-DX, .pill.line-DS, .pill.line-DM,
 .pill[class*="line-"] {
@@ -8878,11 +8890,7 @@ button.nav-group-h,
 .status-check, .status-tlcheck, .status-done {
   color: var(--on-phase-review);
   background-color: var(--phase-review);
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--phase-review) 0 8px,
-    var(--phase-review-stripe) 8px 16px
-  );
+  background-image: none;
 }
 .status-approve, .status-preview, .status-sentart, .status-senthtml {
   background: var(--phase-client); color: var(--on-phase-client);
@@ -10890,4 +10898,221 @@ html:not(.phone-ui):not(.hours-host) .top-row > .top-end {
   padding: 4px 6px;
   border-radius: 8px;
   border: 1px solid var(--line, #d8dbe8);
+}
+
+
+/* ——— Calm · Brand overrides (17 Dec 2026) ——— */
+.main,
+.desk-main,
+.board-wrap,
+#board,
+.workspace {
+  max-width: none;
+}
+.board-shell .main-col,
+.main-col,
+.desk-body > .main,
+.content-col {
+  /* content column left-aligned, never stretch past 1120 */
+}
+#board,
+.board-panel,
+.sp-report,
+.fin-card,
+.ios-card,
+.owner-fin {
+  max-width: var(--content-max);
+}
+html:not(.phone) .main-scroll,
+html:not(.phone) .desk-scroll,
+html:not(.phone) #board {
+  /* leave phone alone */
+}
+html:not(.is-phone):not(.phone) #board,
+html:not(.is-phone) .board-inner {
+  max-width: var(--content-max);
+  margin-left: 0;
+  margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Tabs: plum underline 2px */
+.view-tab,
+.fin-tab,
+.ios-segment.studio-tabs .seg,
+.cab-section-tabs .seg {
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+.view-tab.active,
+.fin-tab.active,
+.ios-segment.studio-tabs .seg.on,
+.cab-section-tabs .seg.on {
+  color: var(--brand-plum) !important;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--brand-plum) !important;
+  border-bottom-color: var(--brand-plum) !important;
+}
+
+/* Primary everywhere → plum (catch legacy .btn.primary { blue } / yellow) */
+.btn.primary,
+button.btn.primary,
+#btnCreateTask.btn.primary,
+.btn.primary.login-go {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: var(--on-primary) !important;
+  font-weight: 500 !important;
+}
+.btn.primary:hover,
+#btnCreateTask.btn.primary:hover,
+.btn.primary.login-go:hover {
+  background: var(--brand-plum-hover) !important;
+  border-color: var(--brand-plum-hover) !important;
+  filter: none !important;
+}
+
+/* Filter chips */
+.money-chip,
+.kpi-chip,
+.chip,
+.filter-chip {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  height: 32px;
+}
+.money-chip.on,
+.kpi-chip.on,
+.chip.on,
+.filter-chip.on,
+.money-chip.active {
+  background: var(--brand-plum-soft);
+  border-color: var(--brand-plum);
+  color: var(--brand-plum);
+}
+
+/* Status flat + no stripes */
+.status-btn,
+button.pill.status-pop-btn,
+.pill.status-btn {
+  border-radius: var(--radius-status) !important;
+  width: var(--pill-w);
+  min-width: var(--pill-w);
+  max-width: var(--pill-w);
+  height: var(--pill-h);
+  font-weight: 500;
+  font-size: 13px;
+}
+.status-check,
+.status-tlcheck,
+.status-done,
+.status-btn.is-on.st-check,
+.status-btn.is-on.st-tlcheck,
+.status-btn.is-on.st-done,
+button.pill.status-pop-btn.status-check,
+button.pill.status-pop-btn.status-tlcheck,
+button.pill.status-pop-btn.status-done {
+  background-image: none !important;
+  background-color: var(--phase-review) !important;
+  color: #fff !important;
+  border-color: var(--phase-review) !important;
+}
+
+/* Tables */
+.sp-table thead th,
+.xl-table thead th,
+.fin-table thead th,
+.owner-fin-table thead th {
+  height: var(--head-h);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.sp-table tbody td,
+.xl-table tbody td,
+.fin-table tbody td,
+.owner-fin-table tbody td,
+.row {
+  height: var(--row-h);
+  min-height: var(--row-h);
+}
+
+/* Hero KPI card */
+.kpi-hero,
+.fin-kpi.is-hero,
+.owner-fin-card.mine,
+.pt-bank-hero {
+  background: var(--hero-bg);
+  color: var(--sidebar-ink);
+  border-radius: var(--radius-md);
+}
+.kpi-hero .val,
+.fin-kpi.is-hero .val,
+.owner-fin-card.mine .val,
+.pt-bank-hero .val,
+.kpi-hero b,
+.fin-kpi.is-hero b {
+  color: var(--hero-figure);
+  font-weight: 600;
+}
+.kpi-hero .lbl,
+.fin-kpi.is-hero .lbl,
+.owner-fin-card.mine .lbl {
+  color: var(--hero-label);
+}
+
+/* Sidebar active marker = yellow inset */
+.nav-item.active,
+.side-nav a.active,
+.boards-nav .nav-item.is-active {
+  background: var(--sidebar-active);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Group colour bars */
+.group.is-late,
+.board-group.late .group-head,
+.group-head.is-late {
+  color: var(--group-late);
+  box-shadow: inset 6px 0 0 var(--group-late);
+}
+.group.is-week,
+.board-group.week .group-head,
+.group-head.is-week {
+  color: var(--group-week);
+  box-shadow: inset 6px 0 0 var(--group-week);
+}
+.group.is-later,
+.board-group.later .group-head,
+.group-head.is-later {
+  color: var(--group-later);
+  box-shadow: inset 6px 0 0 var(--group-later);
+}
+
+/* Cap display weight */
+h1, h2, h3, .board-title, .page-title, .brand-word {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+/* Desk content gutter */
+html:not(.phone) .desk .board-scroll,
+html:not(.phone) .desk-main .scroll {
+  padding: 20px 24px;
+}
+
+.nav-label.gap .cab-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
 }

@@ -1,77 +1,136 @@
-/* Lisenbart Board — generated from tokens.json */
-:root, [data-theme="light"] {
-  --bg: #f4f2f8;
+/* Lisenbart Board — "Calm · Brand" tokens (17 Dec 2026)
+   Drop-in replacement for the :root block in assets/board.css (v390) and design/system/tokens.css.
+   SAME variable names as today — only values change, plus a few NEW ones marked NEW.
+   Rule: components read tokens; no hard-coded colours in JS templates. */
+
+:root {
+  /* Surfaces & text */
+  --bg: #f6f7fb;
   --surface: #ffffff;
-  --surface-sunken: #faf9fc;
-  --surface-total: #f0edf6;
-  --line: #e7e3f0;
-  --line-soft: #f0edf6;
-  --ink: #1c1433;
-  --ink-muted: #6b6483;
-  --accent: #ffc93c;
+  --surface-sunken: #f6f7fb;
+  --surface-total: #f6f7fb;          /* total rows */
+  --white: var(--surface);
+  --ink: #323338;                    /* body text (was #1c1433) */
+  --ink-muted: #6f7182;              /* labels, meta — min contrast 4.5:1 on white */
+  --muted: var(--ink-muted);
+  --line: #e6e9ef;
+  --line-soft: #f0f1f5;
+  --line-strong: #c3c6d4;            /* NEW: inputs, secondary buttons, chips */
+
+  /* Brand */
+  --brand-plum: #8e2a6e;             /* primary action, active tab, active filter, links */
+  --brand-plum-hover: #6f1f56;       /* NEW */
+  --brand-plum-soft: #f7ebf3;        /* active chip background, current item in menus */
+  --brand-ink: #1c1433;              /* NEW: sidebar + hero card */
+  --accent: #ffc93c;                 /* YELLOW — only: logo, sidebar active marker, hero figure, CABINET dot */
   --on-accent: #1c1433;
   --accent-soft: #fff4d1;
-  --brand-plum: #8e2a6e;
-  --brand-plum-soft: #f8e6f2;
-  --link: #6d2bd9;
-  --danger: #d6213a;
+  --primary: var(--brand-plum);      /* NEW: every primary button (was yellow) */
+  --on-primary: #ffffff;             /* NEW */
+  --hero-bg: var(--brand-ink);       /* NEW: the one key-number card per page */
+  --hero-figure: var(--accent);      /* NEW */
+  --hero-label: #b9b2d3;             /* NEW */
+  --link: var(--brand-plum);
+  --blue: var(--link);
+  --blue-hover: var(--brand-plum-hover);
+  --danger: #c9304a;                 /* late dates, Missing, Sign out, owed-to-team */
+  --red: var(--danger);
+  --success-ink: #037f4c;            /* NEW: "Active" text */
+
+  /* Sidebar (stays dark — user decision) */
   --sidebar: #1c1433;
   --sidebar-ink: #ffffff;
   --sidebar-ink-muted: #b9b2d3;
   --sidebar-label: #9b93b8;
   --sidebar-open: #251b45;
-  --sidebar-active: #2e2350;
-  --client-superplay: #6ea8ff;
-  --client-playtika: #a77bff;
-  --client-slotomania: #ffb547;
-  --phase-start: #ff9142;
-  --on-phase-start: #2a1300;
-  --phase-work: #3358f4;
-  --on-phase-work: #ffffff;
-  --phase-review: #38bdf8;
-  --phase-review-stripe: #7dd3fc;
-  --on-phase-review: #062f45;
-  --phase-client: #7f39fb;
-  --on-phase-client: #ffffff;
-  --phase-fix: #ff4d5e;
-  --on-phase-fix: #3b0007;
-  --phase-done: #22c55e;
-  --on-phase-done: #052e16;
-  --phase-paused: #d3d1e2;
-  --on-phase-paused: #26243a;
-  --phase-cancelled: #1c1433;
-  --on-phase-cancelled: #ffffff;
-  --tone-fix: #fff1f3;
-  --shadow-pop: 0 10px 30px rgba(28, 20, 51, 0.16);
-}
-:root {
-  --space-half: 4px;
-  --space-1: 8px;
-  --space-2: 12px;
-  --space-3: 16px;
-  --space-4: 24px;
-  --space-5: 32px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 16px;
-  --topbar-h: 60px;
-  --toolbar-h: 46px;
+  --sidebar-active: #2e2350;         /* + inset 3px var(--accent) marker on the active item */
+
+  /* Clients: dot colour + readable text colour for group titles */
+  --client-superplay: #579bfc;
+  --client-superplay-ink: #2f6fd0;   /* NEW */
+  --client-playtika: #a25ddc;
+  --client-playtika-ink: #8a3fc4;    /* NEW */
+  --client-slotomania: #fdab3d;
+  --client-slotomania-ink: #b86e00;  /* NEW */
+
+  /* Shape & elevation */
+  --shadow: 0 1px 2px rgba(28, 20, 51, 0.04);
+  --shadow-pop: 0 8px 24px rgba(28, 20, 51, 0.14);
+  --radius: 8px;
+  --radius-sm: 6px;                  /* buttons, inputs */
+  --radius-md: 8px;                  /* cards, tables, popovers */
+  --radius-lg: 8px;
+  --radius-pill: 16px;               /* filter chips only */
+  --radius-status: 4px;              /* NEW: status labels — flat rectangles, not pills */
+
+  /* Type — one family, max weight 600 (no 700/800, no display font) */
+  --font-display: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs: 14px;
+  --fs-sm: 13px;
+  --fs-xs: 12px;
+  --fs-title: 20px;
+  --fw: 400;
+  --fw-med: 500;
+  --fw-bold: 600;                    /* NEW: titles, group titles, KPI numbers */
+
+  /* Layout */
+  --topbar-h: 52px;
+  --toolbar-h: 48px;
   --row-h: 40px;
   --head-h: 34px;
-  --pill-w: 168px;
-  --pill-h: 26px;
+  --pill-w: 140px;                   /* status label width (column 152px) */
+  --pill-h: 28px;
+  --status-pill-w: var(--pill-w);
   --sidebar-w: 224px;
-  --content-max: 1440px;
+  --sidebar-slim: 56px;
+  --content-max: 1120px;             /* every desktop page: left-aligned, never full width */
   --reading-col: 720px;
-  --font-display: "Bricolage Grotesque", "DM Sans", -apple-system, sans-serif;
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --drawer-w: 560px;
+
+  /* Status phases — white text on every one (user decision), no stripes */
+  --phase-start: #fdab3d;    --on-phase-start: #ffffff;      /* Ready to Start = ORANGE */
+  --phase-work: #0086c0;     --on-phase-work: #ffffff;       /* WIP·*, to DEV, Add SFX, SFX in, Finalize·MD */
+  --phase-review: #a25ddc;   --on-phase-review: #ffffff;     /* Art·LP, HTML·LP, Send·HTML, TL Check, Ready to send, Sent to LP */
+  --phase-review-stripe: #a25ddc;                            /* stripes removed: same as review */
+  --phase-client: #ff158a;   --on-phase-client: #ffffff;     /* Art·Client, HTML·Client, Preview·Client, Client */
+  --phase-fix: #e2445c;      --on-phase-fix: #ffffff;        /* Need Fixing · * */
+  --phase-done: #00c875;     --on-phase-done: #ffffff;       /* Closed */
+  --phase-paused: #333333;   --on-phase-paused: #ffffff;     /* On Pause */
+  --phase-cancelled: #bb3354; --on-phase-cancelled: #ffffff; /* Cancelled */
+  --check: var(--phase-review);
+  --check-stripe: var(--phase-review);
+  /* --st-* and --st-*-border keep their current var(--phase-*) mapping — no change needed. */
+
+  /* Row tones: Calm uses colour-coded groups instead of tinted rows → all neutral */
+  --tone-ready: #ffffff; --tone-wip: #ffffff; --tone-fix: #ffffff; --tone-check: #ffffff;
+  --tone-tlcheck: #ffffff; --tone-done: #ffffff; --tone-todev: #ffffff; --tone-client: #ffffff;
+  --tone-closed: #ffffff; --tone-paused: #ffffff; --tone-cancelled: #ffffff; --tone-quote: #ffffff;
+
+  /* Group colours (left bar 6px + title colour) */
+  --group-late: #e2445c;             /* NEW */
+  --group-week: #2f6fd0;             /* NEW */
+  --group-later: #6f7182;            /* NEW */
+
+  --space-half: 4px; --space-1: 8px; --space-2: 12px; --space-3: 16px; --space-4: 24px; --space-5: 32px;
+
+  /* Legacy iOS-cabinet aliases → now plum, not yellow */
+  --ios-bg: var(--bg); --ios-card: var(--surface); --ios-fill: var(--surface-sunken); --ios-group: var(--surface);
+  --ios-sep: var(--line); --ios-label: var(--ink); --ios-secondary: var(--ink-muted);
+  --ios-blue: var(--primary); --ios-blue-hover: var(--brand-plum-hover);
+  --ios-red: var(--danger); --ios-radius: var(--radius-md); --ios-font: var(--font-sans);
+
+  font-family: var(--font-sans);
 }
-.page-title { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
-.figure { font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 800; }
-.brand { font-family: var(--font-display); font-size: 15px; line-height: 16px; font-weight: 800; }
-.section-title { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 700; }
-.body { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; font-weight: 400; }
-.body-strong { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; font-weight: 600; }
-.small { font-family: var(--font-sans); font-size: 12.5px; line-height: 16px; font-weight: 700; }
-.label { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.07em; }
+
+/* Global fix: [hidden] must win over component display rules (bug: LP sees Cabinet items) */
+[hidden] { display: none !important; }
+
+.page-title { font-family: var(--font-sans); font-size: var(--fs-title); line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.figure { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 600; }
+.brand { font-family: var(--font-sans); font-size: 15px; line-height: 16px; font-weight: 600; }
+.section-title { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: var(--fs); line-height: 20px; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: var(--fs); line-height: 20px; font-weight: 600; }
+.small { font-family: var(--font-sans); font-size: var(--fs-sm); line-height: 16px; font-weight: 500; }
+.label { font-family: var(--font-sans); font-size: var(--fs-xs); line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }

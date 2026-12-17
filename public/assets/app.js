@@ -433,12 +433,17 @@ function paintSideSettingsFoot() {
     foot.innerHTML = "";
     return;
   }
+  // Calm · Brand S5: desktop Sound / Pings / Sign out live in the avatar menu —
+  // sidebar gear stays phone-only (`#phoneSettingsBtn`).
+  if (!isPhone()) {
+    foot.innerHTML = "";
+    return;
+  }
   const p = me();
   const badge = jobMeta(p);
   const soundOn = soundPrefs.on && soundPrefs.volume > 0;
   const pingsOn = pushIsOn();
   const keepOpen = phoneSettingsOpen();
-  // Desktop + phone: Settings in the sidebar foot (Sound / Pings / Sign out).
   foot.innerHTML = `
       <div class="phone-foot-bar">
         <div class="phone-who" data-desk-hide="1">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
@@ -764,12 +769,13 @@ function boardHeading() {
   const c = clientMeta(activeClientId());
   if (state.view === "team") return "Settings · Team";
   if (state.view === "crew") return "Settings · Crew";
-  if (state.view === "payouts") return "Money · Payouts";
-  if (state.view === "ownerFinance") return "Фінанси";
+  // Calm · Brand S2: Month / Payouts / Bank share the page title "Money".
+  if (state.view === "payouts" || state.view === "ownerFinance" || state.view === "close" || state.view === "overview") {
+    return "Money";
+  }
   if (state.view === "cabinets") {
     return state.cabinetsScope === "all" ? "Settings · Clients" : `${c.label} · Settings`;
   }
-  if (state.view === "close" || state.view === "overview") return "Money";
   if (state.view === "report") return "Hours";
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
@@ -1362,7 +1368,7 @@ async function switchPreviewSeat(personId) {
   ) {
     if (!isFinance()) state.view = "board";
   }
-  if (state.view === "crew" && !canOps()) state.view = "board";
+  if (state.view === "crew" && !isFinance()) state.view = "board";
   paintDeskHop();
   render();
 }
@@ -4193,19 +4199,19 @@ function renderBoardsNav() {
     .join("");
   setHtmlIfChanged(root, html);
   if (studio) {
+    // Calm · Brand S1: Cabinet is DL-only (not LP / TL / crew).
     const dl = isFinance();
-    const peopleSeat = dl || me().role === "manager";
-    studio.hidden = !peopleSeat;
-    // Cabinet: Money | Hours | Settings (setup) — see .cursor prompts / Claude IA.
-    if ($("navCabMoney")) $("navCabMoney").hidden = !dl;
-    if ($("navCabOwnerFinance")) $("navCabOwnerFinance").hidden = !canOwnerFinance();
+    studio.hidden = !dl;
     if ($("navCabHours")) $("navCabHours").hidden = !dl;
-    if ($("navCabSettings")) $("navCabSettings").hidden = !peopleSeat;
+    if ($("navCabMoney")) $("navCabMoney").hidden = !dl;
+    if ($("navCabSettings")) $("navCabSettings").hidden = !dl;
+    // Bank is a Money tab — never a separate sidebar item (S2 / S9).
+    if ($("navCabOwnerFinance")) $("navCabOwnerFinance").hidden = true;
     const sec = cabinetSection();
-    $("navCabMoney")?.classList.toggle("active", sec === "money");
-    $("navCabOwnerFinance")?.classList.toggle("active", state.view === "ownerFinance");
     $("navCabHours")?.classList.toggle("active", sec === "hours");
+    $("navCabMoney")?.classList.toggle("active", sec === "money");
     $("navCabSettings")?.classList.toggle("active", sec === "settings");
+    $("navCabOwnerFinance")?.classList.remove("active");
   }
 }
 
@@ -4620,7 +4626,7 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
     });
     tabs.push({ id: "excel", label: "Excel" });
-    tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
+    tabs.push({ id: "guide", label: "How it works" });
   }
   // Legacy Ready to send tab → Pipeline (To Client KPI removed).
   if (state.view === "ready") {
@@ -4638,8 +4644,10 @@ function renderChrome() {
   if (state.view === "overview" && !isFinance()) state.view = "board";
   if (state.view === "payouts" && !isFinance()) state.view = "board";
   if (state.view === "team" && !isFinance()) state.view = "board";
+  if (state.view === "close" && !isFinance()) state.view = "board";
+  if (state.view === "report" && !isFinance()) state.view = "board";
   if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
-  if (state.view === "crew" && !canOps()) state.view = "board";
+  if (state.view === "crew" && !isFinance()) state.view = "board";
   const views = $("views");
   if (tabs.length <= 1) {
     if (views) {
@@ -12822,7 +12830,12 @@ function previewCabinetWrite(payload, { archived } = {}) {
 }
 
 function isMoneyView() {
-  return state.view === "close" || state.view === "payouts" || state.view === "overview";
+  return (
+    state.view === "close" ||
+    state.view === "payouts" ||
+    state.view === "overview" ||
+    state.view === "ownerFinance"
+  );
 }
 
 function cabinetSection() {
@@ -12835,6 +12848,7 @@ function cabinetSection() {
 function cabinetPageTab() {
   if (state.view === "close" || state.view === "overview") return "month";
   if (state.view === "payouts") return "payouts";
+  if (state.view === "ownerFinance") return "bank";
   if (state.view === "cabinets") return "clients";
   if (state.view === "team") return "team";
   if (state.view === "crew") return "crew";
@@ -12851,11 +12865,12 @@ function cabinetSectionTabsHtml() {
   if (sec === "money") {
     label = "Money";
     parts = [seg("month", "Month"), seg("payouts", "Payouts")];
+    if (canOwnerFinance()) parts.push(seg("bank", "Bank"));
   } else if (sec === "settings") {
     label = "Settings";
-    parts = isFinance()
-      ? [seg("clients", "Clients"), seg("team", "Team"), seg("crew", "Crew")]
-      : [seg("crew", "Crew")];
+    // S1: Settings (incl. Crew) is DL-only — no LP Crew tab.
+    if (!isFinance()) return "";
+    parts = [seg("clients", "Clients"), seg("team", "Team"), seg("crew", "Crew")];
   } else {
     return "";
   }
@@ -12882,7 +12897,8 @@ function openStudioTeam() {
 }
 
 function openStudioCrew() {
-  if (!canOps()) return false;
+  // Calm · Brand S1: Crew is DL-only (was canOps / LP).
+  if (!isFinance()) return false;
   if (state.view === "crew") return false;
   state.view = "crew";
   return true;
@@ -12978,10 +12994,14 @@ function renderOwnerFinance() {
   const board = $("board");
   if (!board) return;
   if (!canOwnerFinance()) {
-    board.innerHTML = `<p class="io-empty">Фінанси доступні лише власнику.</p>`;
+    board.innerHTML = studioPageHtml({ body: `<p class="io-empty">Bank is owner-only.</p>` });
+    bindCabinetSectionTabs();
     return;
   }
-  board.innerHTML = `<section class="owner-fin" id="ownerFinRoot"><p class="muted">Завантаження…</p></section>`;
+  board.innerHTML = studioPageHtml({
+    body: `<div class="owner-fin" id="ownerFinRoot"><p class="muted">Loading…</p></div>`,
+  });
+  bindCabinetSectionTabs();
   paintOwnerFinance(state.ownerFinanceSnap);
   loadOwnerFinanceSummary(false).then((snap) => paintOwnerFinance(snap));
 }
@@ -12990,8 +13010,8 @@ function paintOwnerFinance(snap) {
   const root = $("ownerFinRoot") || $("board");
   if (!root) return;
   if (!snap) {
-    root.innerHTML = `<section class="owner-fin"><p class="muted">Немає даних. Натисни Sync.</p>
-      <div class="owner-fin-actions"><button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button></div></section>`;
+    root.innerHTML = `<div class="owner-fin"><p class="muted">No bank data yet. Press Sync Monobank.</p>
+      <div class="owner-fin-actions"><button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button></div></div>`;
     $("ownerFinSync")?.addEventListener("click", async () => {
       toast("Sync…");
       const next = await loadOwnerFinanceSummary(true);
@@ -13012,12 +13032,6 @@ function paintOwnerFinance(snap) {
         <div class="muted">${a.currency === "UAH" ? "" : `≈ ${fmtOwnerMoney(a.uahEquiv, "UAH")}`}</div></div></div>`,
     )
     .join("");
-  const peopleRows = (debt.people || [])
-    .map(
-      (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
-        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
-    )
-    .join("") || `<tr><td colspan="4" class="muted">Немає відкритого боргу по всіх місяцях.</td></tr>`;
   const invOptions = (snap.invoices || [])
     .map(
       (i) =>
@@ -13028,10 +13042,10 @@ function paintOwnerFinance(snap) {
     .map((row) => {
       const badge = row.matched
         ? `<span class="owner-fin-badge ok">${escapeHtml(row.project || row.clientId || "matched")}</span>`
-        : `<span class="owner-fin-badge warn">не зіставлено</span>`;
+        : `<span class="owner-fin-badge warn">unmatched</span>`;
       const matchCell = row.matched
         ? escapeHtml(row.invoiceLabel || row.invoiceId || "")
-        : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— інвойс —</option>${invOptions}</select>`;
+        : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— invoice —</option>${invOptions}</select>`;
       return `<tr>
         <td>${escapeHtml(fmtOwnerWhen(row.at))}<div class="muted">${escapeHtml(row.description || "")}</div></td>
         <td class="num">${fmtOwnerMoney(row.amount, row.currency)}</td>
@@ -13039,67 +13053,76 @@ function paintOwnerFinance(snap) {
         <td>${badge}<div>${matchCell}</div></td>
       </tr>`;
     })
-    .join("") || `<tr><td colspan="4" class="muted">Ще немає приходів від клієнтів у базі.</td></tr>`;
+    .join("") || `<tr><td colspan="4" class="muted">No client inflows in the store yet.</td></tr>`;
 
-  root.innerHTML = `<section class="owner-fin">
+  const debtEmpty = `<tr><td colspan="4" class="muted">No open team debt across months.</td></tr>`;
+  const peopleRowsEn = (debt.people || []).length
+    ? (debt.people || [])
+        .map(
+          (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
+        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
+        )
+        .join("")
+    : debtEmpty;
+
+  root.innerHTML = `<div class="owner-fin">
     <div class="owner-fin-head">
       <div>
-        <h2>Фінанси</h2>
-        <div class="owner-fin-meta">Оновлено: ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}
-          · FX ${fx ? fx.toFixed(2) : "—"} ₴/$ (${escapeHtml(snap.fx?.source || "")})
-          ${snap.sample ? " · sample data (немає MONOBANK_TOKEN)" : ""}
-          ${snap.tokenConfigured ? "" : " · токен не заданий"}</div>
+        <div class="owner-fin-meta">Updated: ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}
+          · FX ${fx ? fx.toFixed(2) : "—"} ₴/$ (${escapeHtml(snap.fx?.source || "")}${snap.fx?.side === "rateBuy" ? " · sell USD" : ""})
+          ${snap.sample ? " · sample data (no MONOBANK_TOKEN)" : ""}
+          ${snap.tokenConfigured ? "" : " · token not set"}</div>
       </div>
       <div class="owner-fin-actions">
-        <button type="button" class="btn primary" id="ownerFinSync">Sync</button>
+        <button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button>
       </div>
     </div>
     <div class="owner-fin-hero">
       <div class="owner-fin-card">
-        <div class="lbl">1 · На рахунках ФОП</div>
+        <div class="lbl">On FOP accounts</div>
         <div class="val">${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</div>
-        <div class="sub">Гривні + валюта в гривневому еквіваленті</div>
-        <div class="owner-fin-accounts" style="margin-top:10px">${accounts || `<div class="muted">Немає FOP рахунків</div>`}</div>
+        <div class="sub">UAH + FX for foreign balances</div>
+        <div class="owner-fin-accounts" style="margin-top:10px">${accounts || `<div class="muted">No FOP accounts</div>`}</div>
       </div>
       <div class="owner-fin-card">
-        <div class="lbl">2 · Борг команді</div>
+        <div class="lbl">Owed to team</div>
         <div class="val">${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</div>
-        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · усі місяці${
+        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · all months${
           Array.isArray(debt.months) && debt.months.length
             ? ` (${escapeHtml(String(debt.months[0]))} → ${escapeHtml(String(debt.months[debt.months.length - 1]))})`
             : ""
         }</div>
         ${
           debt.fopCover?.present
-            ? `<div class="sub">з них FOP top-up: ${fmtOwnerMoney(debt.fopCover.uah, "UAH")} (${fmtOwnerMoney(debt.fopCover.usd, "USD")})</div>`
+            ? `<div class="sub">incl. FOP top-up: ${fmtOwnerMoney(debt.fopCover.uah, "UAH")} (${fmtOwnerMoney(debt.fopCover.usd, "USD")})</div>`
             : `<div class="sub muted">${escapeHtml(debt.fopCover?.note || snap.fopTaxNote || "")}</div>`
         }
       </div>
       <div class="owner-fin-card">
-        <div class="lbl">3 · Резерв на податки</div>
+        <div class="lbl">Tax reserve ${pct}%</div>
         <div class="val">${fmtOwnerMoney(reserve.reserveUah, "UAH")}</div>
-        <div class="sub">${pct}% від клієнтських приходів кварталу ${escapeHtml(reserve.quarterStart || "")} → ${escapeHtml(reserve.quarterEnd || "")}</div>
+        <div class="sub">of client inflows ${escapeHtml(reserve.quarterStart || "")} → ${escapeHtml(reserve.quarterEnd || "")}</div>
         <div class="owner-fin-settings" style="margin-top:10px">
-          <label>Ставка % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
+          <label>Rate % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
           <button type="button" class="btn" id="ownerTaxSave">Save</button>
         </div>
       </div>
       <div class="owner-fin-card mine${mineNeg ? " is-neg" : ""}">
-        <div class="lbl">4 · Мої гроші</div>
+        <div class="lbl">Yours after debt and reserve</div>
         <div class="val">${fmtOwnerMoney(snap.mineUah, "UAH")}</div>
-        <div class="sub">Рахунки − борг команді − резерв</div>
-        ${mineNeg ? `<div class="owner-fin-warn">Менше нуля — резерв або борг перевищують залишок на ФОП.</div>` : ""}
+        <div class="sub">Accounts − owed to team − tax reserve</div>
+        ${mineNeg ? `<div class="owner-fin-warn">Below zero — reserve or debt exceeds FOP balance.</div>` : ""}
       </div>
     </div>
     <div>
-      <h3 style="margin:0 0 8px">Борг по людях</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Хто</th><th>Проєкт</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRows}</tbody></table></div>
+      <h3 style="margin:0 0 8px">Owed to team</h3>
+      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Who</th><th>Project</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRowsEn}</tbody></table></div>
     </div>
     <div>
-      <h3 style="margin:0 0 8px">Останні приходи від клієнтів</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Коли</th><th class="num">Сума</th><th>Платник</th><th>Інвойс</th></tr></thead><tbody>${inflows}</tbody></table></div>
+      <h3 style="margin:0 0 8px">Client payments in</h3>
+      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>When</th><th class="num">Amount</th><th>Payer</th><th>Invoice</th></tr></thead><tbody>${inflows}</tbody></table></div>
     </div>
-  </section>`;
+  </div>`;
 
   $("ownerFinSync")?.addEventListener("click", async () => {
     toast("Sync Monobank…");
@@ -13197,19 +13220,21 @@ function bindCabinetSectionTabs() {
   $("board")?.querySelectorAll("[data-cab-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.cabTab;
-      if (!isFinance() && next !== "crew") return;
+      if (!isFinance()) return;
       const changed =
         next === "month" || next === "overview"
           ? openStudioFinance()
           : next === "payouts"
             ? openStudioPayouts()
-            : next === "clients"
-              ? openStudioClientsHub()
-              : next === "team"
-                ? openStudioTeam()
-                : next === "crew"
-                  ? openStudioCrew()
-                  : false;
+            : next === "bank"
+              ? openOwnerFinance()
+              : next === "clients"
+                ? openStudioClientsHub()
+                : next === "team"
+                  ? openStudioTeam()
+                  : next === "crew"
+                    ? openStudioCrew()
+                    : false;
       if (changed) render();
     });
   });
