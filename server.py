@@ -3575,7 +3575,10 @@ class Handler(SimpleHTTPRequestHandler):
                 month = data.get("month") or db.get("meta", {}).get("month") or "2026-10"
                 cid = str(data.get("clientId") or sys_client.SUPERPLAY).strip() or sys_client.SUPERPLAY
                 direction = str(data.get("direction") or data.get("dir") or "").strip()
-                n = sys_finance.set_employee_paid(db, cid, month, person_id, paid, direction, utc_now())
+                mode = str(data.get("mode") or data.get("billing") or data.get("payMode") or "hourly").strip()
+                n = sys_finance.set_employee_paid(
+                    db, cid, month, person_id, paid, direction, utc_now(), mode=mode
+                )
                 if n:
                     save_db(db)
                 try:

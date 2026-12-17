@@ -57,6 +57,7 @@ Phone 390 px (`screens/10…11`): Login · Pipeline · Task sheet · Status shee
 - Drawer 560px: sticky meta strip on top, equal card sections, footer `More ⋯` (Delete, Mark Closed, Cancel task inside) · Cancel · Save (yellow).
 - Sensitive data (card, IBAN, Tax ID) masked, shown only while the field has focus. PIN never shown.
 - Person card Drive folder ids (root / agreement / ACTs): each row is input + **Copy** + **Open** (Drive URL). Same verb pattern as link rows / “Open Drive” elsewhere — see `system/EMPLOYEES.md` and `pcDriveFolderFieldHtml`.
+- Money · Payouts Paid column: **To pay** / **Paid** per row. SuperPlay blocks 1–2 are hourly, block 3 is fixed DM — stamps are independent (`system/FINANCE.md` Paid stamps).
 - Empty state: bold fact + what fills it + action. Never "EMPTY" or "—" alone. Skeleton on cold start, no white screen.
 - Fonts: Bricolage Grotesque (display, numbers, titles), DM Sans (UI). Rail dark plum `--sidebar`, accent yellow `--accent`.
 - Phone: white cards, bottom bar Queue / For you / Hours / Money (performers: Queue / For you), task card and status as bottom sheets.

@@ -54,6 +54,7 @@ bill_rate_for_task = finance_io.bill_rate_for_task
 is_employee_paid = finance_io.is_employee_paid
 employee_paid_key = finance_io.employee_paid_key
 employee_paid_map = finance_io.employee_paid_map
+norm_employee_pay_mode = finance_io.norm_employee_pay_mode
 set_employee_paid = finance_io.set_employee_paid
 set_crew_paid = finance_io.set_crew_paid
 set_person_crew_paid = finance_io.set_person_crew_paid
@@ -110,6 +111,7 @@ __all__ = [
     "is_employee_paid",
     "employee_paid_key",
     "employee_paid_map",
+    "norm_employee_pay_mode",
     "set_employee_paid",
     "set_crew_paid",
     "set_person_crew_paid",

@@ -92,7 +92,7 @@
 | SYSTEM audit (`tools/audit_backend_system.py`) | locked | portal seats 1×builtin, Finance picture, rates |
 | Login / session gate | locked | cold UI: Studio seats + `/superplay\|playtika\|slotomania` (`tools/test_login_gate.py`) |
 | Sidebar Pipeline | locked | Pipeline = clients×dirs; Cabinet = Money/Hours/Settings (DL) / Settings (LP); performers = Pipeline only |
-| Cabinet Money | locked | DL-only Month/Payouts; Finance snapshot SoT; no Overview tab; NBU/Tax edit without remount (`system/FINANCE.md`, `tools/test_money_structure.py`) |
+| Cabinet Money | locked | DL-only Month/Payouts; Finance snapshot SoT; no Overview tab; NBU/Tax edit without remount; hourly Paid ≠ fixed DM Paid (`system/FINANCE.md`, `tools/test_money_structure.py`, `tools/test_employee_paid_modes.py`) |
 | Hours (+ Playtika bank) | locked | reconciliation list; DL bank edit; no Money tabs (`tools/test_hours_structure.py`) |
 | Settings Team / Crew | locked | DL Clients/Team/Crew; LP Crew only; Team=people SoT (`tools/test_settings_structure.py`) |
 | Employees · person card FOP | locked | Pay+FOP pack like Yulia; `SEED_PROFILES` + `FOP_CARD_APPLY`; live = GitHub `studio` (`system/EMPLOYEES.md`, `tools/test_fop_person_card.py`, `.cursor/prompts/front-employees-person-card.md`) |

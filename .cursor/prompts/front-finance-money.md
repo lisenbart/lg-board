@@ -24,6 +24,15 @@ Breaking this remounts Money → lag, value jump, Unassigned flash.
 
 MGX **Unassigned** = leftover hours without a person from the Finance snapshot. Not an NBU side-effect. Fix remount races; do not hide real unassigned hours to paper over a remount bug.
 
+## Paid · hours vs fixed (hard rule)
+
+SuperPlay Payouts has three blocks. Each person’s **To pay / Paid** is keyed by direction **and** mode:
+
+- MGX / Playables **hourly** → `mode: "hourly"`
+- Playables **fixed DM** → `mode: "fixed"`
+
+Never reuse one Paid stamp across hourly and fixed. Buttons must send `data-mode` / API `mode`. Read `system/FINANCE.md` § Paid stamps.
+
 ## FOP acts vs person profile
 
 - **Acts** (pick packs, draft, status, download) stay on Money / Finance APIs.
