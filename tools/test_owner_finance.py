@@ -41,6 +41,14 @@ def main() -> None:
             ofi.session_is_owner({"email": "x@y.z", "role": "finance", "ownerAuth": True, "homeRole": "finance"}),
             "ownerAuth finance session allowed",
         )
+        check(
+            ofi.session_is_owner({"role": "finance", "homeRole": "finance", "homeSeatId": "finance"}),
+            "DL PIN home seat is owner without email",
+        )
+        check(
+            not ofi.session_is_owner({"role": "finance", "homeRole": "manager", "homeSeatId": "manager"}),
+            "manager home seat denied even if hopped to finance role",
+        )
 
         out = ofi.refresh_accounts()
         check(out.get("sample") is True, "sample accounts without token")
