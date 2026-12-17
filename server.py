@@ -27,6 +27,7 @@ import excel_io
 import mirror_io
 import notice_io
 import owner_auth_io
+import owner_finance_io
 import push_io
 from system import client as sys_client
 from system import crew as sys_crew
@@ -40,8 +41,32 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-13s"
+BUILD = "2026-12-17a"
 LOCK = threading.Lock()
+
+
+def _load_dotenv(path: Path = ROOT / ".env") -> None:
+    """Load KEY=VALUE lines into os.environ if unset. Never logs values."""
+    import os
+
+    if not path.is_file():
+        return
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            text = line.strip()
+            if not text or text.startswith("#") or "=" not in text:
+                continue
+            key, _, val = text.partition("=")
+            key = key.strip()
+            if not key or key in os.environ:
+                continue
+            val = val.strip().strip("'").strip('"')
+            os.environ[key] = val
+    except OSError:
+        return
+
+
+_load_dotenv()
 _FILES_LOCK = threading.Lock()
 _INGEST_LOCK = threading.Lock()
 _REV_COND = threading.Condition()
@@ -2070,6 +2095,32 @@ class Handler(SimpleHTTPRequestHandler):
     def _session(self) -> dict | None:
         return auth_io.session_of(self._token())
 
+    def _session_public(self, sess: dict | None) -> dict | None:
+        """Session payload for the desk — never leak owner Finance to non-owners."""
+        if not isinstance(sess, dict):
+            return sess
+        out = dict(sess)
+        out["ownerFinance"] = bool(owner_finance_io.session_is_owner(sess))
+        return out
+
+    def _cross_site_write_blocked(self) -> bool:
+        """Refuse cross-site state-changing requests when Sec-Fetch-Site is present."""
+        site = str(self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if not site:
+            return False
+        return site not in {"same-origin", "none"}
+
+    def _require_owner_finance(self) -> dict | None:
+        """Owner-only gate for Фінанси page/API. Returns session or writes 401/403."""
+        sess = self._session()
+        if not sess:
+            self._json(401, {"error": "sign in"})
+            return None
+        if not owner_finance_io.session_is_owner(sess):
+            self._json(403, {"error": "owner only"})
+            return None
+        return sess
+
     def _peer_ip(self) -> str:
         """IP for login lockout.
 
@@ -2302,7 +2353,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             with LOCK:
                 db = peek_db()
-            self._json(200, {"session": sess, "state": sys_employees.view_state(db, sess)})
+            self._json(
+                200,
+                {"session": self._session_public(sess), "state": sys_employees.view_state(db, sess)},
+            )
             return
         if path == "/api/push/key":
             sess = self._session()
@@ -2487,6 +2541,25 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(401, {"error": "sign in"})
                 return
             self._comment_file(parts[1], parts[2])
+            return
+        if path == "/api/owner/finance/summary":
+            if not self._require_owner_finance():
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            with LOCK:
+                db = peek_db()
+                month = (qs.get("month") or [""])[0] or (db.get("meta") or {}).get("month") or "2026-10"
+                nbu = None
+                try:
+                    nbu = float(((db.get("meta") or {}).get("nbuRate")) or 0) or None
+                except (TypeError, ValueError):
+                    nbu = None
+            try:
+                pack = owner_finance_io.summary(db, month, nbu_fallback=nbu)
+            except Exception as e:
+                self._json(409, {"error": str(e)[:200]})
+                return
+            self._json(200, pack)
             return
         if path == "/api/finance/snapshot":
             if not finance:
@@ -2719,6 +2792,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/hooks/deploy":
             self._guard(self._handle_deploy_hook)
             return
+        if path == "/api/hooks/monobank":
+            self._guard(self._handle_monobank_hook)
+            return
         if path == "/api/tasks/video/bytes":
             self._guard(self._handle_video_bytes)
             return
@@ -2767,6 +2843,27 @@ class Handler(SimpleHTTPRequestHandler):
             return
         queued = deploy_io.schedule_update()
         self._json(202, {"ok": True, "accepted": True, "queued": queued, "build": BUILD})
+
+    def _handle_monobank_hook(self) -> None:
+        """Monobank StatementItem webhook — ingest only, no payments."""
+        raw = self._read_raw(max_bytes=200_000)
+        payload: dict = {}
+        if raw.strip():
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._json(400, {"error": "not json"})
+                return
+            if not isinstance(data, dict):
+                self._json(400, {"error": "payload must be an object"})
+                return
+            payload = data
+        try:
+            out = owner_finance_io.ingest_webhook(payload)
+        except Exception as e:
+            self._json(500, {"error": str(e)[:200]})
+            return
+        self._json(200, out)
 
     def _handle_video_bytes(self) -> None:
         sess = self._session()
@@ -3042,7 +3139,7 @@ class Handler(SimpleHTTPRequestHandler):
                 cookie = auth_io.cookie_header(token, secure=self._cookie_secure())
                 payload = {
                     "ok": True,
-                    "session": sess,
+                    "session": self._session_public(sess),
                     "state": sys_employees.view_state(db, sess),
                 }
             auth_io.clear_login_fails(peer)
@@ -3092,10 +3189,76 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 payload = {
                     "ok": True,
-                    "session": nxt,
+                    "session": self._session_public(nxt),
                     "state": sys_employees.view_state(db, nxt),
                 }
             self._json(200, payload)
+            return
+        if path.startswith("/api/owner/finance/"):
+            if self._cross_site_write_blocked():
+                self._json(403, {"error": "cross-site write blocked"})
+                return
+            if not owner_finance_io.session_is_owner(sess):
+                self._json(403, {"error": "owner only"})
+                return
+            if path == "/api/owner/finance/sync":
+                with LOCK:
+                    db = peek_db()
+                    month = str(data.get("month") or (db.get("meta") or {}).get("month") or "2026-10")
+                try:
+                    out = owner_finance_io.sync_all(db, month, public_base=self._public_origin())
+                except Exception as e:
+                    self._json(409, {"error": str(e)[:200]})
+                    return
+                self._json(200, out)
+                return
+            if path == "/api/owner/finance/match":
+                try:
+                    out = owner_finance_io.manual_match(
+                        str(data.get("txnId") or ""),
+                        str(data.get("invoiceId") or ""),
+                    )
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                with LOCK:
+                    db = peek_db()
+                    month = str(data.get("month") or (db.get("meta") or {}).get("month") or "2026-10")
+                    nbu = None
+                    try:
+                        nbu = float(((db.get("meta") or {}).get("nbuRate")) or 0) or None
+                    except (TypeError, ValueError):
+                        nbu = None
+                    summary = owner_finance_io.summary(db, month, nbu_fallback=nbu)
+                self._json(200, {**out, "summary": summary})
+                return
+            if path == "/api/owner/finance/settings":
+                try:
+                    pct = float(data.get("taxReservePct"))
+                except (TypeError, ValueError):
+                    self._json(400, {"error": "taxReservePct must be a number"})
+                    return
+                out = owner_finance_io.set_tax_reserve_pct(pct)
+                with LOCK:
+                    db = peek_db()
+                    month = str(data.get("month") or (db.get("meta") or {}).get("month") or "2026-10")
+                    nbu = None
+                    try:
+                        nbu = float(((db.get("meta") or {}).get("nbuRate")) or 0) or None
+                    except (TypeError, ValueError):
+                        nbu = None
+                    summary = owner_finance_io.summary(db, month, nbu_fallback=nbu)
+                self._json(200, {**out, "summary": summary})
+                return
+            if path == "/api/owner/finance/webhook":
+                try:
+                    out = owner_finance_io.register_webhook(self._public_origin())
+                except Exception as e:
+                    self._json(409, {"error": str(e)[:200]})
+                    return
+                self._json(200, out)
+                return
+            self._json(404, {"error": "unknown owner finance route"})
             return
         if auth_io.is_client_session(sess):
             self._json(403, {"error": "client cannot edit"})
@@ -3831,6 +3994,11 @@ class Handler(SimpleHTTPRequestHandler):
                 )
                 for r in rows
             ]
+            for pack in packs:
+                try:
+                    owner_finance_io.record_issued_superplay(pack, month)
+                except Exception:
+                    pass
             names = []
             files = []
             blobs: list[tuple[str, bytes]] = []

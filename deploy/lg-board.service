@@ -11,6 +11,9 @@ Environment=PYTHONUNBUFFERED=1
 # Thin-transfer: card saves walk constructor_io.sync_task. Drive stays read+write
 # (unlike mirror/canary). To pause: remove this line, daemon-reload, restart lg-board.
 Environment=LG_BOARD_CONSTRUCTOR_WRITES=1
+# Owner Finance · Monobank token (never commit). Create /home/ubuntu/lg-board/.env with:
+#   MONOBANK_TOKEN=...
+EnvironmentFile=-/home/ubuntu/lg-board/.env
 ExecStart=/home/ubuntu/lg-board/.venv/bin/python /home/ubuntu/lg-board/server.py
 Restart=on-failure
 RestartSec=3

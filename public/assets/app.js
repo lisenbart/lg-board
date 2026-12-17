@@ -765,6 +765,7 @@ function boardHeading() {
   if (state.view === "team") return "Settings · Team";
   if (state.view === "crew") return "Settings · Crew";
   if (state.view === "payouts") return "Money · Payouts";
+  if (state.view === "ownerFinance") return "Фінанси";
   if (state.view === "cabinets") {
     return state.cabinetsScope === "all" ? "Settings · Clients" : `${c.label} · Settings`;
   }
@@ -4109,6 +4110,7 @@ function setMonth(ym) {
   state.designerFilter = null;
   state.hoursDir = null;
   state.hoursDone = false;
+  state.ownerFinanceSnap = null;
   localStorage.setItem(MONTH_KEY, ym);
   // On Money, topbar month is the quick single-month jump — keep the period pop in sync.
   if (state.view === "close" || state.view === "overview") {
@@ -4193,10 +4195,12 @@ function renderBoardsNav() {
     studio.hidden = !peopleSeat;
     // Cabinet: Money | Hours | Settings (setup) — see .cursor prompts / Claude IA.
     if ($("navCabMoney")) $("navCabMoney").hidden = !dl;
+    if ($("navCabOwnerFinance")) $("navCabOwnerFinance").hidden = !canOwnerFinance();
     if ($("navCabHours")) $("navCabHours").hidden = !dl;
     if ($("navCabSettings")) $("navCabSettings").hidden = !peopleSeat;
     const sec = cabinetSection();
     $("navCabMoney")?.classList.toggle("active", sec === "money");
+    $("navCabOwnerFinance")?.classList.toggle("active", state.view === "ownerFinance");
     $("navCabHours")?.classList.toggle("active", sec === "hours");
     $("navCabSettings")?.classList.toggle("active", sec === "settings");
   }
@@ -4618,7 +4622,7 @@ function renderChrome() {
   if (
     !isClient() &&
     !deskView &&
-    !["overview", "close", "team", "crew", "payouts", "report", "inbox", "cabinets"].includes(state.view)
+    !["overview", "close", "team", "crew", "payouts", "report", "inbox", "cabinets", "ownerFinance"].includes(state.view)
   ) {
     state.view = "board";
   }
@@ -4626,6 +4630,7 @@ function renderChrome() {
   if (state.view === "overview" && !isFinance()) state.view = "board";
   if (state.view === "payouts" && !isFinance()) state.view = "board";
   if (state.view === "team" && !isFinance()) state.view = "board";
+  if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
   if (state.view === "crew" && !canOps()) state.view = "board";
   const views = $("views");
   if (tabs.length <= 1) {
@@ -4672,6 +4677,7 @@ function renderToolbar() {
     state.view === "cabinets" ||
     state.view === "overview" ||
     state.view === "close" ||
+    state.view === "ownerFinance" ||
     state.view === "guide" ||
     state.view === "inbox" ||
     state.view === "report"
@@ -8182,6 +8188,10 @@ function renderBoard() {
   if (state.view === "overview") state.view = "close";
   if (state.view === "close") {
     renderClose();
+    return;
+  }
+  if (state.view === "ownerFinance") {
+    renderOwnerFinance();
     return;
   }
   if (state.view === "payouts") {
@@ -12907,6 +12917,218 @@ function openStudioFinance() {
   state.view = "close";
   if (!state.moneyClient) state.moneyClient = "all";
   return true;
+}
+
+
+function canOwnerFinance() {
+  return Boolean(state.session?.ownerFinance) && isFinance();
+}
+
+function openOwnerFinance() {
+  if (!canOwnerFinance()) return false;
+  if (state.view === "ownerFinance") return false;
+  state.view = "ownerFinance";
+  return true;
+}
+
+function fmtOwnerMoney(n, cur) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return "—";
+  const abs = Math.abs(num).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
+  const sign = num < 0 ? "−" : "";
+  if (cur === "USD") return `${sign}$${abs}`;
+  if (cur === "UAH") return `${sign}${abs} ₴`;
+  return `${sign}${abs}`;
+}
+
+function fmtOwnerWhen(iso) {
+  if (!iso) return "ще не оновлювалось";
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString("uk-UA", { dateStyle: "medium", timeStyle: "short" });
+  } catch {
+    return String(iso);
+  }
+}
+
+async function loadOwnerFinanceSummary(forceSync) {
+  if (!canOwnerFinance()) return null;
+  if (forceSync) {
+    const out = await api("/api/owner/finance/sync", { month: state.month }, { timeout: 180000 });
+    if (out?.error) {
+      toast(out.error);
+      return state.ownerFinanceSnap || null;
+    }
+    state.ownerFinanceSnap = out.summary || out;
+    return state.ownerFinanceSnap;
+  }
+  const qs = new URLSearchParams({ month: state.month });
+  const out = await api(`/api/owner/finance/summary?${qs}`);
+  if (out?.error) {
+    toast(out.error);
+    return null;
+  }
+  state.ownerFinanceSnap = out;
+  return out;
+}
+
+function renderOwnerFinance() {
+  const board = $("board");
+  if (!board) return;
+  if (!canOwnerFinance()) {
+    board.innerHTML = `<p class="io-empty">Фінанси доступні лише власнику.</p>`;
+    return;
+  }
+  board.innerHTML = `<section class="owner-fin" id="ownerFinRoot"><p class="muted">Завантаження…</p></section>`;
+  paintOwnerFinance(state.ownerFinanceSnap);
+  loadOwnerFinanceSummary(false).then((snap) => paintOwnerFinance(snap));
+}
+
+function paintOwnerFinance(snap) {
+  const root = $("ownerFinRoot") || $("board");
+  if (!root) return;
+  if (!snap) {
+    root.innerHTML = `<section class="owner-fin"><p class="muted">Немає даних. Натисни Sync.</p>
+      <div class="owner-fin-actions"><button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button></div></section>`;
+    $("ownerFinSync")?.addEventListener("click", async () => {
+      toast("Sync…");
+      const next = await loadOwnerFinanceSummary(true);
+      paintOwnerFinance(next);
+    });
+    return;
+  }
+  const debt = snap.teamDebt || {};
+  const reserve = snap.taxReserve || {};
+  const fx = Number(snap.fx?.usdUah || 0);
+  const mineNeg = Boolean(snap.mineNegative);
+  const pct = Math.round(Number(snap.settings?.taxReservePct || reserve.pct || 0.06) * 1000) / 10;
+  const accounts = (snap.accounts || [])
+    .map(
+      (a) => `<div class="owner-fin-acc"><div><b>${escapeHtml(a.label || a.currency || "FOP")}</b>
+        <div class="muted">${escapeHtml(a.iban || "")}</div></div>
+        <div class="num"><b>${fmtOwnerMoney(a.balanceMoney, a.currency)}</b>
+        <div class="muted">${a.currency === "UAH" ? "" : `≈ ${fmtOwnerMoney(a.uahEquiv, "UAH")}`}</div></div></div>`,
+    )
+    .join("");
+  const peopleRows = (debt.people || [])
+    .map(
+      (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
+        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
+    )
+    .join("") || `<tr><td colspan="4" class="muted">Немає відкритого боргу за ${escapeHtml(monthLabel(state.month))}.</td></tr>`;
+  const invOptions = (snap.invoices || [])
+    .map(
+      (i) =>
+        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.label || i.id)} · ${fmtOwnerMoney(i.amount, i.currency || "USD")} · ${escapeHtml(i.project || i.clientId || "")}</option>`,
+    )
+    .join("");
+  const inflows = (snap.inflows || [])
+    .map((row) => {
+      const badge = row.matched
+        ? `<span class="owner-fin-badge ok">${escapeHtml(row.project || row.clientId || "matched")}</span>`
+        : `<span class="owner-fin-badge warn">не зіставлено</span>`;
+      const matchCell = row.matched
+        ? escapeHtml(row.invoiceLabel || row.invoiceId || "")
+        : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— інвойс —</option>${invOptions}</select>`;
+      return `<tr>
+        <td>${escapeHtml(fmtOwnerWhen(row.at))}<div class="muted">${escapeHtml(row.description || "")}</div></td>
+        <td class="num">${fmtOwnerMoney(row.amount, row.currency)}</td>
+        <td>${escapeHtml(row.payer === "playtika_payer" ? "Playtika" : row.payer === "superplay" ? "SuperPlay" : row.payer || "")}</td>
+        <td>${badge}<div>${matchCell}</div></td>
+      </tr>`;
+    })
+    .join("") || `<tr><td colspan="4" class="muted">Ще немає приходів від клієнтів у базі.</td></tr>`;
+
+  root.innerHTML = `<section class="owner-fin">
+    <div class="owner-fin-head">
+      <div>
+        <h2>Фінанси</h2>
+        <div class="owner-fin-meta">Оновлено: ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}
+          · FX ${fx ? fx.toFixed(2) : "—"} ₴/$ (${escapeHtml(snap.fx?.source || "")})
+          ${snap.sample ? " · sample data (немає MONOBANK_TOKEN)" : ""}
+          ${snap.tokenConfigured ? "" : " · токен не заданий"}</div>
+      </div>
+      <div class="owner-fin-actions">
+        <button type="button" class="btn primary" id="ownerFinSync">Sync</button>
+      </div>
+    </div>
+    <div class="owner-fin-hero">
+      <div class="owner-fin-card">
+        <div class="lbl">1 · На рахунках ФОП</div>
+        <div class="val">${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</div>
+        <div class="sub">Гривні + валюта в гривневому еквіваленті</div>
+        <div class="owner-fin-accounts" style="margin-top:10px">${accounts || `<div class="muted">Немає FOP рахунків</div>`}</div>
+      </div>
+      <div class="owner-fin-card">
+        <div class="lbl">2 · Борг команді</div>
+        <div class="val">${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</div>
+        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · ${escapeHtml(monthLabel(state.month))}</div>
+        ${
+          debt.fopCover?.present
+            ? `<div class="sub">з них FOP top-up: ${fmtOwnerMoney(debt.fopCover.uah, "UAH")} (${fmtOwnerMoney(debt.fopCover.usd, "USD")})</div>`
+            : `<div class="sub muted">${escapeHtml(debt.fopCover?.note || snap.fopTaxNote || "")}</div>`
+        }
+      </div>
+      <div class="owner-fin-card">
+        <div class="lbl">3 · Резерв на податки</div>
+        <div class="val">${fmtOwnerMoney(reserve.reserveUah, "UAH")}</div>
+        <div class="sub">${pct}% від клієнтських приходів кварталу ${escapeHtml(reserve.quarterStart || "")} → ${escapeHtml(reserve.quarterEnd || "")}</div>
+        <div class="owner-fin-settings" style="margin-top:10px">
+          <label>Ставка % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
+          <button type="button" class="btn" id="ownerTaxSave">Save</button>
+        </div>
+      </div>
+      <div class="owner-fin-card mine${mineNeg ? " is-neg" : ""}">
+        <div class="lbl">4 · Мої гроші</div>
+        <div class="val">${fmtOwnerMoney(snap.mineUah, "UAH")}</div>
+        <div class="sub">Рахунки − борг команді − резерв</div>
+        ${mineNeg ? `<div class="owner-fin-warn">Менше нуля — резерв або борг перевищують залишок на ФОП.</div>` : ""}
+      </div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px">Борг по людях</h3>
+      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Хто</th><th>Проєкт</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRows}</tbody></table></div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px">Останні приходи від клієнтів</h3>
+      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Коли</th><th class="num">Сума</th><th>Платник</th><th>Інвойс</th></tr></thead><tbody>${inflows}</tbody></table></div>
+    </div>
+  </section>`;
+
+  $("ownerFinSync")?.addEventListener("click", async () => {
+    toast("Sync Monobank…");
+    const next = await loadOwnerFinanceSummary(true);
+    paintOwnerFinance(next);
+  });
+  $("ownerTaxSave")?.addEventListener("click", async () => {
+    const raw = String($("ownerTaxPct")?.value || "").replace(",", ".");
+    const out = await api("/api/owner/finance/settings", {
+      taxReservePct: Number(raw),
+      month: state.month,
+    });
+    if (out?.error) {
+      toast(out.error);
+      return;
+    }
+    state.ownerFinanceSnap = out.summary || state.ownerFinanceSnap;
+    paintOwnerFinance(state.ownerFinanceSnap);
+    toast("Ставку збережено");
+  });
+  root.querySelectorAll("[data-owner-match]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      const txnId = sel.getAttribute("data-owner-match");
+      const invoiceId = sel.value || "";
+      const out = await api("/api/owner/finance/match", { txnId, invoiceId, month: state.month });
+      if (out?.error) {
+        toast(out.error);
+        return;
+      }
+      state.ownerFinanceSnap = out.summary || state.ownerFinanceSnap;
+      paintOwnerFinance(state.ownerFinanceSnap);
+      toast(invoiceId ? "Зіставлено" : "Знято зіставлення");
+    });
+  });
 }
 
 function openCabinetMoney() {
@@ -17907,6 +18129,13 @@ $("navCabMoney")?.addEventListener("pointerup", (e) => {
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
   if (openCabinetMoney()) render();
+  collapseRailFlyout();
+});
+$("navCabOwnerFinance")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!canOwnerFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openOwnerFinance()) render();
   collapseRailFlyout();
 });
 $("navCabHours")?.addEventListener("pointerup", (e) => {

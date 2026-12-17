@@ -25,6 +25,7 @@ site/dist/
 .env
 .env.local
 data/secrets/
+data/owner_finance/
 data/push_subs.json
 data/push_subs.json.tmp
 data/comments/
