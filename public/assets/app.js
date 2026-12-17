@@ -3501,6 +3501,9 @@ function setMonth(ym) {
   state.designerFilter = null;
   state.hoursDir = null;
   state.hoursDone = false;
+  state.finApi = null;
+  state.finApiMonth = null;
+  state.finApiLoading = null;
   localStorage.setItem(MONTH_KEY, ym);
   render();
 }
@@ -9619,6 +9622,29 @@ function employeeInDirection(row, dir) {
   // Employeers: only people with hours on this client's open board.
   return employeeDirHours(row, dir) > 0;
 }
+
+function payAccountCellHtml(rowOrCopy) {
+  // Live desk helper for Money · Employees / Slotomania crew pay cells.
+  if (rowOrCopy && rowOrCopy.kind && (rowOrCopy.value != null || rowOrCopy.label != null)) {
+    const copy = rowOrCopy;
+    return `<div class="fin-pay sl-copy-only">
+            <span class="fin-pan">${copy.label ? escapeHtml(copy.label) : "No card"}</span>
+            <button type="button" class="btn ghost fin-copy"${copy.value ? "" : " disabled"}>${copy.kind ? `Copy ${escapeHtml(copy.kind)}` : "Copy"}</button>
+          </div>`;
+  }
+  const row = rowOrCopy && typeof rowOrCopy === "object" ? rowOrCopy : {};
+  const p = row.person || row;
+  const card = normalizeCard(p.bankCard || row.bankCard);
+  const iban = normalizeIban(p.iban || row.iban);
+  const copy = typeof payCopy === "function" ? payCopy(row.person ? row : { person: p }) : null;
+  const pid = escapeHtml(p.id || row.id || "");
+  return `<div class="fin-pay">
+            <input class="fin-pay-input fin-card-input" data-id="${pid}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
+            <input class="fin-pay-input fin-iban-input" data-id="${pid}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
+            <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
+          </div>`;
+}
+
 function employeePaidBtn(personId, dir, paid, mode) {
   const on = Boolean(paid);
   const payMode = normEmployeePayMode(mode);
