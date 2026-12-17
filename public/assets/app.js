@@ -2818,13 +2818,31 @@ function crewPayStatus(t) {
   return "due";
 }
 
-function employeePaidLookup(fin, personId, dir) {
+function normEmployeePayMode(mode) {
+  const raw = String(mode || "").trim().toLowerCase();
+  if (raw === "fixed" || raw === "fix" || raw === "f" || raw === "pack" || raw === "dm") return "fixed";
+  return "hourly";
+}
+function employeePaidKey(personId, dir, mode) {
+  const pid = String(personId || "").trim();
+  const direction = String(dir || "").trim().toLowerCase();
+  const payMode = normEmployeePayMode(mode);
+  if (direction === "mgx" || direction === "playables" || direction === "slotomania") {
+    return `${payMode}:${direction}:${pid}`;
+  }
+  return payMode === "fixed" ? `fixed:${pid}` : pid;
+}
+function employeePaidLookup(fin, personId, dir, mode) {
   const cid = activeClientId();
   const fromSnap = fin?.employeePaid?.[cid];
   const fromMeta = (state.db?.meta?.employeePaid || {})[cid]?.[state.month];
   const map = fromSnap && typeof fromSnap === "object" ? fromSnap : fromMeta || {};
   const pid = String(personId || "").trim();
   const direction = String(dir || "").trim().toLowerCase();
+  const payMode = normEmployeePayMode(mode);
+  if (map[employeePaidKey(pid, direction, payMode)]) return true;
+  // Legacy dir:person / bare person only count as hourly — never as fixed DM.
+  if (payMode !== "hourly") return false;
   if (direction && map[`${direction}:${pid}`]) return true;
   return Boolean(map[pid]);
 }
@@ -9601,44 +9619,41 @@ function employeeInDirection(row, dir) {
   // Employeers: only people with hours on this client's open board.
   return employeeDirHours(row, dir) > 0;
 }
-function employeePaidBtn(personId, dir, paid) {
+function employeePaidBtn(personId, dir, paid, mode) {
   const on = Boolean(paid);
-  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-paid="${on ? "0" : "1"}" title="${on ? "Undo paid" : "Mark paid"}">${on ? "Paid" : "Paid"}</button>`;
+  const payMode = normEmployeePayMode(mode);
+  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-mode="${escapeHtml(payMode)}" data-paid="${on ? "0" : "1"}" title="${on ? "Click to undo" : "Still to pay"}">${on ? "Paid" : "To pay"}</button>`;
 }
-function employeePayRow(row, dir, fin) {
+function employeePayRow(row, dir, fin, mode) {
   const hours = employeeDirHours(row, dir);
   const rate = employeeDirRate(row, dir);
   const usdAmt = hours * rate;
   const card = normalizeCard(row.person.bankCard);
   const iban = normalizeIban(row.person.iban);
-  const copy = payCopy(row);
-  const paid = employeePaidLookup(fin, row.person.id, dir);
-  const payCell = `<div class="fin-pay">
-            <input class="fin-pay-input fin-card-input" data-id="${row.person.id}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
-            <input class="fin-pay-input fin-iban-input" data-id="${row.person.id}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
-            <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          </div>`;
+  const payMode = normEmployeePayMode(mode || "hourly");
+  const paid = employeePaidLookup(fin, row.person.id, dir, payMode);
   const who = finWhoHtml(row.person);
-  return `<tr class="fin-pay-row" data-id="${row.person.id}" data-dir="${dir}" data-hours="${hours}" data-fallback="${rate}" data-all-hours="${row.allHours ? "1" : "0"}">
+  return `<tr class="fin-pay-row" data-id="${row.person.id}" data-dir="${dir}" data-mode="${payMode}" data-hours="${hours}" data-fallback="${rate}" data-all-hours="${row.allHours ? "1" : "0"}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
         <td class="num"><input class="fin-person-rate" data-id="${row.person.id}" data-dir="${dir}" type="number" min="0" step="0.5" value="${rate}" /></td>
         <td class="num" data-usd>${usd(usdAmt)}</td>
         <td class="num" data-uah><b>${uah(usdAmt * nbuRate())}</b></td>
-        <td>${employeePaidBtn(row.person.id, dir, paid)}</td>
-        <td>${payCell}</td>
+        <td>${employeePaidBtn(row.person.id, dir, paid, payMode)}</td>
+        <td>${payAccountCellHtml(row)}</td>
       </tr>`;
 }
-function employeeTable(title, rows, unRow, emplUsd, emplUah, dir, fin) {
-  const body = rows.map((row) => employeePayRow(row, dir, fin)).join("");
+function employeeTable(title, rows, unRow, emplUsd, emplUah, dir, fin, mode) {
+  const payMode = normEmployeePayMode(mode || "hourly");
+  const body = rows.map((row) => employeePayRow(row, dir, fin, payMode)).join("");
   return `
-      <div class="fin-dir-block">
+      <div class="fin-dir-block" data-pay-mode="${escapeHtml(payMode)}">
         <h3 class="fin-dir-title">${escapeHtml(title)}</h3>
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body}${unRow || ""}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · ${(rows || []).length} people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>`;
@@ -9691,20 +9706,19 @@ function renderSuperPlayEmployees(fin) {
     (s, row) => s + employeeDirHours(row, "playables") * employeeDirRate(row, "playables"),
     0
   );
-  const hourlyBody = hourlyRows.map((row) => employeePayRow(row, "playables", fin)).join("");
+  const hourlyBody = hourlyRows.map((row) => employeePayRow(row, "playables", fin, "hourly")).join("");
   const hourlyTable = hourlyRows.length
-    ? `<div class="fin-dir-block">
-        <h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3>
-        ${surfaceNoteHtml(`Crew pay on DS/DD/DX (and early DM still billed hourly). Fixed DM packs are not here.`)}
+    ? `<div class="fin-dir-block" data-pay-mode="hourly">
+        <h3 class="fin-dir-title">2 · Playables · Hourly</h3>
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${hourlyBody}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>`
-    : `<div class="fin-dir-block"><h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
+    : `<div class="fin-dir-block" data-pay-mode="hourly"><h3 class="fin-dir-title">2 · Playables · Hourly</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
 
   const people = fixed.payroll || [];
   const body = people
@@ -9715,38 +9729,33 @@ function renderSuperPlayEmployees(fin) {
       const iban = normalizeIban(p.iban || row.iban);
       const isFop = Boolean(row.fop) || personIsFop(p);
       const fopNote = isFop ? "FOP 6%" : "card";
-      const paid = employeePaidLookup(fin, row.id, "playables");
+      const paid = employeePaidLookup(fin, row.id, "playables", "fixed");
       const seatNote = [(row.seats || []).join(" · ") || row.role || "", fopNote].filter(Boolean).join(" · ");
       const actBtn =
         isFinance() && isFop
           ? `<button type="button" class="btn ghost fin-fop-act" data-fop-act="${escapeHtml(row.id)}">Act</button>`
           : "";
-      return `<tr class="fin-pay-row" data-id="${escapeHtml(row.id)}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
+      return `<tr class="fin-pay-row" data-id="${escapeHtml(row.id)}" data-dir="playables" data-mode="fixed" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${finWhoHtml(p, { legal: row.legalName || p.legalName || "", seatNote })}</td>
         <td class="num">${row.packs || 0}</td>
         <td class="num">${usd(row.payUsd || 0)}</td>
         <td class="num">${isFop ? usd(row.fopUsd || 0) : "—"}</td>
         <td class="num"><b>${usd(row.payWithFopUsd || row.payUsd || 0)}</b></td>
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
-        <td>${employeePaidBtn(row.id, "playables", paid)}</td>
-        <td><div class="fin-pay sl-copy-only">
-          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — edit in Team"}</span>
-          <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          ${actBtn}
-        </div></td>
+        <td>${employeePaidBtn(row.id, "playables", paid, "fixed")}</td>
+        <td><div class="fin-acct-cell">${payAccountCellHtml(copy)}${actBtn}</div></td>
       </tr>`;
     })
     .join("");
   const dmBlock = `
-      <div class="fin-dir-block">
+      <div class="fin-dir-block" data-pay-mode="fixed">
         <h3 class="fin-dir-title">3 · Playables · Fixed DM</h3>
-        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% (5%+1%) on flagged executors. Act button is Finance-only.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body || `<tr><td colspan="8" class="muted">No DM fixed seats this month.</td></tr>`}</tbody>
             <tfoot><tr>
-              <td>EMPL</td>
+              <td>Total · ${(fixed.people || fixed.rows || []).length || fixed.packCount || 0} people</td>
               <td class="num">${fixed.packCount || 0}</td>
               <td class="num">${usd(fixed.emplBase || 0)}</td>
               <td class="num">${usd(fixed.emplFop || 0)}</td>
@@ -9761,7 +9770,7 @@ function renderSuperPlayEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fx}" /></label>
+        ${finNbuFieldHtml(fx)}
       </div>
       ${mgxBlock}
       ${hourlyTable}
@@ -9827,13 +9836,9 @@ function slCrewRow(row, opts = {}) {
     ? `<input class="fin-person-rate" data-id="${p.id}" data-dir="slotomania" type="number" min="0" step="0.5" value="${fallback}" />`
     : `${fallback}`;
   const who = finWhoHtml(p);
-  const payCell = `<div class="fin-pay sl-copy-only">
-            <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card"}</span>
-            <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          </div>`;
   const paidCell = canToggle
-    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Undo paid" : "Mark paid"}">Paid</button>`
-    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">Paid</span>`;
+    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Still to pay"}">${personPaid ? "Paid" : "To pay"}</button>`
+    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "To pay"}</span>`;
   return `<tr class="fin-pay-row" data-id="${p.id}" data-dir="slotomania" data-hours="${hours}" data-fallback="${fallback}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
@@ -9841,7 +9846,7 @@ function slCrewRow(row, opts = {}) {
         <td class="num" data-usd>${usd(usdAmt)}</td>
         <td class="num" data-uah><b>${uah(usdAmt * nbuRate())}</b></td>
         <td>${paidCell}</td>
-        <td>${payCell}</td>
+        <td>${payAccountCellHtml(copy)}</td>
       </tr>`;
 }
 
@@ -9862,7 +9867,7 @@ function slCrewTable(people, emplUsd, emplUah, opts = {}) {
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card</th></tr></thead>
             <tbody>${body || `<tr><td colspan="7" class="muted">No crew hours on this playable.</td></tr>`}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · ${(people || []).length} people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(emplUsd)}</td><td class="num" data-empl-uah>${uah(emplUah)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>`;
 }
@@ -10090,7 +10095,7 @@ function bindEmployeePay() {
   });
   root.querySelectorAll("[data-person-paid]").forEach((el) => {
     el.addEventListener("click", () =>
-      stampEmployeePaid(el.dataset.id, el.dataset.dir, el.dataset.paid !== "0"),
+      stampEmployeePaid(el.dataset.id, el.dataset.dir, el.dataset.paid !== "0", el.dataset.mode || "hourly"),
     );
   });
   $("slPackPaid")?.addEventListener("click", () => stampCrewPaid([...(state.slPack || [])], true));
@@ -10719,15 +10724,17 @@ async function stampPersonCrewPaid(taskId, personId, paid) {
   else toast(paid ? "Paid" : "Paid cleared");
 }
 
-async function stampEmployeePaid(personId, dir, paid) {
+async function stampEmployeePaid(personId, dir, paid, mode) {
   const pid = String(personId || "").trim();
   if (!pid) return;
+  const payMode = normEmployeePayMode(mode || "hourly");
   const out = await api("/api/finance/employee-paid", {
     role: me().role,
     month: state.month,
     clientId: activeClientId(),
     personId: pid,
     direction: dir || "",
+    mode: payMode,
     paid: Boolean(paid),
   });
   if (out.error || !out.state) {
@@ -10740,7 +10747,6 @@ async function stampEmployeePaid(personId, dir, paid) {
     state.finApiMonth = state.month;
   }
   render();
-  toast(paid ? "Paid" : "Paid cleared");
 }
 
 function ensureNbu() {

@@ -33,6 +33,28 @@ Month picture: `system.finance.picture(db, month)` → `GET /api/finance/snapsho
 
 ---
 
+## Paid stamps (Money · Payouts)
+
+Desk marks: **To pay** / **Paid** (`fin-paid-btn`). Design: same verbs on Payouts tables (`design/artboards/MoneyPayouts.dc.html`).
+
+Three SuperPlay payout blocks are **independent**:
+
+| Block | Direction | Mode | `meta.employeePaid` key |
+| --- | --- | --- | --- |
+| 1 · MGX (hourly) | `mgx` | `hourly` | `hourly:mgx:{personId}` |
+| 2 · Playables · Hourly | `playables` | `hourly` | `hourly:playables:{personId}` |
+| 3 · Playables · Fixed DM | `playables` | `fixed` | `fixed:playables:{personId}` |
+
+Hard rules:
+
+1. Stamping Paid on **hours** must **not** flip Paid on **fixed DM** (and the reverse).
+2. API `POST /api/finance/employee-paid` requires `mode` (`hourly` \| `fixed`) plus `direction` / `personId`.
+3. Helpers: `employee_paid_key`, `is_employee_paid`, `set_employee_paid` (`finance_io` / `system.finance`); desk `employeePaidLookup` / `employeePaidBtn` / `stampEmployeePaid` with `data-mode`.
+4. Legacy keys `{dir}:{personId}` / bare `{personId}` count as **hourly only** — never as fixed. Writing a new stamp drops the ambiguous legacy key for that person/dir.
+5. Slotomania crew hours stay on `crewPaid` / `crewPaidPeople` (task-level) — not `employeePaid`.
+
+---
+
 ## FOP acts (money documents)
 
 Finance owns **acts**: draft → sign → pay, DOCX/PDF, Drive upload of the act file, open-pack selection, FX on the act.
