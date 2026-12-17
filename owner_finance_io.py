@@ -40,16 +40,23 @@ OWNER_EMAILS = {
 
 
 def session_is_owner(sess: dict | None) -> bool:
-    """Server gate: owner email and/or ownerAuth; never manager-only seats."""
+    """Server gate: DL owner desk only — never manager/crew home seats."""
     if not isinstance(sess, dict):
         return False
     email = str(sess.get("email") or "").strip().lower()
     if email and email in OWNER_EMAILS:
         return True
-    if sess.get("ownerAuth"):
-        # Extra belt: hopped crew seat must still be finance home.
-        home = str(sess.get("homeRole") or sess.get("role") or "")
-        return home == "finance"
+    home_role = str(sess.get("homeRole") or "").strip()
+    home_seat = str(sess.get("homeSeatId") or "").strip()
+    role = str(sess.get("role") or "").strip()
+    seat = str(sess.get("seatId") or sess.get("personId") or "").strip()
+    if sess.get("ownerAuth") and (home_role == "finance" or role == "finance"):
+        return True
+    # Classic DL PIN login: finance is the owner seat (email may be blank on old cookies).
+    if home_role == "finance" and home_seat in {"finance", "dl", "owner"}:
+        return True
+    if home_role == "finance" and seat == "finance" and role == "finance":
+        return True
     return False
 
 

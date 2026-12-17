@@ -3497,14 +3497,22 @@ function fillMonthSelect(sel, picked) {
   return value;
 }
 function canOwnerFinance() {
-  return Boolean(state.session?.ownerFinance) && isFinance();
+  if (!isFinance()) return false;
+  if (state.session?.ownerFinance) return true;
+  const home = String(state.session?.homeRole || "");
+  const homeSeat = String(state.session?.homeSeatId || "");
+  const email = String(state.session?.email || "").trim().toLowerCase();
+  if (email && ["dmytro@lisenbart.games", "lisenbart.games@gmail.com", "lisenbart@gmail.com"].includes(email)) {
+    return true;
+  }
+  return home === "finance" && (homeSeat === "finance" || homeSeat === "dl" || !homeSeat);
 }
 
 function openOwnerFinance() {
   if (!canOwnerFinance()) return false;
-  if (state.view === "ownerFinance") return false;
+  const same = state.view === "ownerFinance";
   state.view = "ownerFinance";
-  return true;
+  return same ? "refresh" : true;
 }
 
 function fmtOwnerMoney(n, cur) {
@@ -15812,11 +15820,17 @@ $("navCabinets")?.addEventListener("pointerup", (e) => {
   setNavOpen(false);
   if (openStudioClientsHub()) render();
 });
-$("navOwnerFinance")?.addEventListener("pointerup", (e) => {
-  if (!primaryPointerUp(e)) return;
-  if (!canOwnerFinance() || !claimChromePointer()) return;
+function onNavOwnerFinance(e) {
+  if (e?.type === "pointerup" && !primaryPointerUp(e)) return;
+  if (!canOwnerFinance()) return;
+  if (e?.type === "pointerup" && !claimChromePointer()) return;
   setNavOpen(false);
   if (openOwnerFinance()) render();
+}
+$("navOwnerFinance")?.addEventListener("pointerup", onNavOwnerFinance);
+$("navOwnerFinance")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  onNavOwnerFinance(e);
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
