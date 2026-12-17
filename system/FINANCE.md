@@ -10,7 +10,7 @@ Month picture: `system.finance.picture(db, month)` → `GET /api/finance/snapsho
 
 ## FX (Monobank) + Tax rate edit (desk rule — Finance UX)
 
-**USD/UAH SoT = Monobank** public `/bank/currency` via `finance_io.fetch_nbu` → `GET /api/nbu` (same feed as Owner Finance). No token required for FX. Fallback: bank.gov.ua NBU, then hardcoded. Manual typing of FX on Money is **forbidden** — `#finNbu` is read-only.
+**USD/UAH SoT = Monobank** public `/bank/currency` via `finance_io.fetch_nbu` → `GET /api/nbu` (same feed as Owner Finance). No token required for FX. Use **`rateBuy`** (you sell USD → UAH for payroll), not `rateSell` (you buy USD). Fallback: `rateCross` → `rateSell` → bank.gov.ua NBU → hardcoded. Manual typing of FX on Money is **forbidden** — `#finNbu` is read-only.
 
 `meta.taxPct` stays a Finance input. Editing Tax must **never remount** the Money page. `meta.nbuRate` may be mirrored from live Mono for Excel writers, but must not override live FX when Monobank/NBU answers.
 

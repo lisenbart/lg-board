@@ -9739,7 +9739,19 @@ function renderStudioGroup(group, fin) {
 function finNbuFieldHtml(fx, { label = "Mono USD/UAH" } = {}) {
   const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
   const src = String(state.nbu?.source || state.finApi?.nbu?.source || "").toLowerCase();
-  const srcLab = src === "monobank" ? "Monobank" : src === "nbu" ? "NBU fallback" : src === "fallback" ? "fallback" : src || "live";
+  const side = String(state.nbu?.side || state.finApi?.nbu?.side || "").toLowerCase();
+  const srcLab =
+    src === "monobank"
+      ? side === "ratebuy" || !side
+        ? "Monobank · продаж USD"
+        : side === "ratesell"
+          ? "Monobank · купівля USD"
+          : "Monobank"
+      : src === "nbu"
+        ? "NBU fallback"
+        : src === "fallback"
+          ? "fallback"
+          : src || "live";
   return `<label class="fin-rate-label">${escapeHtml(label)} <span class="fin-rate-field">
       <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="Monobank USD/UAH" readonly tabindex="-1" />
     </span><span class="muted fin-fx-src">${escapeHtml(srcLab)}</span></label>`;

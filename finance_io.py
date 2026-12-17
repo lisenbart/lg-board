@@ -137,6 +137,7 @@ def fetch_nbu(force: bool = False) -> dict:
                 "rate": round(rate, 4),
                 "date": at[:10] if at else "",
                 "source": "monobank",
+                "side": str(pack.get("side") or "rateBuy"),
                 "cached": bool(pack.get("cached")),
             }
             _NBU_CACHE["at"] = now

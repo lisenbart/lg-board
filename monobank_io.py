@@ -81,41 +81,52 @@ def _request(
 
 
 def fetch_usd_uah(*, force: bool = False) -> dict:
-    """Public USD→UAH from /bank/currency. Prefer rateSell, then rateCross, then rateBuy."""
+    """Public USD→UAH from /bank/currency.
+
+    Studio converts USD pay → UAH by **selling** dollars: use ``rateBuy``
+    (Monobank buys USD from you). ``rateSell`` is when you buy USD — higher,
+    wrong for payroll. Fallback: ``rateCross``, then ``rateSell``.
+    """
     now = time.time()
     if not force and _fx_cache.get("usdUah") and (now - float(_fx_cache.get("at") or 0)) < _FX_TTL_SEC:
         return {
             "ok": True,
             "usdUah": float(_fx_cache["usdUah"]),
             "source": "monobank",
+            "side": str(_fx_cache.get("side") or "rateBuy"),
             "cached": True,
             "at": datetime.fromtimestamp(float(_fx_cache["at"]), tz=timezone.utc).isoformat(),
         }
     rows = _request("GET", "/bank/currency", personal=False)
     rate = None
+    side = ""
     if isinstance(rows, list):
         for row in rows:
             if not isinstance(row, dict):
                 continue
             if int(row.get("currencyCodeA") or 0) == USD and int(row.get("currencyCodeB") or 0) == UAH:
-                for key in ("rateSell", "rateCross", "rateBuy"):
+                # Client sells USD → UAH: bank's buy rate first.
+                for key in ("rateBuy", "rateCross", "rateSell"):
                     try:
                         val = float(row.get(key) or 0)
                     except (TypeError, ValueError):
                         val = 0.0
                     if val > 0:
                         rate = val
+                        side = key
                         break
                 break
     if not rate:
         raise RuntimeError("monobank currency: USD/UAH missing")
     _fx_cache["at"] = now
     _fx_cache["usdUah"] = rate
+    _fx_cache["side"] = side
     _fx_cache["raw"] = rows
     return {
         "ok": True,
         "usdUah": rate,
         "source": "monobank",
+        "side": side,
         "cached": False,
         "at": datetime.fromtimestamp(now, tz=timezone.utc).isoformat(),
     }
