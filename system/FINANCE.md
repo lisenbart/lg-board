@@ -86,7 +86,7 @@ Closed page for the **board owner only** (Dmytro). Not Money · Month / Payouts.
 
 - Server gate: `owner_finance_io.session_is_owner(sess)` on every `/api/owner/finance/*` route.
 - Owner = email allowlist, or `ownerAuth` + finance home, or classic DL PIN home (`homeRole=finance` + `homeSeatId=finance`). Never UI-hide alone. Manager / crew home seats get **403**.
-- Desk: live **Studio → Фінанси**; canary **Cabinet → Фінанси**. Not the per-client Money/Finance under SuperPlay.
+- Desk: live **Studio → Фінанси**; canary **Cabinet → Фінанси**. Phone bottom bar **Фінанси** only when `canOwnerFinance()` — click must open `ownerFinance` (DL only). Not the per-client Money/Finance under SuperPlay.
 - Webhook `POST /api/hooks/monobank` has no session (Monobank pushes); it only ingests StatementItem rows into local store.
 - Lock tests: `tools/test_owner_finance.py`. Front prompt: `.cursor/prompts/front-owner-finance.md`.
 

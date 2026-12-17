@@ -4,7 +4,8 @@ Owner-only Cabinet page. Do not show to manager/crew. Server returns 403 without
 
 ## Visibility
 
-- Nav `#navCabOwnerFinance` when `canOwnerFinance()` → `session.ownerFinance && isFinance()`.
+- Nav `#navCabOwnerFinance` (desktop Cabinet) and phone bar **Фінанси** only when `canOwnerFinance()` (DL owner — never manager/crew).
+- Phone bar: `renderPhoneBar` pushes `{ view: "ownerFinance" }`; `#phoneBar` handler must call `openOwnerFinance()` — a bare tab with no handler is forbidden.
 - View id: `ownerFinance`.
 
 ## APIs (owner session cookie)

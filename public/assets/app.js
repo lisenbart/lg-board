@@ -4499,6 +4499,8 @@ function renderPhoneBar() {
   if (isFinance()) {
     items.push({ view: "report", label: "Hours" });
     items.push({ view: "close", label: "Money" });
+    // Owner Finance — DL only (never manager / crew).
+    if (canOwnerFinance()) items.push({ view: "ownerFinance", label: "Фінанси" });
   }
   setHtmlIfChanged(
     bar,
@@ -4510,6 +4512,7 @@ function renderPhoneBar() {
             : item.view === "board"
               ? state.view !== "close" &&
                 state.view !== "overview" &&
+                state.view !== "ownerFinance" &&
                 state.view !== "report" &&
                 state.view !== "team" &&
                 state.view !== "crew" &&
@@ -18126,6 +18129,11 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
     state.view = view === "overview" ? "close" : view;
     if (state.view === "close") state.moneyClient = state.moneyClient || "all";
     render();
+    return;
+  }
+  if (view === "ownerFinance") {
+    if (!canOwnerFinance()) return;
+    if (openOwnerFinance()) render();
     return;
   }
   if (view === "report") {
