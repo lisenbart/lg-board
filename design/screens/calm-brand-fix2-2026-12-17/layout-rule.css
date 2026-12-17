@@ -44,11 +44,7 @@
 .table-card { max-width: 100%; overflow-x: auto; }
 .table-card th:first-child, .table-card td:first-child { position: sticky; left: 0; background: var(--surface); }
 
-/* 6. Sidebar: auto-slim below 1366px (user can still pin it open). */
-@media (max-width: 1365px) {
-  body:not(.rail-pinned) #sidebar { width: var(--sidebar-slim); }
-  /* hide labels, keep icons/client squares — reuse the existing slim state classes */
-}
+/* 6. Sidebar slim: use html.rail-slim / html.rail-pinned only. */
 
 /* 7. Optional columns hide on narrow screens instead of squeezing all columns. */
 @media (max-width: 1279px) {
