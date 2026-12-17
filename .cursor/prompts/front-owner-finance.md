@@ -15,8 +15,13 @@ Owner-only Cabinet page. Do not show to manager/crew. Server returns 403 without
 - `POST /api/owner/finance/match` `{ txnId, invoiceId }`
 - `POST /api/owner/finance/settings` `{ taxReservePct }`
 
+## Team debt UI
+
+- Card **Борг команді** shows the all-months total (`teamDebt.scope === "all"`). Subtitle: `усі місяці` + optional `months[0] → months[last]`. Do not label debt with the desk month alone.
+
 ## Do not
 
 - Put `MONOBANK_TOKEN` in front code or localStorage.
 - Change Money · Payouts Paid logic from this page.
 - Call owner finance APIs from non-owner seats.
+- Scope owner team debt to the active desk month.

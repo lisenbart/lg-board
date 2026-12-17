@@ -66,6 +66,9 @@ const NAME_WIDTH_MIN = 240;
 const XL_NAME_WIDTH_KEY = "lg-xl-name-width";
 const XL_NAME_WIDTH_DEFAULT = 420;
 const XL_NAME_WIDTH_MIN = 200;
+const HOURS_NAME_WIDTH_KEY = "lg-hours-name-width";
+const HOURS_NAME_WIDTH_DEFAULT = 420;
+const HOURS_NAME_WIDTH_MIN = 200;
 
 // LP/DL override list — full MGX vocabulary including Client (approve).
 const MGX_OPS_STATUSES = ["new", "wip", "revision", "tlcheck", "done", "approve", "closed", "paused", "cancelled"];
@@ -111,41 +114,18 @@ const PLAY_STATUS_BY_ROLE = {
 };
 const LINES = ["DD", "DX", "DS", "DM"];
 const STUDIO_ROLES = [
-  { role: "finance", label: "DL", blurb: "" },
-  { role: "manager", label: "LP", blurb: "" },
-  { role: "teamlead", label: "TL", blurb: "" },
-  { role: "designer", label: "MD", blurb: "" },
-  { role: "art_director", label: "AD", blurb: "" },
-  { role: "programmer", label: "DEV", blurb: "" },
+  { role: "finance", label: "DL", blurb: "Dmytro · Finance" },
+  { role: "manager", label: "LP", blurb: "Анастасія · Line Producer" },
+  { role: "teamlead", label: "TL", blurb: "Настя · Team Lead" },
+  { role: "designer", label: "MD", blurb: "Motion design · 4 seats" },
+  { role: "art_director", label: "AD", blurb: "Art Director · 2 seats" },
+  { role: "programmer", label: "DEV", blurb: "Богдан · Programmer" },
 ];
 const DIR_KEY = "lg-direction";
 const CLIENT_KEY = "lg-client";
-const CLIENTS = [
-  {
-    id: "superplay",
-    label: "SuperPlay",
-    path: "/superplay",
-    directions: [
-      { id: "playables", label: "Playables" },
-      { id: "mgx", label: "MGX" },
-    ],
-  },
-  {
-    id: "playtika",
-    label: "Playtika",
-    path: "/playtika",
-    directions: [{ id: "mgx", label: "MGX" }],
-    driveRoot: "https://drive.google.com/drive/folders/0AIKDkrAUwPYfUk9PVA",
-    driveDocs: "https://drive.google.com/drive/folders/1gfeebUL5mFmbDnWCJz3KYLZhF0szm5Fc",
-    driveCalc: "https://drive.google.com/drive/folders/1Tpup_dN5I181iQ3-HHD0tn1Vkpt7UxAd",
-  },
-  {
-    id: "slotomania",
-    label: "Slotomania",
-    path: "/slotomania",
-    directions: [{ id: "playables", label: "Playables" }],
-  },
-];
+// Clients come from SYSTEM registry (/api/system/registry) + meta.clientCabinets.
+// Do not hardcode SuperPlay / Playtika / Slotomania here — a cabinet-added client
+// must appear without editing this file.
 
 const MONTH_KEY = "lg-month";
 const SESSION_KEY = "lg-session";
@@ -204,11 +184,15 @@ const state = {
   teamPins: {},
   teamOpenId: "",
   teamGroupFilter: "all",
-  cabinetsScope: "client",
+  teamFilterOpen: false,
+  cabinetsScope: "all",
   cabinetsStatusFilter: "active",
   cabinetList: null,
+  clientRegistry: null,
+  clientRegistryLoading: false,
   cabinetsLoading: false,
   cabinetsAddOpen: false,
+  cabinetsFilterOpen: false,
   cabinetsFocusId: "",
   cabinetsExpanded: {},
   cabinetsAddDraft: { label: "", money: "month_end", mgx: true, play: false },
@@ -216,12 +200,20 @@ const state = {
   commitCard: null,
   session: null,
   features: { phoneBoard: false },
-  finTab: "client",
   nbu: null,
   invoiceFolder: null,
   excelMonth: null,
   finApi: null,
   finApiMonth: null,
+  finSnapCache: {},
+  moneyClient: "all",
+  moneyPeriodFrom: "",
+  moneyPeriodTo: "",
+  moneyPeriodPreset: "month",
+  moneyPeriodPopOpen: false,
+  moneyPeriodGridYear: 0,
+  moneyPeriodAnchor: "",
+  overviewLoading: false,
   slPack: new Set(),
   finApiLoading: null,
   drive: null,
@@ -264,6 +256,9 @@ function claimChromePointer() {
   chromePointerLockUntil = now + 350;
   return true;
 }
+function releaseChromePointer() {
+  chromePointerLockUntil = 0;
+}
 
 function isLocalHost() {
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
@@ -274,12 +269,18 @@ function isTunnelHost() {
     host.endsWith(".trycloudflare.com") ||
     host.endsWith(".ngrok-free.app") ||
     host.endsWith(".ngrok.io") ||
-    host.endsWith(".loca.lt")
+    host.endsWith(".loca.lt") ||
+    host.endsWith(".cursorvm-manager.com") ||
+    host.endsWith(".cursor.com")
   );
 }
 function isCursorAppHost() {
   const host = String(location.hostname || "");
   return host.endsWith(".apps.grok.bot") || host.endsWith(".grok.bot");
+}
+function bootFlags() {
+  const pack = window.__LG;
+  return pack && typeof pack === "object" ? pack : null;
 }
 function apiAlive() {
   return window.__lgStudioApi === true;
@@ -290,8 +291,83 @@ function isHoursPage() {
     /^\/(superplay|playtika|slotomania|hours)\/?$/.test(location.pathname)
   );
 }
+function phoneShellQuery() {
+  // Real touch phone in portrait — never mouse/desktop zoom or a narrow desktop window.
+  return window.matchMedia(
+    "(hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 900px)",
+  );
+}
 function isPhone() {
-  return window.matchMedia("(max-width: 980px)").matches && !isHoursPage() && !isClient();
+  if (isHoursPage() || isClient()) return false;
+  // Fine pointer + hover = desktop/laptop (even when the window is zoomed narrow).
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) return false;
+  return phoneShellQuery().matches;
+}
+
+/** Desktop studio rail: slim strip + hover flyout + optional pin. Phone / client door untouched. */
+const RAIL_PIN_KEY = "lg-rail-pinned-v2";
+let railLeaveTimer = 0;
+function deskRailOn() {
+  return (
+    document.documentElement.classList.contains("in-app") &&
+    !isPhone() &&
+    !isHoursPage() &&
+    !isClient()
+  );
+}
+function railPinned() {
+  // Claude desktop SoT: full open rail by default; unpin → slim 64px.
+  const v = localStorage.getItem(RAIL_PIN_KEY);
+  if (v == null) return true;
+  return v === "1";
+}
+function setRailPinned(on) {
+  localStorage.setItem(RAIL_PIN_KEY, on ? "1" : "0");
+  clearTimeout(railLeaveTimer);
+  syncRailChrome();
+}
+function setRailFlyout(on) {
+  if (!deskRailOn()) {
+    document.documentElement.classList.remove("rail-open");
+    return;
+  }
+  if (railPinned()) {
+    document.documentElement.classList.add("rail-open");
+    return;
+  }
+  document.documentElement.classList.toggle("rail-open", Boolean(on));
+}
+function collapseRailFlyout() {
+  if (!deskRailOn() || railPinned()) return;
+  if (phoneSettingsOpen()) return;
+  setRailFlyout(false);
+}
+function syncRailChrome() {
+  const root = document.documentElement;
+  const on = deskRailOn();
+  const pinned = on && railPinned();
+  root.classList.toggle("rail-slim", on);
+  root.classList.toggle("rail-pinned", pinned);
+  if (!on) {
+    clearTimeout(railLeaveTimer);
+    root.classList.remove("rail-open");
+  } else if (pinned) {
+    clearTimeout(railLeaveTimer);
+    root.classList.add("rail-open");
+  }
+  const pin = $("railPin");
+  if (pin) {
+    pin.hidden = !on;
+    const pressed = pinned;
+    pin.setAttribute("aria-pressed", pressed ? "true" : "false");
+    pin.title = pressed ? "Unpin sidebar" : "Pin sidebar open";
+    pin.setAttribute("aria-label", pressed ? "Unpin sidebar" : "Pin sidebar open");
+    pin.classList.toggle("is-on", pressed);
+  }
+  const side = $("sidebar");
+  if (side) {
+    side.dataset.rail = on ? (pinned ? "pinned" : root.classList.contains("rail-open") ? "open" : "slim") : "off";
+  }
 }
 function phoneBoardOn() {
   // Hard off on the client — live must keep the proven full-width phone-queue.
@@ -300,11 +376,32 @@ function phoneBoardOn() {
 }
 function adoptVersionFeatures(pack) {
   if (!pack || typeof pack !== "object") return;
+  const boot = bootFlags() || {};
+  const canary = Boolean(pack.canary) || Boolean(boot.canary);
+  const published = Boolean(pack.published) || Boolean(boot.published);
+  // Local canary pinless OR published Cursor-open (no board PIN form).
+  const pinless = Boolean(pack.pinless) || Boolean(boot.pinless);
+  const cursorOpen = Boolean(pack.cursorOpen) || Boolean(boot.cursorOpen) || published;
   state.features = {
     ...state.features,
     phoneBoard: Boolean(pack.phoneBoard),
+    pinless,
+    canary,
+    published,
+    cursorOpen,
   };
 }
+function isPinlessLogin() {
+  // UI: skip board PIN form for local pinless OR published Cursor-open.
+  const boot = bootFlags();
+  if (boot?.pinless || boot?.cursorOpen) return true;
+  if (state.features?.pinless || state.features?.cursorOpen) return true;
+  // Local canary port only (not published hostnames).
+  const port = String(location.port || "");
+  return port === "43161" && !state.features?.published;
+}
+// Apply inlined canary boot immediately (before /api/version).
+if (bootFlags()) adoptVersionFeatures(bootFlags());
 function navOpen() {
   return document.documentElement.classList.contains("nav-open");
 }
@@ -328,6 +425,89 @@ function setPhoneSettingsOpen(on) {
   if (!pop) return;
   pop.hidden = !on;
   if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
+}
+function paintSideSettingsFoot() {
+  const foot = $("sideFoot");
+  if (!foot) return;
+  if (!document.documentElement.classList.contains("in-app")) {
+    foot.innerHTML = "";
+    return;
+  }
+  const p = me();
+  const badge = jobMeta(p);
+  const soundOn = soundPrefs.on && soundPrefs.volume > 0;
+  const pingsOn = pushIsOn();
+  const keepOpen = phoneSettingsOpen();
+  // Desktop + phone: Settings in the sidebar foot (Sound / Pings / Sign out).
+  foot.innerHTML = `
+      <div class="phone-foot-bar">
+        <div class="phone-who" data-desk-hide="1">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
+        <button type="button" class="phone-gear" id="phoneSettingsBtn" aria-label="Settings" aria-haspopup="true" aria-expanded="${keepOpen ? "true" : "false"}" title="Settings">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M10 7.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm7.1 2.1-.9-.2a5.9 5.9 0 0 0-.5-1.2l.5-.8a.8.8 0 0 0-.1-1l-.9-.9a.8.8 0 0 0-1-.1l-.8.5c-.4-.2-.8-.4-1.2-.5l-.2-.9a.8.8 0 0 0-.8-.6H9.8a.8.8 0 0 0-.8.6l-.2.9c-.4.1-.8.3-1.2.5l-.8-.5a.8.8 0 0 0-1 .1l-.9.9a.8.8 0 0 0-.1 1l.5.8c-.2.4-.4.8-.5 1.2l-.9.2a.8.8 0 0 0-.6.8v1.3c0 .4.3.7.6.8l.9.2c.1.4.3.8.5 1.2l-.5.8a.8.8 0 0 0 .1 1l.9.9a.8.8 0 0 0 1 .1l.8-.5c.4.2.8.4 1.2.5l.2.9c.1.3.4.6.8.6h1.3c.4 0 .7-.3.8-.6l.2-.9c.4-.1.8-.3 1.2-.5l.8.5a.8.8 0 0 0 1-.1l.9-.9a.8.8 0 0 0 .1-1l-.5-.8c.2-.4.4-.8.5-1.2l.9-.2a.8.8 0 0 0 .6-.8V10a.8.8 0 0 0-.6-.7z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="phone-settings-pop" id="phoneSettingsPop"${keepOpen ? "" : " hidden"}>
+        <div class="phone-toggle" id="phoneSoundRow">
+          <div class="phone-toggle-copy">
+            <strong>Sound</strong>
+            <span>${soundOn ? "Beep while the board is open" : "Off"}</span>
+          </div>
+          <button type="button" class="ios-switch${soundOn ? " is-on" : ""}" id="phoneSound" role="switch" aria-checked="${soundOn ? "true" : "false"}" aria-label="Sound"></button>
+        </div>
+        <div class="phone-toggle" id="phonePingsRow">
+          <div class="phone-toggle-copy">
+            <strong>Pings</strong>
+            <span>${pingsOn ? "Popup when the board is closed" : "Off until you allow notices"}</span>
+          </div>
+          <button type="button" class="ios-switch${pingsOn ? " is-on" : ""}" id="phonePings" role="switch" aria-checked="${pingsOn ? "true" : "false"}" aria-label="Pings"></button>
+        </div>
+        ${
+          pingsOn
+            ? `<button type="button" class="phone-settings-link" id="phoneTestPing">Test ping</button>`
+            : ""
+        }
+        <button type="button" class="nav-item phone-signout" id="phoneSignOut">Sign out</button>
+      </div>`;
+  const toggleSound = () => {
+    soundPrefs.on = !soundPrefs.on;
+    if (soundPrefs.on && soundPrefs.volume <= 0) soundPrefs.volume = 0.7;
+    saveSoundPrefs();
+    unlockNoticeSound();
+    if (soundPrefs.on) playNoticeSound({ preview: true });
+    paintSideSettingsFoot();
+  };
+  $("phoneSettingsBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setPhoneSettingsOpen(!phoneSettingsOpen());
+  });
+  $("phoneSettingsPop")?.addEventListener("click", (e) => e.stopPropagation());
+  $("phoneSound")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleSound();
+  });
+  $("phoneSoundRow")?.addEventListener("click", (e) => {
+    if (e.target.closest("#phoneSound")) return;
+    toggleSound();
+  });
+  $("phonePings")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onPingsToggle();
+  });
+  $("phonePingsRow")?.addEventListener("click", (e) => {
+    if (e.target.closest("#phonePings")) return;
+    onPingsToggle();
+  });
+  $("phoneTestPing")?.addEventListener("click", () => {
+    setNavOpen(false);
+    setPhoneSettingsOpen(false);
+    sendTestPing().then((result) => {
+      if (result.sent) playNoticeSound({ preview: true });
+      toast(testPingToast(result));
+    });
+  });
+  $("phoneSignOut")?.addEventListener("click", () => signOutNow($("phoneSignOut")));
 }
 function clientOf(t) {
   const raw = String(t?.clientId || "").toLowerCase();
@@ -376,71 +556,221 @@ function boardLines(tasks) {
 function studioMonthTasks() {
   return (state.db.tasks || []).filter((t) => taskMonth(t) === state.month);
 }
+function dirNavLabel(key) {
+  const id = String(key || "").toLowerCase();
+  if (id === "playables") return "Playables";
+  if (id === "mgx") return "MGX";
+  return id ? id.toUpperCase() : "MGX";
+}
+function clientNavShape(row) {
+  if (!row || !row.id) return null;
+  const dirs = (row.directions || []).map((d) => {
+    if (typeof d === "string") return { id: d, label: dirNavLabel(d) };
+    const id = String(d?.id || "").toLowerCase();
+    return { id, label: d?.label || dirNavLabel(id) };
+  }).filter((d) => d.id);
+  return {
+    id: String(row.id),
+    label: row.label || row.id,
+    path: row.path || `/${row.id}`,
+    directions: dirs.length ? dirs : [{ id: "mgx", label: "MGX" }],
+    driveRoot: row.driveRoot || "",
+    driveDocs: row.driveDocs || "",
+    driveCalc: row.driveCalc || "",
+    money: row.money || "",
+    email: row.email || "",
+    builtin: Boolean(row.builtin),
+    archived: Boolean(row.archived),
+  };
+}
+function builtinClientLabel(id) {
+  if (id === "playtika") return "Playtika";
+  if (id === "slotomania") return "Slotomania";
+  if (id === "superplay") return "SuperPlay";
+  return id || "SuperPlay";
+}
+function builtinClientShape(id) {
+  const cid = String(id || "superplay").toLowerCase();
+  const directions =
+    cid === "slotomania"
+      ? [{ id: "playables", label: "Playables" }]
+      : cid === "playtika"
+        ? [{ id: "mgx", label: "MGX" }]
+        : [
+            { id: "mgx", label: "MGX" },
+            { id: "playables", label: "Playables" },
+          ];
+  return {
+    id: cid,
+    label: builtinClientLabel(cid),
+    path: `/${cid}`,
+    directions,
+    driveRoot: "",
+    driveDocs: "",
+    driveCalc: "",
+    money: cid === "playtika" ? "prepaid_hours" : cid === "slotomania" ? "quote_po" : "month_end",
+    email: "",
+    builtin: true,
+    archived: false,
+  };
+}
 function liveClients() {
-  // Seed cabinets + DL Finance overlays from db.meta.clientCabinets. Archived hide.
-  const cabinets = state.db?.meta?.clientCabinets || {};
-  const out = [];
-  const seen = new Set();
-  for (const seed of CLIENTS) {
-    const cab = cabinets[seed.id] || {};
-    if (cab.archived) continue;
-    seen.add(seed.id);
-    const dirs = Array.isArray(cab.directions) && cab.directions.length
-      ? cab.directions.map((d) =>
-          typeof d === "string" ? { id: d, label: d === "mgx" ? "MGX" : "Playables" } : d
-        )
-      : seed.directions;
-    out.push({
-      ...seed,
-      label: cab.label || seed.label,
-      directions: dirs,
-      driveRoot: cab.driveRoot || seed.driveRoot || "",
-      driveDocs: cab.driveDocs || seed.driveDocs || "",
-      driveCalc: cab.driveCalc || seed.driveCalc || "",
-      money: cab.money || seed.money || "",
-      path: seed.path || `/${seed.id}`,
-    });
+  // Prefer SYSTEM registry (SPECS + cabinets). Fallback: local cabinet merge.
+  const fromReg = (state.clientRegistry || [])
+    .map(clientNavShape)
+    .filter((c) => c && !c.archived);
+  if (fromReg.length) return fromReg;
+  const local = localCabinetList()
+    .map(clientNavShape)
+    .filter((c) => c && !c.archived);
+  if (local.length) return local;
+  // Client door has no studio registry — expose only their board.
+  // Do NOT call isClient()/me()/pathClientId() here: login runs before state.db
+  // exists, and pathClientId reads liveClients (recurse).
+  const sessionRole = String(state.session?.role || "");
+  if (sessionRole === "client" || isHoursPage()) {
+    let id = String(state.session?.clientId || "").toLowerCase();
+    if (!id) {
+      if (/\/slotomania\/?$/.test(location.pathname)) id = "slotomania";
+      else if (/\/playtika\/?$/.test(location.pathname)) id = "playtika";
+      else if (/\/superplay\/?$/.test(location.pathname)) id = "superplay";
+      else id = "superplay";
+    }
+    return [builtinClientShape(id)];
   }
-  for (const [id, cab] of Object.entries(cabinets)) {
-    if (seen.has(id) || cab?.archived) continue;
-    const dirs = (cab.directions || ["mgx"]).map((d) => {
-      const key = String(d || "").toLowerCase();
-      return { id: key, label: key === "playables" ? "Playables" : "MGX" };
-    });
-    out.push({
-      id,
-      label: cab.label || id,
-      path: `/${id}`,
-      directions: dirs,
-      driveRoot: cab.driveRoot || "",
-      driveDocs: cab.driveDocs || "",
-      driveCalc: cab.driveCalc || "",
-      money: cab.money || "month_end",
-    });
-  }
-  return out.length ? out : CLIENTS.slice();
+  return local;
 }
 function clientMeta(id) {
-  return liveClients().find((c) => c.id === id) || CLIENTS.find((c) => c.id === id) || CLIENTS[0];
+  const want = String(id || "").toLowerCase();
+  const hit = liveClients().find((c) => c.id === want);
+  if (hit) return hit;
+  const first = liveClients()[0];
+  if (first && (!want || want === first.id)) return first;
+  if (want === "superplay" || want === "playtika" || want === "slotomania") {
+    return builtinClientShape(want);
+  }
+  return (
+    first ||
+    builtinClientShape(want || "superplay")
+  );
 }
 function clientDirections(c) {
   return (c?.directions || []).map((d) =>
-    typeof d === "string" ? { id: d, label: d === "mgx" ? "MGX" : "Playables" } : d
+    typeof d === "string" ? { id: d, label: dirNavLabel(d) } : d
   );
+}
+async function refreshClientRegistry({ quiet } = {}) {
+  if (state.previewMode || !apiAlive()) {
+    state.clientRegistry = localCabinetList();
+    return state.clientRegistry;
+  }
+  // Prefer session.role — isClient()/me() need state.db and break during login.
+  if (String(state.session?.role || "") === "client" || isHoursPage()) {
+    // Client door only needs their own board — registry is studio-scoped.
+    let id = String(state.session?.clientId || "").toLowerCase();
+    if (!id) {
+      if (/\/slotomania\/?$/.test(location.pathname)) id = "slotomania";
+      else if (/\/playtika\/?$/.test(location.pathname)) id = "playtika";
+      else if (/\/superplay\/?$/.test(location.pathname)) id = "superplay";
+      else id = "superplay";
+    }
+    if (!state.clientRegistry?.length) {
+      state.clientRegistry = [builtinClientShape(id)];
+    }
+    return state.clientRegistry;
+  }
+  if (state.clientRegistryLoading) return state.clientRegistry || [];
+  state.clientRegistryLoading = true;
+  try {
+    const ym = encodeURIComponent(state.month || "");
+    const out = await api(`/api/system/registry?month=${ym}`);
+    if (out?.error) {
+      if (!quiet) toast(out.error);
+      if (!state.clientRegistry?.length) state.clientRegistry = localCabinetList();
+      return state.clientRegistry;
+    }
+    state.clientRegistry = out.clients || [];
+    return state.clientRegistry;
+  } catch (_) {
+    if (!state.clientRegistry?.length) state.clientRegistry = localCabinetList();
+    return state.clientRegistry;
+  } finally {
+    state.clientRegistryLoading = false;
+  }
 }
 function canSeeClient(c) {
   if (isFinance()) return true;
   return clientDirections(c).some((d) => canSeeDirection(d.id));
 }
+function clientMark(id) {
+  const key = String(id || "");
+  if (key === "superplay") return "SP";
+  if (key === "playtika") return "PT";
+  if (key === "slotomania") return "SL";
+  return String(clientMeta(key).label || key).slice(0, 2).toUpperCase();
+}
+function monthClientTaskCount(cid) {
+  const mine = isPerformer() && !isFinance() && me().role !== "manager";
+  return monthTasks().filter((t) => {
+    if (clientOf(t) !== cid) return false;
+    if (!mine) return true;
+    if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
+    if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+    if (isTeamLead() && !leadCanSeeTask(t)) return false;
+    return true;
+  }).length;
+}
+function clientHasMyWork(cid) {
+  return monthClientTaskCount(cid) > 0;
+}
+function firstWorkBoard() {
+  const performer = isPerformer() && !isFinance() && me().role !== "manager";
+  for (const c of liveClients().filter(canSeeClient)) {
+    if (performer && !clientHasMyWork(c.id)) continue;
+    const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
+    for (const d of dirs) {
+      const n = monthTasks().filter((t) => {
+        if (clientOf(t) !== c.id) return false;
+        const td = String(t.direction || t.lineType || "");
+        return !td || td === d.id || td.toLowerCase() === String(d.id).toLowerCase();
+      }).length;
+      if (n > 0) return { clientId: c.id, direction: d.id };
+    }
+    if (dirs.length) return { clientId: c.id, direction: dirs[0].id };
+  }
+  return null;
+}
+/** After login /me: land on the first client+line with work this month (performers: own work). */
+function adoptWorkBoard() {
+  try {
+    const hit = firstWorkBoard();
+    if (!hit) {
+      syncBoardClient();
+      return;
+    }
+    setBoardClient(hit.clientId);
+    if (hit.direction && hit.direction !== state.direction) {
+      state.direction = hit.direction;
+      localStorage.setItem(DIR_KEY, hit.direction);
+    }
+  } catch (err) {
+    console.warn("adoptWorkBoard", err);
+    try {
+      syncBoardClient();
+    } catch (_) {}
+  }
+}
 function boardHeading() {
   const c = clientMeta(activeClientId());
-  if (state.view === "team") return "Studio · Team";
-  if (state.view === "cabinets") {
-    return state.cabinetsScope === "all" ? "Studio · Clients" : `${c.label} Cabinet`;
-  }
+  if (state.view === "team") return "Settings · Team";
+  if (state.view === "crew") return "Settings · Crew";
+  if (state.view === "payouts") return "Money · Payouts";
   if (state.view === "ownerFinance") return "Фінанси";
-  if (state.view === "close") return `${c.label} Finance`;
-  if (state.view === "report") return `${c.label} Hours`;
+  if (state.view === "cabinets") {
+    return state.cabinetsScope === "all" ? "Settings · Clients" : `${c.label} · Settings`;
+  }
+  if (state.view === "close" || state.view === "overview") return "Money";
+  if (state.view === "report") return "Hours";
   if (state.view === "inbox") return "For you";
   const dir = state.direction === "playables" ? "Playables" : "MGX";
   // Phone hides the MGX/Playables pill — keep direction in the title there.
@@ -449,15 +779,37 @@ function boardHeading() {
   return c.label;
 }
 function pathClientId() {
+  const path = String(location.pathname || "").replace(/\/$/, "") || "/";
+  if (/\/hours\/?$/.test(location.pathname)) return "superplay";
+  const fromReg = (state.clientRegistry || []).find((c) => {
+    const p = String(c.path || `/${c.id}`).replace(/\/$/, "") || "/";
+    return p === path;
+  });
+  if (fromReg) return fromReg.id;
+  const fromLive = liveClients().find((c) => {
+    const p = String(c.path || `/${c.id}`).replace(/\/$/, "") || "/";
+    return p === path;
+  });
+  if (fromLive) return fromLive.id;
+  // Legacy URL aliases before registry has loaded.
   if (/\/slotomania\/?$/.test(location.pathname)) return "slotomania";
   if (/\/playtika\/?$/.test(location.pathname)) return "playtika";
-  if (/\/superplay\/?$/.test(location.pathname) || /\/hours\/?$/.test(location.pathname)) return "superplay";
+  if (/\/superplay\/?$/.test(location.pathname)) return "superplay";
   return "";
 }
 function sessionClientId() {
   const raw = String(state.session?.clientId || "").toLowerCase();
-  if (raw === "slotomania" || raw === "playtika" || raw === "superplay") return raw;
+  if (raw) {
+    if (liveClients().some((c) => c.id === raw)) return raw;
+    if ((state.clientRegistry || []).some((c) => c.id === raw && !c.archived)) return raw;
+    const cabinets = state.db?.meta?.clientCabinets || {};
+    if (cabinets[raw] && !cabinets[raw].archived) return raw;
+  }
   const email = String(state.session?.email || "").toLowerCase();
+  const byEmail = (state.clientRegistry || []).find(
+    (c) => String(c.email || "").toLowerCase() === email,
+  );
+  if (byEmail) return byEmail.id;
   if (email.includes("slotomania")) return "slotomania";
   if (email.includes("playtika") || email.includes("playtica")) return "playtika";
   if (email.includes("superplay")) return "superplay";
@@ -465,10 +817,14 @@ function sessionClientId() {
 }
 function knownClientId(raw) {
   const id = String(raw || "").toLowerCase();
-  if (liveClients().some((c) => c.id === id) || CLIENTS.some((c) => c.id === id)) return id;
+  if (!id) return liveClients()[0]?.id || "superplay";
+  if (liveClients().some((c) => c.id === id)) return id;
+  if ((state.clientRegistry || []).some((c) => c.id === id && !c.archived)) return id;
   const cabinets = state.db?.meta?.clientCabinets || {};
   if (cabinets[id] && !cabinets[id].archived) return id;
-  return "superplay";
+  // Client door often has an empty registry — still trust session/URL builtins.
+  if (id === "superplay" || id === "playtika" || id === "slotomania") return id;
+  return liveClients()[0]?.id || "superplay";
 }
 function activeClientId() {
   if (isClient() && !isFinance()) return knownClientId(sessionClientId() || pathClientId());
@@ -631,10 +987,13 @@ function enterStudio() {
     unlockNoticeSound();
     startPush();
   }
+  syncRailChrome();
   paintDeskHop();
 }
 function canDeskHop() {
   if (state.previewMode) return true;
+  // Local pinless / published canary: hop any studio role without sign-out.
+  if (isPinlessLogin() && !isClient() && !isHoursPage()) return true;
   if (String(state.session?.homeRole || "") === "finance") return true;
   return isFinance();
 }
@@ -993,9 +1352,17 @@ async function switchPreviewSeat(personId) {
   }
   rememberDeskHopSeat(person);
   closeDeskHopMenu();
-  if (state.view === "team" || state.view === "close" || state.view === "cabinets" || state.view === "report") {
+  if (
+    state.view === "team" ||
+    state.view === "payouts" ||
+    state.view === "overview" ||
+    state.view === "close" ||
+    state.view === "cabinets" ||
+    state.view === "report"
+  ) {
     if (!isFinance()) state.view = "board";
   }
+  if (state.view === "crew" && !canOps()) state.view = "board";
   paintDeskHop();
   render();
 }
@@ -1096,6 +1463,43 @@ function openLoginGate() {
   setNavOpen(false);
   setPhoneSettingsOpen(false);
 }
+function loginDoorsHtml(active) {
+  const on = String(active || "");
+  return `<div class="home-doors" id="homeDoors" role="tablist" aria-label="Door">
+      <button type="button" class="home-door${on === "client" ? " is-on" : ""}" id="doorClient" role="tab" aria-selected="${on === "client" ? "true" : "false"}"><strong>Client</strong></button>
+      <button type="button" class="home-door is-studio${on === "studio" || on === "mirror" ? " is-on" : ""}" id="doorStudio" role="tab" aria-selected="${on === "studio" || on === "mirror" ? "true" : "false"}"><strong>Studio</strong></button>
+    </div>`;
+}
+function loginSeatPopHtml(inner) {
+  return `<div class="login-seat-pop" id="loginSeatPop" role="dialog" aria-modal="true">
+      <div class="login-seat-pop-card">${inner}</div>
+    </div>`;
+}
+function loginStageHtml(active, popInner) {
+  return `<div class="login-stage" id="loginStage">
+      ${loginDoorsHtml(active)}
+      ${popInner ? loginSeatPopHtml(popInner) : ""}
+    </div>`;
+}
+function bindLoginDoors() {
+  $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
+  $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("doorMirror")?.addEventListener("click", () => showDoorForm("mirror"));
+}
+function paintMirrorDoorIfNeeded(pack) {
+  // Live never offers Mirror. Only a real mirror process may add that door.
+  const doors = $("homeDoors");
+  if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "home-door is-studio";
+  btn.id = "doorMirror";
+  btn.setAttribute("role", "tab");
+  btn.innerHTML = "<strong>Mirror</strong>";
+  btn.addEventListener("click", () => showDoorForm("mirror"));
+  doors.appendChild(btn);
+  doors.classList.add("has-3");
+}
 function showHome() {
   state.loginDoor = null;
   state.loginPin = "";
@@ -1105,34 +1509,13 @@ function showHome() {
   $("loginLead").textContent = "";
   document.title = "Lisenbart Board";
   $("loginCard")?.classList.add("is-home");
-  $("loginAccounts").innerHTML = `
-    <img class="home-logo" src="assets/logo.png" alt="Lisenbart Games Animation" />
-    <div class="home-doors" id="homeDoors">
-      <button type="button" class="home-door" id="doorClient">
-        <strong>Client</strong>
-      </button>
-      <button type="button" class="home-door is-studio" id="doorStudio">
-        <strong>Studio</strong>
-      </button>
-    </div>
-  `;
-  $("doorClient")?.addEventListener("click", () => showDoorForm("client"));
-  $("doorStudio")?.addEventListener("click", () => showStudioRoster());
+  $("loginAccounts").innerHTML = loginStageHtml("");
+  bindLoginDoors();
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
       adoptVersionFeatures(pack);
-      // Live never offers Mirror. Only a real mirror process may add that door.
-      const doors = $("homeDoors");
-      if (!pack?.mirror || pack.canary || !doors || $("doorMirror")) return;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "home-door is-studio";
-      btn.id = "doorMirror";
-      btn.innerHTML = "<strong>Mirror desk</strong>";
-      btn.addEventListener("click", () => showDoorForm("mirror"));
-      doors.appendChild(btn);
-      doors.classList.add("has-3");
+      paintMirrorDoorIfNeeded(pack);
     })
     .catch(() => {});
 }
@@ -1215,22 +1598,50 @@ function loginBackHome() {
 }
 function paintStudioSeats(roles, error) {
   const list = roles && roles.length ? roles : STUDIO_ROLES;
-  $("loginAccounts").innerHTML =
-    `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
+  const pinless = isPinlessLogin();
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
+  const head = `<div class="login-seat-head">
+      <h2 class="login-seat-title">Pick your seat</h2>
+      <p class="login-seat-sub">${pinless ? "Canary · no PIN" : "PIN on the next step"}</p>
+    </div>`;
+  const seats =
+    head +
     (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
+    `<div class="login-seat-list">` +
     list
-      .map(
-        (r) =>
-          `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
-            <strong>${escapeHtml(r.label)}</strong>
-          </button>`
-      )
-      .join("");
-  $("loginBack")?.addEventListener("click", loginBackHome);
+      .map((r) => {
+        const tag = r.label || JOB_BADGE[r.role]?.code || r.role;
+        const title = r.blurb || ROLE_LABEL[r.role] || tag;
+        return `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
+            <span class="login-seat-tag">${escapeHtml(tag)}</span>
+            <span class="login-seat-copy"><strong>${escapeHtml(title)}</strong></span>
+            <span class="login-seat-chev" aria-hidden="true">›</span>
+          </button>`;
+      })
+      .join("") +
+    `</div>`;
+  $("loginAccounts").innerHTML = loginStageHtml("studio", seats);
+  bindLoginDoors();
+  fetch("/api/version", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((pack) => {
+      if (pack) adoptVersionFeatures(pack);
+      paintMirrorDoorIfNeeded(pack);
+    })
+    .catch(() => {});
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const role = list.find((r) => r.role === el.dataset.role);
-      if (role) showStudioPin(role);
+      if (!role) return;
+      if (pinless) {
+        state.loginRole = role;
+        state.loginPin = "";
+        submitDoorLogin();
+        return;
+      }
+      showStudioPin(role);
     });
   });
 }
@@ -1239,11 +1650,15 @@ function showStudioRoster(error) {
   state.loginRole = null;
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
-  $("loginTitle").hidden = false;
+  $("loginTitle").hidden = true;
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
-  $("loginTitle").textContent = "Studio";
   document.title = "Studio — Lisenbart Board";
+  // Ensure /api/version pinless flag is warm before seat clicks.
+  if (state.features?.pinless == null) {
+    loadOwnerAuthMeta().finally(() => paintStudioSeats(STUDIO_ROLES, error));
+    return;
+  }
   paintStudioSeats(STUDIO_ROLES, error);
 }
 let ownerAuthMeta = { gate: false, password: false, google: false, minPasswordLen: 10 };
@@ -1262,23 +1677,26 @@ async function loadOwnerAuthMeta() {
 function showStudioPin(role, error) {
   state.loginDoor = "studio";
   state.loginRole = role;
+  // Pinless canary never shows the PIN card — errors stay on the seat list.
+  if (isPinlessLogin()) {
+    if (error) {
+      showStudioRoster(error);
+      return;
+    }
+    state.loginPin = "";
+    submitDoorLogin();
+    return;
+  }
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
-  $("loginTitle").textContent = role.label || "Studio";
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
   const isDl = role.role === "finance";
   const paint = (meta) => {
     const gate = Boolean(isDl && meta?.gate);
     const wantPassword = Boolean(gate && meta?.password);
     const wantGoogle = Boolean(isDl && meta?.google);
-    const lead = gate
-      ? wantPassword
-        ? "DL password — not the desk PIN"
-        : "Continue with Google for DL"
-      : "";
-    $("loginLead").hidden = !lead;
-    $("loginLead").textContent = lead;
     const passwordField = wantPassword
       ? `<label class="login-pin-lab" for="loginOwnerPassword">Password</label>
       <input id="loginOwnerPassword" class="login-pin" type="password" autocomplete="current-password" />`
@@ -1290,16 +1708,18 @@ function showStudioPin(role, error) {
     const googleBtn = wantGoogle
       ? `<a class="btn ghost login-google" id="loginGoogle" href="/api/owner/google/start">Continue with Google</a>`
       : "";
-    $("loginAccounts").innerHTML = `
-    <form id="loginForm" class="login-form">
+    $("loginAccounts").innerHTML = loginStageHtml(
+      "studio",
+      `<form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       ${passwordField}
       ${pinField}
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       ${wantPassword || !gate ? `<button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>` : ""}
       ${googleBtn}
-    </form>
-  `;
+    </form>`,
+    );
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1309,8 +1729,11 @@ function showStudioPin(role, error) {
     (wantPassword ? $("loginOwnerPassword") : $("loginPin"))?.focus();
   };
   if (isDl) {
-    $("loginLead").textContent = "Checking DL lock…";
-    $("loginAccounts").innerHTML = `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>`;
+    $("loginAccounts").innerHTML = loginStageHtml(
+      "studio",
+      `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>`,
+    );
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", () => showStudioRoster());
     loadOwnerAuthMeta().then(paint);
   } else {
@@ -1319,40 +1742,81 @@ function showStudioPin(role, error) {
 }
 function showSeatPicker(seats) {
   openLoginGate();
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
-  const roles = [...new Set(seats.map((p) => p.role).filter(Boolean))];
-  const mixed = roles.length > 1;
-  if (!mixed && roles[0] === "designer") {
-    $("loginTitle").textContent = "MD";
-    $("loginLead").textContent = "Who is at the desk?";
-  } else {
-    $("loginTitle").textContent = "Who is at the desk?";
-    const bits = [];
-    if (roles.includes("finance")) bits.push("DL");
-    if (roles.includes("manager")) bits.push("LP");
-    if (roles.includes("teamlead")) bits.push("TL");
-    if (roles.includes("designer")) bits.push("a designer");
-    if (roles.includes("art_director")) bits.push("an art director");
-    if (roles.includes("programmer")) bits.push("a programmer");
-    $("loginLead").textContent =
-      bits.length > 1 ? `Pick ${bits.slice(0, -1).join(", ")} or ${bits[bits.length - 1]}` : "Pick a seat";
-  }
-  $("loginAccounts").innerHTML =
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
+  $("loginAccounts").innerHTML = loginStageHtml(
+    "studio",
     `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
-    seats
-      .map((p) => {
-        const badge = JOB_BADGE[p.role] || { code: p.label || "", title: ROLE_LABEL[p.role] || "" };
-        const sub = badge.code && badge.title ? `${badge.code} · ${badge.title}` : badge.title || "Motion design";
-        return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
-            <strong>${escapeHtml(p.name)}</strong>
-            <span>${escapeHtml(sub)}</span>
+      `<div class="login-seat-list">` +
+      seats
+        .map((p) => {
+          const badge = JOB_BADGE[p.role] || { code: p.label || "", title: ROLE_LABEL[p.role] || "" };
+          const sub = badge.title || ROLE_LABEL[p.role] || "";
+          const line = sub ? `${p.name} · ${sub}` : p.name;
+          return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
+            <span class="login-seat-tag">${escapeHtml(badge.code || "?")}</span>
+            <span class="login-seat-copy"><strong>${escapeHtml(line)}</strong></span>
+            <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
-      })
-      .join("");
-  $("loginBack")?.addEventListener("click", () => showStudioPin(state.loginRole));
+        })
+        .join("") +
+      `</div>`,
+  );
+  bindLoginDoors();
+  $("loginBack")?.addEventListener("click", () =>
+    isPinlessLogin() ? showStudioRoster() : showStudioPin(state.loginRole)
+  );
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => submitDoorLogin(el.dataset.seat));
+  });
+}
+function paintPinlessClientSeats(error) {
+  const pageClient = pathClientId();
+  const seats = pageClient
+    ? [{ id: pageClient, label: clientMeta(pageClient).label || pageClient }]
+    : liveClients().length
+      ? liveClients().map((c) => ({ id: c.id, label: c.label || c.id }))
+      : ["superplay", "playtika", "slotomania"].map((id) => ({
+          id,
+          label: clientMeta(id).label || id,
+        }));
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
+  document.title = "Client — Lisenbart Board";
+  $("loginAccounts").innerHTML = loginStageHtml(
+    "client",
+    (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
+      `<div class="login-seat-list">` +
+      seats
+        .map((c) => {
+          const tag =
+            c.id === "superplay"
+              ? "SP"
+              : c.id === "playtika"
+                ? "PT"
+                : c.id === "slotomania"
+                  ? "SL"
+                  : String(c.label || c.id).slice(0, 2).toUpperCase();
+          return `<button type="button" class="login-seat" data-client="${escapeHtml(c.id)}">
+            <span class="login-seat-tag">${escapeHtml(tag)}</span>
+            <span class="login-seat-copy"><strong>${escapeHtml(c.label)}</strong></span>
+            <span class="login-seat-chev" aria-hidden="true">›</span>
+          </button>`;
+        })
+        .join("") +
+      `</div>`,
+  );
+  bindLoginDoors();
+  $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
+    el.addEventListener("click", () => {
+      const cid = el.dataset.client;
+      state.loginDoor = "client";
+      state.loginEmail = clientMeta(cid).label || cid;
+      state.loginPin = "";
+      submitDoorLogin();
+    });
   });
 }
 function showDoorForm(door, error) {
@@ -1363,21 +1827,41 @@ function showDoorForm(door, error) {
   }
   openLoginGate();
   $("loginCard")?.classList.remove("is-home");
-  $("loginTitle").hidden = false;
-  $("loginLead").hidden = false;
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
+  if (door === "client" && isPinlessLogin()) {
+    const pageClient = pathClientId();
+    if (pageClient && !error) {
+      state.loginEmail = clientMeta(pageClient).label || pageClient;
+      state.loginPin = "";
+      submitDoorLogin();
+      return;
+    }
+    paintPinlessClientSeats(error);
+    return;
+  }
   if (door === "mirror") {
-    $("loginTitle").textContent = "Mirror desk";
-    $("loginLead").textContent = "Studio PIN required — same as the live desk.";
+    if (isPinlessLogin()) {
+      state.loginPin = "";
+      submitDoorLogin();
+      return;
+    }
     document.title = "Mirror desk";
-    $("loginAccounts").innerHTML = `
-    <form id="loginForm" class="login-form">
+    $("loginTitle").hidden = true;
+    $("loginLead").hidden = true;
+    $("loginLead").textContent = "";
+    $("loginAccounts").innerHTML = loginStageHtml(
+      "mirror",
+      `<form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       <label class="login-pin-lab" for="loginPin">PIN</label>
       <input id="loginPin" class="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" />
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
-    </form>
-  `;
+    </form>`,
+    );
+    bindLoginDoors();
     $("loginBack")?.addEventListener("click", loginBackHome);
     $("loginForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1388,25 +1872,26 @@ function showDoorForm(door, error) {
     return;
   }
   const pageClient = pathClientId();
-  $("loginTitle").textContent = "Sign in";
-  $("loginLead").textContent = pageClient
-    ? "Type the PIN you were given."
-    : "Type the login and PIN you were given.";
   document.title = "Sign in";
   const loginField = pageClient
     ? ""
     : `<label class="login-pin-lab" for="loginEmail">Login</label>
       <input id="loginEmail" class="login-pin login-email" type="text" autocomplete="off" spellcheck="false" />`;
-  $("loginAccounts").innerHTML = `
-    <form id="loginForm" class="login-form">
+  $("loginTitle").hidden = true;
+  $("loginLead").hidden = true;
+  $("loginLead").textContent = "";
+  $("loginAccounts").innerHTML = loginStageHtml(
+    "client",
+    `<form id="loginForm" class="login-form">
       <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
       ${loginField}
       <label class="login-pin-lab" for="loginPin">PIN</label>
       <input id="loginPin" class="login-pin" type="password" maxlength="32" autocomplete="current-password" />
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
       <button type="submit" class="btn primary login-go" id="loginGo" disabled>Open</button>
-    </form>
-  `;
+    </form>`,
+  );
+  bindLoginDoors();
   $("loginBack")?.addEventListener("click", loginBackHome);
   $("loginForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1417,62 +1902,75 @@ function showDoorForm(door, error) {
 }
 async function submitDoorLogin(seatId) {
   const door = state.loginDoor || (isHoursPage() ? "client" : "studio");
-  if (!seatId && $("loginGo")?.disabled) return;
-  const pin = $("loginPin") ? $("loginPin").value : state.loginPin || "";
-  if (pin) state.loginPin = pin;
-  const ownerPassword = $("loginOwnerPassword")?.value || "";
-  const pageClient = pathClientId();
-  const email = $("loginEmail")
-    ? $("loginEmail").value
-    : pageClient
-      ? clientMeta(pageClient).label
-      : state.loginEmail || "";
-  if (email) state.loginEmail = email;
-  const role = state.loginRole?.role;
-  const out = await api("/api/login", {
-    door,
-    email: state.loginEmail,
-    pin: state.loginPin,
-    password: ownerPassword || undefined,
-    role,
-    seatId: seatId || undefined,
-  });
-  if (out.error) {
+  try {
+    const pinless = isPinlessLogin();
+    if (!seatId && !pinless && $("loginGo")?.disabled) return;
+    const pin = pinless ? "" : $("loginPin") ? $("loginPin").value : state.loginPin || "";
+    if (pin) state.loginPin = pin;
+    if (pinless) state.loginPin = "";
+    const ownerPassword = $("loginOwnerPassword")?.value || "";
+    const pageClient = pathClientId();
+    const email = $("loginEmail")
+      ? $("loginEmail").value
+      : pageClient
+        ? clientMeta(pageClient).label
+        : state.loginEmail || "";
+    if (email) state.loginEmail = email;
+    const role = state.loginRole?.role;
+    const out = await api("/api/login", {
+      door,
+      email: state.loginEmail,
+      pin: state.loginPin,
+      password: ownerPassword || undefined,
+      role,
+      seatId: seatId || undefined,
+    });
+    if (out.error) {
+      if (door === "studio" && state.loginRole) {
+        showStudioPin(state.loginRole, out.error);
+        return;
+      }
+      showDoorForm(door, out.error);
+      return;
+    }
+    if (out.needSeat) {
+      showSeatPicker(out.seats || []);
+      return;
+    }
+    const sess = out.session || {};
+    applyState(out.state, { render: false });
+    state.month = calendarMonth();
+    await refreshClientRegistry({ quiet: true });
+    adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
+    if (!applySession(sess)) {
+      if (door === "studio" && state.loginRole) {
+        showStudioPin(state.loginRole, "Could not open this seat");
+        return;
+      }
+      showDoorForm(door, "Could not open this seat");
+      return;
+    }
+    adoptWorkBoard();
+    if (sess.role === "client" || door === "client") {
+      const want = clientLink(sess.clientId || sessionClientId() || "superplay");
+      const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
+      const dest = want.replace(/\/$/, "");
+      if (here !== dest) {
+        location.replace(want);
+        return;
+      }
+    }
+    enterStudio();
+    render();
+    maybeOfferOwnerPassword();
+  } catch (err) {
+    const msg = err?.message || "Could not open this seat";
     if (door === "studio" && state.loginRole) {
-      showStudioPin(state.loginRole, out.error);
+      showStudioPin(state.loginRole, msg);
       return;
     }
-    showDoorForm(door, out.error);
-    return;
+    showDoorForm(door, msg);
   }
-  if (out.needSeat) {
-    showSeatPicker(out.seats || []);
-    return;
-  }
-  const sess = out.session || {};
-  applyState(out.state, { render: false });
-  state.month = calendarMonth();
-  adoptPreferredMonth(knownClientId(sess.clientId || state.boardClient));
-  if (!applySession(sess)) {
-    if (door === "studio" && state.loginRole) {
-      showStudioPin(state.loginRole, "Could not open this seat");
-      return;
-    }
-    showDoorForm(door, "Could not open this seat");
-    return;
-  }
-  if (sess.role === "client" || door === "client") {
-    const want = clientLink(sess.clientId || sessionClientId() || "superplay");
-    const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
-    const dest = want.replace(/\/$/, "");
-    if (here !== dest) {
-      location.replace(want);
-      return;
-    }
-  }
-  enterStudio();
-  render();
-  maybeOfferOwnerPassword();
 }
 function showLogin() {
   if (isHoursPage()) {
@@ -1732,19 +2230,21 @@ function mondayReply(task) {
 }
 
 function person(id) {
-  return (state.db.people || []).find((p) => p.id === id);
+  return (state.db?.people || []).find((p) => p.id === id);
 }
 function me() {
   const mine = person(state.roleId);
   if (mine) return mine;
-  return { id: state.roleId || "", role: "", name: "" };
+  // Before db/session apply (login gate), fall back to session role when present.
+  const role = String(state.session?.role || "");
+  return { id: state.roleId || state.session?.seatId || "", role, name: "" };
 }
 function isFinance() {
   if (isHoursPage()) return false;
   return me().role === "finance";
 }
 function isClient() {
-  return me()?.role === "client" || isHoursPage();
+  return me()?.role === "client" || state.session?.role === "client" || isHoursPage();
 }
 function isDesigner() {
   return me().role === "designer";
@@ -1796,7 +2296,99 @@ function canSeeDirection(dir) {
   const p = me();
   if (!p) return dir === "playables" || dir === "mgx";
   if (p.role === "finance" || p.role === "client") return true;
+  if (p.role === "teamlead") {
+    const scopes = Array.isArray(p.leadScopes) ? p.leadScopes : [];
+    if (crewOn() || scopes.length) {
+      return scopes.some((s) => String(s.direction || s.dir || "") === dir);
+    }
+  }
   return personDirections(p).includes(dir);
+}
+
+function crewOn() {
+  return Boolean(state.db?.meta?.crewOn);
+}
+function crewRows() {
+  return Array.isArray(state.db?.meta?.crews) ? state.db.meta.crews : [];
+}
+function crewMembersForTask(t) {
+  if (!crewOn()) return null;
+  const cid = clientOf(t);
+  const dir = isPlayables(t) ? "playables" : "mgx";
+  const row = crewRows().find((r) => r.clientId === cid && r.direction === dir);
+  if (!row) return null;
+  const members = (row.members || []).map(String).filter(Boolean);
+  return members.length ? new Set(members) : null;
+}
+function assignEntries(list, t, keepIds) {
+  const allowed = crewMembersForTask(t);
+  const keep = [...new Set([].concat(keepIds || []).flat().map(String).filter(Boolean))];
+  if (!allowed) return (list || []).map((p) => ({ person: p, locked: false }));
+  const out = [];
+  const seen = new Set();
+  for (const p of list || []) {
+    if (!p?.id || seen.has(p.id)) continue;
+    if (allowed.has(p.id)) {
+      out.push({ person: p, locked: false });
+      seen.add(p.id);
+    }
+  }
+  for (const id of keep) {
+    if (seen.has(id) || allowed.has(id)) continue;
+    const p = person(id);
+    if (!p) continue;
+    out.push({ person: p, locked: true });
+    seen.add(id);
+  }
+  return out;
+}
+function assignOptionsHtml(entries, selectedId, emptyLabel) {
+  const opts = (entries || [])
+    .map(({ person: p, locked }) => {
+      const sel = String(p.id) === String(selectedId || "") ? " selected" : "";
+      const dis = locked ? " disabled" : "";
+      const mark = locked ? " · not in crew" : "";
+      return `<option value="${escapeHtml(p.id)}"${sel}${dis}>${escapeHtml(p.name || p.id)} · ${escapeHtml(jobMeta(p).code)}${mark}</option>`;
+    })
+    .join("");
+  if (emptyLabel == null) return opts;
+  return `<option value="">${emptyLabel}</option>${opts}`;
+}
+function activeAssignPeople(list, t) {
+  return assignEntries(list, t, [])
+    .filter((row) => !row.locked)
+    .map((row) => row.person);
+}
+function leadCanSeeTask(t) {
+  const p = me();
+  if (crewOn()) {
+    const cid = clientOf(t);
+    const dir = isPlayables(t) ? "playables" : "mgx";
+    const row = crewRows().find(
+      (r) => String(r.leadId || "") === String(p?.id || "") && r.clientId === cid && r.direction === dir
+    );
+    if (!row) return false;
+    const members = (row.members || []).map(String);
+    if (!members.length) return true;
+    const ids = whoIds(t);
+    if (!ids.length) return true;
+    return ids.some((id) => members.includes(String(id)));
+  }
+  const team = Array.isArray(p?.leadTeam) ? p.leadTeam.map(String) : [];
+  const scopes = Array.isArray(p?.leadScopes) ? p.leadScopes : [];
+  if (!team.length && !scopes.length) return true;
+  const cid = clientOf(t);
+  const dir = isPlayables(t) ? "playables" : "mgx";
+  if (
+    scopes.length &&
+    !scopes.some((s) => String(s.clientId || s.client || "") === cid && String(s.direction || s.dir || "") === dir)
+  ) {
+    return false;
+  }
+  if (!team.length) return true;
+  const ids = whoIds(t);
+  if (!ids.length) return true;
+  return ids.some((id) => team.includes(String(id)));
 }
 function setDirection(dir) {
   const next = dir === "playables" ? "playables" : "mgx";
@@ -1809,8 +2401,19 @@ function setDirection(dir) {
 }
 function syncDirection() {
   const p = me();
+  if (p?.role === "finance") return;
+  // Client door: clamp to this board's directions (Playtika=MGX, Slotomania=Playables).
+  if (isClient() || p?.role === "client") {
+    const dirs = clientDirections(clientMeta(activeClientId()))
+      .map((d) => d.id)
+      .filter(Boolean);
+    if (dirs.length && !dirs.includes(state.direction)) {
+      state.direction = dirs[0];
+      localStorage.setItem(DIR_KEY, state.direction);
+    }
+    return;
+  }
   const dirs = personDirections(p);
-  if (p?.role === "finance" || p?.role === "client") return;
   if (!dirs.includes(state.direction)) {
     state.direction = dirs.includes("playables") ? "playables" : dirs[0] || "playables";
     localStorage.setItem(DIR_KEY, state.direction);
@@ -2269,7 +2872,7 @@ function parseRate(raw) {
 function financeSnapshot() {
   const viewCid = activeClientId();
   const tasks =
-    state.view === "close"
+    state.view === "close" || state.view === "payouts"
       ? studioMonthTasks().filter((t) => clientOf(t) === viewCid)
       : monthTasks({ all: true });
   const fx = nbuRate();
@@ -3118,6 +3721,7 @@ function setIdleEnabled(el, on) {
 }
 
 function pinLooksReady(pin, door) {
+  if (isPinlessLogin()) return true;
   const got = String(pin || "").trim();
   if (door === "client") return got.length >= 4;
   if (door === "mirror" || door === "studio") return /^\d{4,8}$/.test(got);
@@ -3165,11 +3769,10 @@ function bindLoginGo() {
 }
 
 async function maybeOfferOwnerPassword() {
+  // DL password is set on login (password field / Google), not on Client cabinets.
   if (!canDeskHop() && String(state.session?.role || "") !== "finance") return;
   if (String(state.session?.homeRole || state.session?.role || "") !== "finance") return;
   await loadOwnerAuthMeta();
-  if (ownerAuthMeta.password) return;
-  toast("Protect DL: set a password under Studio · Clients", 6000);
 }
 
 async function submitOwnerPasswordSet() {
@@ -3289,8 +3892,12 @@ function driveMonthFolder(ym) {
   return `${String(m).padStart(2, "0")}_${name}`;
 }
 function liveMonthDriveUrl() {
+  // Prefer current-month Drive folder URL when present; never sticky October.
   const meta = state.db?.meta || {};
-  return meta.driveLiveOctober || meta.driveLiveDD || "";
+  const ym = state.month || meta.month || "";
+  const byMonth = meta.driveMonthFolders || meta.driveMonths || {};
+  if (ym && byMonth[ym]) return byMonth[ym];
+  return meta.driveLiveDD || meta.driveLiveMonth || "";
 }
 function taskMonth(t) {
   return t.month || (t.deadline && String(t.deadline).slice(0, 7)) || state.db?.meta?.month || state.month;
@@ -3373,9 +3980,6 @@ function isReadySendStatus(t) {
   }
   return t.studioStatus === "done" && Boolean(String(t.resultUrl || "").trim());
 }
-function readySendKpiLabel() {
-  return "To Client";
-}
 function isBoardMetaFilter(id) {
   return id === "done" || id === "readySend" || id === "unassigned";
 }
@@ -3386,6 +3990,7 @@ function visibleTasks() {
     if (q && !`${t.name} ${t.brief}`.toLowerCase().includes(q)) return false;
     if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
     if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+    if (isTeamLead() && !leadCanSeeTask(t)) return false;
     if (!isPerformer() && state.designerFilter) {
       if (state.designerFilter === "done") {
         if (!isDoneKpiStatus(t)) return false;
@@ -3418,7 +4023,10 @@ function renderWho() {
   if (ident) ident.hidden = client;
   mail.hidden = client;
   mail.textContent = client ? "" : whoLabel(p);
-  out.hidden = false;
+  // Sign out lives in sidebar Settings (desktop + phone).
+  if (out) out.hidden = true;
+  const tools = out?.closest(".who-tools") || sel?.closest(".who-tools");
+  if (tools) tools.hidden = true;
   sel.hidden = true;
   sel.innerHTML = "";
   if (hint) {
@@ -3496,225 +4104,6 @@ function fillMonthSelect(sel, picked) {
   sel.value = value;
   return value;
 }
-function canOwnerFinance() {
-  if (!isFinance()) return false;
-  if (state.session?.ownerFinance) return true;
-  const home = String(state.session?.homeRole || "");
-  const homeSeat = String(state.session?.homeSeatId || "");
-  const email = String(state.session?.email || "").trim().toLowerCase();
-  if (email && ["dmytro@lisenbart.games", "lisenbart.games@gmail.com", "lisenbart@gmail.com"].includes(email)) {
-    return true;
-  }
-  return home === "finance" && (homeSeat === "finance" || homeSeat === "dl" || !homeSeat);
-}
-
-function openOwnerFinance() {
-  if (!canOwnerFinance()) return false;
-  const same = state.view === "ownerFinance";
-  state.view = "ownerFinance";
-  return same ? "refresh" : true;
-}
-
-function fmtOwnerMoney(n, cur) {
-  const num = Number(n);
-  if (!Number.isFinite(num)) return "—";
-  const abs = Math.abs(num).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
-  const sign = num < 0 ? "−" : "";
-  if (cur === "USD") return `${sign}$${abs}`;
-  if (cur === "UAH") return `${sign}${abs} ₴`;
-  return `${sign}${abs}`;
-}
-
-function fmtOwnerWhen(iso) {
-  if (!iso) return "ще не оновлювалось";
-  try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return String(iso);
-    return d.toLocaleString("uk-UA", { dateStyle: "medium", timeStyle: "short" });
-  } catch {
-    return String(iso);
-  }
-}
-
-async function loadOwnerFinanceSummary(forceSync) {
-  if (!canOwnerFinance()) return null;
-  if (forceSync) {
-    const out = await api("/api/owner/finance/sync", { month: state.month }, { timeout: 180000 });
-    if (out?.error) {
-      toast(out.error);
-      return state.ownerFinanceSnap || null;
-    }
-    state.ownerFinanceSnap = out.summary || out;
-    return state.ownerFinanceSnap;
-  }
-  const qs = new URLSearchParams({ month: state.month });
-  const out = await api(`/api/owner/finance/summary?${qs}`);
-  if (out?.error) {
-    toast(out.error);
-    return null;
-  }
-  state.ownerFinanceSnap = out;
-  return out;
-}
-
-function renderOwnerFinance() {
-  const board = $("board");
-  if (!board) return;
-  if (!canOwnerFinance()) {
-    board.innerHTML = `<p class="io-empty">Фінанси доступні лише власнику.</p>`;
-    return;
-  }
-  board.innerHTML = `<section class="owner-fin" id="ownerFinRoot"><p class="muted">Завантаження…</p></section>`;
-  paintOwnerFinance(state.ownerFinanceSnap);
-  loadOwnerFinanceSummary(false).then((snap) => paintOwnerFinance(snap));
-}
-
-function paintOwnerFinance(snap) {
-  const root = $("ownerFinRoot") || $("board");
-  if (!root) return;
-  if (!snap) {
-    root.innerHTML = `<section class="owner-fin"><p class="muted">Немає даних. Натисни Sync.</p>
-      <div class="owner-fin-actions"><button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button></div></section>`;
-    $("ownerFinSync")?.addEventListener("click", async () => {
-      toast("Sync…");
-      const next = await loadOwnerFinanceSummary(true);
-      paintOwnerFinance(next);
-    });
-    return;
-  }
-  const debt = snap.teamDebt || {};
-  const reserve = snap.taxReserve || {};
-  const fx = Number(snap.fx?.usdUah || 0);
-  const mineNeg = Boolean(snap.mineNegative);
-  const pct = Math.round(Number(snap.settings?.taxReservePct || reserve.pct || 0.06) * 1000) / 10;
-  const accounts = (snap.accounts || [])
-    .map(
-      (a) => `<div class="owner-fin-acc"><div><b>${escapeHtml(a.label || a.currency || "FOP")}</b>
-        <div class="muted">${escapeHtml(a.iban || "")}</div></div>
-        <div class="num"><b>${fmtOwnerMoney(a.balanceMoney, a.currency)}</b>
-        <div class="muted">${a.currency === "UAH" ? "" : `≈ ${fmtOwnerMoney(a.uahEquiv, "UAH")}`}</div></div></div>`,
-    )
-    .join("");
-  const peopleRows = (debt.people || [])
-    .map(
-      (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
-        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
-    )
-    .join("") || `<tr><td colspan="4" class="muted">Немає відкритого боргу за ${escapeHtml(monthLabel(state.month))}.</td></tr>`;
-  const invOptions = (snap.invoices || [])
-    .map(
-      (i) =>
-        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.label || i.id)} · ${fmtOwnerMoney(i.amount, i.currency || "USD")} · ${escapeHtml(i.project || i.clientId || "")}</option>`,
-    )
-    .join("");
-  const inflows = (snap.inflows || [])
-    .map((row) => {
-      const badge = row.matched
-        ? `<span class="owner-fin-badge ok">${escapeHtml(row.project || row.clientId || "matched")}</span>`
-        : `<span class="owner-fin-badge warn">не зіставлено</span>`;
-      const matchCell = row.matched
-        ? escapeHtml(row.invoiceLabel || row.invoiceId || "")
-        : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— інвойс —</option>${invOptions}</select>`;
-      return `<tr>
-        <td>${escapeHtml(fmtOwnerWhen(row.at))}<div class="muted">${escapeHtml(row.description || "")}</div></td>
-        <td class="num">${fmtOwnerMoney(row.amount, row.currency)}</td>
-        <td>${escapeHtml(row.payer === "playtika_payer" ? "Playtika" : row.payer === "superplay" ? "SuperPlay" : row.payer || "")}</td>
-        <td>${badge}<div>${matchCell}</div></td>
-      </tr>`;
-    })
-    .join("") || `<tr><td colspan="4" class="muted">Ще немає приходів від клієнтів у базі.</td></tr>`;
-
-  root.innerHTML = `<section class="owner-fin">
-    <div class="owner-fin-head">
-      <div>
-        <h2>Фінанси</h2>
-        <div class="owner-fin-meta">Оновлено: ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}
-          · FX ${fx ? fx.toFixed(2) : "—"} ₴/$ (${escapeHtml(snap.fx?.source || "")})
-          ${snap.sample ? " · sample data (немає MONOBANK_TOKEN)" : ""}
-          ${snap.tokenConfigured ? "" : " · токен не заданий"}</div>
-      </div>
-      <div class="owner-fin-actions">
-        <button type="button" class="btn primary" id="ownerFinSync">Sync</button>
-      </div>
-    </div>
-    <div class="owner-fin-hero">
-      <div class="owner-fin-card">
-        <div class="lbl">1 · На рахунках ФОП</div>
-        <div class="val">${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</div>
-        <div class="sub">Гривні + валюта в гривневому еквіваленті</div>
-        <div class="owner-fin-accounts" style="margin-top:10px">${accounts || `<div class="muted">Немає FOP рахунків</div>`}</div>
-      </div>
-      <div class="owner-fin-card">
-        <div class="lbl">2 · Борг команді</div>
-        <div class="val">${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</div>
-        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · ${escapeHtml(monthLabel(state.month))}</div>
-        ${
-          debt.fopCover?.present
-            ? `<div class="sub">з них FOP top-up: ${fmtOwnerMoney(debt.fopCover.uah, "UAH")} (${fmtOwnerMoney(debt.fopCover.usd, "USD")})</div>`
-            : `<div class="sub muted">${escapeHtml(debt.fopCover?.note || snap.fopTaxNote || "")}</div>`
-        }
-      </div>
-      <div class="owner-fin-card">
-        <div class="lbl">3 · Резерв на податки</div>
-        <div class="val">${fmtOwnerMoney(reserve.reserveUah, "UAH")}</div>
-        <div class="sub">${pct}% від клієнтських приходів кварталу ${escapeHtml(reserve.quarterStart || "")} → ${escapeHtml(reserve.quarterEnd || "")}</div>
-        <div class="owner-fin-settings" style="margin-top:10px">
-          <label>Ставка % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
-          <button type="button" class="btn" id="ownerTaxSave">Save</button>
-        </div>
-      </div>
-      <div class="owner-fin-card mine${mineNeg ? " is-neg" : ""}">
-        <div class="lbl">4 · Мої гроші</div>
-        <div class="val">${fmtOwnerMoney(snap.mineUah, "UAH")}</div>
-        <div class="sub">Рахунки − борг команді − резерв</div>
-        ${mineNeg ? `<div class="owner-fin-warn">Менше нуля — резерв або борг перевищують залишок на ФОП.</div>` : ""}
-      </div>
-    </div>
-    <div>
-      <h3 style="margin:0 0 8px">Борг по людях</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Хто</th><th>Проєкт</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRows}</tbody></table></div>
-    </div>
-    <div>
-      <h3 style="margin:0 0 8px">Останні приходи від клієнтів</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Коли</th><th class="num">Сума</th><th>Платник</th><th>Інвойс</th></tr></thead><tbody>${inflows}</tbody></table></div>
-    </div>
-  </section>`;
-
-  $("ownerFinSync")?.addEventListener("click", async () => {
-    toast("Sync Monobank…");
-    const next = await loadOwnerFinanceSummary(true);
-    paintOwnerFinance(next);
-  });
-  $("ownerTaxSave")?.addEventListener("click", async () => {
-    const raw = String($("ownerTaxPct")?.value || "").replace(",", ".");
-    const out = await api("/api/owner/finance/settings", {
-      taxReservePct: Number(raw),
-      month: state.month,
-    });
-    if (out?.error) {
-      toast(out.error);
-      return;
-    }
-    state.ownerFinanceSnap = out.summary || state.ownerFinanceSnap;
-    paintOwnerFinance(state.ownerFinanceSnap);
-    toast("Ставку збережено");
-  });
-  root.querySelectorAll("[data-owner-match]").forEach((sel) => {
-    sel.addEventListener("change", async () => {
-      const txnId = sel.getAttribute("data-owner-match");
-      const invoiceId = sel.value || "";
-      const out = await api("/api/owner/finance/match", { txnId, invoiceId, month: state.month });
-      if (out?.error) {
-        toast(out.error);
-        return;
-      }
-      state.ownerFinanceSnap = out.summary || state.ownerFinanceSnap;
-      paintOwnerFinance(state.ownerFinanceSnap);
-      toast(invoiceId ? "Зіставлено" : "Знято зіставлення");
-    });
-  });
-}
-
 function setMonth(ym) {
   state.month = ym;
   state.selected.clear();
@@ -3722,10 +4111,19 @@ function setMonth(ym) {
   state.hoursDir = null;
   state.hoursDone = false;
   state.ownerFinanceSnap = null;
-  state.finApi = null;
-  state.finApiMonth = null;
-  state.finApiLoading = null;
   localStorage.setItem(MONTH_KEY, ym);
+  // On Money, topbar month is the quick single-month jump — keep the period pop in sync.
+  if (state.view === "close" || state.view === "overview") {
+    const cur = calendarMonth();
+    state.moneyPeriodFrom = ym;
+    state.moneyPeriodTo = ym;
+    state.moneyPeriodPreset =
+      ym === cur ? "month" : ym === shiftMonth(cur, -1) ? "last" : "range";
+    state.moneyPeriodPopOpen = false;
+    state.moneyPeriodAnchor = "";
+    state.finSnapCache = {};
+    state.overviewLoading = false;
+  }
   render();
 }
 
@@ -3744,58 +4142,67 @@ function renderBoardsNav() {
   syncBoardClient();
   const cid = activeClientId();
   const phone = isPhone();
+  if (!state.railOpenClients || typeof state.railOpenClients !== "object") {
+    state.railOpenClients = { [cid]: true };
+  }
+  // Brand Arcade S2: only the current client starts open; user can open/close any.
+  if (state.railOpenClients[cid] == null) state.railOpenClients[cid] = true;
   const onBoard =
+    state.view !== "overview" &&
     state.view !== "close" &&
     state.view !== "team" &&
+    state.view !== "crew" &&
+    state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "cabinets";
+  // Pipeline = Work only (dirs). DL Money/Client/People live in studioNav blocks.
+  const performer = isPerformer() && !isFinance() && me().role !== "manager";
   const html = liveClients()
     .filter(canSeeClient)
+    .filter((c) => !performer || clientHasMyWork(c.id) || c.id === cid)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
-      // Phone: only the active client stays open (accordion). Desktop keeps every cabinet expanded.
-      const open = !phone || c.id === cid;
-      const dirBtns = open
-        ? dirs
-            .map((d) => {
-              const active = onBoard && cid === c.id && state.direction === d.id;
-              return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}">${escapeHtml(d.label)}</button>`;
-            })
-            .join("")
-        : "";
-      const hoursActive = isFinance() && state.view === "report" && (state.hoursClient || cid) === c.id;
-      const finActive = isFinance() && state.view === "close" && cid === c.id;
-      const cabActive =
-        isFinance() && state.view === "cabinets" && state.cabinetsScope === "client" && cid === c.id;
-      // Phone DL: Hours/Finance live on the bottom bar only — no duplicate under each client.
-      const extra =
-        isFinance() && !phone && open
-          ? `<button type="button" class="nav-item nav-child${hoursActive ? " active" : ""}" data-nav="hours" data-client="${escapeHtml(c.id)}">Hours</button>
-           <button type="button" class="nav-item nav-child${finActive ? " active" : ""}" data-nav="finance" data-client="${escapeHtml(c.id)}">Finance</button>`
-          : "";
-      const chev = phone ? `<span class="nav-chev" aria-hidden="true"></span>` : "";
-      // DL: open client title → Cabinet (when already expanded). Collapsed phone row → expand first.
-      const head = isFinance()
-        ? `<button type="button" class="nav-group-h nav-client${cabActive ? " active" : ""}" data-nav="${phone && !open ? "expand" : "cabinet"}" data-client="${escapeHtml(c.id)}" title="${phone && !open ? `Show ${escapeHtml(c.label)} boards` : `Open ${escapeHtml(c.label)} cabinet`}">${escapeHtml(c.label)}<span class="nav-cab-cue">Cabinet</span>${chev}</button>`
-        : phone
-          ? `<button type="button" class="nav-group-h" data-nav="expand" data-client="${escapeHtml(c.id)}" title="Show ${escapeHtml(c.label)} boards">${escapeHtml(c.label)}${chev}</button>`
-          : `<div class="nav-group-h">${escapeHtml(c.label)}</div>`;
-      return `<div class="nav-group${cabActive ? " is-cabinet" : ""}${phone ? (open ? " is-open" : " is-collapsed") : ""}" data-client="${escapeHtml(c.id)}">
+      const open = phone ? c.id === cid : Boolean(state.railOpenClients[c.id]);
+      const count = monthClientTaskCount(c.id);
+      const current = c.id === cid;
+      // Always emit line buttons so slim rail can show MGX/PLAY under the current client.
+      const dirBtns = dirs
+        .map((d) => {
+          const active = onBoard && cid === c.id && state.direction === d.id;
+          const short =
+            d.id === "playables"
+              ? "PLAY"
+              : String(d.id).toLowerCase() === "mgx"
+                ? "MGX"
+                : String(d.label || d.id).slice(0, 4).toUpperCase();
+          return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}" title="${escapeHtml(c.label)} · ${escapeHtml(d.label)}"${active ? ' aria-current="page"' : ""}><span class="pip" aria-hidden="true"></span><span class="dir-full">${escapeHtml(d.label)}</span><span class="dir-short">${escapeHtml(short)}</span></button>`;
+        })
+        .join("");
+      const chev = `<span class="nav-chev" aria-hidden="true"></span>`;
+      const mark = clientMark(c.id);
+      const cnt = count > 0 ? `<span class="rail-cnt">${count}</span>` : "";
+      const head = `<button type="button" class="nav-group-h${current ? " is-current" : ""}" data-nav="expand" data-client="${escapeHtml(c.id)}" aria-expanded="${open ? "true" : "false"}" title="${escapeHtml(c.label)}"${current ? ' aria-current="true"' : ""}><span class="client-sq${clientDotClass(c.id)}" aria-hidden="true">${escapeHtml(mark)}</span><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span class="name">${escapeHtml(c.label)}</span><span class="count">${count}</span>${cnt}${chev}</button>`;
+      return `<div class="nav-group${open ? " is-open" : " is-collapsed"}${current ? " is-current" : ""}" data-client="${escapeHtml(c.id)}">
         ${head}
-        ${dirBtns}${extra}
+        ${open || current ? dirBtns : ""}
       </div>`;
     })
     .join("");
   setHtmlIfChanged(root, html);
   if (studio) {
-    studio.hidden = !isFinance();
-    $("navTeam")?.classList.toggle("active", isFinance() && state.view === "team");
-    $("navCabinets")?.classList.toggle(
-      "active",
-      isFinance() && state.view === "cabinets" && state.cabinetsScope === "all"
-    );
-    if ($("navOwnerFinance")) $("navOwnerFinance").hidden = !canOwnerFinance();
-    $("navOwnerFinance")?.classList.toggle("active", canOwnerFinance() && state.view === "ownerFinance");
+    const dl = isFinance();
+    const peopleSeat = dl || me().role === "manager";
+    studio.hidden = !peopleSeat;
+    // Cabinet: Money | Hours | Settings (setup) — see .cursor prompts / Claude IA.
+    if ($("navCabMoney")) $("navCabMoney").hidden = !dl;
+    if ($("navCabOwnerFinance")) $("navCabOwnerFinance").hidden = !canOwnerFinance();
+    if ($("navCabHours")) $("navCabHours").hidden = !dl;
+    if ($("navCabSettings")) $("navCabSettings").hidden = !peopleSeat;
+    const sec = cabinetSection();
+    $("navCabMoney")?.classList.toggle("active", sec === "money");
+    $("navCabOwnerFinance")?.classList.toggle("active", state.view === "ownerFinance");
+    $("navCabHours")?.classList.toggle("active", sec === "hours");
+    $("navCabSettings")?.classList.toggle("active", sec === "settings");
   }
 }
 
@@ -3805,10 +4212,29 @@ function openClientNav(btn) {
   const nav = btn.dataset.nav;
   const dir = btn.dataset.dir;
   if (nav === "expand") {
-    // Phone accordion: open this client, keep the drawer open so dirs stay visible.
+    // S2 rail: click active+open client to collapse; otherwise open + focus that client.
+    if (!state.railOpenClients || typeof state.railOpenClients !== "object") state.railOpenClients = {};
+    if (isPhone()) {
+      state.railOpenClients = { [cid]: true };
+    } else if (cid === activeClientId() && state.railOpenClients[cid]) {
+      state.railOpenClients[cid] = false;
+      renderBoardsNav();
+      return;
+    } else {
+      state.railOpenClients[cid] = true;
+    }
     const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
     const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
-    if (state.view === "close" || state.view === "ownerFinance" || state.view === "team" || state.view === "cabinets" || state.view === "report" || state.view === "inbox") {
+    if (
+      state.view === "overview" ||
+      state.view === "close" ||
+      state.view === "team" ||
+      state.view === "crew" ||
+      state.view === "payouts" ||
+      state.view === "cabinets" ||
+      state.view === "report" ||
+      state.view === "inbox"
+    ) {
       state.view = "board";
     }
     setBoardClient(cid);
@@ -3817,24 +4243,22 @@ function openClientNav(btn) {
     return;
   }
   if (nav === "board") {
-    if (state.view === "close" || state.view === "ownerFinance" || state.view === "team" || state.view === "cabinets" || state.view === "report") state.view = "board";
+    if (
+      state.view === "overview" ||
+      state.view === "close" ||
+      state.view === "team" ||
+      state.view === "crew" ||
+      state.view === "payouts" ||
+      state.view === "cabinets" ||
+      state.view === "report"
+    ) {
+      state.view = "board";
+    }
     setNavOpen(false);
     setBoardClient(cid);
     setDirection(dir);
-    return;
+    collapseRailFlyout();
   }
-  if (!isFinance()) return;
-  setBoardClient(cid);
-  state.hoursClient = cid;
-  if (nav === "cabinet") {
-    state.view = "cabinets";
-    state.cabinetsScope = "client";
-    state.cabinetList = null;
-  } else if (nav === "finance") state.view = "close";
-  else if (nav === "hours") state.view = "report";
-  else return;
-  setNavOpen(false);
-  render();
 }
 
 function pinchPhoneView() {
@@ -4056,91 +4480,16 @@ function renderPhoneBar() {
     const hint = $("pushHint");
     if (hint) hint.hidden = true;
   }
-  const foot = $("sideFoot");
+  syncRailChrome();
   if (!bar) return;
   if (!phone) {
     bar.hidden = true;
     bar.innerHTML = "";
     setNavOpen(false);
+    paintSideSettingsFoot();
     return;
   }
-  if (foot) {
-    const p = me();
-    const badge = jobMeta(p);
-    const soundOn = soundPrefs.on && soundPrefs.volume > 0;
-    const pingsOn = pushIsOn();
-    const keepOpen = phoneSettingsOpen();
-    // Phone: boards list owns the drawer. Settings live behind one gear popover
-    // (progressive disclosure — keep secondary chrome out of the primary nav).
-    foot.innerHTML = `
-      <div class="phone-foot-bar">
-        <div class="phone-who">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
-        <button type="button" class="phone-gear" id="phoneSettingsBtn" aria-label="Settings" aria-haspopup="true" aria-expanded="${keepOpen ? "true" : "false"}" title="Settings">
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-            <path fill="currentColor" d="M10 7.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm7.1 2.1-.9-.2a5.9 5.9 0 0 0-.5-1.2l.5-.8a.8.8 0 0 0-.1-1l-.9-.9a.8.8 0 0 0-1-.1l-.8.5c-.4-.2-.8-.4-1.2-.5l-.2-.9a.8.8 0 0 0-.8-.6H9.8a.8.8 0 0 0-.8.6l-.2.9c-.4.1-.8.3-1.2.5l-.8-.5a.8.8 0 0 0-1 .1l-.9.9a.8.8 0 0 0-.1 1l.5.8c-.2.4-.4.8-.5 1.2l-.9.2a.8.8 0 0 0-.6.8v1.3c0 .4.3.7.6.8l.9.2c.1.4.3.8.5 1.2l-.5.8a.8.8 0 0 0 .1 1l.9.9a.8.8 0 0 0 1 .1l.8-.5c.4.2.8.4 1.2.5l.2.9c.1.3.4.6.8.6h1.3c.4 0 .7-.3.8-.6l.2-.9c.4-.1.8-.3 1.2-.5l.8.5a.8.8 0 0 0 1-.1l.9-.9a.8.8 0 0 0 .1-1l-.5-.8c.2-.4.4-.8.5-1.2l.9-.2a.8.8 0 0 0 .6-.8V10a.8.8 0 0 0-.6-.7z"/>
-          </svg>
-        </button>
-      </div>
-      <div class="phone-settings-pop" id="phoneSettingsPop"${keepOpen ? "" : " hidden"}>
-        <div class="phone-toggle" id="phoneSoundRow">
-          <div class="phone-toggle-copy">
-            <strong>Sound</strong>
-            <span>${soundOn ? "Beep while the board is open" : "Off"}</span>
-          </div>
-          <button type="button" class="ios-switch${soundOn ? " is-on" : ""}" id="phoneSound" role="switch" aria-checked="${soundOn ? "true" : "false"}" aria-label="Sound"></button>
-        </div>
-        <div class="phone-toggle" id="phonePingsRow">
-          <div class="phone-toggle-copy">
-            <strong>Pings</strong>
-            <span>${pingsOn ? "Popup when the board is closed" : "Off until you allow notices"}</span>
-          </div>
-          <button type="button" class="ios-switch${pingsOn ? " is-on" : ""}" id="phonePings" role="switch" aria-checked="${pingsOn ? "true" : "false"}" aria-label="Pings"></button>
-        </div>
-        ${
-          pingsOn
-            ? `<button type="button" class="phone-settings-link" id="phoneTestPing">Test ping</button>`
-            : ""
-        }
-        <button type="button" class="nav-item phone-signout" id="phoneSignOut">Sign out</button>
-      </div>`;
-    const toggleSound = () => {
-      soundPrefs.on = !soundPrefs.on;
-      if (soundPrefs.on && soundPrefs.volume <= 0) soundPrefs.volume = 0.7;
-      saveSoundPrefs();
-      unlockNoticeSound();
-      if (soundPrefs.on) playNoticeSound({ preview: true });
-      renderPhoneBar();
-    };
-    $("phoneSettingsBtn")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      setPhoneSettingsOpen(!phoneSettingsOpen());
-    });
-    $("phoneSettingsPop")?.addEventListener("click", (e) => e.stopPropagation());
-    $("phoneSound")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleSound();
-    });
-    $("phoneSoundRow")?.addEventListener("click", (e) => {
-      if (e.target.closest("#phoneSound")) return;
-      toggleSound();
-    });
-    $("phonePings")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onPingsToggle();
-    });
-    $("phonePingsRow")?.addEventListener("click", (e) => {
-      if (e.target.closest("#phonePings")) return;
-      onPingsToggle();
-    });
-    $("phoneTestPing")?.addEventListener("click", () => {
-      setNavOpen(false);
-      sendTestPing().then((result) => {
-        if (result.sent) playNoticeSound({ preview: true });
-        toast(testPingToast(result));
-      });
-    });
-    $("phoneSignOut")?.addEventListener("click", () => signOutNow($("phoneSignOut")));
-  }
+  paintSideSettingsFoot();
   bar.hidden = false;
   const notices = unreadNoticeCount();
   const items = [
@@ -4149,7 +4498,8 @@ function renderPhoneBar() {
   ];
   if (isFinance()) {
     items.push({ view: "report", label: "Hours" });
-    items.push({ view: "close", label: "Finance" });
+    items.push({ view: "close", label: "Money" });
+    // Owner Finance — DL only (never manager / crew).
     if (canOwnerFinance()) items.push({ view: "ownerFinance", label: "Фінанси" });
   }
   setHtmlIfChanged(
@@ -4161,11 +4511,17 @@ function renderPhoneBar() {
             ? state.view === "inbox"
             : item.view === "board"
               ? state.view !== "close" &&
+                state.view !== "overview" &&
                 state.view !== "ownerFinance" &&
                 state.view !== "report" &&
                 state.view !== "team" &&
+                state.view !== "crew" &&
+                state.view !== "payouts" &&
+                state.view !== "cabinets" &&
                 state.view !== "inbox"
-              : state.view === item.view;
+              : item.view === "close"
+                ? state.view === "close" || state.view === "overview" || state.view === "payouts"
+                : state.view === item.view;
         const count =
           item.count > 0
             ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
@@ -4181,51 +4537,72 @@ function renderChrome() {
   document.documentElement.classList.toggle("standalone-app", isStandaloneApp());
   if ($("inboxWrap")) $("inboxWrap").hidden = isClient();
   if ($("soundWrap")) {
-    const hideSound = isClient() || isHoursPage() || isPhone();
+    // Sound lives in sidebar Settings (desktop + phone). Topbar control is redundant.
+    const hideSound = true;
     $("soundWrap").hidden = hideSound;
     if (hideSound) setSoundOpen(false);
   }
   const cid = activeClientId();
-  document.title = isHoursView() ? `${clientMeta(cid).label} — Lisenbart Board` : "Lisenbart Board";
+  {
+    const screen = boardHeading();
+    document.title = screen && screen !== "Lisenbart Board" ? `${screen} — Lisenbart Board` : "Lisenbart Board";
+  }
   const title = document.querySelector(".board-title");
   const boardLogo = $("boardLogo");
   const clientHours = isClient() || isHoursPage();
   const showSpLogo = clientHours && cid === "superplay";
   if (title) {
     title.hidden = showSpLogo;
-    title.textContent = clientHours ? clientMeta(cid).label : boardHeading();
+    if (clientHours) {
+      const label = clientMeta(cid).label;
+      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">Production board</span>`;
+      title.setAttribute("data-door-by", "by Lisenbart Games");
+    } else if (
+      state.view === "board" ||
+      state.view === "excel" ||
+      state.view === "guide"
+    ) {
+      title.removeAttribute("data-door-by");
+      const client = clientMeta(cid).label;
+      const dir =
+        (clientDirections(clientMeta(cid)).find((d) => d.id === state.direction) || {}).label ||
+        state.direction ||
+        "";
+      title.innerHTML = dir
+        ? `${escapeHtml(client)} <span class="board-title-sub">${escapeHtml(dir)}</span>`
+        : escapeHtml(boardHeading());
+    } else {
+      title.removeAttribute("data-door-by");
+      title.textContent = boardHeading();
+    }
   }
   if (boardLogo) boardLogo.hidden = !showSpLogo;
   const pill = document.querySelector(".top-row > .pill");
   if (pill) {
-    const play = state.direction === "playables";
-    pill.className = play ? "pill dep-playables" : "pill dep-MGX";
-    pill.textContent = play ? "Playables" : "MGX";
-    pill.hidden =
-      isPhone() ||
-      isHoursView() ||
-      state.view === "close" ||
-      state.view === "ownerFinance" ||
-      state.view === "team" ||
-      state.view === "cabinets";
+    // Design FIXES: title already carries the line as plum subtitle — no duplicate chip.
+    pill.hidden = true;
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
+    // Topbar month next to Money / Hours / Pipeline. Settings/Guide are not month-scoped.
     monthSwitch.hidden =
       state.view === "cabinets" ||
       state.view === "team" ||
-      state.view === "close" ||
+      state.view === "crew" ||
       state.view === "guide";
   }
   renderBoardsNav();
   renderMonth();
-  $("sideFoot").innerHTML = "";
+  if (!isPhone()) paintSideSettingsFoot();
   ensureDriveStatus();
 
   // Cabinet is opened from the client title in the sidebar, not a desk tab.
   const deskView =
+    state.view !== "overview" &&
     state.view !== "close" &&
     state.view !== "team" &&
+    state.view !== "crew" &&
+    state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "inbox" &&
     state.view !== "cabinets";
@@ -4240,14 +4617,24 @@ function renderChrome() {
     tabs.push({ id: "excel", label: "Excel" });
     tabs.push({ id: "guide", label: `Як це працює · ${clientMeta(cid).label}` });
   }
-  // Legacy Ready to send tab → Pipeline + KPI filter.
+  // Legacy Ready to send tab → Pipeline (To Client KPI removed).
   if (state.view === "ready") {
     state.view = "board";
-    if (canOps()) state.designerFilter = "readySend";
+    if (state.designerFilter === "readySend") state.designerFilter = null;
   }
-  if (!isClient() && !deskView && !["close", "team", "report", "inbox", "cabinets"].includes(state.view)) state.view = "board";
+  if (
+    !isClient() &&
+    !deskView &&
+    !["overview", "close", "team", "crew", "payouts", "report", "inbox", "cabinets", "ownerFinance"].includes(state.view)
+  ) {
+    state.view = "board";
+  }
   if (state.view === "cabinets" && !isFinance()) state.view = "board";
+  if (state.view === "overview" && !isFinance()) state.view = "board";
+  if (state.view === "payouts" && !isFinance()) state.view = "board";
+  if (state.view === "team" && !isFinance()) state.view = "board";
   if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
+  if (state.view === "crew" && !canOps()) state.view = "board";
   const views = $("views");
   if (tabs.length <= 1) {
     if (views) {
@@ -4276,39 +4663,41 @@ function bindToolbarActions() {
   $("btnCreateTask")?.addEventListener("click", openCreateTask);
   $("btnEmail")?.addEventListener("click", () => {
     const title = $("emailModal")?.querySelector("h3");
-    const lead = $("emailModal")?.querySelector("p");
     if (title) title.textContent = "Shift list";
-    if (lead) {
-      lead.innerHTML =
-        "One project per line. Creates the card, Drive folder, empty brief, and hours. Dash, space, or <code>|</code> before the hours — <code>shift</code> / <code>SHFT</code> / <code>SHIFT</code> all work.";
-    }
     $("emailModal").classList.add("show");
     refreshEmailGo();
   });
-  $("btnExport")?.addEventListener("click", exportMonday);
   $("btnClientLink")?.addEventListener("click", copyClientPage);
   bindDriveButtons();
 }
 function renderToolbar() {
   const bar = $("toolbar");
   if (!bar) return;
-  if (state.view === "team" || state.view === "cabinets" || state.view === "close" || state.view === "ownerFinance" || state.view === "guide" || state.view === "inbox") {
+  if (
+    state.view === "team" ||
+    state.view === "crew" ||
+    state.view === "payouts" ||
+    state.view === "cabinets" ||
+    state.view === "overview" ||
+    state.view === "close" ||
+    state.view === "ownerFinance" ||
+    state.view === "guide" ||
+    state.view === "inbox" ||
+    state.view === "report"
+  ) {
+    // Money · Hours / Finance / Payouts: no Search project strip (empty bar was a leftover line).
     if (bar.innerHTML) {
       bar.innerHTML = "";
       delete bar.dataset.htmlFinger;
     }
     return;
   }
-  if (isPhone() && state.view !== "report") {
+  if (isPhone()) {
     const html = `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${searchHtml()}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
-    return;
-  }
-  if (state.view === "report") {
-    if (setHtmlIfChanged(bar, searchHtml())) bindToolbarActions();
     return;
   }
   if (state.view === "excel") {
@@ -4322,13 +4711,8 @@ function renderToolbar() {
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
   }
-  if (canOps()) {
-    for (const id of [...state.selected]) {
-      const t = state.db.tasks.find((x) => x.id === id);
-      if (!isSendable(t)) state.selected.delete(id);
-    }
-  }
-  const n = [...state.selected].filter((id) => isSendable(state.db.tasks.find((x) => x.id === id))).length;
+  // Pipeline = Work UI: Create / Shift email / Drive / search / client cabinet link.
+  // Ready-task copy + Client status live on the card (no Monday bulk Send).
   const drive = liveMonthDriveUrl();
   const html = isExecView()
     ? `
@@ -4336,13 +4720,11 @@ function renderToolbar() {
       ${searchHtml()}
     `
     : `
-      ${isFinance() ? driveStrip() : ""}
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">Create task</button>` : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn orange" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
-      <button class="btn green" id="btnExport" ${n ? "" : "disabled"}>Send to client (${n})</button>
       ${searchHtml()}
-      <button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>
+      ${canOps() ? `<button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>` : ""}
     `;
   if (setHtmlIfChanged(bar, html)) bindToolbarActions();
 }
@@ -4376,20 +4758,10 @@ function openCreateTask() {
   const cid = activeClientId();
   const sl = cid === "slotomania";
   const pt = cid === "playtika";
-  const lead = $("createTaskLead");
   const name = $("createTaskName");
   const now = calendarMonth();
   fillMonthSelect($("createTaskMonth"), now);
   refreshCreateMonthHint();
-  if (lead) {
-    lead.textContent = sl
-      ? "Project name as the game (Coin Cruiser, Battle Sheep). Card lands on Slotomania Playables. Quote and PO sit on the card after the client approves hours."
-      : pt
-        ? "Playtika MGX · SGH (default). Paste the Monday id (13580276486). If SGH_RD already has that folder, the board reuses it and links the existing brief Doc — never creates a second Doc, never wipes the brief. Files already in the folder are linked, not re-uploaded."
-        : "Paste the full project name (DD-P- / DS-P- / DX-P- / DM-P- on Playables, DD- / DX- on MGX). The Drive folder lands in this board — Playable or Projects — then the month and the line folder. Save on the card writes the brief into that Doc.";
-    const note = $("createTaskLeadNote");
-    if (note) note.open = false;
-  }
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "13580276486" : "DS-P-060_MergeSolitaire";
   $("createTaskModal").classList.add("show");
   refreshCreateGo();
@@ -4516,7 +4888,7 @@ function renderPlaytikaBankPanel() {
   const desk =
     activeClientId() === "playtika" &&
     !isClient() &&
-    !["close", "team", "guide", "report", "inbox"].includes(state.view);
+    !["overview", "close", "team", "crew", "payouts", "guide", "report", "inbox"].includes(state.view);
   if (!desk || !canEditPlaytikaBank() || !state.ptBankOpen) {
     panel.hidden = true;
     panel.innerHTML = "";
@@ -4577,6 +4949,15 @@ function playtikaBankTopKpisHtml(bank) {
     extraClass: `is-bank${low}`,
     attrs: press,
     title: "Hour bank",
+  })}${kpiChipHtml({
+    id: "kpiPtPaid",
+    value: fmtReportNum(bank.paidHours != null ? bank.paidHours : 0, 1),
+    label: "Paid",
+    on: open,
+    pressable: canEditPlaytikaBank(),
+    extraClass: `is-bank${low}`,
+    attrs: press,
+    title: "Quoted hours already paid",
   })}${used}${left}`;
 }
 
@@ -4588,7 +4969,17 @@ function kpiChipHtml({ id, value, label, on, title, pressable, extraClass, attrs
 }
 
 function renderKpis() {
-  if (state.view === "close" || state.view === "team" || state.view === "cabinets" || state.view === "guide" || state.view === "report" || state.view === "inbox") {
+  if (
+    state.view === "overview" ||
+    state.view === "close" ||
+    state.view === "team" ||
+    state.view === "crew" ||
+    state.view === "payouts" ||
+    state.view === "cabinets" ||
+    state.view === "guide" ||
+    state.view === "report" ||
+    state.view === "inbox"
+  ) {
     $("kpis").innerHTML = "";
     renderPlaytikaBankPanel();
     return;
@@ -4609,10 +5000,9 @@ function renderKpis() {
   const month = monthTasks();
   const hours = month.reduce((s, t) => s + deskHours(t), 0);
   const doneCount = month.filter((t) => isDoneKpiStatus(t)).length;
-  const sendCount = month.filter((t) => isReadySendStatus(t)).length;
   const doneOn = canOps() && state.designerFilter === "done";
-  const sendOn = canOps() && state.designerFilter === "readySend";
-  const sendLabel = readySendKpiLabel();
+  // Drop stale To Client filter — chip is gone.
+  if (state.designerFilter === "readySend") state.designerFilter = null;
   const doneKpi = canOps()
     ? kpiChipHtml({
         id: "kpiDone",
@@ -4623,32 +5013,17 @@ function renderKpis() {
         title: "Filter: Closed only",
       })
     : kpiChipHtml({ value: String(doneCount), label: "Done" });
-  const sendKpi = canOps()
-    ? kpiChipHtml({
-        id: "kpiReadySend",
-        value: String(sendCount),
-        label: sendLabel,
-        on: sendOn,
-        pressable: true,
-        title: "Filter: ready to Send to client",
-      })
-    : "";
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
-  // Compact strip: projects · hours · To Client · Done (+ bank chips).
+  const projectWord = month.length === 1 ? "project" : "projects";
+  // Compact strip: projects · hours · Done (+ Playtika bank chips).
   $("kpis").innerHTML = `<div class="kpi-strip" role="group" aria-label="Month summary">
-    ${kpiChipHtml({ value: String(month.length), label: "projects" })}
+    ${kpiChipHtml({ value: String(month.length), label: projectWord })}
     ${kpiChipHtml({ value: `${hours.toFixed(1)} h`, label: "hours" })}
-    ${sendKpi}
     ${doneKpi}
     ${bank ? playtikaBankTopKpisHtml(bank) : ""}
   </div>`;
   $("kpiDone")?.addEventListener("click", () => {
     state.designerFilter = state.designerFilter === "done" ? null : "done";
-    if (state.view === "excel" || state.view === "guide") state.view = "board";
-    render();
-  });
-  $("kpiReadySend")?.addEventListener("click", () => {
-    state.designerFilter = state.designerFilter === "readySend" ? null : "readySend";
     if (state.view === "excel" || state.view === "guide") state.view = "board";
     render();
   });
@@ -4682,26 +5057,110 @@ function personCell(id) {
   if (!p) return `<span class="empty">unassigned</span>`;
   return `<span class="person">${avatarHtml(p)}${escapeHtml(displayName(p))}${jobBadgeHtml(p)}</span>`;
 }
-/** Employeers row: job → monogram → name (legal name under when present). */
+/** Payouts person cell (Design): avatar · name · seat tag · muted note. */
 function finWhoHtml(pOrId, opts = {}) {
   const p = typeof pOrId === "string" ? person(pOrId) : pOrId;
   if (!p) return `<span class="empty">unassigned</span>`;
   const legal = String(opts.legal != null ? opts.legal : p.legalName || "").trim();
   const seatNote = String(opts.seatNote || "").trim();
-  const fop = personIsFop(p) ? "FOP" : "";
+  const seat = jobMeta(p).code;
+  const fop = !seatNote && personIsFop(p) ? "FOP" : "";
   const under = [seatNote, fop, legal].filter(Boolean).join(" · ");
-  // Finance only reads. Profile edits live in Team — name can jump there.
+  // Payouts/Money: open the person card in place — never leave the page for Team.
   const open = isFinance()
-    ? ` role="button" tabindex="0" data-goto-team="${escapeHtml(p.id)}" title="Open in Team"`
+    ? ` role="button" tabindex="0" data-open-person="${escapeHtml(p.id)}" title="Open profile"`
     : "";
   return `<div class="fin-who${isFinance() ? " is-openable" : ""}"${open}>
             <div class="fin-who-main">
-              ${jobBadgeHtml(p)}
               ${avatarHtml(p)}
-              <span class="fin-who-name">${escapeHtml(displayName(p))}</span>
+              <span class="fin-who-copy">
+                <span class="fin-who-name">${escapeHtml(displayName(p))}</span>
+                <span class="fin-who-tag">${escapeHtml(seat)}</span>
+                ${under ? `<span class="fin-who-sub">${escapeHtml(under)}</span>` : ""}
+              </span>
             </div>
-            ${under ? `<div class="fin-legal">${escapeHtml(under)}</div>` : ""}
           </div>`;
+}
+function maskPayKind(kind) {
+  const k = String(kind || "").toLowerCase();
+  if (k === "iban") return "IBAN ••••";
+  if (k === "card") return "Card ••••";
+  if (k === "pin") return "PIN ••••";
+  if (k === "tax" || k === "ipn") return "ІПН ••••";
+  return "••••";
+}
+/** Payouts account cell: masked kind + Copy (full value only on copy; Team owns edit). */
+function payAccountCellHtml(rowOrBits) {
+  const copy =
+    rowOrBits && rowOrBits.person
+      ? payCopy(rowOrBits)
+      : rowOrBits && (rowOrBits.label || rowOrBits.value)
+        ? rowOrBits
+        : null;
+  if (!copy) {
+    return `<div class="fin-acct"><span class="fin-acct-mask is-empty">No card or IBAN · add in Team</span></div>`;
+  }
+  return `<div class="fin-acct">
+      <span class="fin-acct-mask">${maskPayKind(copy.kind)}</span>
+      <button type="button" class="btn ghost fin-copy">Copy</button>
+    </div>`;
+}
+/** Person card: show masked bank fields until focus; save still reads the real value. */
+function bindMaskedSecretInputs(root) {
+  (root || document).querySelectorAll("[data-secret-kind]").forEach((el) => {
+    if (el.dataset.secretBound === "1") return;
+    el.dataset.secretBound = "1";
+    const kind = el.dataset.secretKind || "iban";
+    const readFull = () => {
+      const raw = el.value || "";
+      if (kind === "card") return normalizeCard(raw);
+      if (kind === "iban") return normalizeIban(raw);
+      if (kind === "pin") return String(raw).replace(/\D/g, "").slice(0, 8);
+      return String(raw).trim();
+    };
+    const paintMask = () => {
+      const full = String(el.dataset.secretFull || readFull() || "").trim();
+      el.dataset.secretFull = full;
+      el.value = full ? maskPayKind(kind) : "";
+      el.classList.toggle("is-masked", Boolean(full));
+    };
+    paintMask();
+    el.addEventListener("focus", () => {
+      const full = el.dataset.secretFull || "";
+      if (kind === "pin") {
+        // PIN never revealed — clear for re-entry; blur with empty keeps prior secretFull.
+        el.value = "";
+        el.dataset.secretEditing = "1";
+      } else {
+        el.value = kind === "card" ? formatCard(full) : full;
+      }
+      el.classList.remove("is-masked");
+      el.select?.();
+    });
+    el.addEventListener("blur", () => {
+      if (kind === "pin" && el.dataset.secretEditing === "1") {
+        const typed = readFull();
+        if (typed) el.dataset.secretFull = typed;
+        delete el.dataset.secretEditing;
+        paintMask();
+        return;
+      }
+      const full = readFull();
+      el.dataset.secretFull = full;
+      paintMask();
+    });
+  });
+}
+function secretInputValue(id, kind) {
+  const el = $(id);
+  if (!el) return "";
+  const raw = el.classList.contains("is-masked")
+    ? el.dataset.secretFull || ""
+    : el.value || el.dataset.secretFull || "";
+  if (kind === "card") return normalizeCard(raw);
+  if (kind === "iban") return normalizeIban(raw);
+  if (kind === "pin") return String(raw).replace(/\D/g, "").slice(0, 8);
+  return String(raw).trim();
 }
 
 function personPayBits(p) {
@@ -4714,22 +5173,9 @@ function personPayBits(p) {
   return { card, iban, fop, fopReady, payReady, seat: String(fopPack.seat || "").toUpperCase() };
 }
 
-function goToTeamPerson(personId) {
-  if (!isFinance()) return;
-  const pid = String(personId || "").trim();
-  if (!pid) return;
-  state.view = "team";
-  state.teamOpenId = pid;
-  render();
-}
-
 function showBoardMoneyCols() {
   // Money columns stay with DL/LP — billing + crew pay, not the floor pipeline.
   return activeClientId() === "slotomania" && (isFinance() || canOps()) && !isClient() && !isHoursPage();
-}
-/** @deprecated use showBoardMoneyCols */
-function showBoardCrewPaidCol() {
-  return showBoardMoneyCols();
 }
 function quoteCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -4743,7 +5189,8 @@ function quoteCellHtml(t) {
         ? `Quote ${t.quoteNumber}`
         : "Quote sent"
     : "No quote file in Drive · SLOTOMANIA/quote yet";
-  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">Quote</span>`;
+  // OFF/ON labels differ — color alone is not enough (To Quote vs Quoted).
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Quoted" : "To Quote"}</span>`;
 }
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -4756,7 +5203,7 @@ function invoiceCellHtml(t) {
       ? `Invoice ${t.invoiceNumber}`
       : "Invoice on Drive"
     : "No invoice file on Drive yet";
-  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" title="${escapeHtml(title)}">Invoiced</span>`;
+  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Invoiced" : "To invoice"}</span>`;
 }
 function crewPayCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -4769,7 +5216,7 @@ function crewPayCellHtml(t) {
   if (st === "paid") {
     return `<span class="crew-pay-chip paid" title="Crew fully paid">Paid</span>`;
   }
-  return `<span class="crew-pay-chip unpaid" title="Crew not paid yet">Paid</span>`;
+  return `<span class="crew-pay-chip unpaid" title="Still to pay">To pay</span>`;
 }
 function whoFaceHtml(id) {
   const p = person(id);
@@ -5161,7 +5608,6 @@ async function deleteCardVideo(videoId) {
   $("drawer")?.querySelector(`[data-video-id="${CSS.escape(videoId)}"]`)?.remove();
   const grid = $("drawer")?.querySelector(".notes-files");
   if (grid && !grid.childElementCount) grid.remove();
-  toast("File removed");
 }
 function bindCardVideoButtons(root = $("drawer")) {
   root?.querySelectorAll("[data-del-video]").forEach((btn) => {
@@ -6385,11 +6831,16 @@ function reportSortTh(key, label, extraClass = "") {
   const on = sort.key === key;
   const aria = on ? (sort.dir === "desc" ? "descending" : "ascending") : "none";
   const mark = on ? (sort.dir === "desc" ? "↓" : "↑") : "";
-  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button></th>`;
+  const splitter =
+    key === "name"
+      ? `<span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span>`
+      : "";
+  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button>${splitter}</th>`;
 }
 
 function loadTone(hours, fair) {
-  if (!hours) return "empty";
+  // 0 h on assigned work = free, not EMPTY (Design System LoadChip).
+  if (!hours) return "free";
   if (!fair) return "even";
   if (hours < fair * 0.7) return "light";
   if (hours > fair * 1.3) return "heavy";
@@ -6405,8 +6856,11 @@ function renderLoad() {
     isDesigner() ||
     isArtDirector() ||
     isProgrammer() ||
+    state.view === "overview" ||
     state.view === "close" ||
     state.view === "team" ||
+    state.view === "crew" ||
+    state.view === "payouts" ||
     state.view === "cabinets" ||
     state.view === "excel" ||
     state.view === "guide" ||
@@ -6440,40 +6894,30 @@ function renderLoad() {
   const unHours = unassigned.reduce((s, t) => s + deskHours(t), 0);
   const assignedHours = rows.reduce((s, r) => s + r.hours, 0);
   const fair = rows.length ? assignedHours / rows.length : 0;
-  const maxH = Math.max(fair, ...rows.map((r) => r.hours), 0.1);
+  const projLabel = (n) => (n === 1 ? "project" : "projects");
   const cards = rows
     .map((r) => {
       const tone = loadTone(r.hours, fair);
       const on = state.designerFilter === r.person.id ? " on" : "";
-      const ticks = r.mine
-        .map((t) => `<i class="tick line-${taskLine(t)}" title="${escapeHtml(t.name)}"></i>`)
-        .join("");
-      const pct = Math.round((r.hours / maxH) * 100);
-      const fairPct = Math.round((fair / maxH) * 100);
-      return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}">
-        <div class="load-top">${personCell(r.person.id)}<span class="load-tag">${tone}</span></div>
-        <div class="load-nums"><b>${r.count}</b> projects · <b>${r.hours.toFixed(1)} h</b></div>
-        <div class="ticks">${ticks}</div>
-        <div class="load-bar"><span class="load-fill" style="width:${pct}%"></span><span class="load-fair" style="left:${fairPct}%"></span></div>
+      const role = JOB_BADGE[r.person.role]?.code || ROLE_LABEL[r.person.role] || r.person.role || "";
+      const hrs = r.hours ? `${r.hours.toFixed(1)} h` : "0 h";
+      return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" title="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
+        ${personCell(r.person.id)}
+        <span class="load-tag">${escapeHtml(role)}</span>
+        <span class="load-nums"><b>${r.count}</b> ${projLabel(r.count)} · <b>${hrs}</b></span>
       </button>`;
     })
     .join("");
   const unOn = state.designerFilter === "unassigned" ? " on" : "";
   const unCard = unassigned.length
     ? `<button type="button" class="load-card unassigned${unOn}" data-filter="unassigned">
-        <div class="load-top"><span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span><span class="load-tag">open</span></div>
-        <div class="load-nums"><b>${unassigned.length}</b> projects · <b>${unHours.toFixed(1)} h</b></div>
-        <div class="ticks">${unassigned.map((t) => `<i class="tick line-${taskLine(t)}" title="${escapeHtml(t.name)}"></i>`).join("")}</div>
+        <span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span>
+        <span class="load-tag">open</span>
+        <span class="load-nums"><b>${unassigned.length}</b> ${projLabel(unassigned.length)} · <b>${unHours.toFixed(1)} h</b></span>
       </button>`
     : "";
-  const empty = !cards && !unCard ? `<div class="load-empty muted">No one assigned this month.</div>` : "";
-  box.innerHTML = `
-    <div class="load-head">
-      <strong>Load</strong>
-    </div>
-    <div class="load-row">
-      ${cards}${unCard}${empty}
-    </div>`;
+  const empty = !cards && !unCard ? `<div class="load-empty">No one assigned this month.</div>` : "";
+  box.innerHTML = `<div class="load-row">${cards}${unCard}${empty}</div>`;
   box.querySelectorAll(".load-card").forEach((el) => {
     el.addEventListener("click", () => {
       const id = el.dataset.filter;
@@ -6587,25 +7031,6 @@ function stampParts(d) {
     hour12: false,
   }).format(at);
   return { date, time, city: viewerCity(zone), zone };
-}
-let hoursStampTimer = 0;
-function paintHoursStamp() {
-  const el = $("spStamp");
-  if (!el) return false;
-  const { date, time, city } = stampParts();
-  el.innerHTML = `<b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span>`;
-  return true;
-}
-function startHoursStamp() {
-  paintHoursStamp();
-  clearInterval(hoursStampTimer);
-  hoursStampTimer = setInterval(() => {
-    if (!paintHoursStamp()) clearInterval(hoursStampTimer);
-  }, 1000);
-}
-function hoursStampKpi() {
-  const { date, time, city } = stampParts();
-  return `<div class="kpi sp-stamp" id="spStamp"><b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span></div>`;
 }
 function hoursXlsxName(res) {
   const raw = res.headers.get("Content-Disposition") || "";
@@ -6760,8 +7185,8 @@ function playtikaBankSnap(month = state.month) {
   let orders = Array.isArray(bank.orders) ? bank.orders : [];
   if (!orders.length) {
     orders = [
-      { id: "pb-carry", hours: 0, note: "Carry left from previous order", kind: "carry" },
-      { id: "pb-order-400", hours: 400, note: "New order 400h", kind: "order" },
+      { id: "pb-carry", hours: 0, note: "", kind: "carry" },
+      { id: "pb-order-400", hours: 400, note: "", kind: "order" },
     ];
   }
   const carry = roundHours(
@@ -6777,191 +7202,308 @@ function playtikaBankSnap(month = state.month) {
     allPt.filter((t) => String(t.month || "") === String(month || "")).reduce((s, t) => s + hoursOf(t), 0)
   );
   const left = roundHours(ordered - used);
+  const paidHours = roundHours(
+    orders
+      .filter((row) => String(row.kind || "") !== "carry" && row.paid)
+      .reduce((s, row) => s + (Number(row.hours) || 0), 0)
+  );
+  const unpaidHours = roundHours(Math.max(0, orderHours - paidHours));
   const warnBelow = Number(bank.warnBelow);
   const warn = Number.isFinite(warnBelow) ? warnBelow : 40;
+  const rate = isFinance() ? 35 : 0;
   return {
     orders,
     carry,
     orderHours,
     ordered,
+    paidHours,
+    unpaidHours,
     used,
     usedMonth,
     left,
     warnBelow: warn,
     low: left <= warn,
     month: month || "",
-    rate: 35,
+    rate,
+    paidUsd: isFinance() ? roundHours(paidHours * 35) : undefined,
+    unpaidUsd: isFinance() ? roundHours(unpaidHours * 35) : undefined,
   };
 }
 
-function playtikaBankKpisHtml(bank) {
-  if (!bank) return "";
-  const low = bank.low ? " is-low" : "";
-  const carry = bank.carry != null ? bank.carry : 0;
-  const orderHours = bank.orderHours != null ? bank.orderHours : bank.ordered;
-  return `<div class="pt-bank${low}">
-      <div class="kpi"><b>${fmtReportNum(carry, 1)}</b><span>Carry</span></div>
-      <div class="kpi"><b>${fmtReportNum(orderHours, 1)}</b><span>Orders</span></div>
-      <div class="kpi"><b>${fmtReportNum(bank.used, 1)}</b><span>Used</span></div>
-      <div class="kpi"><b>${fmtReportNum(bank.usedMonth, 1)}</b><span>This month</span></div>
-      <div class="kpi pt-bank-left"><b>${fmtReportNum(bank.left, 1)}</b><span>Left${bank.low ? " · order more" : ""}</span></div>
+function canEditPlaytikaBank() {
+  return isFinance();
+}
+
+function playtikaBankTile(opts) {
+  const { key, label, value, edit, used } = opts;
+  const low = key === "left" && opts.low ? " is-low" : "";
+  const num = fmtReportNum(Number(value) || 0, 1);
+  const raw = String(Number(value) || 0);
+  // text + inputmode: number inputs keep a leading 0 and fight caret/select.
+  const body = edit
+    ? `<input class="pt-bank-tile-input" id="ptBank${escapeHtml(key[0].toUpperCase() + key.slice(1))}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(raw)}" aria-label="${escapeHtml(label)}" />`
+    : `<b data-pt-bank="${escapeHtml(key)}">${num}</b>`;
+  return `<div class="pt-bank-tile${edit ? " is-edit" : ""}${low}${used ? " is-used" : ""}" data-tile="${escapeHtml(key)}">
+      <span class="pt-bank-tile-label">${escapeHtml(label)}</span>
+      ${body}
     </div>`;
 }
 
-function canEditPlaytikaBank() {
-  return isFinance() || canOps();
-}
-
-function playtikaBankEditHtml(bank) {
-  if (!canEditPlaytikaBank() || !bank) return "";
-  let orders = [...(bank.orders || [])];
-  if (!orders.some((row) => row.kind === "carry")) {
-    orders = [
-      {
-        id: "pb-carry",
-        hours: 0,
-        note: "Carry left from previous order — set when known",
-        kind: "carry",
-      },
-      ...orders,
-    ];
-  }
-  const rows = orders
-    .map((row, i) => {
-      const carry = row.kind === "carry";
-      return `<div class="pt-bank-row" data-i="${i}" data-kind="${escapeHtml(row.kind || "order")}">
-        <input class="pt-bank-hours" type="number" min="0" step="0.1" value="${Number(row.hours) || 0}" aria-label="Order hours" />
-        <input class="pt-bank-note" type="text" value="${escapeHtml(row.note || "")}" placeholder="Note / PO" aria-label="Order note" />
-        <select class="pt-bank-kind" aria-label="Order kind" ${carry ? "disabled" : ""}>
-          <option value="carry" ${carry ? "selected" : ""}>Carry</option>
-          <option value="order" ${!carry ? "selected" : ""}>Order</option>
-        </select>
-        ${
-          carry
-            ? `<span class="pt-bank-keep" title="Carry stays — put leftover hours here">·</span>`
-            : `<button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>`
-        }
-      </div>`;
-    })
-    .join("");
-  return `<section class="pt-bank-edit group">
-      <h3>Hour bank</h3>
-      ${surfaceNoteHtml(`Carry = leftover from the previous Playtika order (cannot delete). New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).`)}
-      <div id="ptBankRows">${rows}</div>
-      <div class="pt-bank-actions">
-        <button type="button" class="btn ghost" id="ptBankAdd">Add credit</button>
-        <label class="pt-bank-warn">Warn below
-          <input id="ptBankWarn" type="number" min="0" step="1" value="${Number(bank.warnBelow) || 40}" />
-          h
-        </label>
-        <button type="button" class="btn primary" id="ptBankSave">Save bank</button>
+/**
+ * Hour bank (Playtika prepaid): five tiles.
+ * Carry + Orders = Total; Total − Used = Left.
+ * DL edits Carry (leftover from old orders) and Orders (new client hours).
+ * Used comes from board projects across months.
+ */
+function playtikaBankBlockHtml(bank) {
+  if (!bank) return "";
+  const edit = canEditPlaytikaBank();
+  const carry = Number(bank.carry) || 0;
+  const orderHours =
+    bank.orderHours != null ? Number(bank.orderHours) || 0 : Math.max(0, roundHours((Number(bank.ordered) || 0) - carry));
+  const total = roundHours(carry + orderHours);
+  const used = Number(bank.used) || 0;
+  // Prefer live equation — don't collapse real Left with `|| 0` (negatives are valid).
+  const left = Number.isFinite(Number(bank.left)) ? Number(bank.left) : roundHours(total - used);
+  const low = left <= (Number(bank.warnBelow) || 40) ? " is-low" : "";
+  const warn = Number(bank.warnBelow) || 40;
+  // No Save — type Carry/Orders like a calculator; Total/Left live, values autosave.
+  return `<section class="pt-bank-block${low}${edit ? " is-edit" : ""}" data-used="${used}" data-warn="${warn}">
+      <header class="pt-bank-head"><h3>Hour bank · ${escapeHtml(clientMeta("playtika").label)}</h3></header>
+      <div class="pt-bank-edit pt-bank-tiles">
+        ${playtikaBankTile({ key: "carry", label: "Carry", value: carry, edit })}
+        ${playtikaBankTile({ key: "orders", label: "Orders", value: orderHours, edit })}
+        ${playtikaBankTile({ key: "total", label: "Total", value: total, edit: false })}
+        ${playtikaBankTile({ key: "used", label: "Used", value: used, edit: false, used: true })}
+        ${playtikaBankTile({ key: "left", label: "Left", value: left, edit: false, low: left <= warn })}
       </div>
     </section>`;
 }
 
+function playtikaBankEditHtml(bank) {
+  return playtikaBankBlockHtml(bank);
+}
+
+function playtikaBankKpisHtml(bank) {
+  return playtikaBankBlockHtml(bank);
+}
+
+/** Prefer Hours board block; pipeline panel only when it actually has the form. */
+function playtikaBankBlockEl() {
+  const onBoard = $("board")?.querySelector(".pt-bank-block");
+  if (onBoard?.querySelector(".pt-bank-tile-input, [data-pt-bank]")) return onBoard;
+  const panel = $("ptBankPanel");
+  if (panel && !panel.hidden) {
+    const onPanel = panel.querySelector(".pt-bank-block");
+    if (onPanel) return onPanel;
+  }
+  return onBoard || null;
+}
+
+function playtikaBankEditBox() {
+  const block = playtikaBankBlockEl();
+  return block?.querySelector(".pt-bank-edit") || null;
+}
+
+function parseBankHoursInput(raw) {
+  const s = String(raw ?? "").trim().replace(",", ".");
+  if (s === "" || s === "." || s === "-") return null; // still typing
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return roundHours(n);
+}
+
+function readPlaytikaBankHours() {
+  // Must read from the visible Hours bank — NOT empty #ptBankPanel.
+  const root = playtikaBankBlockEl() || $("board");
+  const carryRaw = root?.querySelector("#ptBankCarry")?.value;
+  const ordersRaw = root?.querySelector("#ptBankOrders")?.value;
+  const carry = parseBankHoursInput(carryRaw);
+  const orders = parseBankHoursInput(ordersRaw);
+  // Empty-while-typing → treat as 0 only for live Total/Left math.
+  return {
+    carry: carry == null ? 0 : carry,
+    orders: orders == null ? 0 : orders,
+    ready: carry != null && orders != null,
+  };
+}
+
+function refreshPlaytikaBankTiles() {
+  const root = playtikaBankBlockEl();
+  if (!root) return;
+  const { carry, orders } = readPlaytikaBankHours();
+  const total = roundHours(carry + orders);
+  const used = roundHours(Number(root.dataset.used) || 0);
+  const warn = Number(root.dataset.warn) || 40;
+  const left = roundHours(total - used);
+  const set = (key, n) => {
+    const el = root.querySelector(`[data-pt-bank="${key}"]`);
+    if (el) el.textContent = fmtReportNum(n, 1);
+  };
+  set("total", total);
+  set("left", left);
+  root.classList.toggle("is-low", left <= warn);
+  root.querySelector('[data-tile="left"]')?.classList.toggle("is-low", left <= warn);
+}
+
+function normalizeBankHoursInput(input) {
+  if (!input) return;
+  const n = parseBankHoursInput(input.value);
+  input.value = String(n == null ? 0 : n);
+}
+
 function readPlaytikaBankOrders() {
   const snapOrders = playtikaBankSnap().orders || [];
-  return [...($("ptBankRows")?.querySelectorAll(".pt-bank-row") || [])].map((row, i) => {
-    const hours = roundHours(String(row.querySelector(".pt-bank-hours")?.value || "").replace(",", "."));
-    const kind =
-      row.dataset.kind === "carry"
-        ? "carry"
-        : row.querySelector(".pt-bank-kind")?.value || "order";
-    const prev = snapOrders.find((o) => o.kind === kind && kind === "carry") || snapOrders[i] || {};
-    return {
-      id: prev.id || (kind === "carry" ? "pb-carry" : `pb-${i + 1}`),
-      at: prev.at || new Date().toISOString(),
-      hours: hours || 0,
-      note: String(row.querySelector(".pt-bank-note")?.value || "").trim(),
-      kind,
-      invoice: prev.invoice || "",
-    };
+  const prevCarry = snapOrders.find((o) => o.kind === "carry") || {};
+  const prevOrders = snapOrders.filter((o) => o.kind !== "carry");
+  const { carry, orders } = readPlaytikaBankHours();
+  // One Orders number = client new hours pool (multi-month). Keep first order meta.
+  const head = prevOrders[0] || {};
+  const orderRow = {
+    id: head.id || "pb-1",
+    at: head.at || new Date().toISOString(),
+    hours: orders,
+    note: String(head.note || "").trim(),
+    kind: "order",
+    invoice: head.invoice || "",
+    paid: Boolean(head.paid),
+    paidAt: head.paidAt || "",
+  };
+  return [
+    {
+      id: prevCarry.id || "pb-carry",
+      at: prevCarry.at || new Date().toISOString(),
+      hours: carry,
+      note: "",
+      kind: "carry",
+      invoice: "",
+      paid: false,
+      paidAt: "",
+    },
+    ...(orders > 0 ? [orderRow] : []),
+  ];
+}
+
+let ptBankSaveSeq = 0;
+
+async function savePlaytikaBankQuiet() {
+  if (!canEditPlaytikaBank()) return;
+  const root = playtikaBankBlockEl();
+  if (!root) return;
+  // Never save mid-keystroke / empty field — wait until both cells parse.
+  const live = readPlaytikaBankHours();
+  if (!live.ready) return;
+  const warnBelow = Number(root.dataset.warn) || 40;
+  const orders = readPlaytikaBankOrders();
+  const seq = ++ptBankSaveSeq;
+  const out = await api("/api/playtika/bank", {
+    role: me().role,
+    month: state.month,
+    orders,
+    warnBelow: Number.isFinite(warnBelow) ? warnBelow : 40,
   });
+  if (seq !== ptBankSaveSeq) return;
+  if (out.error) {
+    toast(out.error);
+    return;
+  }
+  // Patch state only — do not re-render (would wipe the inputs / steal focus).
+  if (out.state) state.db = out.state;
+  else if (out.playtikaBank && state.db?.meta) {
+    state.db.meta.playtikaBank = {
+      orders: out.playtikaBank.orders,
+      warnBelow: out.playtikaBank.warnBelow,
+    };
+  }
 }
 
 function bindPlaytikaBankEdit() {
-  const box =
-    $("ptBankPanel")?.querySelector(".pt-bank-edit") || $("board")?.querySelector(".pt-bank-edit");
+  const box = playtikaBankEditBox();
   if (!box || box.dataset.bound) return;
   box.dataset.bound = "1";
-  $("ptBankAdd")?.addEventListener("click", () => {
-    const wrap = $("ptBankRows");
-    if (!wrap) return;
-    wrap.insertAdjacentHTML(
-      "beforeend",
-      `<div class="pt-bank-row">
-        <input class="pt-bank-hours" type="number" min="0" step="0.1" value="400" aria-label="Order hours" />
-        <input class="pt-bank-note" type="text" value="New order" placeholder="Note / PO" aria-label="Order note" />
-        <select class="pt-bank-kind" aria-label="Order kind">
-          <option value="carry">Carry</option>
-          <option value="order" selected>Order</option>
-        </select>
-        <button type="button" class="btn ghost pt-bank-del" title="Remove">×</button>
-      </div>`
-    );
+  box.querySelectorAll(".pt-bank-tile-input").forEach((input) => {
+    // Live calculator only while typing; persist on blur.
+    input.addEventListener("input", refreshPlaytikaBankTiles);
+    input.addEventListener("focus", () => {
+      // Defer select so the click caret does not land after a leading 0.
+      requestAnimationFrame(() => {
+        try {
+          input.select();
+        } catch {
+          /* ignore */
+        }
+      });
+    });
+    input.addEventListener("mouseup", (e) => {
+      // Keep focus-select from being cleared by mouseup (avoids typing 0400 after 0).
+      e.preventDefault();
+    });
+    input.addEventListener("blur", () => {
+      normalizeBankHoursInput(input);
+      refreshPlaytikaBankTiles();
+      savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        input.blur();
+      }
+    });
   });
   box.addEventListener("click", (e) => {
-    const btn = e.target.closest(".pt-bank-del");
-    if (!btn) return;
-    const row = btn.closest(".pt-bank-row");
-    if (row?.dataset.kind === "carry") {
-      toast("Carry stays — set leftover hours there");
-      return;
-    }
-    row?.remove();
-  });
-  $("ptBankSave")?.addEventListener("click", async () => {
-    const orders = readPlaytikaBankOrders();
-    const warnBelow = Number(String($("ptBankWarn")?.value || "40").replace(",", "."));
-    const out = await api("/api/playtika/bank", {
-      role: me().role,
-      month: state.month,
-      orders,
-      warnBelow: Number.isFinite(warnBelow) ? warnBelow : 40,
-    });
-    if (out.error) {
-      toast(out.error);
-      return;
-    }
-    if (out.state) state.db = out.state;
-    else if (out.playtikaBank && state.db?.meta) {
-      state.db.meta.playtikaBank = {
-        orders: out.playtikaBank.orders,
-        warnBelow: out.playtikaBank.warnBelow,
-      };
-    }
-    toast("Playtika hour bank saved");
-    render();
+    const tile = e.target.closest(".pt-bank-tile.is-edit");
+    if (!tile || e.target.closest("input")) return;
+    tile.querySelector("input")?.focus();
   });
 }
 
 function renderClientReport() {
+  // Hours = projects + hours for client invoice / bank check. Not a second Money calculator.
   // SuperPlay / Slotomania clients see names only. Playtika sees hours + prepaid bank.
   const ptClient = isClient() && activeClientId() === "playtika";
   const hideHours = isClient() && !ptClient;
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
-  const q = searchQuery();
   const all = monthTasks({ all: true });
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
   if (hideHours && state.hoursDone && !doneCount) state.hoursDone = false;
   const scoped = hideHours && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
-  const tasks = reportSortedTasks(
-    scoped.filter((t) => !q || String(t.name || "").toLowerCase().includes(q))
-  );
+  // Full month list — no Search strip on Hours.
+  const tasks = reportSortedTasks(scoped);
   const year = String(state.month || "").slice(0, 4) || "2026";
+  const hoursDownload = `<button type="button" class="btn" id="btnHoursXlsx">Download Excel</button>`;
+  const wrapDlHours = (inner, chrome = {}) => {
+    if (!(isFinance() && !isClient())) return inner;
+    return hoursPageChrome({ body: inner, actions: chrome.actions || "", kpis: chrome.kpis || "" });
+  };
   if (!all.length) {
-    $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}
+    $("board").innerHTML = wrapDlHours(
+      `
       <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>
-      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+      ${bank ? playtikaBankBlockHtml(bank) : ""}`,
+      { actions: hoursDownload }
+    );
+    if (isFinance() && !isClient()) {
+      bindCabinetSectionTabs();
+      bindMoneyClientSwitch("report");
+    }
+    bindHoursDownload();
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
   if (!tasks.length) {
-    $("board").innerHTML = `${bank ? playtikaBankKpisHtml(bank) : ""}
+    $("board").innerHTML = wrapDlHours(
+      `
       <div class="sp-empty">${
         hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
       }</div>
-      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+      ${bank ? playtikaBankBlockHtml(bank) : ""}`,
+      { actions: hoursDownload }
+    );
+    if (isFinance() && !isClient()) {
+      bindCabinetSectionTabs();
+      bindMoneyClientSwitch("report");
+    }
+    bindHoursDownload();
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
@@ -7029,89 +7571,58 @@ function renderClientReport() {
   const dirTotalRow = (label, block) =>
     hideHours
       ? `<tr class="sp-dir-total">
-            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st sp-hours">${reportProjectCount(block)}</td>
           </tr>`
       : hideShifts
         ? `<tr class="sp-dir-total">
-            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st"></td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
           </tr>`
         : `<tr class="sp-dir-total">
-            <td class="sp-name">${escapeHtml(label)}</td>
+            <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st"></td>
             <td class="sp-num">${fmtReportNum(block.shifts, 1)}</td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
             <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
           </tr>`;
-  const sheetHtml = (kind, label, block) =>
-    hideHours
-      ? `<div class="sp-sheet sp-sheet-${kind}">
+  // One Hours table construct for every client — only the numeric columns change:
+  // client view (name+status) · Playtika/Slotomania (hours, no shifts) · SuperPlay (shifts+hours).
+  const hoursCols = hideHours
+    ? [
+        { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
+        { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+      ]
+    : hideShifts
+      ? [
+          { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
+          { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+          { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
+          { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
+        ]
+      : [
+          { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
+          { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+          { sort: "shifts", label: "Shifts", cls: "sp-num", col: "sp-col-num" },
+          { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
+          { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
+        ];
+  const sheetHtml = (kind, label, block) => {
+    const cols = hoursCols.map((c) => `<col class="${escapeHtml(c.col)}" />`).join("");
+    const heads = hoursCols
+      .map((c) =>
+        c.sort
+          ? reportSortTh(c.sort, c.label, c.cls)
+          : `<th class="${escapeHtml(c.cls)}"></th>`
+      )
+      .join("");
+    return `<div class="sp-sheet sp-sheet-${kind}">
         <div class="sp-scroll">
           <table class="sp-table">
-            <colgroup>
-              <col class="sp-col-name" />
-              <col class="sp-col-st" />
-            </colgroup>
-            <thead>
-              <tr>
-                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
-                ${reportSortTh("status", "STATUS", "sp-st")}
-              </tr>
-            </thead>
-            <tbody>
-              ${block.rows.map(sectionHtml).join("")}
-              ${dirTotalRow(label, block)}
-            </tbody>
-          </table>
-        </div>
-      </div>`
-      : hideShifts
-        ? `<div class="sp-sheet sp-sheet-${kind}">
-        <div class="sp-scroll">
-          <table class="sp-table">
-            <colgroup>
-              <col class="sp-col-name" />
-              <col class="sp-col-st" />
-              <col class="sp-col-num" />
-              <col class="sp-col-num" />
-            </colgroup>
-            <thead>
-              <tr>
-                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
-                ${reportSortTh("status", "STATUS", "sp-st")}
-                ${reportSortTh("hours", "HOURS", "sp-num")}
-                <th class="sp-num sp-sum-h"></th>
-              </tr>
-            </thead>
-            <tbody>
-              ${block.rows.map(sectionHtml).join("")}
-              ${dirTotalRow(label, block)}
-            </tbody>
-          </table>
-        </div>
-      </div>`
-        : `<div class="sp-sheet sp-sheet-${kind}">
-        <div class="sp-scroll">
-          <table class="sp-table">
-            <colgroup>
-              <col class="sp-col-name" />
-              <col class="sp-col-st" />
-              <col class="sp-col-num" />
-              <col class="sp-col-num" />
-              <col class="sp-col-num" />
-            </colgroup>
-            <thead>
-              <tr>
-                ${reportSortTh("name", `${year} PROJECT NAME`, "sp-name")}
-                ${reportSortTh("status", "STATUS", "sp-st")}
-                ${reportSortTh("shifts", "SHIFTS", "sp-num")}
-                ${reportSortTh("hours", "HOURS", "sp-num")}
-                <th class="sp-num sp-sum-h"></th>
-              </tr>
-            </thead>
+            <colgroup>${cols}</colgroup>
+            <thead><tr>${heads}</tr></thead>
             <tbody>
               ${block.rows.map(sectionHtml).join("")}
               ${dirTotalRow(label, block)}
@@ -7119,12 +7630,39 @@ function renderClientReport() {
           </table>
         </div>
       </div>`;
-  const sheets = [
-    showMgx ? sheetHtml("mgx", "MGX TOTAL", mgx) : "",
-    showPlay ? sheetHtml("play", "Playable TOTAL", play) : "",
-  ]
-    .filter(Boolean)
-    .join("");
+  };
+  const doorSectionHtml = (sec) => {
+    const rows = sec.rows
+      .map(
+        (t) =>
+          `<div class="door-row" role="listitem"><b>${escapeHtml(t.name)}</b>${statusChip(t)}</div>`,
+      )
+      .join("");
+    return `<div class="door-grp"><span>${escapeHtml(sec.label)}</span><span>${sec.rows.length}</span></div>${rows}`;
+  };
+  // Client door: list layout (FixDoor). Finance Hours keeps the table.
+  const doorListHtml = () => {
+    const parts = [];
+    let totN = 0;
+    for (const sec of sections) {
+      if (state.hoursDir === "mgx" && String(sec.dir || sec.direction || "").toLowerCase() === "playables") continue;
+      if (state.hoursDir === "playables" && String(sec.dir || sec.direction || "").toLowerCase() === "mgx") continue;
+      totN += sec.rows.length;
+      parts.push(doorSectionHtml(sec));
+    }
+    const totLabel =
+      state.hoursDir === "mgx" ? "MGX total" : state.hoursDir === "playables" ? "Playable total" : "Total";
+    parts.push(`<div class="door-tot"><span>${escapeHtml(totLabel)}</span><span>${totN}</span></div>`);
+    return `<div class="door-list" role="list">${parts.join("")}</div>`;
+  };
+  const sheets = hideHours && isClient()
+    ? doorListHtml()
+    : [
+        showMgx ? sheetHtml("mgx", "MGX total", mgx) : "",
+        showPlay ? sheetHtml("play", "Playable total", play) : "",
+      ]
+        .filter(Boolean)
+        .join("");
   const dirKpis = hideHours
     ? `${mgx.rows.length ? hoursKpiHtml(mgxCount, "MGX", "mgx") : ""}
         ${play.rows.length ? hoursKpiHtml(playCount, "Playable", "playables") : ""}`
@@ -7133,27 +7671,51 @@ function renderClientReport() {
   const clientDoneKpi = hideHours
     ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
     : "";
-  const bankBlock = bank ? playtikaBankKpisHtml(bank) : "";
+  // Projects first (Used detail), Hour bank under that list.
+  const bankBlock = bank ? playtikaBankBlockHtml(bank) : "";
   const topKpis = hideHours
-    ? `${hoursStampKpi()}${dirKpis}${clientDoneKpi}`
-    : `${hoursKpiHtml(totalProjects, "projects")}${dirKpis}${
-        bank
-          ? hoursKpiHtml(`${fmtReportNum(bank.usedMonth, 1)} h`, "this month")
-          : ""
-      }${hoursStampKpi()}`;
-  $("board").innerHTML = `
-    <section class="sp-report${hideHours ? " is-projects" : ""}${bank ? " has-pt-bank" : ""}">
+    ? `${dirKpis}${clientDoneKpi}`
+    : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
+  const nameW = savedHoursNameWidth();
+  const hoursModeClass = hideHours ? "is-projects" : hideShifts ? "is-no-shifts" : "is-with-shifts";
+  const clientStatusNote = isClient()
+    ? `<p class="client-status-note">Statuses: Ready to Start · WIP · Client review · On Pause · Cancelled · Closed.</p>`
+    : "";
+  const reportBody = `
+    <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
+      <div class="sp-blocks">${sheets}</div>
       ${bankBlock}
-      <div class="sp-kpis">
-        ${topKpis}
+      ${clientStatusNote}
+    </section>`;
+  $("board").innerHTML =
+    isFinance() && !isClient()
+      ? wrapDlHours(reportBody, { kpis: topKpis, actions: hoursDownload })
+      : hideHours && isClient()
+        ? `<section class="door client-door">
+      <div class="door-in">
+        <div class="door-bar client-door-toolbar">
+          <div class="sp-kpis">${topKpis}</div>
+          <div class="client-door-spacer" aria-hidden="true"></div>
+          <div class="sp-download">${hoursDownload}</div>
+        </div>
+        ${sheets}
+        ${bankBlock}
+        ${clientStatusNote.replace('client-status-note', 'door-legend client-status-note')}
+      </div>
+    </section>`
+      : `<section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
+      <div class="client-door-toolbar">
+        <div class="sp-kpis">${topKpis}</div>
+        <div class="client-door-spacer" aria-hidden="true"></div>
+        <div class="sp-download">${hoursDownload}</div>
       </div>
       <div class="sp-blocks">${sheets}</div>
-      <div class="sp-download">
-        <button type="button" class="btn green" id="btnHoursXlsx">Download Excel</button>
-      </div>
-      ${isFinance() ? superplayVisitsHtml() : ""}
-      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}
+      ${bankBlock}
+      ${clientStatusNote}
     </section>`;
+  if (isFinance() && !isClient()) {
+    bindMoneyClientSwitch("report");
+  }
   $("board").querySelectorAll("[data-hours-dir]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.hoursDir || "";
@@ -7162,7 +7724,13 @@ function renderClientReport() {
     });
   });
   $("board").querySelectorAll("[data-report-sort]").forEach((th) => {
-    th.addEventListener("click", () => {
+    th.addEventListener("click", (e) => {
+      if (e.target.closest(".sp-col-splitter")) return;
+      const report = $("board")?.querySelector(".sp-report");
+      if (report?.dataset.hoursSplitDrag === "1") {
+        delete report.dataset.hoursSplitDrag;
+        return;
+      }
       setReportSort(th.dataset.reportSort);
       render();
     });
@@ -7171,7 +7739,7 @@ function renderClientReport() {
     state.hoursDone = !state.hoursDone;
     render();
   });
-  startHoursStamp();
+  bindHoursNameSplitters($("board")?.querySelector(".sp-report"));
   bindHoursDownload();
   if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
 }
@@ -7619,6 +8187,8 @@ function renderGuide() {
 
 function renderBoard() {
   closeWhoPop();
+  // Legacy Overview tab → merged Money · Month (All clients + period).
+  if (state.view === "overview") state.view = "close";
   if (state.view === "close") {
     renderClose();
     return;
@@ -7627,8 +8197,16 @@ function renderBoard() {
     renderOwnerFinance();
     return;
   }
+  if (state.view === "payouts") {
+    renderPayouts();
+    return;
+  }
   if (state.view === "team") {
     renderTeam();
+    return;
+  }
+  if (state.view === "crew") {
+    renderCrew();
     return;
   }
   if (state.view === "cabinets") {
@@ -7663,10 +8241,7 @@ function renderBoard() {
   const moneyHead = moneyCols
     ? `<div class="cell cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
     : "";
-  const frozenHead =
-    mode === "ops"
-      ? `<div class="frozen"><div class="cell">Line</div><div class="cell"></div><div class="cell">Project</div></div>`
-      : `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
+  const frozenHead = `<div class="frozen"><div class="cell">Line</div><div class="cell">Project</div></div>`;
   const head = `<div class="cols ${mode}${moneyCls}">
       ${frozenHead}
       <div class="meta">
@@ -7697,11 +8272,9 @@ function renderBoard() {
           : `<div class="cell empty" style="padding:12px 16px">${
               isPerformer()
                 ? `Nothing assigned in ${monthLabel(state.month)}`
-                : state.designerFilter === "readySend"
-                  ? `Nothing To Client in ${monthLabel(state.month)} — need status + result link for Send to client`
-                  : state.designerFilter === "done"
-                    ? `No Closed projects in ${monthLabel(state.month)}`
-                    : `No projects in ${monthLabel(state.month)}`
+                : state.designerFilter === "done"
+                  ? `No Closed projects in ${monthLabel(state.month)}`
+                  : `No projects in ${monthLabel(state.month)}`
             }</div>`
       }
     </section>`;
@@ -7715,16 +8288,6 @@ function renderBoard() {
   });
   bindStatusPop($("board"));
   bindWhoPop($("board"));
-  $("board").querySelectorAll(".chk").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const id = el.dataset.id;
-      if (el.checked) state.selected.add(id);
-      else state.selected.delete(id);
-      el.closest(".row")?.classList.toggle("selected", el.checked);
-      renderToolbar();
-    });
-  });
   bindSplitter($("board").querySelector(".group"));
   bindTimeEdits();
 }
@@ -7845,7 +8408,32 @@ function bindTimeEdits() {
   });
 }
 
+/** Client door display layer — internal keys unchanged; 6 labels only. */
+function clientDoorPhase(t) {
+  const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
+  if (key === "paused") return "paused";
+  if (key === "cancelled") return "cancelled";
+  if (key === "closed") return "done";
+  if (key === "new" || key === "quote") return "start";
+  if (key === "approve" || key === "clientart" || key === "preview") return "client";
+  // Studio loops + Need Fixing (+ studio review) → WIP for the client.
+  return "work";
+}
+function clientDoorMark(t) {
+  const ph = clientDoorPhase(t);
+  const map = {
+    start: { cls: "ready", label: "Ready to Start" },
+    work: { cls: "wip", label: "WIP" },
+    client: { cls: "appr", label: "Client review" },
+    done: { cls: "closed", label: "Closed" },
+    paused: { cls: "paused", label: "On Pause" },
+    cancelled: { cls: "cancelled", label: "Cancelled" },
+  };
+  const hit = map[ph] || map.work;
+  return { cls: hit.cls, label: hit.label, title: hit.label };
+}
 function statusMark(t) {
+  if (isClient()) return clientDoorMark(t);
   const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
   const html = isPlayables(t) && playableInHtml(t);
   const title = statusText(key, t);
@@ -7986,9 +8574,8 @@ function statusPillClass(t) {
 }
 function rowHtml(t, mode, gap) {
   const st = STATUS[t.studioStatus] || STATUS.new;
-  const sendable = isSendable(t);
-  const checked = sendable && state.selected.has(t.id) ? "checked" : "";
   const gapCls = gap ? " status-gap" : "";
+  const fixTint = (t.studioStatus || "") === "revision" ? " tint-fix" : "";
   const brief = t.docUrl
     ? `<a class="linkish" href="${escapeHtml(t.docUrl)}" target="_blank" rel="noreferrer">Brief</a>`
     : t.brief
@@ -7998,12 +8585,6 @@ function rowHtml(t, mode, gap) {
   const result = resultHref
     ? `<a class="linkish" href="${escapeHtml(resultHref)}" target="_blank" rel="noreferrer">Link</a>`
     : `<span class="empty">paste</span>`;
-  const pick =
-    mode === "ops"
-      ? sendable
-        ? `<input class="chk" data-id="${t.id}" type="checkbox" ${checked} />`
-        : ""
-      : "";
   const flag = urgentMark(t);
   const nameTitle = escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name);
   const line = taskLine(t) || t.line || "";
@@ -8012,21 +8593,14 @@ function rowHtml(t, mode, gap) {
   const moneyCells = moneyCols
     ? `<div class="cell cell-quote">${quoteCellHtml(t)}</div><div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
     : "";
-  const frozen =
-    mode === "ops"
-      ? `<div class="frozen">
-          <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
-          <div class="cell">${pick}</div>
-          <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
-        </div>`
-      : `<div class="frozen">
+  const frozen = `<div class="frozen">
           <div class="cell"><span class="pill line-${escapeHtml(line)}">${escapeHtml(line)}</span></div>
           <div class="cell name" title="${nameTitle}">${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
         </div>`;
   // Money markers live in Dead Line | Quote | Invoiced | Paid — not inside Status.
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
-    <div class="row ${mode}${moneyCls} tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${gapCls}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${checked ? " selected" : ""}" data-id="${t.id}">
+    <div class="row ${mode}${moneyCls}${gapCls}${fixTint}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell">${timeCell(t)}</div>
@@ -8729,11 +9303,44 @@ function bindWhoPop(root) {
   });
 }
 
+function clearStatusPopAnchor() {
+  const bg = $("statusPopBg");
+  const pop = bg?.querySelector(".status-pop");
+  bg?.classList.remove("is-anchored", "is-sheet", "is-next-step");
+  if (pop) {
+    pop.style.left = "";
+    pop.style.top = "";
+  }
+}
 function closeStatusPop() {
   const bg = $("statusPopBg");
   if (!bg) return;
-  if (window.Feel) Feel.close(bg, false);
-  else bg.classList.remove("show");
+  releaseChromePointer();
+  if (window.Feel) {
+    const done = Feel.close(bg, false);
+    if (done && typeof done.then === "function") done.finally(clearStatusPopAnchor);
+    else clearStatusPopAnchor();
+  } else {
+    bg.classList.remove("show");
+    clearStatusPopAnchor();
+  }
+}
+function placeStatusPop(anchor) {
+  const bg = $("statusPopBg");
+  const pop = bg?.querySelector(".status-pop");
+  if (!bg || !pop || !anchor) return;
+  bg.classList.add("is-anchored");
+  const r = anchor.getBoundingClientRect();
+  const w = pop.offsetWidth || 400;
+  const h = pop.offsetHeight || 200;
+  const gap = 8;
+  let left = r.left; // left edge = pill left edge
+  let top = r.bottom + gap;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+  if (left < 8) left = 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - gap);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
 }
 function handoffLeavesStatus(t, key) {
   if (!key || key === "notify") return true;
@@ -8799,7 +9406,7 @@ async function pickStatusFromPop(t, key, opts) {
         fromStatus: t.studioStatus || "new",
         note: `${me().name} sent the sequence to DEV`,
       },
-      { toast: "Sent to DEV" },
+      { quiet: true },
     );
     return;
   }
@@ -8870,9 +9477,7 @@ async function pickStatusFromPop(t, key, opts) {
         ...patch,
         note: toTl ? `${me().name} handed the file to TL` : `${me().name} handed the link to LP`,
       },
-      {
-        toast: toTl ? "Sent to TL" : "Sent to LP",
-      },
+      { quiet: true },
     );
     return;
   }
@@ -8946,10 +9551,11 @@ async function pickStatusFromPop(t, key, opts) {
     }
     render();
   }
+  // No success toast — the board/card pill already shows the new status.
   const ok = await updateTask(
     t.id,
     { ...patch, note: `${me().name} set ${label}` },
-    { toast: label },
+    { quiet: true },
   );
   // Failed save with no state in the body left the optimistic Preview · Client chip up
   // until the next poll restored WIP · MD — felt like the status "auto-changed".
@@ -8964,17 +9570,79 @@ async function pickStatusFromPop(t, key, opts) {
     }
   }
 }
-function openStatusPop(t) {
+const STATUS_PHASES = ["start", "work", "review", "client", "fix", "done", "paused", "cancelled"];
+const STATUS_PHASE_LABEL = {
+  start: "START",
+  work: "WORK",
+  review: "STUDIO CHECK",
+  client: "CLIENT",
+  fix: "FIX",
+  done: "DONE",
+  paused: "PAUSED",
+  cancelled: "STOPPED",
+};
+function statusPhaseOfKey(key, label = "") {
+  const lab = String(label || "");
+  // Prefer explicit LP labels so Art · LP / HTML · LP stay in Studio check.
+  if (/Art · LP|HTML · LP|TL Check|Ready to send|Sent to LP|Send · HTML/i.test(lab)) return "review";
+  if (/Need Fixing/i.test(lab)) return "fix";
+  if (/Client review|Art · Client|HTML · Client|Preview · Client|^Client$/i.test(lab)) return "client";
+  if (/Ready to Start/i.test(lab)) return "start";
+  if (/On Pause/i.test(lab)) return "paused";
+  if (/Cancelled/i.test(lab)) return "cancelled";
+  if (/^Closed$/i.test(lab)) return "done";
+  const map = {
+    new: "start",
+    wip: "work",
+    finalize: "work",
+    artready: "work",
+    sfx: "work",
+    sfxin: "work",
+    check: "review",
+    tlcheck: "review",
+    done: "review",
+    approve: "client",
+    preview: "client",
+    clientart: "client",
+    revision: "fix",
+    closed: "done",
+    paused: "paused",
+    cancelled: "cancelled",
+  };
+  return map[key] || "work";
+}
+function statusPopForceCheck(label) {
+  return /^(Art · LP|HTML · LP|TL Check|Ready to send|Sent to LP|Send · HTML)$/.test(String(label || ""));
+}
+
+function openStatusPop(t, anchor) {
   if (!t) return;
   closeWhoPop();
+  closeNamePop();
   const bg = $("statusPopBg");
   const grid = $("statusPopGrid");
   const now = $("statusPopNow");
+  const currentEl = $("statusPopCurrent");
+  const title = $("statusPopTitle");
   if (!bg || !grid) return;
+  const ops = canOps();
+  if (title) title.textContent = ops ? "Status" : "Next step";
+  bg.classList.toggle("is-next-step", !ops);
+  bg.classList.toggle("is-sheet", ops && !isPhone());
   const keys = statusPopChoices(t);
   const wait =
     statusPopWaitReason(t) ||
     (keys.length ? "" : "No next step from this status for your role.");
+  const currentLabel = statusMark(t).label;
+  if (currentEl) {
+    if (ops) {
+      currentEl.hidden = false;
+      currentEl.textContent = `now: ${currentLabel}`;
+    } else {
+      currentEl.hidden = true;
+      currentEl.textContent = "";
+    }
+  }
   if (now) {
     if (wait) {
       now.hidden = false;
@@ -8985,7 +9653,8 @@ function openStatusPop(t) {
     }
   }
   grid.replaceChildren();
-  const paint = (key, label, flags = {}) => {
+  grid.classList.toggle("is-phased", Boolean(ops));
+  const paintInto = (parent, key, label, flags = {}) => {
     const opts = flags && typeof flags === "object" ? flags : { artBounce: Boolean(flags) };
     const probe = {
       ...t,
@@ -8997,36 +9666,97 @@ function openStatusPop(t) {
       motionId: opts.mdWip ? t.motionId || "__md__" : t.motionId,
     };
     const mark = statusMark(probe);
+    const forceCheck = statusPopForceCheck(label);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `status-btn st-${mark.cls} is-on`;
+    btn.className = `status-btn st-${forceCheck ? "check" : mark.cls} is-on`;
+    if (label === currentLabel) btn.classList.add("is-current");
     btn.textContent = label;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       pickStatusFromPop(t, key, opts);
     });
-    grid.appendChild(btn);
+    parent.appendChild(btn);
   };
-  if (isPlayables(t) && canOps()) {
-    const allowed = new Set(keys);
-    if (allowed.has(SEND_CLIENT)) paint(SEND_CLIENT, "Send to client");
-    playableLpPopLayout().forEach((row) => {
-      row.forEach((cell) => {
+  const paintFlat = (key, label, flags) => paintInto(grid, key, label, flags);
+  if (ops) {
+    const actionKeys = keys.filter((k) => k === SEND_CLIENT || k === SEND_PREVIEW);
+    if (actionKeys.length) {
+      const actions = document.createElement("div");
+      actions.className = "status-pop-actions";
+      actionKeys.forEach((key) => {
+        paintInto(actions, key, key === SEND_PREVIEW ? "Send preview" : "Send to client");
+      });
+      grid.appendChild(actions);
+    }
+    const items = [];
+    if (isPlayables(t)) {
+      const allowed = new Set(keys);
+      // PNG sheet order inside WORK: Art | to DEV / DEV | MD / Add SFX | SFX in
+      const sheetOrder = [
+        { key: "new", label: "Ready to Start" },
+        { key: "wip", label: "WIP · Art", artBounce: true },
+        { key: "artready", label: "to DEV" },
+        { key: "wip", label: "WIP · DEV", htmlWip: true },
+        { key: "wip", label: "WIP · MD", mdWip: true },
+        { key: "sfx", label: "Add SFX" },
+        { key: "sfxin", label: "SFX in" },
+        { key: "check", label: "Art · LP", artBounce: true },
+        { key: "check", label: "HTML · LP", htmlWip: true },
+        { key: "done", label: "Send · HTML" },
+        { key: "clientart", label: "Art · Client" },
+        { key: "approve", label: "HTML · Client" },
+        { key: "revision", label: "Need Fixing · Art", artBounce: true },
+        { key: "revision", label: "Need Fixing · HTML", htmlWip: true },
+        { key: "revision", label: "Need Fixing · Art/HTML", bothFix: true },
+        { key: "closed", label: "Closed" },
+        { key: "paused", label: "On Pause" },
+        { key: "cancelled", label: "Cancelled" },
+      ];
+      sheetOrder.forEach((cell) => {
         if (!allowed.has(cell.key)) return;
-        paint(cell.key, cell.label, {
-          artBounce: Boolean(cell.artBounce),
-          mdWip: Boolean(cell.mdWip),
-          htmlWip: Boolean(cell.htmlWip),
-          bothFix: Boolean(cell.bothFix),
+        items.push({
+          key: cell.key,
+          label: cell.label,
+          flags: {
+            artBounce: Boolean(cell.artBounce),
+            mdWip: Boolean(cell.mdWip),
+            htmlWip: Boolean(cell.htmlWip),
+            bothFix: Boolean(cell.bothFix),
+          },
         });
       });
+    } else {
+      keys
+        .filter((k) => k !== SEND_CLIENT && k !== SEND_PREVIEW)
+        .forEach((key) => items.push({ key, label: statusPopLabel(t, key), flags: {} }));
+    }
+    STATUS_PHASES.forEach((ph) => {
+      const groupItems = items.filter((it) => statusPhaseOfKey(it.key, it.label) === ph);
+      if (!groupItems.length) return;
+      const group = document.createElement("div");
+      group.className = `status-pop-group is-${ph}`;
+      const lab = document.createElement("span");
+      lab.className = "status-pop-phase";
+      lab.textContent = STATUS_PHASE_LABEL[ph] || ph;
+      const wrap = document.createElement("div");
+      wrap.className = "status-pop-items";
+      groupItems.forEach((it) => paintInto(wrap, it.key, it.label, it.flags));
+      group.appendChild(lab);
+      group.appendChild(wrap);
+      grid.appendChild(group);
     });
   } else {
-    keys.forEach((key) => paint(key, statusPopLabel(t, key)));
+    keys.forEach((key) => paintFlat(key, statusPopLabel(t, key)));
   }
+  clearStatusPopAnchor();
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
+  // Claude PNG: DL/LP sheet is centred. Performer Next step stays under the pill.
+  if (anchor && !isPhone() && !ops) {
+    requestAnimationFrame(() => placeStatusPop(anchor));
+  }
 }
 function bindStatusPop(root) {
   (root || document).querySelectorAll("[data-status-pop]").forEach((el) => {
@@ -9036,7 +9766,7 @@ function bindStatusPop(root) {
       e.preventDefault();
       e.stopPropagation();
       const t = state.db?.tasks?.find((row) => row.id === el.dataset.id);
-      if (t) openStatusPop(t);
+      if (t) openStatusPop(t, el);
     });
   });
 }
@@ -9226,6 +9956,122 @@ function bindXlSplitter(wrap) {
   });
 }
 
+function savedHoursNameWidth() {
+  const n = Number(localStorage.getItem(HOURS_NAME_WIDTH_KEY));
+  if (!Number.isFinite(n)) return HOURS_NAME_WIDTH_DEFAULT;
+  return n >= HOURS_NAME_WIDTH_MIN ? n : HOURS_NAME_WIDTH_DEFAULT;
+}
+
+function hoursNameWidthMax(report) {
+  const scroll = report?.querySelector(".sp-scroll");
+  const visible = scroll?.clientWidth || report?.clientWidth || 0;
+  // Leave room for status (+ numeric) cols; allow a wide name with horizontal scroll.
+  return Math.max(HOURS_NAME_WIDTH_MIN, Math.min(960, visible + 200));
+}
+
+function applyHoursNameWidth(report, px) {
+  if (!report) return;
+  const max = hoursNameWidthMax(report);
+  const w = Math.round(Math.min(Math.max(HOURS_NAME_WIDTH_MIN, px), max));
+  report.style.setProperty("--sp-name-width", `${w}px`);
+  localStorage.setItem(HOURS_NAME_WIDTH_KEY, String(w));
+}
+
+function fitHoursNameWidth(report) {
+  if (!report) return;
+  const cells = [...report.querySelectorAll("tr.sp-row td.sp-name")];
+  if (!cells.length) {
+    applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
+    return;
+  }
+  const cs = getComputedStyle(cells[0]);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    applyHoursNameWidth(report, HOURS_NAME_WIDTH_DEFAULT);
+    return;
+  }
+  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  let textW = 0;
+  for (const td of cells) {
+    const text = String(td.getAttribute("title") || td.textContent || "").trim();
+    if (!text) continue;
+    textW = Math.max(textW, ctx.measureText(text).width);
+  }
+  // Match cell horizontal padding (5px 10px) + borders so ellipsis clears.
+  const pad =
+    (parseFloat(cs.paddingLeft) || 10) +
+    (parseFloat(cs.paddingRight) || 10) +
+    (parseFloat(cs.borderLeftWidth) || 1) +
+    (parseFloat(cs.borderRightWidth) || 1) +
+    2;
+  applyHoursNameWidth(report, Math.ceil(textW + pad));
+}
+
+function bindHoursNameSplitters(report) {
+  if (!report) return;
+  report.querySelectorAll(".sp-col-splitter").forEach((handle) => {
+    if (handle.dataset.bound) return;
+    handle.dataset.bound = "1";
+    handle.title = "Drag to resize · double-click to fit longest name";
+    let lastTapAt = 0;
+    const fitWidth = () => fitHoursNameWidth(report);
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      // No preventDefault — it kills dblclick fit (same as Excel splitter).
+      e.stopPropagation();
+      const startX = e.clientX;
+      const startW =
+        parseFloat(getComputedStyle(report).getPropertyValue("--sp-name-width")) || HOURS_NAME_WIDTH_DEFAULT;
+      let dragging = false;
+      const onMove = (ev) => {
+        if (!dragging) {
+          if (Math.abs(ev.clientX - startX) < 3) return;
+          dragging = true;
+          lastTapAt = 0;
+          report.dataset.hoursSplitDrag = "1";
+          try {
+            handle.setPointerCapture(e.pointerId);
+          } catch (_) {}
+          report.classList.add("is-resizing");
+          document.body.classList.add("col-resizing");
+        }
+        applyHoursNameWidth(report, startW + (ev.clientX - startX));
+      };
+      const onUp = () => {
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+        if (dragging) {
+          report.classList.remove("is-resizing");
+          document.body.classList.remove("col-resizing");
+          // Trailing click would toggle sort — clear after the click event.
+          setTimeout(() => {
+            if (report.dataset.hoursSplitDrag === "1") delete report.dataset.hoursSplitDrag;
+          }, 50);
+          return;
+        }
+        const now = Date.now();
+        if (now - lastTapAt < 450) {
+          fitWidth();
+          lastTapAt = 0;
+        } else {
+          lastTapAt = now;
+        }
+      };
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    });
+    handle.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastTapAt = 0;
+      fitWidth();
+    });
+  });
+}
+
 function ensureExcelHours() {
   state.excelMonth = state.month;
 }
@@ -9301,6 +10147,12 @@ function financeFromApi(snap) {
 
 function ensureDriveStatus() {
   if (!isFinance() || !isStudioHost()) return;
+  // Canary: Drive is disconnected — do not probe / re-render (felt like a freeze).
+  if (isPinlessLogin() || state.features?.canary) {
+    state.drive = state.drive || { connected: false };
+    state.driveLoading = false;
+    return;
+  }
   if (state.drive || state.driveLoading) return;
   state.driveLoading = true;
   fetch("/api/drive/status", { credentials: "same-origin" })
@@ -9328,7 +10180,7 @@ async function pullDrive() {
   const added = Number(out.added || 0);
   const folders = Number(out.packs?.created || 0);
   let note = briefs
-    ? `Drive files · ${names} · ${briefs} brief${briefs === 1 ? "" : "s"} from October folders`
+    ? `Drive files · ${names} · ${briefs} brief${briefs === 1 ? "" : "s"} from month folders`
     : `Drive files · ${names}`;
   if (added) note += ` · ${added} new`;
   if (folders) note += ` · ${folders} folder${folders === 1 ? "" : "s"} + brief`;
@@ -9349,9 +10201,7 @@ function drivePack() {
     excel: d.excel || meta.driveLiveExcel || "",
     calculator: d.calculator || meta.driveCalculator || "",
     slotomaniaCalculator: d.slotomaniaCalculator || meta.driveSlotomaniaCalculator || "",
-    october: d.october || meta.driveLiveOctober || "",
-    octoberDDId: d.octoberDDId || "",
-    octoberDXId: d.octoberDXId || "",
+    monthFolder: d.monthFolder || liveMonthDriveUrl() || "",
     invoices: d.invoices || meta.driveMgxInvoices || meta.driveInvoiceMgx || "",
     playtikaDrive: d.playtikaDrive || meta.drivePlaytika || clientMeta("playtika").driveRoot || "",
     playtikaDocs: d.playtikaDocs || meta.drivePlaytikaDocs || clientMeta("playtika").driveDocs || "",
@@ -9363,6 +10213,7 @@ function driveStrip() {
   if (isPhone()) return "";
   const d = drivePack();
   const cid = activeClientId();
+  const monthCue = monthLabel(state.month || "").split(" ")[0] || "Month";
   const links = (cid === "slotomania"
     ? [["CALC", d.slotomaniaCalculator]]
     : cid === "playtika"
@@ -9375,7 +10226,7 @@ function driveStrip() {
         ["docs", d.docs],
         ["Excel", d.excel],
         ["CALC", d.calculator],
-        ["October", d.october],
+        [monthCue, d.monthFolder],
         ["Invoices", d.invoices],
       ])
     .filter((row) => row[1])
@@ -9402,26 +10253,555 @@ function driveStrip() {
 }
 
 function ensureFinanceSnapshot() {
-  if (state.finApiMonth === state.month && state.finApi) return;
+  if (state.finApiMonth === state.month && state.finApi) {
+    state.finSnapCache[state.month] = state.finApi;
+    return;
+  }
   if (state.finApiLoading === state.month) return;
   state.finApiLoading = state.month;
-  fetch(`/api/finance/snapshot?month=${encodeURIComponent(state.month)}`)
+  fetch(`/api/finance/snapshot?month=${encodeURIComponent(state.month)}`, { credentials: "same-origin" })
     .then((r) => r.json())
     .then((snap) => {
       state.finApiLoading = null;
-      if (snap.error) {
+      if (!snap || snap.error) {
         state.finApiMonth = null;
-        toast(snap.error);
+        if (snap?.error) toast(snap.error);
         return;
       }
       state.finApi = snap;
       state.finApiMonth = state.month;
-      if (state.view === "close") render();
+      state.finSnapCache[state.month] = snap;
+      if (isMoneyView()) {
+        if (financeRatesBusy()) refreshFinanceFxViews();
+        else render();
+      }
     })
     .catch(() => {
       state.finApiLoading = null;
       state.finApiMonth = null;
     });
+}
+
+function moneyMonthsBetween(fromYm, toYm) {
+  let from = String(fromYm || "").slice(0, 7);
+  let to = String(toYm || "").slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(from) || !/^\d{4}-\d{2}$/.test(to)) return [];
+  if (from > to) {
+    const tmp = from;
+    from = to;
+    to = tmp;
+  }
+  const out = [];
+  let cur = from;
+  while (cur <= to && out.length < 36) {
+    out.push(cur);
+    cur = shiftMonth(cur, 1);
+  }
+  return out;
+}
+
+function ensureMoneyPeriodDefaults() {
+  const cur = calendarMonth();
+  let preset = state.moneyPeriodPreset || "month";
+  if (preset === "custom") preset = "range";
+  state.moneyPeriodPreset = preset;
+  if (preset === "month") {
+    state.moneyPeriodFrom = cur;
+    state.moneyPeriodTo = cur;
+  } else if (preset === "last") {
+    const last = shiftMonth(cur, -1);
+    state.moneyPeriodFrom = last;
+    state.moneyPeriodTo = last;
+  } else if (preset === "3m") {
+    state.moneyPeriodTo = cur;
+    state.moneyPeriodFrom = shiftMonth(cur, -2);
+  } else if (preset === "6m") {
+    state.moneyPeriodTo = cur;
+    state.moneyPeriodFrom = shiftMonth(cur, -5);
+  } else if (preset === "ytd") {
+    state.moneyPeriodTo = cur;
+    state.moneyPeriodFrom = `${String(cur).slice(0, 4)}-01`;
+  } else {
+    if (!/^\d{4}-\d{2}$/.test(String(state.moneyPeriodFrom || ""))) state.moneyPeriodFrom = cur;
+    if (!/^\d{4}-\d{2}$/.test(String(state.moneyPeriodTo || ""))) state.moneyPeriodTo = cur;
+  }
+  if (!state.moneyPeriodGridYear) {
+    state.moneyPeriodGridYear = Number(String(state.moneyPeriodTo || cur).slice(0, 4)) || new Date().getFullYear();
+  }
+}
+
+function monthLabelShort(ym) {
+  const [y, m] = String(ym || "").split("-").map(Number);
+  if (!y || !m) return String(ym || "");
+  return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+function moneyPeriodLabel(short = false) {
+  ensureMoneyPeriodDefaults();
+  const from = state.moneyPeriodFrom;
+  const to = state.moneyPeriodTo;
+  const lab = short ? monthLabelShort : monthLabel;
+  if (from === to) return lab(from);
+  return `${lab(from)} – ${lab(to)}`;
+}
+
+function moneyPeriodIsSingle() {
+  ensureMoneyPeriodDefaults();
+  return state.moneyPeriodFrom === state.moneyPeriodTo;
+}
+
+function syncMoneyPeriodToBoardMonth() {
+  ensureMoneyPeriodDefaults();
+  if (moneyPeriodIsSingle() && state.moneyPeriodFrom && state.moneyPeriodFrom !== state.month) {
+    state.month = state.moneyPeriodFrom;
+    localStorage.setItem(MONTH_KEY, state.month);
+  }
+}
+
+function ensureOverviewSnapshots() {
+  ensureMoneyPeriodDefaults();
+  const months = moneyMonthsBetween(state.moneyPeriodFrom, state.moneyPeriodTo);
+  for (const m of months) {
+    if (!state.finSnapCache[m] && state.finApi && state.finApiMonth === m) {
+      state.finSnapCache[m] = state.finApi;
+    }
+  }
+  const missing = months.filter((m) => !state.finSnapCache[m]);
+  if (!missing.length) return true;
+  if (state.overviewLoading) return false;
+  state.overviewLoading = true;
+  Promise.all(
+    missing.map((m) =>
+      fetch(`/api/finance/snapshot?month=${encodeURIComponent(m)}`, { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((snap) => {
+          if (snap && !snap.error) {
+            state.finSnapCache[m] = snap;
+            if (m === state.month) {
+              state.finApi = snap;
+              state.finApiMonth = m;
+            }
+          }
+        })
+        .catch(() => {})
+    )
+  ).finally(() => {
+    state.overviewLoading = false;
+    if (state.view === "close") render();
+  });
+  return false;
+}
+
+function aggregateOverviewByClient() {
+  ensureMoneyPeriodDefaults();
+  const months = moneyMonthsBetween(state.moneyPeriodFrom, state.moneyPeriodTo);
+  const byId = {};
+  for (const c of liveClients()) {
+    byId[c.id] = {
+      id: c.id,
+      label: c.label,
+      clientIn: 0,
+      afterTax: 0,
+      empl: 0,
+      studio: 0,
+      activeMonths: 0,
+    };
+  }
+  let ready = 0;
+  for (const m of months) {
+    const snap = state.finSnapCache[m];
+    if (!snap) continue;
+    ready += 1;
+    const fin = financeFromApi(snap);
+    for (const g of fin.byClient || []) {
+      const id = g.id || "";
+      if (!id) continue;
+      if (!byId[id]) {
+        byId[id] = {
+          id,
+          label: g.label || id,
+          clientIn: 0,
+          afterTax: 0,
+          empl: 0,
+          studio: 0,
+          activeMonths: 0,
+        };
+      }
+      const row = byId[id];
+      const clientIn = Number(g.clientIn) || 0;
+      row.clientIn += clientIn;
+      row.afterTax += Number(g.afterTax) || 0;
+      row.empl += Number(g.empl) || 0;
+      row.studio += Number(g.studio) || 0;
+      if (clientIn || Number(g.projects) || 0) row.activeMonths += 1;
+    }
+  }
+  const rows = Object.values(byId).sort(
+    (a, b) => b.clientIn - a.clientIn || String(a.label).localeCompare(String(b.label))
+  );
+  const totals = rows.reduce(
+    (acc, r) => {
+      acc.clientIn += r.clientIn;
+      acc.afterTax += r.afterTax;
+      acc.empl += r.empl;
+      acc.studio += r.studio;
+      return acc;
+    },
+    { clientIn: 0, afterTax: 0, empl: 0, studio: 0 }
+  );
+  return { rows, totals, months, ready };
+}
+
+function moneyPeriodTriggerHtml() {
+  ensureMoneyPeriodDefaults();
+  const open = Boolean(state.moneyPeriodPopOpen);
+  const preset = state.moneyPeriodPreset || "month";
+  const presets = [
+    { id: "month", label: "This month" },
+    { id: "last", label: "Last month" },
+    { id: "3m", label: "Last 3 months" },
+    { id: "6m", label: "Last 6 months" },
+    { id: "ytd", label: "Year to date" },
+  ];
+  const presetRows = presets
+    .map(
+      (p) =>
+        `<button type="button" class="money-period-preset${preset === p.id ? " is-on" : ""}" data-period-preset="${p.id}">${escapeHtml(p.label)}</button>`
+    )
+    .join("");
+  const year = Number(state.moneyPeriodGridYear) || Number(String(state.moneyPeriodTo).slice(0, 4));
+  const from = state.moneyPeriodFrom;
+  const to = state.moneyPeriodTo;
+  const anchor = state.moneyPeriodAnchor || "";
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const ym = `${year}-${String(i + 1).padStart(2, "0")}`;
+    const name = new Date(year, i, 1).toLocaleString("en-US", { month: "short" });
+    const inRange = from && to && ym >= from && ym <= to;
+    const isStart = ym === from;
+    const isEnd = ym === to;
+    const isAnchor = anchor && ym === anchor;
+    return `<button type="button" class="money-cal-month${inRange ? " is-in" : ""}${isStart ? " is-start" : ""}${isEnd ? " is-end" : ""}${isAnchor ? " is-anchor" : ""}" data-period-month="${ym}">${escapeHtml(name)}</button>`;
+  }).join("");
+  const hint = anchor
+    ? `<div class="money-period-hint">Pick end month</div>`
+    : `<div class="money-period-hint">Or pick a month range</div>`;
+  return `<div class="money-period-wrap${open ? " is-open" : ""}">
+      <button type="button" class="btn money-period-trigger" data-period-open aria-expanded="${open}" aria-haspopup="dialog">
+        <span>${escapeHtml(moneyPeriodLabel(true))}</span>
+        <span class="money-period-chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="money-period-pop" role="dialog" aria-label="Period"${open ? "" : " hidden"}>
+        <div class="money-period-pop-presets">${presetRows}</div>
+        <div class="money-period-pop-cal">
+          <div class="money-period-cal-head">
+            <button type="button" class="month-btn" data-cal-year="-1" aria-label="Previous year">‹</button>
+            <strong>${year}</strong>
+            <button type="button" class="month-btn" data-cal-year="1" aria-label="Next year">›</button>
+          </div>
+          <div class="money-period-cal-grid">${months}</div>
+          ${hint}
+        </div>
+      </div>
+    </div>`;
+}
+
+function applyMoneyPeriodPreset(id) {
+  state.moneyPeriodPreset = id || "month";
+  state.moneyPeriodAnchor = "";
+  ensureMoneyPeriodDefaults();
+  syncMoneyPeriodToBoardMonth();
+  state.moneyPeriodPopOpen = false;
+  state.finSnapCache = {};
+  state.overviewLoading = false;
+  render();
+}
+
+function applyMoneyPeriodRange(fromYm, toYm) {
+  let from = fromYm;
+  let to = toYm;
+  if (from > to) {
+    const tmp = from;
+    from = to;
+    to = tmp;
+  }
+  state.moneyPeriodFrom = from;
+  state.moneyPeriodTo = to;
+  state.moneyPeriodPreset = from === to ? (from === calendarMonth() ? "month" : from === shiftMonth(calendarMonth(), -1) ? "last" : "range") : "range";
+  state.moneyPeriodAnchor = "";
+  state.moneyPeriodPopOpen = false;
+  syncMoneyPeriodToBoardMonth();
+  state.finSnapCache = {};
+  state.overviewLoading = false;
+  render();
+}
+
+function bindMoneyPeriodPicker() {
+  const root = $("board");
+  if (!root) return;
+  const wrap = root.querySelector(".money-period-wrap");
+  root.querySelector("[data-period-open]")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.moneyPeriodPopOpen = !state.moneyPeriodPopOpen;
+    if (state.moneyPeriodPopOpen) {
+      ensureMoneyPeriodDefaults();
+      state.moneyPeriodGridYear =
+        Number(String(state.moneyPeriodTo || calendarMonth()).slice(0, 4)) || new Date().getFullYear();
+      state.moneyPeriodAnchor = "";
+    }
+    render();
+  });
+  root.querySelectorAll("[data-period-preset]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyMoneyPeriodPreset(btn.dataset.periodPreset || "month");
+    });
+  });
+  root.querySelectorAll("[data-cal-year]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const delta = Number(btn.dataset.calYear) || 0;
+      state.moneyPeriodGridYear = (Number(state.moneyPeriodGridYear) || new Date().getFullYear()) + delta;
+      state.moneyPeriodPopOpen = true;
+      render();
+    });
+  });
+  root.querySelectorAll("[data-period-month]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const ym = btn.dataset.periodMonth;
+      if (!ym) return;
+      if (!state.moneyPeriodAnchor) {
+        state.moneyPeriodAnchor = ym;
+        state.moneyPeriodPopOpen = true;
+        render();
+        return;
+      }
+      applyMoneyPeriodRange(state.moneyPeriodAnchor, ym);
+    });
+  });
+  if (state.moneyPeriodPopOpen && wrap) {
+    const onDoc = (ev) => {
+      if (wrap.contains(ev.target)) return;
+      state.moneyPeriodPopOpen = false;
+      state.moneyPeriodAnchor = "";
+      document.removeEventListener("pointerdown", onDoc, true);
+      render();
+    };
+    setTimeout(() => document.addEventListener("pointerdown", onDoc, true), 0);
+  }
+}
+
+function bindMoneyClientRows() {
+  $("board")?.querySelectorAll("[data-overview-client]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cid = btn.dataset.overviewClient;
+      if (!cid) return;
+      state.moneyClient = cid;
+      setBoardClient(cid);
+      state.hoursClient = cid;
+      state.view = "close";
+      render();
+    });
+  });
+}
+
+function clientDotClass(id) {
+  const key = String(id || "").toLowerCase();
+  if (key === "superplay" || key === "playtika" || key === "slotomania") return ` is-${key}`;
+  return "";
+}
+function clientLabelHtml(id, label) {
+  const text = label || clientMeta(id).label || id || "";
+  if (!id || id === "all") return escapeHtml(text);
+  return `<span class="client-dot-label"><span class="client-dot${clientDotClass(id)}" aria-hidden="true"></span>${escapeHtml(text)}</span>`;
+}
+function moneyKpiStripHtml(totals, period) {
+  return `<div class="fin-kpis overview-kpis" title="${escapeHtml(period || "")}">
+      <div class="kpi"><b>${usd(totals.clientIn)}</b><span>Client in</span></div>
+      <div class="kpi"><b>${usd(totals.afterTax)}</b><span>After tax</span></div>
+      <div class="kpi"><b>${usd(totals.empl)}</b><span>Crew payable</span></div>
+      <div class="kpi"><b>${usd(totals.studio)}</b><span>Studio remainder</span></div>
+    </div>`;
+}
+
+function moneyAllClientsBodyHtml() {
+  const ready = ensureOverviewSnapshots();
+  const { rows, totals, months, ready: readyCount } = aggregateOverviewByClient();
+  const loading = !ready || state.overviewLoading;
+  const period = moneyPeriodLabel();
+  const bodyRows = rows
+    .map((r) => {
+      const muted = !r.clientIn ? " muted" : "";
+      return `<tr class="overview-row${muted}" data-overview-client="${escapeHtml(r.id)}" role="button" tabindex="0">
+        <td>${clientLabelHtml(r.id, r.label)}</td>
+        <td class="num"><b>${usd(r.clientIn)}</b></td>
+        <td class="num hide-sm">${usd(r.afterTax)}</td>
+        <td class="num hide-sm">${usd(r.empl)}</td>
+        <td class="num">${usd(r.studio)}</td>
+      </tr>`;
+    })
+    .join("");
+  const status = loading
+    ? `<div class="fin-empty">Loading ${readyCount}/${months.length || 1} months…</div>`
+    : !totals.clientIn
+      ? `<div class="fin-empty">No Client in for ${escapeHtml(period)}.</div>`
+      : "";
+  return `${moneyKpiStripHtml(totals, period)}
+    ${status}
+    <section class="group fin-card overview-card">
+      <div class="fin-scroll">
+        <table class="fin-table overview-table">
+          <thead><tr>
+            <th>Client</th>
+            <th class="num">Client in</th>
+            <th class="num hide-sm">After tax</th>
+            <th class="num hide-sm">Crew</th>
+            <th class="num">Studio</th>
+          </tr></thead>
+          <tbody>${bodyRows || `<tr><td colspan="5" class="muted">No clients.</td></tr>`}</tbody>
+          <tfoot><tr>
+            <td>Total</td>
+            <td class="num"><b>${usd(totals.clientIn)}</b></td>
+            <td class="num hide-sm">${usd(totals.afterTax)}</td>
+            <td class="num hide-sm">${usd(totals.empl)}</td>
+            <td class="num">${usd(totals.studio)}</td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </section>`;
+}
+
+function moneyClientPeriodBooks(cid) {
+  ensureMoneyPeriodDefaults();
+  const months = moneyMonthsBetween(state.moneyPeriodFrom, state.moneyPeriodTo);
+  let clientIn = 0;
+  let afterTax = 0;
+  let empl = 0;
+  let studio = 0;
+  let ready = 0;
+  let fx = nbuRate();
+  let tax = taxPct();
+  const byMonth = [];
+  let latestFin = null;
+  for (const m of months) {
+    const snap = state.finSnapCache[m];
+    if (!snap) continue;
+    ready += 1;
+    const fin = financeFromApi(snap);
+    latestFin = fin;
+    fx = fin.fx || fx;
+    tax = fin.tax ?? tax;
+    const g = (fin.byClient || []).find((row) => row.id === cid) || {};
+    const row = {
+      ym: m,
+      clientIn: Number(g.clientIn) || 0,
+      afterTax: Number(g.afterTax) || 0,
+      empl: Number(g.empl) || 0,
+      studio: Number(g.studio) || 0,
+      label: g.label || clientMeta(cid).label,
+      byLine: g.byLine || [],
+      projects: g.projects || 0,
+      hours: g.hours || 0,
+      money: g.money,
+    };
+    byMonth.push(row);
+    clientIn += row.clientIn;
+    afterTax += row.afterTax;
+    empl += row.empl;
+    studio += row.studio;
+  }
+  return { clientIn, afterTax, empl, studio, byMonth, months, ready, fx, tax, latestFin };
+}
+
+function moneyOneClientBodyHtml(cid) {
+  const readySnaps = ensureOverviewSnapshots();
+  const books = moneyClientPeriodBooks(cid);
+  const period = moneyPeriodLabel();
+  const loading = !readySnaps || state.overviewLoading;
+  const single = moneyPeriodIsSingle();
+  const totals = {
+    clientIn: books.clientIn,
+    afterTax: books.afterTax,
+    empl: books.empl,
+    studio: books.studio,
+  };
+  if (loading) {
+    return `${moneyKpiStripHtml(totals, period)}
+      <div class="fin-empty">Loading ${books.ready}/${books.months.length || 1} months…</div>`;
+  }
+  if (single) {
+    syncMoneyPeriodToBoardMonth();
+    ensureFinanceSnapshot();
+    const fin =
+      state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
+    const pct = taxPercent(fin.tax);
+    return `<section class="fin month-calc">
+        ${finRatesHtml(fin, pct)}
+        ${renderStudio(fin, { rates: false })}
+        ${renderMonthHowIn(fin)}
+      </section>`;
+  }
+  const monthRows = books.byMonth
+    .map(
+      (r) => `<tr class="overview-row" data-period-jump="${escapeHtml(r.ym)}" role="button" tabindex="0">
+        <td>${escapeHtml(monthLabel(r.ym))}</td>
+        <td class="num"><b>${usd(r.clientIn)}</b></td>
+        <td class="num hide-sm">${usd(r.afterTax)}</td>
+        <td class="num hide-sm">${usd(r.empl)}</td>
+        <td class="num">${usd(r.studio)}</td>
+      </tr>`
+    )
+    .join("");
+  const group = {
+    id: cid,
+    label: clientMeta(cid).label,
+    clientIn: books.clientIn,
+    afterTax: books.afterTax,
+    empl: books.empl,
+    studio: books.studio,
+  };
+  const finStub = { fx: books.fx, tax: books.tax, month: period };
+  return `<section class="fin month-calc">
+      ${moneyKpiStripHtml(totals, period)}
+      <section class="group fin-card fin-ledger-card">
+        ${renderStudioGroup(group, finStub)}
+      </section>
+      <section class="group fin-card overview-card">
+        <div class="fin-scroll">
+          <table class="fin-table overview-table">
+            <thead><tr>
+              <th>Month</th>
+              <th class="num">Client in</th>
+              <th class="num hide-sm">After tax</th>
+              <th class="num hide-sm">Crew</th>
+              <th class="num">Studio</th>
+            </tr></thead>
+            <tbody>${monthRows || `<tr><td colspan="5" class="muted">No Client in for ${escapeHtml(period)}.</td></tr>`}</tbody>
+          </table>
+        </div>
+      </section>
+    </section>`;
+}
+
+function bindMoneyPeriodJump() {
+  $("board")?.querySelectorAll("[data-period-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ym = btn.dataset.periodJump;
+      if (!ym) return;
+      applyMoneyPeriodRange(ym, ym);
+    });
+  });
+}
+
+function bindFinanceCopyButtons(root) {
+  (root || $("board"))?.querySelectorAll(".fin-copy").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const copy = payCopyFromRow(btn.closest("tr"));
+      const ok = copy ? await copyText(copy.value) : false;
+      toast(ok ? "Copied" : "Could not copy");
+    });
+  });
 }
 
 function renderClose() {
@@ -9430,47 +10810,56 @@ function renderClose() {
     render();
     return;
   }
+  // Money · Month = client scope (All | one) + period, then calculator / all-client table.
+  if (!state.moneyClient) state.moneyClient = "all";
+  ensureNbu();
+  ensureExcelHours();
+  ensureMoneyPeriodDefaults();
+  const scope = state.moneyClient || "all";
+  if (scope !== "all") {
+    if (scope !== activeClientId()) setBoardClient(scope);
+    state.hoursClient = scope;
+  }
+  // Period owns the board month on Money · Month (after client switch / adoptPreferredMonth).
+  syncMoneyPeriodToBoardMonth();
+  const body =
+    scope === "all"
+      ? `<section class="fin money-overview">${moneyAllClientsBodyHtml()}</section>`
+      : moneyOneClientBodyHtml(scope);
+  $("board").innerHTML = moneyPageChrome({
+    body,
+    clients: true,
+    allClients: true,
+    period: false, /* month lives in topbar */
+  });
+  bindCabinetSectionTabs();
+  bindMoneyClientSwitch("close", { all: true });
+  bindMoneyPeriodPicker();
+  bindMoneyClientRows();
+  bindMoneyPeriodJump();
+  if (scope !== "all" && moneyPeriodIsSingle()) {
+    bindStudioPay();
+    bindMonthInvoiceActions();
+  }
+}
+
+function renderPayouts() {
+  if (!isFinance()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  // Money · Payouts = pay people. No Drive strip / essays / card-edit bank (Team owns bank data).
   ensureNbu();
   ensureExcelHours();
   ensureFinanceSnapshot();
-  ensureDriveStatus();
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
-  const tabs = [
-    { id: "client", label: "Client" },
-    { id: "studio", label: "Studio" },
-    { id: "employees", label: "Employees" },
-  ];
-  const pane =
-    state.finTab === "employees" ? renderEmployees(fin) : state.finTab === "studio" ? renderStudio(fin) : renderClient(fin);
-  const tabBar = `<div class="fin-tabs" role="tablist">${tabs
-    .map(
-      (t) =>
-        `<button type="button" class="fin-tab ${state.finTab === t.id ? "active" : ""}" data-tab="${t.id}" role="tab" aria-selected="${state.finTab === t.id ? "true" : "false"}">${t.label}</button>`
-    )
-    .join("")}</div>`;
-  $("board").innerHTML = `<section class="fin">${driveStrip()}${tabBar}${pane}</section>`;
-  $("board").querySelectorAll(".fin-tab").forEach((el) => {
-    el.addEventListener("click", () => {
-      state.finTab = el.dataset.tab;
-      render();
-    });
-  });
-  bindDriveButtons();
-  $("btnCreateInvoices")?.addEventListener("click", createMonthInvoices);
-  if (state.finTab === "employees") bindEmployeePay();
-  if (state.finTab === "studio") bindStudioPay();
-  $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
-  $("btnOpenFolderPlay")?.addEventListener("click", () => openInvoiceFolder("playables"));
-  if ((isFinance() || canOps()) && activeClientId() === "playtika") bindPlaytikaBankEdit();
-  $("board").querySelectorAll(".fin-copy").forEach((btn) => {
-    btn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const copy = payCopyFromRow(btn.closest("tr"));
-      const ok = copy ? await copyText(copy.value) : false;
-      toast(ok ? "Copied" : "Could not copy");
-    });
-  });
+  $("board").innerHTML = moneyPageChrome({ body: renderEmployees(fin) });
+  bindCabinetSectionTabs();
+  bindMoneyClientSwitch("payouts");
+  bindEmployeePay();
+  bindFinanceCopyButtons();
 }
 
 function financeLineRow(row, fin, quote, hideShifts, groupHours) {
@@ -9518,7 +10907,34 @@ function financeClient(fin) {
   };
 }
 
-function renderClientGroup(group, fin) {
+function monthInvoiceActionsHtml(group, fin) {
+  if (!group) return "";
+  if (group.id === "superplay" || isSpInvoiceBooks()) {
+    const fixed = isSpInvoiceBooks() ? spFixed(fin) || {} : null;
+    const lines = group.byLine || [];
+    const hasWork = fixed
+      ? Boolean(fixed.books?.clientIn || fixed.packCount || fixed.mgx?.clientIn || fixed.hourlyPlay?.clientIn || (fixed.packs || []).length)
+      : lines.some((row) => row.hours);
+    return `<div class="month-invoice-actions">
+      <button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
+      <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
+      <button type="button" class="btn primary" id="btnCreateInvoices"${hasWork ? "" : " disabled"}>Create SuperPlay invoices</button>
+    </div>`;
+  }
+  if (group.id === "playtika") {
+    const root = clientMeta("playtika").driveRoot || "";
+    const calc = clientMeta("playtika").driveCalc || "";
+    if (!root && !calc) return "";
+    return `<div class="month-invoice-actions">
+      ${root ? `<a class="btn" href="${escapeHtml(root)}" target="_blank" rel="noreferrer">Open Playtika Drive</a>` : ""}
+      ${calc ? `<a class="btn" href="${escapeHtml(calc)}" target="_blank" rel="noreferrer">Open CALC</a>` : ""}
+    </div>`;
+  }
+  return "";
+}
+
+function renderClientGroup(group, fin, opts = {}) {
+  const quiet = Boolean(opts.quiet);
   const quote = group.money === "quote_po";
   const hideShifts = group.id === "playtika" || group.id === "slotomania";
   const lines = group.byLine || [];
@@ -9528,35 +10944,16 @@ function renderClientGroup(group, fin) {
     ? `<td class="num hide-sm">${group.quotedHours ? hoursLabel(group.quotedHours) : "—"}</td>
             <td class="num hide-sm">${group.quotedIn ? usd(group.quotedIn) : "—"}</td>`
     : "";
-  const actions =
-    group.id === "superplay"
-      ? `<button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
-              <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
-              <button type="button" class="btn primary" id="btnCreateInvoices" ${lines.some((row) => row.hours) ? "" : "disabled"}>Create SuperPlay invoices</button>`
-      : group.id === "playtika"
-        ? `<a class="btn" href="${escapeHtml(clientMeta("playtika").driveRoot || "")}" target="_blank" rel="noreferrer">Open Playtika Drive</a>
-              <a class="btn" href="${escapeHtml(clientMeta("playtika").driveCalc || "")}" target="_blank" rel="noreferrer">Open CALC</a>`
-        : "";
-  const help =
-    group.id === "playtika"
-      ? surfaceNoteHtml(
-          "Playtika prepaid bank · tasks debit Ordered hours. CLIENT IN = board hours × $35 for studio books. Anastasia $5/h · designers $15/h.",
-        )
-      : group.id === "slotomania"
-        ? surfaceNoteHtml(
-            "CLIENT IN is board hours × $40, as in SLOTOMANIA_Calculator. Invoice is the quote after PO — put PO on the card, then send to Accounting.",
-          )
-        : "";
+  // Invoice/Drive actions sit under the table via monthInvoiceActionsHtml — not in the foot cell.
   const shiftsHead = hideShifts ? "" : `<th class="num hide-sm">Shifts</th>`;
   const shiftsFoot = hideShifts ? "" : `<td class="num hide-sm">${Number(group.shifts || 0).toFixed(1)}</td>`;
   return `
     <section class="group fin-card">
-      <h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>
-      ${help}
+      ${quiet ? "" : `<h3 class="fin-client-h">${escapeHtml(group.label || "Client")}</h3>`}
       <div class="fin-scroll">
         <table class="fin-table">
-          <thead><tr><th>Line</th><th class="num">Projects</th>${shiftsHead}<th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th><th class="hide-sm"></th></tr></thead>
-          <tbody>${lineRows || `<tr><td colspan="8" class="muted">No hours this month.</td></tr>`}</tbody>
+          <thead><tr><th>Line</th><th class="num">Projects</th>${shiftsHead}<th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num">CLIENT IN</th>${quoteHead}<th class="num hide-sm">Share</th></tr></thead>
+          <tbody>${lineRows || `<tr><td colspan="7" class="muted">No hours this month.</td></tr>`}</tbody>
           <tfoot><tr>
             <td>${escapeHtml((group.label || "").toUpperCase())}</td>
             <td class="num">${group.projects || 0}</td>
@@ -9566,110 +10963,91 @@ function renderClientGroup(group, fin) {
             <td class="num">${usd(group.clientIn || 0)}</td>
             ${quoteFoot}
             <td class="hide-sm"></td>
-            <td class="fin-foot-actions hide-sm">${actions}</td>
           </tr></tfoot>
         </table>
       </div>
+      ${opts.invoices ? monthInvoiceActionsHtml(group, fin) : ""}
     </section>`;
 }
 
-function renderClient(fin) {
-  if (isSpInvoiceBooks()) return renderSuperPlayClient(fin);
+/** Month calculator: how CLIENT IN is built + invoice/Drive actions. */
+function renderMonthHowIn(fin) {
+  if (isSpInvoiceBooks()) {
+    const fixed = spFixed(fin) || {};
+    const books = fixed.books || {};
+    const mgx = fixed.mgx || {};
+    const hourlyPlay = fixed.hourlyPlay || {};
+    const playRate = Number(hourlyPlay.rate) || 40;
+    const packCount = fixed.packCount || (fixed.packs || []).length || 0;
+    if (!(books.clientIn || packCount || mgx.clientIn || hourlyPlay.clientIn)) {
+      return "";
+    }
+    return `<div class="month-how">
+      <div class="fin-kpis">
+        <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX · hours × $35</span></div>
+        <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>Playables · × $${playRate}</span></div>
+        <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
+        <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL</span></div>
+      </div>
+      ${monthInvoiceActionsHtml({ id: "superplay" }, fin)}
+    </div>`;
+  }
   const group = financeClient(fin);
-  const empty = !(group.projects || (group.byLine || []).length);
-  const bank = group.id === "playtika" ? playtikaBankSnap(fin.month) : null;
-  if (empty) {
-    return `${bank ? playtikaBankKpisHtml(bank) : ""}
-      <div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>
-      ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+  if (!(group.projects || (group.byLine || []).length || group.clientIn)) {
+    return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
   }
-  const rateNote =
-    group.id === "slotomania"
-      ? "board hours × $40"
-      : group.id === "playtika"
-        ? "prepaid bank · board hours × $35"
-        : "MGX $35 / Playable $40";
-  return `
-    ${bank ? playtikaBankKpisHtml(bank) : ""}
-    <div class="fin-kpis">
-      <div class="kpi"><b>${group.projects || 0}</b><span>projects · ${escapeHtml(group.label)}</span></div>
-      <div class="kpi"><b>${hoursLabel(group.hours || 0)}</b><span>hours · ${rateNote}</span></div>
-      <div class="kpi"><b>${usd(group.clientIn || 0)}</b><span>CLIENT IN</span></div>
-      <div class="kpi"><b>${usd(group.studio || 0)}</b><span>STUDIO</span></div>
-    </div>
-    ${renderClientGroup(group, fin)}
-    ${canEditPlaytikaBank() && bank ? playtikaBankEditHtml(bank) : ""}`;
+  return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true, invoices: true })}</div>`;
 }
 
-function renderSuperPlayClient(fin) {
-  const fixed = spFixed(fin) || {};
-  const books = fixed.books || {};
-  const packs = fixed.packs || [];
-  const mgx = fixed.mgx || {};
-  const hourlyPlay = fixed.hourlyPlay || {};
-  const playRate = Number(hourlyPlay.rate) || 40;
-  const packCount = fixed.packCount || packs.length || 0;
-  const packRows = packs
-    .map((pack) => {
-      const seats = (pack.people || []).map((s) => s.seat).filter(Boolean).join(" · ");
-      return `<tr>
-        <td><span class="pill dep-playables">${escapeHtml(pack.name || pack.id)}</span></td>
-        <td class="num hide-sm">${escapeHtml(pack.line || "DM")}</td>
-        <td class="num">${hoursLabel(pack.hours || 0)}</td>
-        <td class="num"><b>${usd(pack.clientIn || SP_FIXED_CLIENT)}</b></td>
-        <td class="muted hide-sm">${escapeHtml(seats)}</td>
-      </tr>`;
-    })
-    .join("");
-  const empty = !packs.length && !(mgx.projects || mgx.clientIn) && !(hourlyPlay.projects || hourlyPlay.clientIn);
-  if (empty) {
-    return `<div class="fin-empty">No SuperPlay hours in ${escapeHtml(fin.month)}.</div>`;
+function bindMonthInvoiceActions() {
+  $("btnCreateInvoices")?.addEventListener("click", () => createMonthInvoices());
+  $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
+  $("btnOpenFolderPlay")?.addEventListener("click", () => openInvoiceFolder("playables"));
+}
+
+function openDriveFolder(url) {
+  const href = String(url || "").trim();
+  if (!href) return false;
+  window.open(href, "_blank", "noopener,noreferrer");
+  return true;
+}
+
+async function openInvoiceFolder(direction) {
+  const dir = direction === "playables" ? "playables" : "mgx";
+  const out = await api("/api/finance/invoice/reveal", { month: state.month, role: me().role, direction: dir });
+  const url = dir === "playables" ? out.playableFolderUrl || out.folderUrl : out.folderUrl;
+  const path = dir === "playables" ? out.playableFolderPath || out.folderPath : out.folderPath;
+  if (out.error || !url) {
+    toast(out.error || "Could not open the Drive invoice folder");
+    return;
   }
-  const actions = `<button type="button" class="btn" id="btnOpenFolder">Open MGX folder</button>
-              <button type="button" class="btn" id="btnOpenFolderPlay">Open Playable folder</button>
-              <button type="button" class="btn primary" id="btnCreateInvoices">Create SuperPlay invoices</button>`;
-  return `
-    <div class="fin-kpis">
-      <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>MGX · hours × $35</span></div>
-      <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>Playables hourly · × $${playRate}</span></div>
-      <div class="kpi"><b>${usd(fixed.clientIn || 0)}</b><span>DM fixed · ${packCount} × $1100</span></div>
-      <div class="kpi"><b>${usd(books.clientIn || 0)}</b><span>TOTAL CLIENT IN</span></div>
-    </div>
-    ${surfaceNoteHtml(`Same split as invoices: MGX hourly · all Playables except DM (hourly) · DM packs at $1100. From ${escapeHtml(fixed.from || SP_FIXED_FROM)} only DM is fixed.`)}
-    <section class="group fin-card">
-      <h3 class="fin-client-h">1 · MGX (hourly)</h3>
-      <div class="fin-kpis fin-kpis-inline">
-        <div class="kpi"><b>${mgx.projects || 0}</b><span>projects</span></div>
-        <div class="kpi"><b>${hoursLabel(mgx.hours || 0)}</b><span>hours × $35</span></div>
-        <div class="kpi"><b>${usd(mgx.clientIn || 0)}</b><span>CLIENT IN · invoice</span></div>
-      </div>
-    </section>
-    <section class="group fin-card">
-      <h3 class="fin-client-h">2 · Playables · Hourly (all except DM)</h3>
-      ${surfaceNoteHtml(`DS / DD / DX — and any early DM before ${escapeHtml(fixed.from || SP_FIXED_FROM)} — hours × $${playRate}. This is the non-DM Playables invoice.`)}
-      <div class="fin-kpis fin-kpis-inline">
-        <div class="kpi"><b>${hourlyPlay.projects || 0}</b><span>projects</span></div>
-        <div class="kpi"><b>${hoursLabel(hourlyPlay.hours || 0)}</b><span>hours × $${playRate}</span></div>
-        <div class="kpi"><b>${usd(hourlyPlay.clientIn || 0)}</b><span>CLIENT IN · invoice</span></div>
-      </div>
-    </section>
-    <section class="group fin-card">
-      <h3 class="fin-client-h">3 · Playables · Fixed DM</h3>
-      ${surfaceNoteHtml(`${packCount} pack(s) × $1100 = ${usd(fixed.clientIn || 0)}. Separate DM invoice. Crew seats: LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h.`)}
-      <div class="fin-scroll">
-        <table class="fin-table">
-          <thead><tr><th>Playable</th><th class="num hide-sm">Line</th><th class="num">Hours</th><th class="num">CLIENT IN</th><th class="hide-sm">Seats</th></tr></thead>
-          <tbody>${packRows || `<tr><td colspan="5" class="muted">No DM fixed packs this month.</td></tr>`}</tbody>
-          <tfoot><tr>
-            <td>DM INVOICE</td>
-            <td class="hide-sm"></td>
-            <td class="num">${hoursLabel(packs.reduce((s, p) => s + (Number(p.hours) || 0), 0))}</td>
-            <td class="num"><b>${usd(fixed.clientIn || 0)}</b></td>
-            <td class="fin-foot-actions hide-sm">${actions}</td>
-          </tr></tfoot>
-        </table>
-      </div>
-    </section>`;
+  openDriveFolder(url);
+}
+
+async function createMonthInvoices() {
+  const btn = $("btnCreateInvoices");
+  if (btn?.classList.contains("is-busy")) return;
+  setBusy(btn, true, "Writing Word + PDF to Drive…");
+  let out = {};
+  try {
+    out = await api("/api/finance/invoice", {
+      line: "ALL",
+      month: state.month,
+      role: me().role,
+      nbuRate: nbuRate(),
+    });
+  } finally {
+    setBusy(btn, false);
+  }
+  if (out.error || !out.ok) {
+    toast(out.error || "Could not create the invoices");
+    return;
+  }
+  const n = (out.drive?.uploaded || out.files || []).length;
+  if (out.folderUrl) openDriveFolder(out.folderUrl);
+  if (out.playableFolderUrl) openDriveFolder(out.playableFolderUrl);
+  const pdfNote = out.pdfReady ? "" : ` · ${out.pdfError || "PDF skipped"}`;
+  toast(`Created ${n} files in Drive${pdfNote}`);
 }
 
 function studioBooks(group, fin) {
@@ -9679,18 +11057,16 @@ function studioBooks(group, fin) {
   const studio = group.studio != null ? Number(group.studio) : afterTax - empl;
   return { clientIn, afterTax, empl, studio };
 }
-/** Progressive help — collapsed by default; hidden entirely on phone-ui via CSS. */
-function surfaceNoteHtml(innerHtml) {
-  const body = String(innerHtml || "").trim();
-  if (!body) return "";
-  return `<details class="surface-note"><summary>How this is counted</summary><div class="surface-note-body">${body}</div></details>`;
+/** Instructional essays off — labels/layout must carry the meaning. */
+function surfaceNoteHtml(_innerHtml) {
+  return "";
 }
 
 function renderStudioGroup(group, fin) {
   const books = studioBooks(group, fin);
   // Ledger reading order: inflow → after tax → crew payable → studio remainder.
   const rows = [
-    { key: "clientIn", label: "Client in", cls: "fin-row-in" },
+    { key: "clientIn", label: "CLIENT IN", cls: "fin-row-in" },
     { key: "afterTax", label: "After tax", cls: "fin-row-sub" },
     { key: "empl", label: "Crew payable", cls: "fin-row-pay" },
     { key: "studio", label: "Studio remainder", cls: "fin-row-total" },
@@ -9717,28 +11093,48 @@ function renderStudioGroup(group, fin) {
     </div>`;
 }
 
+function finNbuFieldHtml(fx, { label = "NBU USD/UAH" } = {}) {
+  const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
+  return `<label class="fin-rate-label">${escapeHtml(label)} <span class="fin-rate-field">
+      <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="NBU USD/UAH" />
+      <span class="fin-rate-steppers" aria-hidden="true">
+        <button type="button" class="fin-rate-step" data-fin-nudge="nbu" data-dir="1" tabindex="-1">▴</button>
+        <button type="button" class="fin-rate-step" data-fin-nudge="nbu" data-dir="-1" tabindex="-1">▾</button>
+      </span>
+    </span></label>`;
+}
+
 function finRatesHtml(fin, pct) {
   return `<div class="fin-rates is-quiet">
-      <label>NBU <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" aria-label="NBU USD/UAH" /></label>
-      <label>Tax <span class="fin-tax-line"><input id="finTaxPct" class="fin-tax-in" type="number" min="0" max="100" step="0.1" value="${pct}" aria-label="Tax percent" /><span>%</span></span></label>
+      ${finNbuFieldHtml(fin.fx, { label: "NBU" })}
+      <label class="fin-rate-label">Tax <span class="fin-tax-line fin-rate-field">
+        <input id="finTaxPct" class="fin-tax-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(pct))}" aria-label="Tax percent" />
+        <span class="fin-rate-steppers" aria-hidden="true">
+          <button type="button" class="fin-rate-step" data-fin-nudge="tax" data-dir="1" tabindex="-1">▴</button>
+          <button type="button" class="fin-rate-step" data-fin-nudge="tax" data-dir="-1" tabindex="-1">▾</button>
+        </span>
+        <span>%</span>
+      </span></label>
     </div>`;
 }
 
-function renderStudio(fin) {
-  if (isSpInvoiceBooks()) return renderSuperPlayStudio(fin);
+function renderStudio(fin, opts = {}) {
+  const withRates = opts.rates !== false;
+  if (isSpInvoiceBooks()) return renderSuperPlayStudio(fin, { rates: withRates });
   const pct = taxPercent(fin.tax);
   const group = financeClient(fin);
   const empty = !(group.projects || group.clientIn) ? `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>` : "";
   const blocks = renderStudioGroup(group, fin);
   return `
-    <section class="group fin-card">
+    <section class="group fin-card fin-ledger-card">
       ${empty}
       ${blocks}
-      ${finRatesHtml(fin, pct)}
+      ${withRates ? finRatesHtml(fin, pct) : ""}
     </section>`;
 }
 
-function renderSuperPlayStudio(fin) {
+function renderSuperPlayStudio(fin, opts = {}) {
+  const withRates = opts.rates !== false;
   const pct = taxPercent(fin.tax);
   const fixed = spFixed(fin) || {};
   const books = fixed.books || {};
@@ -9756,13 +11152,10 @@ function renderSuperPlayStudio(fin) {
     ? `<div class="fin-empty">No SuperPlay books in ${escapeHtml(fin.month)}.</div>`
     : "";
   return `
-    <section class="group fin-card">
-      ${surfaceNoteHtml(
-        `TOTAL = MGX hourly (${usd(mgx.clientIn || 0)}) + Playables hourly (${usd(hourlyPlay.clientIn || 0)}) + DM fixed (${usd(fixed.clientIn || 0)}). EMPL = MGX crew + hourly Playables crew + DM seats (FOP 6% on Bohdan / Yulia / Anastasiia).`,
-      )}
+    <section class="group fin-card fin-ledger-card">
       ${empty}
       ${renderStudioGroup(group, fin)}
-      ${finRatesHtml(fin, pct)}
+      ${withRates ? finRatesHtml(fin, pct) : ""}
     </section>`;
 }
 
@@ -9773,10 +11166,7 @@ function studioTaxFraction() {
 }
 
 function bindStudioPay() {
-  $("finNbu")?.addEventListener("input", refreshStudioMoney);
-  $("finNbu")?.addEventListener("change", () => saveNbuRate({ silent: true }));
-  $("finTaxPct")?.addEventListener("input", refreshStudioMoney);
-  $("finTaxPct")?.addEventListener("change", () => saveTaxPct({ silent: true }));
+  bindFinRateFields({ refresh: refreshStudioMoney });
 }
 
 function refreshStudioMoney() {
@@ -9804,23 +11194,36 @@ function refreshStudioMoney() {
 }
 
 async function saveTaxPct(opts = {}) {
-  const parsed = parseRate($("finTaxPct")?.value);
-  if (parsed === null || parsed === false || parsed > 100) {
-    toast("Tax must be 0–100%");
+  const el = $("finTaxPct");
+  const parsed = parseRate(el?.value);
+  if (parsed === null) return;
+  if (parsed === false || parsed > 100) {
+    if (!opts.silent) toast("Tax must be 0–100%");
     return;
   }
   const fraction = parsed / 100;
-  const out = await api("/api/meta/update", {
-    role: me().role,
-    month: state.month,
-    taxPct: fraction,
-  });
-  if (out.error || !out.state) {
-    toast(out.error || "Could not save tax");
-    return;
+  if (state.db?.meta) state.db.meta.taxPct = fraction;
+  refreshFinanceFxViews();
+  const seq = (state._taxSaveSeq = (state._taxSaveSeq || 0) + 1);
+  try {
+    const out = await api("/api/meta/update", {
+      role: me().role,
+      month: state.month,
+      taxPct: fraction,
+    });
+    if (seq !== state._taxSaveSeq) return;
+    if (out.error || !out.state) {
+      toast(out.error || "Could not save tax");
+      return;
+    }
+    applyState(out.state, { render: false, keepFinance: true });
+    if (state.db?.meta) state.db.meta.taxPct = fraction;
+    if (state.finApi) state.finApi.taxPct = fraction;
+    if (el && document.activeElement !== el) el.value = String(parsed);
+    refreshFinanceFxViews();
+  } finally {
+    if (seq === state._taxSaveSeq) state._taxSaveSeq = 0;
   }
-  applyState(out.state);
-  if (!opts.silent) toast(`Tax ${taxPercent(fraction)}%`);
 }
 
 function payCopy(row) {
@@ -9864,29 +11267,6 @@ function employeeInDirection(row, dir) {
   // Employeers: only people with hours on this client's open board.
   return employeeDirHours(row, dir) > 0;
 }
-
-function payAccountCellHtml(rowOrCopy) {
-  // Live desk helper for Money · Employees / Slotomania crew pay cells.
-  if (rowOrCopy && rowOrCopy.kind && (rowOrCopy.value != null || rowOrCopy.label != null)) {
-    const copy = rowOrCopy;
-    return `<div class="fin-pay sl-copy-only">
-            <span class="fin-pan">${copy.label ? escapeHtml(copy.label) : "No card"}</span>
-            <button type="button" class="btn ghost fin-copy"${copy.value ? "" : " disabled"}>${copy.kind ? `Copy ${escapeHtml(copy.kind)}` : "Copy"}</button>
-          </div>`;
-  }
-  const row = rowOrCopy && typeof rowOrCopy === "object" ? rowOrCopy : {};
-  const p = row.person || row;
-  const card = normalizeCard(p.bankCard || row.bankCard);
-  const iban = normalizeIban(p.iban || row.iban);
-  const copy = typeof payCopy === "function" ? payCopy(row.person ? row : { person: p }) : null;
-  const pid = escapeHtml(p.id || row.id || "");
-  return `<div class="fin-pay">
-            <input class="fin-pay-input fin-card-input" data-id="${pid}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
-            <input class="fin-pay-input fin-iban-input" data-id="${pid}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
-            <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          </div>`;
-}
-
 function employeePaidBtn(personId, dir, paid, mode) {
   const on = Boolean(paid);
   const payMode = normEmployeePayMode(mode);
@@ -9946,7 +11326,7 @@ function renderEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        ${finNbuFieldHtml(fin.fx)}
       </div>
       ${blocks}
     </section>`;
@@ -9977,17 +11357,16 @@ function renderSuperPlayEmployees(fin) {
   const hourlyBody = hourlyRows.map((row) => employeePayRow(row, "playables", fin, "hourly")).join("");
   const hourlyTable = hourlyRows.length
     ? `<div class="fin-dir-block" data-pay-mode="hourly">
-        <h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3>
-        ${surfaceNoteHtml(`Crew pay on DS/DD/DX (and early DM still billed hourly). Fixed DM packs are not here.`)}
+        <h3 class="fin-dir-title">2 · Playables · Hourly</h3>
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${hourlyBody}</tbody>
-            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>Total · people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>`
-    : `<div class="fin-dir-block" data-pay-mode="hourly"><h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
+    : `<div class="fin-dir-block" data-pay-mode="hourly"><h3 class="fin-dir-title">2 · Playables · Hourly</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
 
   const people = fixed.payroll || [];
   const body = people
@@ -10012,24 +11391,19 @@ function renderSuperPlayEmployees(fin) {
         <td class="num"><b>${usd(row.payWithFopUsd || row.payUsd || 0)}</b></td>
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
         <td>${employeePaidBtn(row.id, "playables", paid, "fixed")}</td>
-        <td><div class="fin-pay sl-copy-only">
-          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — edit in Team"}</span>
-          <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
-          ${actBtn}
-        </div></td>
+        <td><div class="fin-acct-cell">${payAccountCellHtml(copy)}${actBtn}</div></td>
       </tr>`;
     })
     .join("");
   const dmBlock = `
       <div class="fin-dir-block" data-pay-mode="fixed">
         <h3 class="fin-dir-title">3 · Playables · Fixed DM</h3>
-        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% (5%+1%) on flagged executors. Act button is Finance-only.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body || `<tr><td colspan="8" class="muted">No DM fixed seats this month.</td></tr>`}</tbody>
             <tfoot><tr>
-              <td>EMPL</td>
+              <td>Total · ${(fixed.people || fixed.rows || []).length || fixed.packCount || 0} people</td>
               <td class="num">${fixed.packCount || 0}</td>
               <td class="num">${usd(fixed.emplBase || 0)}</td>
               <td class="num">${usd(fixed.emplFop || 0)}</td>
@@ -10044,7 +11418,7 @@ function renderSuperPlayEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fx}" /></label>
+        ${finNbuFieldHtml(fx)}
       </div>
       ${mgxBlock}
       ${hourlyTable}
@@ -10173,7 +11547,7 @@ function renderSlotomaniaEmployees(fin) {
           </div>
           <div class="sl-pack-actions">
             <button type="button" class="btn ghost" id="slPackClear">Clear</button>
-            <button type="button" class="btn primary" id="slPackPaid">Mark pack paid</button>
+            <button type="button" class="btn primary" id="slPackPaid">To pay</button>
           </div>
         </header>
         ${slCrewTable(packPeople, packEmpl, packEmpl * fin.fx, { rateInput: false, canTogglePaid: false })}
@@ -10193,23 +11567,26 @@ function renderSlotomaniaEmployees(fin) {
           if (pack.quoteAmount) quoteBits.push(usd(pack.quoteAmount));
           if (pack.moneyLabel) quoteBits.push(pack.moneyLabel);
           quoteBits.push(`board ${hoursLabel(pack.hours || 0)}`);
-          // Paid marker: pale green = not paid yet, green = fully paid. Waiting stays Waiting.
+          // Waiting / To pay / Paid — “still need to pay” vs “already paid”.
           const payChip =
             status === "waiting"
               ? `<span class="sl-pay-chip waiting">Waiting</span>`
-              : `<span class="sl-pay-chip ${status === "paid" ? "paid" : "unpaid"}">Paid</span>`;
+              : `<span class="sl-pay-chip ${status === "paid" ? "paid" : "unpaid"}">${status === "paid" ? "Paid" : "To pay"}</span>`;
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
               : status === "due"
-                ? `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark all paid</button>`
+                ? `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">To pay</button>`
                 : `<span class="sl-wait-note">Not in this payout until hours are approved</span>`;
+          const meta = quoteBits.length
+            ? `<span class="muted sl-play-meta">${escapeHtml(quoteBits.join(" · "))}</span>`
+            : "";
           return `<article class="sl-playable is-${status}" data-id="${escapeHtml(pack.id)}" data-status="${status}">
         <header class="sl-play-h">
           ${pick}
           <div class="sl-play-title">
             <h3>${escapeHtml(pack.name)}</h3>
-            ${surfaceNoteHtml(`${escapeHtml(quoteBits.join(" · "))}`)}
+            ${meta}
           </div>
           ${payChip}
           <b class="sl-play-empl" data-play-empl>${usd(pack.emplUsd || 0)}</b>
@@ -10225,50 +11602,14 @@ function renderSlotomaniaEmployees(fin) {
         })
         .join("")
     : empty;
-  const seen = new Set();
-  const bankPeople = [];
-  for (const pack of playables) {
-    for (const row of pack.people || []) {
-      if (seen.has(row.id)) continue;
-      seen.add(row.id);
-      bankPeople.push(row);
-    }
-  }
-  const bank =
-    bankPeople.length
-      ? `<div class="sl-bank">
-        <h3 class="fin-dir-title">Cards</h3>
-        ${surfaceNoteHtml(`One place to edit card / IBAN. Copy stays on the playable row.`)}
-        <div class="fin-scroll">
-          <table class="fin-table">
-            <thead><tr><th>Person</th><th>Card / IBAN</th></tr></thead>
-            <tbody>${bankPeople
-              .map((row) => {
-                const p = slPersonOf(row);
-                const card = normalizeCard(p.bankCard);
-                const iban = normalizeIban(p.iban);
-                return `<tr class="fin-pay-row sl-bank-row" data-id="${p.id}">
-            <td>${finWhoHtml(p)}</td>
-            <td><div class="fin-pay">
-              <input class="fin-pay-input fin-card-input" data-id="${p.id}" data-kind="card" value="${escapeHtml(card ? formatCard(card) : "")}" placeholder="Card" spellcheck="false" autocomplete="off" inputmode="numeric" />
-              <input class="fin-pay-input fin-iban-input" data-id="${p.id}" data-kind="iban" value="${escapeHtml(iban)}" placeholder="IBAN" spellcheck="false" autocomplete="off" />
-            </div></td>
-          </tr>`;
-              })
-              .join("")}</tbody>
-          </table>
-        </div>
-      </div>`
-      : "";
   return `
     <section class="group fin-card sl-playables">
       <div class="fin-rates">
-        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fin.fx}" /></label>
+        ${finNbuFieldHtml(fin.fx)}
       </div>
       ${kpis}
       ${packBar}
       ${blocks}
-      ${bank}
     </section>`;
 }
 
@@ -10348,8 +11689,7 @@ function bindEmployeePay() {
       refreshPayCopyButton(el.closest("tr"));
     });
   });
-  $("finNbu")?.addEventListener("input", refreshEmployeePay);
-  $("finNbu")?.addEventListener("change", () => saveNbuRate({ silent: true }));
+  bindFinRateFields({ refresh: refreshEmployeePay });
   root.querySelectorAll(".sl-pack-pick").forEach((el) => {
     el.addEventListener("change", () => {
       const id = el.dataset.id;
@@ -10380,8 +11720,8 @@ function bindEmployeePay() {
   root.querySelectorAll("[data-fop-act]").forEach((el) => {
     el.addEventListener("click", () => openFopActModal(el.dataset.fopAct));
   });
-  root.querySelectorAll("[data-goto-team]").forEach((el) => {
-    const go = () => goToTeamPerson(el.dataset.gotoTeam);
+  root.querySelectorAll("[data-open-person]").forEach((el) => {
+    const go = () => openPersonCard(el.dataset.openPerson);
     el.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -10407,7 +11747,6 @@ function ensurePersonCardModal() {
       <header class="person-card-h">
         <div>
           <h3 id="personCardTitle">Person card</h3>
-          <p class="person-card-lead">Team · studio source of truth · Excel mirrors on save</p>
         </div>
         <button type="button" class="btn ghost" id="personCardClose">Close</button>
       </header>
@@ -10440,7 +11779,9 @@ function closePersonCard() {
   if (!bg) return;
   bg.hidden = true;
   bg.classList.remove("show");
+  bg.style.pointerEvents = "";
   bg.dataset.personId = "";
+  releaseChromePointer();
 }
 
 function openPersonCard(personId) {
@@ -10474,19 +11815,61 @@ function openPersonCard(personId) {
         <div class="person-card-grid">
           <label>Display name <input id="pcName" value="${escapeHtml(p.name || "")}" /></label>
           ${jobField}
-          <label>PIN <input id="pcPin" value="${escapeHtml(p.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 digits" /></label>
+          <label>PIN <input id="pcPin" data-secret-kind="pin" value="${escapeHtml(p.pin || "")}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 digits" /></label>
           <label>Email <input id="pcEmail" value="${escapeHtml(p.email || fop.email || "")}" /></label>
         </div>
       </section>
+      ${
+        p.role === "teamlead"
+          ? crewOn()
+            ? `<section class="person-card-sec">
+        <h4>Team Lead</h4>
+        <p class="person-card-meta">${escapeHtml(crewLeadSummary(p.id))}</p>
+        <button type="button" class="btn" id="pcOpenCrew">Edit in Crew</button>
+      </section>`
+            : `<section class="person-card-sec">
+        <h4>Team Lead</h4>
+        <div class="person-card-grid">
+          <div class="span-2">
+            <span class="person-card-label">Boards (client · direction)</span>
+            <div class="pc-lead-scopes" id="pcLeadScopes">
+              ${liveClients()
+                .flatMap((c) =>
+                  clientDirections(c).map((d) => {
+                    const on = (p.leadScopes || []).some(
+                      (s) => String(s.clientId || "") === c.id && String(s.direction || "") === d.id
+                    );
+                    return `<label class="person-card-check"><input type="checkbox" data-cid="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}"${on ? " checked" : ""} /> ${escapeHtml(c.label)} · ${escapeHtml(d.label)}</label>`;
+                  })
+                )
+                .join("")}
+            </div>
+          </div>
+          <div class="span-2">
+            <span class="person-card-label">Team</span>
+            <div class="pc-lead-team" id="pcLeadTeam">
+              ${(state.db?.people || [])
+                .filter((row) => ["designer", "art_director", "programmer"].includes(row.role))
+                .map((row) => {
+                  const on = (p.leadTeam || []).includes(row.id);
+                  return `<label class="person-card-check"><input type="checkbox" data-pid="${escapeHtml(row.id)}"${on ? " checked" : ""} /> ${escapeHtml(row.name || row.id)} · ${escapeHtml(row.role)}</label>`;
+                })
+                .join("")}
+            </div>
+          </div>
+        </div>
+      </section>`
+          : ""
+      }
       <section class="person-card-sec">
         <h4>Pay</h4>
         <div class="person-card-grid">
           <label>Legal name <input id="pcLegal" value="${escapeHtml(p.legalName || fop.legalName || "")}" /></label>
           <label>Phone <input id="pcPhone" value="${escapeHtml(p.phone || fop.phone || "")}" /></label>
           <label>Bank <input id="pcBank" value="${escapeHtml(p.bank || fop.bank || "")}" /></label>
-          <label>Bank card <input id="pcCard" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
-          <label class="span-2">IBAN <input id="pcIban" value="${escapeHtml(normalizeIban(p.iban || fop.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
-          <label>Tax ID (ІПН) <input id="pcTax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" /></label>
+          <label>Bank card <input id="pcCard" data-secret-kind="card" value="${escapeHtml(formatCard(normalizeCard(p.bankCard || "")))}" inputmode="numeric" autocomplete="off" /></label>
+          <label class="span-2">IBAN <input id="pcIban" data-secret-kind="iban" value="${escapeHtml(normalizeIban(p.iban || fop.iban || ""))}" spellcheck="false" autocomplete="off" /></label>
+          <label>Tax ID (ІПН) <input id="pcTax" data-secret-kind="tax" value="${escapeHtml(p.taxId || fop.rnokpp || "")}" autocomplete="off" /></label>
         </div>
       </section>
       <section class="person-card-sec">
@@ -10505,10 +11888,10 @@ function openPersonCard(personId) {
           <label class="span-2">Work title <input id="pcFopWork" value="${escapeHtml(fop.workTitle || "")}" /></label>
           <label class="span-2">FOP legal name <input id="pcFopLegal" value="${escapeHtml(fop.legalName || p.legalName || "")}" /></label>
           <label>Short name <input id="pcFopShort" value="${escapeHtml(fop.shortName || "")}" /></label>
-          <label>EDRPOU <input id="pcFopEdrpou" value="${escapeHtml(fop.edrpou || "")}" /></label>
+          <label>EDR record <input id="pcFopEdrpou" value="${escapeHtml(fop.edrpou || "")}" /></label>
           <label>EDR date <input id="pcFopEdrpouDate" value="${escapeHtml(fop.edrpouDate || "")}" placeholder="DD.MM.YYYY" /></label>
           <label class="span-2">Address <input id="pcFopAddress" value="${escapeHtml(fop.address || "")}" /></label>
-          <label class="span-2">FOP IBAN <input id="pcFopIban" value="${escapeHtml(fop.iban || p.iban || "")}" spellcheck="false" /></label>
+          <label class="span-2">FOP IBAN <input id="pcFopIban" data-secret-kind="iban" value="${escapeHtml(fop.iban || p.iban || "")}" spellcheck="false" autocomplete="off" /></label>
           <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || p.bank || "")}" /></label>
           <label>MFO <input id="pcFopMfo" value="${escapeHtml(fop.mfo || "")}" /></label>
           <label>Bank EDRPOU <input id="pcFopBankEdrpou" value="${escapeHtml(fop.bankEdrpou || "")}" /></label>
@@ -10521,8 +11904,12 @@ function openPersonCard(personId) {
   }
   bg.hidden = false;
   bg.classList.add("show");
+  bindMaskedSecretInputs(body);
   bindLinkRows(body);
-
+  $("pcOpenCrew")?.addEventListener("click", () => {
+    closePersonCard();
+    if (openStudioCrew()) render();
+  });
 }
 
 async function savePersonCard() {
@@ -10534,7 +11921,7 @@ async function savePersonCard() {
     toast("Name cannot be empty");
     return;
   }
-  const parsedPin = parseTeamPin($("pcPin")?.value);
+  const parsedPin = parseTeamPin(secretInputValue("pcPin", "pin"));
   if (parsedPin.error) {
     toast(parsedPin.error);
     return;
@@ -10549,9 +11936,9 @@ async function savePersonCard() {
     phone: $("pcPhone")?.value || "",
     email: $("pcEmail")?.value || "",
     bank: $("pcBank")?.value || "",
-    bankCard: normalizeCard($("pcCard")?.value || ""),
-    iban: normalizeIban($("pcIban")?.value || ""),
-    taxId: String($("pcTax")?.value || "").trim(),
+    bankCard: secretInputValue("pcCard", "card"),
+    iban: secretInputValue("pcIban", "iban"),
+    taxId: secretInputValue("pcTax", "tax"),
     fop: {
       enabled: fopOn,
       seat: $("pcFopSeat")?.value || "AD",
@@ -10564,7 +11951,7 @@ async function savePersonCard() {
       edrpou: $("pcFopEdrpou")?.value || "",
       edrpouDate: $("pcFopEdrpouDate")?.value || "",
       address: $("pcFopAddress")?.value || "",
-      iban: normalizeIban($("pcFopIban")?.value || ""),
+      iban: secretInputValue("pcFopIban", "iban"),
       bank: $("pcFopBank")?.value || "",
       mfo: $("pcFopMfo")?.value || "",
       bankEdrpou: $("pcFopBankEdrpou")?.value || "",
@@ -10574,10 +11961,19 @@ async function savePersonCard() {
       agreementFolderId: $("pcFopAgreement")?.value || "",
       actsFolderId: $("pcFopActs")?.value || "",
       taxNote: $("pcFopTaxNote")?.value || "",
-      rnokpp: String($("pcTax")?.value || "").trim(),
+      rnokpp: secretInputValue("pcTax", "tax"),
     },
   };
   if (jobEl) payload.job = String(jobEl.value || "").trim();
+  if (!crewOn() && person(pid)?.role === "teamlead") {
+    payload.leadTeam = [...($("pcLeadTeam")?.querySelectorAll("input:checked") || [])]
+      .map((el) => el.dataset.pid)
+      .filter(Boolean);
+    payload.leadScopes = [...($("pcLeadScopes")?.querySelectorAll("input:checked") || [])].map((el) => ({
+      clientId: el.dataset.cid,
+      direction: el.dataset.dir,
+    }));
+  }
   if (parsedPin.pin) payload.pin = parsedPin.pin;
   const out = await api("/api/people/update", { role: me().role, people: [payload] });
   if (out.error || !out.state) {
@@ -10585,7 +11981,6 @@ async function savePersonCard() {
     return;
   }
   applyState(out.state);
-  toast("Person card saved · Excel mirror queued");
   closePersonCard();
   render();
 }
@@ -10735,7 +12130,7 @@ async function openFopActModal(personId) {
                 : next === "pending_payment"
                   ? "Signed"
                   : next === "paid"
-                    ? "Mark paid"
+                    ? "To pay"
                     : "";
             const drive = act.driveUrl
               ? `<a class="btn ghost" href="${escapeHtml(act.driveUrl)}" target="_blank" rel="noopener">Drive</a>`
@@ -10768,7 +12163,6 @@ async function openFopActModal(personId) {
       <div class="fop-act-toolbar">
         <label class="fop-date">Act date
           <input type="date" id="fopActDate" value="${escapeHtml(defaultDate)}" />
-          <small class="fop-date-hint">Suggested payout day (15th after pack months). Period on the act = pack months, not forever from 09.12.</small>
         </label>
         <div class="fop-act-toolbar-right">
           <span class="fop-act-sel" id="fopActSelCount"></span>
@@ -10834,12 +12228,12 @@ async function submitFopActDraft(personId) {
     return;
   }
   const actDate = $("fopActDate")?.value || "";
-  const nbu = Number($("finNbu")?.value);
+  const nbu = parseRate($("finNbu")?.value);
   const out = await api("/api/fop/act/draft", {
     personId,
     taskIds,
     actDate,
-    nbuRate: Number.isFinite(nbu) && nbu > 0 ? nbu : undefined,
+    nbuRate: typeof nbu === "number" && nbu > 0 ? nbu : undefined,
   });
   if (out.error || !out.ok) {
     toast(out.error || "Could not draft act");
@@ -10968,8 +12362,6 @@ async function stampCrewPaid(ids, paid) {
     state.finApiMonth = state.month;
   }
   render();
-  const n = list.length;
-  toast(paid ? (n === 1 ? "Marked paid" : `Pack paid · ${n} playables`) : "Paid cleared");
 }
 
 async function stampPersonCrewPaid(taskId, personId, paid) {
@@ -10993,9 +12385,6 @@ async function stampPersonCrewPaid(taskId, personId, paid) {
     state.finApiMonth = state.month;
   }
   render();
-  const live = (out.snapshot?.slPlayables || []).find((p) => p.id === tid);
-  if (paid && live?.crewPaid) toast("All paid · playable Paid");
-  else toast(paid ? "Paid" : "Paid cleared");
 }
 
 async function stampEmployeePaid(personId, dir, paid, mode) {
@@ -11031,82 +12420,175 @@ function ensureNbu() {
     .then((nbu) => {
       if (!nbu || !nbu.rate) return;
       state.nbu = nbu;
-      if (state.view === "close") render();
+      if (isMoneyView() && !financeRatesBusy()) render();
     })
     .catch(() => {});
 }
 
-function monthFolderName(ym) {
-  const [y, m] = String(ym || "").split("-").map(Number);
-  if (!y || !m) return "";
-  const name = new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long" });
-  return `${String(m).padStart(2, "0")}_${name}`;
+function financeRatesBusy() {
+  const el = document.activeElement;
+  if (el && (el.id === "finNbu" || el.id === "finTaxPct")) return true;
+  // Soft-apply while a rate save is in flight so a remote poll cannot remount
+  // the field and wipe the value the user just typed.
+  return Boolean(state._nbuSaveSeq || state._taxSaveSeq);
 }
 
-function openDriveFolder(url) {
-  const href = String(url || "").trim();
-  if (!href) return false;
-  window.open(href, "_blank", "noopener,noreferrer");
-  return true;
+function refreshFinanceFxViews() {
+  refreshStudioMoney();
+  refreshEmployeePay();
 }
 
-async function openInvoiceFolder(direction) {
-  const dir = direction === "playables" ? "playables" : "mgx";
-  const out = await api("/api/finance/invoice/reveal", { month: state.month, role: me().role, direction: dir });
-  const url = dir === "playables" ? out.playableFolderUrl || out.folderUrl : out.folderUrl;
-  const path = dir === "playables" ? out.playableFolderPath || out.folderPath : out.folderPath;
-  if (out.error || !url) {
-    toast(out.error || "Could not open the Drive invoice folder");
-    return;
+function applyNbuLocal(rate) {
+  if (!state.db) state.db = { meta: {}, tasks: [], people: [] };
+  if (!state.db.meta) state.db.meta = {};
+  state.db.meta.nbuRate = rate;
+  state.nbu = { rate, date: "", source: "manual" };
+  if (state.finApi) {
+    state.finApi.nbu = { ...(state.finApi.nbu || {}), rate, source: "manual" };
   }
-  openDriveFolder(url);
-  toast(`Opened ${path || (dir === "playables" ? "the Playable invoice folder" : "the MGX invoice folder")}`);
 }
 
-async function createMonthInvoices() {
-  const btn = $("btnCreateInvoices");
-  if (btn?.classList.contains("is-busy")) return;
-  setBusy(btn, true, "Writing Word + PDF to Drive…");
-  let out = {};
-  try {
-    out = await api("/api/finance/invoice", {
-      line: "ALL",
-      month: state.month,
-      role: me().role,
-      nbuRate: nbuRate(),
+function nudgeFinRate(el, delta, { min = 0, max = Infinity, digits = 2 } = {}) {
+  if (!el) return null;
+  const cur = parseRate(el.value);
+  const base = cur === null || cur === false ? (el.id === "finTaxPct" ? taxPercent(taxPct()) : nbuRate()) : cur;
+  const factor = 10 ** digits;
+  const next = Math.min(max, Math.max(min, Math.round((base + delta) * factor) / factor));
+  el.value = String(next);
+  return next;
+}
+
+function bindFinRateFields({ refresh } = {}) {
+  const nbu = $("finNbu");
+  const tax = $("finTaxPct");
+  const paint = () => {
+    if (typeof refresh === "function") refresh();
+    else refreshFinanceFxViews();
+  };
+  if (nbu && nbu.dataset.boundFin !== "1") {
+    nbu.dataset.boundFin = "1";
+    let timer = 0;
+    const saveSoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => saveNbuRate({ silent: true }), 400);
+    };
+    const bump = (dir) => {
+      const next = nudgeFinRate(nbu, dir * 0.01, { min: 0.01, digits: 2 });
+      if (next != null) applyNbuLocal(next);
+      paint();
+      saveSoon();
+    };
+    nbu.addEventListener("input", () => {
+      const rate = parseRate(nbu.value);
+      if (typeof rate === "number" && rate > 0) applyNbuLocal(rate);
+      paint();
+      saveSoon();
     });
-  } finally {
-    setBusy(btn, false);
+    nbu.addEventListener("blur", () => {
+      clearTimeout(timer);
+      saveNbuRate({ silent: true });
+    });
+    nbu.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        bump(e.key === "ArrowUp" ? 1 : -1);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(timer);
+        saveNbuRate({ silent: true });
+        nbu.blur();
+      }
+    });
+    nbu.closest(".fin-rates, .fin-rate-label, section")?.querySelectorAll('[data-fin-nudge="nbu"]').forEach((btn) => {
+      if (btn.dataset.boundFin === "1") return;
+      btn.dataset.boundFin = "1";
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => bump(Number(btn.dataset.dir) || 1));
+    });
   }
-  if (out.error || !out.ok) {
-    toast(out.error || "Could not create the invoices");
-    return;
+  if (tax && tax.dataset.boundFin !== "1") {
+    tax.dataset.boundFin = "1";
+    let timer = 0;
+    const saveSoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => saveTaxPct({ silent: true }), 400);
+    };
+    const bump = (dir) => {
+      const next = nudgeFinRate(tax, dir * 0.1, { min: 0, max: 100, digits: 1 });
+      if (typeof next === "number" && state.db?.meta) {
+        state.db.meta.taxPct = next / 100;
+        if (state.finApi) state.finApi.taxPct = next / 100;
+      }
+      paint();
+      saveSoon();
+    };
+    tax.addEventListener("input", () => {
+      const parsed = parseRate(tax.value);
+      if (typeof parsed === "number" && parsed <= 100 && state.db?.meta) {
+        state.db.meta.taxPct = parsed / 100;
+        if (state.finApi) state.finApi.taxPct = parsed / 100;
+      }
+      paint();
+      saveSoon();
+    });
+    tax.addEventListener("blur", () => {
+      clearTimeout(timer);
+      saveTaxPct({ silent: true });
+    });
+    tax.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        bump(e.key === "ArrowUp" ? 1 : -1);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(timer);
+        saveTaxPct({ silent: true });
+        tax.blur();
+      }
+    });
+    tax.closest(".fin-rates, .fin-rate-label, section")?.querySelectorAll('[data-fin-nudge="tax"]').forEach((btn) => {
+      if (btn.dataset.boundFin === "1") return;
+      btn.dataset.boundFin = "1";
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => bump(Number(btn.dataset.dir) || 1));
+    });
   }
-  const n = (out.drive?.uploaded || out.files || []).length;
-  const pdfNote = out.pdfReady ? "" : ` · ${out.pdfError || "PDF skipped"}`;
-  if (out.folderUrl) openDriveFolder(out.folderUrl);
-  if (out.playableFolderUrl) openDriveFolder(out.playableFolderUrl);
-  toast(`Created ${n} files in Drive${pdfNote}`);
 }
 
 async function saveNbuRate(opts = {}) {
-  const rate = parseRate($("finNbu")?.value);
-  if (rate === null || rate === false || rate <= 0) {
-    toast("NBU rate must be more than 0");
+  const el = $("finNbu");
+  const rate = parseRate(el?.value);
+  if (rate === null) return;
+  if (rate === false || rate <= 0) {
+    if (!opts.silent) toast("NBU rate must be more than 0");
     return;
   }
-  const out = await api("/api/meta/update", {
-    role: me().role,
-    month: state.month,
-    nbuRate: rate,
-  });
-  if (out.error || !out.state) {
-    toast(out.error || "Could not save NBU rate");
-    return;
+  applyNbuLocal(rate);
+  refreshFinanceFxViews();
+  const seq = (state._nbuSaveSeq = (state._nbuSaveSeq || 0) + 1);
+  try {
+    const out = await api("/api/meta/update", {
+      role: me().role,
+      month: state.month,
+      nbuRate: rate,
+    });
+    if (seq !== state._nbuSaveSeq) return;
+    if (out.error || !out.state) {
+      toast(out.error || "Could not save NBU rate");
+      return;
+    }
+    // Keep the field mounted — full render fights typing / arrow nudges.
+    applyState(out.state, { render: false, keepFinance: true });
+    applyNbuLocal(rate);
+    if (el && document.activeElement !== el) el.value = String(rate);
+    refreshFinanceFxViews();
+  } finally {
+    if (seq === state._nbuSaveSeq) state._nbuSaveSeq = 0;
   }
-  state.nbu = { rate, date: "", source: "manual" };
-  applyState(out.state);
-  if (!opts.silent) toast(`NBU ${rate} ₴ / $`);
 }
 
 async function saveEmployeeRates(opts = {}) {
@@ -11148,17 +12630,6 @@ async function saveEmployeeRates(opts = {}) {
     return;
   }
   applyState(out.state);
-  if (!opts.silent) toast("Pay rates saved");
-}
-
-function captureTeamDrafts() {
-  $("board")?.querySelectorAll(".team-row").forEach((row) => {
-    const id = row.dataset.id;
-    const input = row.querySelector(".team-name");
-    if (input) state.teamDrafts[id] = input.value;
-    const pin = row.querySelector(".team-pin");
-    if (pin) state.teamPins[id] = pin.value;
-  });
 }
 
 function displayName(p) {
@@ -11166,86 +12637,11 @@ function displayName(p) {
   return draft !== undefined ? draft : p.name;
 }
 
-function crewJobSelect(p) {
-  if (p.role !== "designer" && p.role !== "teamlead") {
-    return `<span class="team-role-static">${jobBadgeHtml(p)}<span class="job-title">${escapeHtml(jobMeta(p).title)}</span></span>`;
-  }
-  return `<select class="team-job ios-select" aria-label="Role">
-      <option value="designer" ${p.role === "designer" ? "selected" : ""}>Motion design</option>
-      <option value="teamlead" ${p.role === "teamlead" ? "selected" : ""}>Team Lead</option>
-    </select>`;
-}
-
-function teamPinValue(p) {
-  const draft = state.teamPins[p.id];
-  return draft !== undefined ? draft : p.pin || "";
-}
-
 function parseTeamPin(raw) {
   const pin = String(raw || "").trim();
   if (!pin) return { pin: "", error: "" };
   if (!/^\d{4,8}$/.test(pin)) return { pin: "", error: "PIN must be 4–8 digits" };
   return { pin, error: "" };
-}
-
-function teamRowPayload(row) {
-  const id = row?.dataset.id;
-  const name = String(row?.querySelector(".team-name")?.value || "").trim();
-  const job = row?.querySelector(".team-job")?.value || "";
-  const parsed = parseTeamPin(row?.querySelector(".team-pin")?.value);
-  const payload = { id, name };
-  if (job) payload.job = job;
-  if (parsed.error) payload.pinError = parsed.error;
-  else if (parsed.pin) payload.pin = parsed.pin;
-  return payload;
-}
-
-function teamRowDirty(row) {
-  const id = row?.dataset.id;
-  const person = (state.db.people || []).find((p) => p.id === id);
-  if (!person) return false;
-  const name = String(row.querySelector(".team-name")?.value || "").trim();
-  const pin = String(row.querySelector(".team-pin")?.value || "").trim();
-  const jobEl = row.querySelector(".team-job");
-  if (name !== displayName(person)) return true;
-  if (pin !== String(person.pin || "").trim()) return true;
-  if (jobEl && jobEl.value !== person.role) return true;
-  return false;
-}
-
-function refreshTeamSaves() {
-  let any = false;
-  $("board")?.querySelectorAll(".team-row").forEach((row) => {
-    const dirty = teamRowDirty(row);
-    any = any || dirty;
-    setIdleEnabled(row.querySelector(".team-save"), dirty);
-  });
-  setIdleEnabled($("saveAllNames"), any);
-}
-
-async function flushTeamNames() {
-  captureTeamDrafts();
-  const people = [...($("board")?.querySelectorAll(".team-row") || [])]
-    .filter((row) => teamRowDirty(row))
-    .map((row) => teamRowPayload(row))
-    .filter((p) => p.id && p.name);
-  const bad = people.find((p) => p.pinError);
-  if (bad) return { error: bad.pinError };
-  if (!people.length) return { state: state.db };
-  const out = await api("/api/people/update", { people, role: me().role });
-  if (out.error || !out.state) return out;
-  for (const p of people) {
-    delete state.teamDrafts[p.id];
-    delete state.teamPins[p.id];
-  }
-  applyState(out.state);
-  return out;
-}
-
-function moneyKindLabel(kind) {
-  if (kind === "prepaid_hours") return "Prepaid hours bank";
-  if (kind === "quote_po") return "Quote → PO → invoice";
-  return "Month-end invoice";
 }
 
 function moneyKindShort(kind) {
@@ -11269,32 +12665,40 @@ function cabinetSeedDefaults(id) {
 }
 
 function localCabinetList() {
+  // Offline / preview fallback from board meta + last registry snapshot.
+  // Prefer registry rows (includes builtins from SPECS); overlay live cabinets.
   const cabinets = state.db?.meta?.clientCabinets || {};
   const rows = [];
   const seen = new Set();
-  for (const seed of CLIENTS) {
+  const seeds = Array.isArray(state.clientRegistry) && state.clientRegistry.length
+    ? state.clientRegistry
+    : [];
+  for (const seed of seeds) {
+    if (!seed?.id) continue;
     const cab = cabinets[seed.id] || {};
     const defs = cabinetSeedDefaults(seed.id);
     const dirs = Array.isArray(cab.directions) && cab.directions.length
       ? cab.directions.map((d) => (typeof d === "string" ? d : d?.id)).filter(Boolean)
-      : (seed.directions || []).map((d) => d.id || d);
+      : (seed.directions || []).map((d) => (typeof d === "string" ? d : d?.id)).filter(Boolean);
     seen.add(seed.id);
     rows.push({
       id: seed.id,
-      label: cab.label || seed.label,
-      archived: Boolean(cab.archived),
-      builtin: true,
+      label: cab.label || seed.label || seed.id,
+      archived: Boolean(cab.archived ?? seed.archived),
+      builtin: seed.builtin !== false,
       money: cab.money || seed.money || defs.money,
-      directions: dirs,
-      rates: { ...defs.rates, ...(cab.rates || {}) },
-      lines: { ...defs.lines, ...(cab.lines || {}) },
+      directions: dirs.length ? dirs : ["mgx"],
+      rates: { ...defs.rates, ...(seed.rates || {}), ...(cab.rates || {}) },
+      lines: { ...defs.lines, ...(seed.lines || {}), ...(cab.lines || {}) },
       driveRoot: cab.driveRoot || seed.driveRoot || "",
       driveDocs: cab.driveDocs || seed.driveDocs || "",
       driveCalc: cab.driveCalc || seed.driveCalc || "",
-      login: cab.login || seed.label || seed.id,
-      pin: cab.pin || "",
-      excelKind: cab.excelKind || "hours",
-      aliases: cab.aliases || [],
+      path: seed.path || `/${seed.id}`,
+      email: seed.email || "",
+      login: cab.login || seed.login || seed.label || seed.id,
+      pin: cab.pin || seed.pin || "",
+      excelKind: cab.excelKind || seed.excelKind || "hours",
+      aliases: cab.aliases || seed.aliases || [],
     });
   }
   for (const [id, cab] of Object.entries(cabinets)) {
@@ -11312,6 +12716,8 @@ function localCabinetList() {
       driveRoot: cab.driveRoot || "",
       driveDocs: cab.driveDocs || "",
       driveCalc: cab.driveCalc || "",
+      path: `/${id}`,
+      email: "",
       login: cab.login || cab.label || id,
       pin: cab.pin || "",
       excelKind: cab.excelKind || "hours",
@@ -11358,7 +12764,12 @@ function previewCabinetWrite(payload, { archived } = {}) {
   const label = String(payload?.label || "").trim();
   if (!cid) {
     const labelKey = label.toLowerCase();
-    const clash = [...CLIENTS, ...Object.values(cabinets)].find((c) => {
+    const known = [
+      ...(state.clientRegistry || []),
+      ...localCabinetList(),
+      ...Object.values(cabinets),
+    ];
+    const clash = known.find((c) => {
       if (!c || c.archived) return false;
       const id = String(c.id || "").toLowerCase();
       const name = String(c.label || "").trim().toLowerCase();
@@ -11371,9 +12782,13 @@ function previewCabinetWrite(payload, { archived } = {}) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "")
       .slice(0, 24) || "client";
-    if (cabinets[cid] || CLIENTS.some((c) => c.id === cid)) {
+    const idTaken = (want) =>
+      Boolean(cabinets[want]) ||
+      (state.clientRegistry || []).some((c) => c.id === want) ||
+      localCabinetList().some((c) => c.id === want);
+    if (idTaken(cid)) {
       let n = 2;
-      while (cabinets[`${cid}${n}`] || CLIENTS.some((c) => c.id === `${cid}${n}`)) n += 1;
+      while (idTaken(`${cid}${n}`)) n += 1;
       cid = `${cid}${n}`;
     }
   }
@@ -11418,23 +12833,49 @@ function previewCabinetWrite(payload, { archived } = {}) {
   return { ok: true, cabinet: state.cabinetList.find((r) => r.id === cid), cabinets: state.cabinetList, state: state.db };
 }
 
-function studioTab() {
-  if (state.view === "team") return "team";
-  // Only the Clients hub (all cabinets) owns the Clients tab. A single-client
-  // cabinet drill-down keeps the switcher but leaves both tabs off.
-  if (state.view === "cabinets" && state.cabinetsScope === "all") return "clients";
+function isMoneyView() {
+  return state.view === "close" || state.view === "payouts" || state.view === "overview";
+}
+
+function cabinetSection() {
+  if (isMoneyView()) return "money";
+  if (state.view === "report") return "hours";
+  if (state.view === "cabinets" || state.view === "team" || state.view === "crew") return "settings";
   return "";
 }
 
-function studioTabsHtml() {
-  const tab = studioTab();
-  return `<div class="ios-segment studio-tabs" role="tablist" aria-label="Studio">
-      <button type="button" class="ios-seg${tab === "clients" ? " is-on" : ""}" data-studio-tab="clients" role="tab" aria-selected="${tab === "clients"}"><span>Clients</span></button>
-      <button type="button" class="ios-seg${tab === "team" ? " is-on" : ""}" data-studio-tab="team" role="tab" aria-selected="${tab === "team"}"><span>Team</span></button>
-    </div>`;
+function cabinetPageTab() {
+  if (state.view === "close" || state.view === "overview") return "month";
+  if (state.view === "payouts") return "payouts";
+  if (state.view === "cabinets") return "clients";
+  if (state.view === "team") return "team";
+  if (state.view === "crew") return "crew";
+  return "";
+}
+
+function cabinetSectionTabsHtml() {
+  const sec = cabinetSection();
+  const tab = cabinetPageTab();
+  const seg = (id, label) =>
+    `<button type="button" class="ios-seg${tab === id ? " is-on" : ""}" data-cab-tab="${id}" role="tab" aria-selected="${tab === id}"><span>${escapeHtml(label)}</span></button>`;
+  let parts = [];
+  let label = "Cabinet";
+  if (sec === "money") {
+    label = "Money";
+    parts = [seg("month", "Month"), seg("payouts", "Payouts")];
+  } else if (sec === "settings") {
+    label = "Settings";
+    parts = isFinance()
+      ? [seg("clients", "Clients"), seg("team", "Team"), seg("crew", "Crew")]
+      : [seg("crew", "Crew")];
+  } else {
+    return "";
+  }
+  return `<div class="ios-segment studio-tabs cab-section-tabs" role="tablist" aria-label="${escapeHtml(label)}">${parts.join("")}</div>`;
 }
 
 function openStudioClientsHub() {
+  if (!isFinance()) return false;
   if (state.view === "cabinets" && state.cabinetsScope === "all") return false;
   state.view = "cabinets";
   state.cabinetsScope = "all";
@@ -11446,28 +12887,402 @@ function openStudioClientsHub() {
 }
 
 function openStudioTeam() {
+  if (!isFinance()) return false;
   if (state.view === "team") return false;
   state.view = "team";
   return true;
 }
 
-function bindStudioTabs() {
-  $("board")?.querySelectorAll("[data-studio-tab]").forEach((btn) => {
+function openStudioCrew() {
+  if (!canOps()) return false;
+  if (state.view === "crew") return false;
+  state.view = "crew";
+  return true;
+}
+
+function openStudioPayouts() {
+  if (state.view === "payouts") return false;
+  state.view = "payouts";
+  return true;
+}
+
+function openStudioHours() {
+  if (!isFinance()) return false;
+  state.hoursClient = activeClientId();
+  if (state.view === "report") return false;
+  state.view = "report";
+  return true;
+}
+
+function openStudioFinance() {
+  if (!isFinance()) return false;
+  if (state.view === "close") return false;
+  state.view = "close";
+  if (!state.moneyClient) state.moneyClient = "all";
+  return true;
+}
+
+
+function canOwnerFinance() {
+  if (!isFinance()) return false;
+  if (state.session?.ownerFinance) return true;
+  // Fallback until /api/me stamps ownerFinance (old cookie / first paint).
+  const home = String(state.session?.homeRole || "");
+  const homeSeat = String(state.session?.homeSeatId || "");
+  const email = String(state.session?.email || "").trim().toLowerCase();
+  if (email && ["dmytro@lisenbart.games", "lisenbart.games@gmail.com", "lisenbart@gmail.com"].includes(email)) {
+    return true;
+  }
+  return home === "finance" && (homeSeat === "finance" || homeSeat === "dl" || !homeSeat);
+}
+
+function openOwnerFinance() {
+  if (!canOwnerFinance()) return false;
+  const same = state.view === "ownerFinance";
+  state.view = "ownerFinance";
+  // Re-click still refreshes the page (same view used to no-op).
+  return same ? "refresh" : true;
+}
+
+function fmtOwnerMoney(n, cur) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return "—";
+  const abs = Math.abs(num).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
+  const sign = num < 0 ? "−" : "";
+  if (cur === "USD") return `${sign}$${abs}`;
+  if (cur === "UAH") return `${sign}${abs} ₴`;
+  return `${sign}${abs}`;
+}
+
+function fmtOwnerWhen(iso) {
+  if (!iso) return "ще не оновлювалось";
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString("uk-UA", { dateStyle: "medium", timeStyle: "short" });
+  } catch {
+    return String(iso);
+  }
+}
+
+async function loadOwnerFinanceSummary(forceSync) {
+  if (!canOwnerFinance()) return null;
+  if (forceSync) {
+    const out = await api("/api/owner/finance/sync", { month: state.month }, { timeout: 180000 });
+    if (out?.error) {
+      toast(out.error);
+      return state.ownerFinanceSnap || null;
+    }
+    state.ownerFinanceSnap = out.summary || out;
+    return state.ownerFinanceSnap;
+  }
+  const qs = new URLSearchParams({ month: state.month });
+  const out = await api(`/api/owner/finance/summary?${qs}`);
+  if (out?.error) {
+    toast(out.error);
+    return null;
+  }
+  state.ownerFinanceSnap = out;
+  return out;
+}
+
+function renderOwnerFinance() {
+  const board = $("board");
+  if (!board) return;
+  if (!canOwnerFinance()) {
+    board.innerHTML = `<p class="io-empty">Фінанси доступні лише власнику.</p>`;
+    return;
+  }
+  board.innerHTML = `<section class="owner-fin" id="ownerFinRoot"><p class="muted">Завантаження…</p></section>`;
+  paintOwnerFinance(state.ownerFinanceSnap);
+  loadOwnerFinanceSummary(false).then((snap) => paintOwnerFinance(snap));
+}
+
+function paintOwnerFinance(snap) {
+  const root = $("ownerFinRoot") || $("board");
+  if (!root) return;
+  if (!snap) {
+    root.innerHTML = `<section class="owner-fin"><p class="muted">Немає даних. Натисни Sync.</p>
+      <div class="owner-fin-actions"><button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button></div></section>`;
+    $("ownerFinSync")?.addEventListener("click", async () => {
+      toast("Sync…");
+      const next = await loadOwnerFinanceSummary(true);
+      paintOwnerFinance(next);
+    });
+    return;
+  }
+  const debt = snap.teamDebt || {};
+  const reserve = snap.taxReserve || {};
+  const fx = Number(snap.fx?.usdUah || 0);
+  const mineNeg = Boolean(snap.mineNegative);
+  const pct = Math.round(Number(snap.settings?.taxReservePct || reserve.pct || 0.06) * 1000) / 10;
+  const accounts = (snap.accounts || [])
+    .map(
+      (a) => `<div class="owner-fin-acc"><div><b>${escapeHtml(a.label || a.currency || "FOP")}</b>
+        <div class="muted">${escapeHtml(a.iban || "")}</div></div>
+        <div class="num"><b>${fmtOwnerMoney(a.balanceMoney, a.currency)}</b>
+        <div class="muted">${a.currency === "UAH" ? "" : `≈ ${fmtOwnerMoney(a.uahEquiv, "UAH")}`}</div></div></div>`,
+    )
+    .join("");
+  const peopleRows = (debt.people || [])
+    .map(
+      (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
+        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
+    )
+    .join("") || `<tr><td colspan="4" class="muted">Немає відкритого боргу по всіх місяцях.</td></tr>`;
+  const invOptions = (snap.invoices || [])
+    .map(
+      (i) =>
+        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.label || i.id)} · ${fmtOwnerMoney(i.amount, i.currency || "USD")} · ${escapeHtml(i.project || i.clientId || "")}</option>`,
+    )
+    .join("");
+  const inflows = (snap.inflows || [])
+    .map((row) => {
+      const badge = row.matched
+        ? `<span class="owner-fin-badge ok">${escapeHtml(row.project || row.clientId || "matched")}</span>`
+        : `<span class="owner-fin-badge warn">не зіставлено</span>`;
+      const matchCell = row.matched
+        ? escapeHtml(row.invoiceLabel || row.invoiceId || "")
+        : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— інвойс —</option>${invOptions}</select>`;
+      return `<tr>
+        <td>${escapeHtml(fmtOwnerWhen(row.at))}<div class="muted">${escapeHtml(row.description || "")}</div></td>
+        <td class="num">${fmtOwnerMoney(row.amount, row.currency)}</td>
+        <td>${escapeHtml(row.payer === "playtika_payer" ? "Playtika" : row.payer === "superplay" ? "SuperPlay" : row.payer || "")}</td>
+        <td>${badge}<div>${matchCell}</div></td>
+      </tr>`;
+    })
+    .join("") || `<tr><td colspan="4" class="muted">Ще немає приходів від клієнтів у базі.</td></tr>`;
+
+  root.innerHTML = `<section class="owner-fin">
+    <div class="owner-fin-head">
+      <div>
+        <h2>Фінанси</h2>
+        <div class="owner-fin-meta">Оновлено: ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}
+          · FX ${fx ? fx.toFixed(2) : "—"} ₴/$ (${escapeHtml(snap.fx?.source || "")})
+          ${snap.sample ? " · sample data (немає MONOBANK_TOKEN)" : ""}
+          ${snap.tokenConfigured ? "" : " · токен не заданий"}</div>
+      </div>
+      <div class="owner-fin-actions">
+        <button type="button" class="btn primary" id="ownerFinSync">Sync</button>
+      </div>
+    </div>
+    <div class="owner-fin-hero">
+      <div class="owner-fin-card">
+        <div class="lbl">1 · На рахунках ФОП</div>
+        <div class="val">${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</div>
+        <div class="sub">Гривні + валюта в гривневому еквіваленті</div>
+        <div class="owner-fin-accounts" style="margin-top:10px">${accounts || `<div class="muted">Немає FOP рахунків</div>`}</div>
+      </div>
+      <div class="owner-fin-card">
+        <div class="lbl">2 · Борг команді</div>
+        <div class="val">${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</div>
+        <div class="sub">${fmtOwnerMoney(debt.totalWithFopUsd ?? debt.totalUsd, "USD")} · усі місяці${
+          Array.isArray(debt.months) && debt.months.length
+            ? ` (${escapeHtml(String(debt.months[0]))} → ${escapeHtml(String(debt.months[debt.months.length - 1]))})`
+            : ""
+        }</div>
+        ${
+          debt.fopCover?.present
+            ? `<div class="sub">з них FOP top-up: ${fmtOwnerMoney(debt.fopCover.uah, "UAH")} (${fmtOwnerMoney(debt.fopCover.usd, "USD")})</div>`
+            : `<div class="sub muted">${escapeHtml(debt.fopCover?.note || snap.fopTaxNote || "")}</div>`
+        }
+      </div>
+      <div class="owner-fin-card">
+        <div class="lbl">3 · Резерв на податки</div>
+        <div class="val">${fmtOwnerMoney(reserve.reserveUah, "UAH")}</div>
+        <div class="sub">${pct}% від клієнтських приходів кварталу ${escapeHtml(reserve.quarterStart || "")} → ${escapeHtml(reserve.quarterEnd || "")}</div>
+        <div class="owner-fin-settings" style="margin-top:10px">
+          <label>Ставка % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
+          <button type="button" class="btn" id="ownerTaxSave">Save</button>
+        </div>
+      </div>
+      <div class="owner-fin-card mine${mineNeg ? " is-neg" : ""}">
+        <div class="lbl">4 · Мої гроші</div>
+        <div class="val">${fmtOwnerMoney(snap.mineUah, "UAH")}</div>
+        <div class="sub">Рахунки − борг команді − резерв</div>
+        ${mineNeg ? `<div class="owner-fin-warn">Менше нуля — резерв або борг перевищують залишок на ФОП.</div>` : ""}
+      </div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px">Борг по людях</h3>
+      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Хто</th><th>Проєкт</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRows}</tbody></table></div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px">Останні приходи від клієнтів</h3>
+      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Коли</th><th class="num">Сума</th><th>Платник</th><th>Інвойс</th></tr></thead><tbody>${inflows}</tbody></table></div>
+    </div>
+  </section>`;
+
+  $("ownerFinSync")?.addEventListener("click", async () => {
+    toast("Sync Monobank…");
+    const next = await loadOwnerFinanceSummary(true);
+    paintOwnerFinance(next);
+  });
+  $("ownerTaxSave")?.addEventListener("click", async () => {
+    const raw = String($("ownerTaxPct")?.value || "").replace(",", ".");
+    const out = await api("/api/owner/finance/settings", {
+      taxReservePct: Number(raw),
+      month: state.month,
+    });
+    if (out?.error) {
+      toast(out.error);
+      return;
+    }
+    state.ownerFinanceSnap = out.summary || state.ownerFinanceSnap;
+    paintOwnerFinance(state.ownerFinanceSnap);
+    toast("Ставку збережено");
+  });
+  root.querySelectorAll("[data-owner-match]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      const txnId = sel.getAttribute("data-owner-match");
+      const invoiceId = sel.value || "";
+      const out = await api("/api/owner/finance/match", { txnId, invoiceId, month: state.month });
+      if (out?.error) {
+        toast(out.error);
+        return;
+      }
+      state.ownerFinanceSnap = out.summary || state.ownerFinanceSnap;
+      paintOwnerFinance(state.ownerFinanceSnap);
+      toast(invoiceId ? "Зіставлено" : "Знято зіставлення");
+    });
+  });
+}
+
+function openCabinetMoney() {
+  if (!isFinance()) return false;
+  state.moneyClient = state.moneyClient || "all";
+  if (state.view === "close") return false;
+  state.view = "close";
+  return true;
+}
+
+function openCabinetHours() {
+  return openStudioHours();
+}
+
+function openCabinetSettings() {
+  if (isFinance()) return openStudioClientsHub();
+  return openStudioCrew();
+}
+
+function moneyClientSwitchHtml(aria, opts = {}) {
+  const withAll = Boolean(opts.all);
+  const active = withAll ? state.moneyClient || "all" : activeClientId();
+  const allBtn = withAll
+    ? `<button type="button" class="ios-seg${active === "all" ? " is-on" : ""}" data-money-client="all" role="tab" aria-selected="${active === "all"}"><span>All</span></button>`
+    : "";
+  return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${allBtn}${liveClients()
+    .map(
+      (c) =>
+        `<button type="button" class="ios-seg${c.id === active ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === active}"><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span>${escapeHtml(c.label)}</span></button>`
+    )
+    .join("")}</div>`;
+}
+
+function bindMoneyClientSwitch(keepView, opts = {}) {
+  const withAll = Boolean(opts.all);
+  $("board")?.querySelectorAll("[data-money-client]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const next = btn.dataset.studioTab;
-      const changed = next === "team" ? openStudioTeam() : openStudioClientsHub();
+      const next = btn.dataset.moneyClient;
+      if (!next) return;
+      if (withAll) {
+        if (next === (state.moneyClient || "all")) return;
+        state.moneyClient = next;
+        if (next !== "all") {
+          setBoardClient(next);
+          state.hoursClient = next;
+        }
+        state.view = keepView;
+        render();
+        return;
+      }
+      if (next === activeClientId()) return;
+      setBoardClient(next);
+      state.hoursClient = next;
+      state.view = keepView;
+      render();
+    });
+  });
+}
+
+function bindCabinetSectionTabs() {
+  $("board")?.querySelectorAll("[data-cab-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.cabTab;
+      if (!isFinance() && next !== "crew") return;
+      const changed =
+        next === "month" || next === "overview"
+          ? openStudioFinance()
+          : next === "payouts"
+            ? openStudioPayouts()
+            : next === "clients"
+              ? openStudioClientsHub()
+              : next === "team"
+                ? openStudioTeam()
+                : next === "crew"
+                  ? openStudioCrew()
+                  : false;
       if (changed) render();
     });
   });
 }
 
-function studioPageHtml({ actions = "", body = "" }) {
-  return `<section class="ios-page studio-page">
-      <header class="ios-page-header studio-head">
+function studioPageHtml({ actions = "", body = "", lead = "" }) {
+  const tabs = cabinetSectionTabsHtml();
+  const head =
+    tabs || actions
+      ? `<header class="ios-page-header studio-head">
         <div class="studio-head-row">
-          ${studioTabsHtml()}
+          ${tabs}
           <div class="ios-page-actions">${actions}</div>
         </div>
+      </header>`
+      : "";
+  return `<section class="ios-page studio-page">
+      ${head}
+      ${lead || ""}
+      <div class="ios-stack">${body}</div>
+    </section>`;
+}
+
+/** Settings · Clients / Team / Crew — one toolbar row of section tabs. */
+function settingsPageChrome({ body = "", actions = "", lead = "" }) {
+  const tabs = cabinetSectionTabsHtml();
+  return `<section class="ios-page studio-page settings-page">
+      <header class="ios-page-header studio-head settings-toolbar">
+        ${tabs}
+        <div class="settings-toolbar-spacer" aria-hidden="true"></div>
+        <div class="ios-page-actions settings-toolbar-actions">${actions}</div>
+      </header>
+      ${lead || ""}
+      <div class="ios-stack">${body}</div>
+    </section>`;
+}
+
+function moneyPageChrome({ body = "", actions = "", clients = true, allClients = false, period = false }) {
+  const tabs = cabinetSectionTabsHtml();
+  const periodHtml = period ? moneyPeriodTriggerHtml() : "";
+  const clientSwitch = clients ? moneyClientSwitchHtml("Client", { all: allClients }) : "";
+  return `<section class="ios-page studio-page money-page">
+      <header class="ios-page-header studio-head money-toolbar">
+        ${tabs}
+        <div class="money-toolbar-spacer" aria-hidden="true"></div>
+        <div class="ios-page-actions money-toolbar-actions">${periodHtml}${actions}</div>
+        ${clientSwitch}
+      </header>
+      <div class="ios-stack">${body}</div>
+    </section>`;
+}
+
+function hoursPageChrome({ body = "", actions = "", kpis = "" }) {
+  // Hours = client reconciliation list — not Money tabs.
+  const clients = moneyClientSwitchHtml("Client");
+  return `<section class="ios-page studio-page hours-page">
+      <header class="ios-page-header studio-head hours-toolbar">
+        ${clients}
+        ${kpis ? `<div class="hours-toolbar-kpis sp-kpis">${kpis}</div>` : ""}
+        <div class="hours-toolbar-spacer" aria-hidden="true"></div>
+        <div class="ios-page-actions hours-toolbar-actions">${actions}</div>
       </header>
       <div class="ios-stack">${body}</div>
     </section>`;
@@ -11528,8 +13343,6 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
           ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
         </div>
       </div>
-      ${surfaceNoteHtml("MGX / Playables here = which boards appear under this client in the side menu. Off hides that board after Save.")}
-
       <p class="ios-section-label">Google Drive</p>
       <div class="ios-group">
         ${cabinetFieldRow("Root", `<input class="cab-drive-root ios-input" value="${escapeHtml(row.driveRoot || "")}" placeholder="https://drive.google.com/…" />`)}
@@ -11540,9 +13353,10 @@ function cabinetCardHtml(row, { collapsed = false } = {}) {
         <button type="button" class="ios-btn ios-btn-primary cab-save" disabled>Save</button>
         <button type="button" class="ios-btn ${row.archived ? "ios-btn-secondary" : "ios-btn-danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
       </div>`;
+  const mark = clientMark(row.id) || letter;
   return `<article class="ios-cabinet${row.archived ? " is-archived" : ""}${collapsed ? " is-collapsed" : ""}" data-id="${escapeHtml(row.id)}">
       <button type="button" class="ios-hero cab-toggle" aria-expanded="${collapsed ? "false" : "true"}">
-        <div class="ios-hero-icon" aria-hidden="true">${letter}</div>
+        <div class="ios-hero-icon${clientDotClass(row.id)}" aria-hidden="true">${escapeHtml(mark)}</div>
         <div class="ios-hero-text">
           <h3>${escapeHtml(row.label || row.id)}</h3>
           <p>${escapeHtml(summary)}</p>
@@ -11623,10 +13437,8 @@ function cabinetAddCardHtml() {
         <div class="ios-hero-icon" aria-hidden="true">+</div>
         <div class="ios-hero-text">
           <h3>New client</h3>
-          <p>Creates a client cabinet in the side menu (login + PIN live here, not in Team)</p>
         </div>
       </div>
-      <p class="ios-section-label">Basics</p>
       <div class="ios-group">
         ${cabinetFieldRow("Name", `<input class="cab-new-label ios-input" value="${escapeHtml(draft.label || "")}" placeholder="Client name" autocomplete="off" />`)}
         ${cabinetFieldRow(
@@ -11721,8 +13533,9 @@ function bindCabinetCards() {
         }
         if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
-        toast(state.previewMode ? "Saved in preview" : "Saved");
+        if (!state.previewMode) await refreshClientRegistry({ quiet: true });
         renderCabinets();
+        renderBoardsNav();
       } finally {
         setBusy(btn, false);
       }
@@ -11748,8 +13561,9 @@ function bindCabinetCards() {
         }
         if (out.state && !state.previewMode) applyState(out.state);
         state.cabinetList = out.cabinets || state.cabinetList;
-        toast(archived ? "Archived" : "Restored");
+        if (!state.previewMode) await refreshClientRegistry({ quiet: true });
         renderCabinets();
+        renderBoardsNav();
       } finally {
         setBusy(btn, false);
       }
@@ -11830,12 +13644,13 @@ function bindCabinetAddForm() {
       }
       if (out.state && !state.previewMode) applyState(out.state);
       state.cabinetList = out.cabinets || state.cabinetList;
+      if (!state.previewMode) await refreshClientRegistry({ quiet: true });
       state.cabinetsAddOpen = false;
       state.cabinetsAddDraft = { label: "", money: "month_end", mgx: true, play: false };
       state.cabinetsFocusId = out.cabinet?.id || "";
       if (state.cabinetsFocusId) state.cabinetsExpanded[state.cabinetsFocusId] = true;
-      toast(state.previewMode ? "Cabinet added in preview" : "Cabinet added");
       renderCabinets();
+      renderBoardsNav();
     } finally {
       setBusy(go, false);
     }
@@ -11844,79 +13659,58 @@ function bindCabinetAddForm() {
 
 function paintCabinetsView() {
   if (!isFinance() || state.view !== "cabinets") return;
-  const scopeAll = state.cabinetsScope === "all";
-  const cid = activeClientId();
+  // Settings · Clients always uses the hub list (one client path was leftover chrome).
+  state.cabinetsScope = "all";
   const rows = state.cabinetList || [];
-  const scoped = scopeAll ? rows : rows.filter((row) => row.id === cid);
   const status = state.cabinetsStatusFilter || "active";
-  const visible = scoped.filter((row) => {
+  const filterOpen = Boolean(state.cabinetsFilterOpen);
+  const visible = rows.filter((row) => {
     if (status === "active") return !row.archived;
     if (status === "archived") return Boolean(row.archived);
     return true;
   });
-  const nActive = scoped.filter((row) => !row.archived).length;
-  const nArchived = scoped.filter((row) => row.archived).length;
+  const nActive = rows.filter((row) => !row.archived).length;
+  const nArchived = rows.filter((row) => row.archived).length;
   const list = visible.length
     ? visible
         .map((row) =>
           cabinetCardHtml(row, {
-            collapsed: scopeAll ? !state.cabinetsExpanded[row.id] : false,
+            collapsed: !state.cabinetsExpanded[row.id],
           })
         )
         .join("")
-    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : scopeAll ? "No cabinets yet." : "No cabinet for this client."}</div>`;
-  const filters = scopeAll
-    ? `<div class="team-filters cab-filters" role="toolbar" aria-label="Filter cabinets">
-        <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>
-        <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>
-        <button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${scoped.length}</button>
-      </div>`
-    : "";
-  const minLen = Number(ownerAuthMeta.minPasswordLen) || 10;
-  const ownerLock = scopeAll
-    ? `<div class="ios-group owner-lock" id="ownerLock">
-        <div class="ios-row">
-          <div class="ios-row-label">
-            <strong>DL lock</strong>
-            <span class="ios-secondary">${
-              ownerAuthMeta.password
-                ? "Password on — desk PIN alone cannot open DL"
-                : ownerAuthMeta.google
-                  ? "Google ready — set a password too so you are not stuck on one device"
-                  : `PIN is too short for accounting — set a password (≥ ${minLen} chars)`
-            }</span>
-          </div>
+    : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : "No cabinets yet."}</div>`;
+  const filterChips = [
+    `<button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active${nActive ? ` · ${nActive}` : ""}</button>`,
+    `<button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived${nArchived ? ` · ${nArchived}` : ""}</button>`,
+    `<button type="button" class="team-chip${status === "all" ? " is-on" : ""}" data-cab-status="all">All · ${rows.length}</button>`,
+  ].join("");
+  // Top: Add · Filter. Below: add form (if open) + client cards. Drive lives on each card.
+  const body = `<div class="team-shell cab-shell settings-reading">
+      <div class="team-add-row cab-add-row">
+        <button type="button" class="btn primary" id="cabAdd">Add client</button>
+        <div class="team-filter-wrap">
+          <button type="button" class="btn ghost" id="cabFilterBtn" aria-expanded="${filterOpen ? "true" : "false"}">Filter${status !== "active" ? " · on" : ""}</button>
+          <div class="team-filter-pop" id="cabFilterPop"${filterOpen ? "" : " hidden"}>${filterChips}</div>
         </div>
-        <div class="ios-row owner-lock-fields">
-          <input id="ownerPasswordNew" class="ios-input" type="password" autocomplete="new-password" placeholder="New DL password" />
-          <input id="ownerPasswordAgain" class="ios-input" type="password" autocomplete="new-password" placeholder="Repeat password" />
-          <button type="button" class="ios-btn ios-btn-primary" id="ownerPasswordSave">${ownerAuthMeta.password ? "Change" : "Set password"}</button>
-        </div>
-      </div>`
-    : "";
-  const body = `${ownerLock}${filters}${scopeAll && status !== "archived" ? cabinetAddCardHtml() : ""}${list}`;
-  const actions = `
-          ${scopeAll ? `<button type="button" class="ios-btn ios-btn-primary" id="cabAdd">Add</button>` : ""}
-          <button type="button" class="ios-btn ios-btn-secondary" id="cabRefresh">Refresh</button>
-          ${scopeAll ? "" : `<button type="button" class="ios-btn ios-btn-secondary" id="cabOpenAll">All</button>`}`;
-  $("board").innerHTML = studioPageHtml({ actions, body });
-  bindStudioTabs();
-  loadOwnerAuthMeta().then((meta) => {
-    if (state.view !== "cabinets") return;
-    const hint = $("ownerLock")?.querySelector(".ios-secondary");
-    if (!hint) return;
-    hint.textContent = meta.password
-      ? "Password on — desk PIN alone cannot open DL"
-      : meta.google
-        ? "Google ready — set a password too so you are not stuck on one device"
-        : `PIN is too short for accounting — set a password (≥ ${Number(meta.minPasswordLen) || 10} chars)`;
-    const save = $("ownerPasswordSave");
-    if (save) save.textContent = meta.password ? "Change" : "Set password";
+      </div>
+      ${status !== "archived" ? cabinetAddCardHtml() : ""}
+      <div class="cab-list">${list}</div>
+    </div>`;
+  $("board").innerHTML = settingsPageChrome({ body });
+  bindCabinetSectionTabs();
+  $("cabFilterBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.cabinetsFilterOpen = !state.cabinetsFilterOpen;
+    const pop = $("cabFilterPop");
+    const btn = $("cabFilterBtn");
+    if (pop) pop.hidden = !state.cabinetsFilterOpen;
+    if (btn) btn.setAttribute("aria-expanded", state.cabinetsFilterOpen ? "true" : "false");
   });
-  $("ownerPasswordSave")?.addEventListener("click", () => submitOwnerPasswordSet());
   $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.cabinetsStatusFilter = btn.dataset.cabStatus || "active";
+      state.cabinetsFilterOpen = false;
       paintCabinetsView();
     });
   });
@@ -11929,15 +13723,6 @@ function paintCabinetsView() {
     focus?.classList.add("is-flash");
     setTimeout(() => focus?.classList.remove("is-flash"), 1600);
   }
-  $("cabRefresh")?.addEventListener("click", () => {
-    state.cabinetList = null;
-    renderCabinets();
-  });
-  $("cabOpenAll")?.addEventListener("click", () => {
-    state.cabinetsScope = "all";
-    state.cabinetList = null;
-    renderCabinets();
-  });
 }
 
 function renderCabinets() {
@@ -11954,46 +13739,31 @@ function renderCabinets() {
   });
 }
 
-function teamPersonMetaHtml(p) {
+function teamPayoutLabel(p) {
   const bits = personPayBits(p);
-  const chips = [];
-  const pin = String(p.pin || "").trim();
-  chips.push(
-    pin
-      ? `<span class="team-meta-chip is-ok">PIN</span>`
-      : `<span class="team-meta-chip is-warn">No PIN</span>`,
-  );
-  if (bits.fop) {
-    const seat = bits.seat || "FOP";
-    chips.push(
-      bits.fopReady
-        ? `<span class="team-meta-chip is-fop">FOP · ${escapeHtml(seat)}</span>`
-        : `<span class="team-meta-chip is-warn">FOP · setup</span>`,
-    );
-  } else if (bits.card) {
-    chips.push(`<span class="team-meta-chip">Card · ${escapeHtml(bits.card.slice(-4))}</span>`);
-  } else if (bits.iban) {
-    chips.push(`<span class="team-meta-chip">IBAN · ${escapeHtml(bits.iban.slice(-4))}</span>`);
-  } else {
-    chips.push(`<span class="team-meta-chip is-warn">Pay · missing</span>`);
-  }
-  return chips.join("");
+  if (bits.fop) return bits.fopReady ? "FOP" : "FOP · setup";
+  if (bits.card) return "Card ••••";
+  if (bits.iban) return "IBAN ••••";
+  return "Missing";
 }
 
 function teamPersonRowHtml(p) {
-  return `<button type="button" class="team-tile" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
-      <div class="team-avatar" aria-hidden="true">${avatarHtml(p)}</div>
-      <div class="team-tile-main">
-        <div class="team-tile-top">
-          <span class="team-person-name">${escapeHtml(displayName(p))}</span>
-          ${jobBadgeHtml(p)}
-        </div>
-        <div class="team-person-meta">${teamPersonMetaHtml(p)}</div>
-      </div>
+  const pin = String(p.pin || "").trim();
+  const pay = teamPayoutLabel(p);
+  const payMuted = pay === "Missing" || pay.includes("setup");
+  const seat = jobMeta(p).code;
+  return `<button type="button" class="team-row" data-id="${escapeHtml(p.id)}" data-role="${escapeHtml(p.role || "")}" data-open-person="${escapeHtml(p.id)}">
+      <span class="team-row-name">
+        ${avatarHtml(p)}
+        <span class="team-person-name">${escapeHtml(displayName(p))}</span>
+      </span>
+      <span class="team-row-seat"><span class="fin-who-tag">${escapeHtml(seat)}</span></span>
+      <span class="team-row-pin${pin ? "" : " is-muted"}">${pin ? "Set" : "Missing"}</span>
+      <span class="team-row-pay${payMuted ? " is-muted" : ""}">${escapeHtml(pay)}</span>
     </button>`;
 }
 
-function teamGroupSectionsHtml(people) {
+function teamListHtml(people) {
   const filter = state.teamGroupFilter || "all";
   const byRole = new Map();
   for (const p of people) {
@@ -12005,31 +13775,502 @@ function teamGroupSectionsHtml(people) {
     rows.sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
   }
   const groups = TEAM_GROUPS.filter((g) => filter === "all" || g.id === filter);
-  const orphanRoles = [...byRole.keys()].filter((role) => !TEAM_GROUPS.some((g) => g.id === role));
-  const section = (id, label, rows) => {
-    if (!rows.length && filter === "all") return "";
-    if (!rows.length) {
-      return `<section class="team-section" data-role="${escapeHtml(id)}">
-        <p class="ios-section-label">${escapeHtml(label)}</p>
-        <p class="team-empty-hint">No one here yet — add below.</p>
-      </section>`;
-    }
-    return `<section class="team-section" data-role="${escapeHtml(id)}">
-        <p class="ios-section-label">${escapeHtml(label)} · ${rows.length}</p>
-        <div class="team-people">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>
-      </section>`;
-  };
-  const blocks = groups.map((g) => section(g.id, g.label, byRole.get(g.id) || [])).join("");
-  const orphanBlocks =
-    filter === "all"
-      ? orphanRoles.map((role) => section(role, ROLE_LABEL[role] || role, byRole.get(role) || [])).join("")
-      : "";
-  return `<div class="team-board">${blocks}${orphanBlocks}</div>`;
+  const blocks = groups
+    .map((g) => {
+      const rows = (byRole.get(g.id) || [])
+        .slice()
+        .sort((a, b) => String(displayName(a)).localeCompare(String(displayName(b)), undefined, { sensitivity: "base" }));
+      if (!rows.length && filter === "all") return "";
+      if (!rows.length) {
+        return `<section class="team-section" data-role="${escapeHtml(g.id)}">
+          <div class="team-group-h">${escapeHtml(g.label)}</div>
+          <p class="team-empty-hint">No one here yet.</p>
+        </section>`;
+      }
+      return `<section class="team-section" data-role="${escapeHtml(g.id)}">
+          <div class="team-group-h">${escapeHtml(g.label)} · ${rows.length}</div>
+          <div class="team-people is-list">${rows.map((p) => teamPersonRowHtml(p)).join("")}</div>
+        </section>`;
+    })
+    .join("");
+  if (!blocks) return `<p class="team-empty-hint">No one here yet.</p>`;
+  return `<div class="team-board team-table-wrap">
+      <div class="team-table-head" aria-hidden="true">
+        <span>Name</span><span>Seat</span><span>PIN</span><span>Payout</span>
+      </div>
+      ${blocks}
+    </div>`;
 }
 
 function studioPeople() {
   // Team = studio crew. Client portal logins are edited under Studio · Clients.
   return (state.db.people || []).filter((p) => p && p.role !== "client");
+}
+
+function crewRoleLabel(role) {
+  if (role === "designer") return "Motion design";
+  if (role === "art_director") return "Art Director";
+  if (role === "programmer") return "Programmer";
+  if (role === "teamlead") return "Team Lead";
+  return role || "";
+}
+
+function crewLeadSummary(pid) {
+  const rows = crewRows().filter((r) => String(r.leadId || "") === String(pid));
+  if (!rows.length) return "No crew yet.";
+  return rows
+    .map((r) => {
+      const c = clientMeta(r.clientId);
+      const d = clientDirections(c).find((x) => x.id === r.direction);
+      const names = (r.members || []).map((id) => person(id)?.name || id).join(", ") || "no people yet";
+      return `${c?.label || r.clientId} · ${d?.label || r.direction}: ${names}`;
+    })
+    .join(" · ");
+}
+
+const CREW_SEATS = [
+  { id: "teamlead", label: "TL", role: "teamlead" },
+  { id: "designer", label: "MD", role: "designer" },
+  { id: "art_director", label: "AD", role: "art_director" },
+  { id: "programmer", label: "DEV", role: "programmer" },
+];
+
+function crewSeatLabel(role) {
+  return CREW_SEATS.find((s) => s.role === role || s.id === role)?.label || crewRoleLabel(role);
+}
+
+function crewDirectionChipsHtml(saved) {
+  const leadId = String(saved.leadId || "");
+  const members = (saved.members || []).map(String);
+  const chips = [];
+  if (leadId) {
+    const p = person(leadId);
+    chips.push(
+      `<span class="crew-chip" data-crew-chip data-seat="teamlead" data-pid="${escapeHtml(leadId)}"><b>TL</b> ${escapeHtml(p?.name || leadId)} <button type="button" class="crew-chip-x" data-crew-remove="teamlead" aria-label="Remove">×</button></span>`
+    );
+  }
+  for (const id of members) {
+    const p = person(id);
+    const seat = crewSeatLabel(p?.role || "");
+    chips.push(
+      `<span class="crew-chip" data-crew-chip data-seat="${escapeHtml(p?.role || "designer")}" data-pid="${escapeHtml(id)}"><b>${escapeHtml(seat)}</b> ${escapeHtml(p?.name || id)} <button type="button" class="crew-chip-x" data-crew-remove="${escapeHtml(id)}" aria-label="Remove">×</button></span>`
+    );
+  }
+  if (!chips.length) {
+    return `<div class="crew-empty-state">
+        <p class="crew-empty-title">No crew on this line yet.</p>
+        <p class="crew-empty-hint">Crew set here is offered first in Who works this.</p>
+      </div>`;
+  }
+  return `<div class="crew-chips">${chips.join("")}</div>`;
+}
+
+function crewDirectionCardHtml(cid, direction, saved, clientLabel) {
+  const title = clientLabel ? `${clientLabel} · ${direction.label}` : direction.label;
+  return `<article class="crew-dir-card" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}" data-lead="${escapeHtml(String(saved.leadId || ""))}" data-members="${escapeHtml((saved.members || []).map(String).join(","))}">
+      <header class="crew-dir-h">
+        <h3>${escapeHtml(title)}</h3>
+        <button type="button" class="btn crew-add-btn" data-crew-add>Add</button>
+      </header>
+      ${crewDirectionChipsHtml(saved)}
+    </article>`;
+}
+
+function renderCrew() {
+  if (!canOps()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  // Client → horizontal direction cards → Add+ (seat, then person).
+  const cid = activeClientId();
+  const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
+  const dirs = clientDirections(client);
+  const cards = dirs.length
+    ? `<div class="crew-dir-grid">${dirs
+        .map((direction) => {
+          const saved = crewRows().find((r) => r.clientId === cid && r.direction === direction.id) || {};
+          return crewDirectionCardHtml(cid, direction, saved, client?.label || "");
+        })
+        .join("")}</div>`
+    : `<p class="ios-empty">${client?.label ? "No boards for this client." : "Add a client first."}</p>`;
+  const keep = crewAddSession ? { ...crewAddSession } : null;
+  $("board").innerHTML = settingsPageChrome({
+    body: `<div class="team-shell crew-shell settings-reading">
+      ${moneyClientSwitchHtml("Client for crew")}
+      ${cards}
+      <div class="crew-add-pop" id="crewAddPop" hidden>
+        <div class="crew-add-panel" role="dialog" aria-modal="true" aria-label="Add to crew">
+          <header class="crew-add-h">
+            <button type="button" class="btn ghost" id="crewAddBack" hidden>←</button>
+            <strong id="crewAddTitle">Seat</strong>
+            <button type="button" class="btn ghost" id="crewAddClose" aria-label="Close">×</button>
+          </header>
+          <div class="crew-add-body" id="crewAddBody"></div>
+        </div>
+      </div>
+    </div>`,
+  });
+  bindCabinetSectionTabs();
+  bindMoneyClientSwitch("crew");
+  bindCrewBoard();
+  if (keep?.cid && keep?.dir) {
+    openCrewAddPop(keep.cid, keep.dir);
+    if (keep.seat) paintCrewAddPeople(keep.seat);
+  }
+}
+
+let crewAddSession = null; // { cid, dir, seat }
+let crewDirtyGen = 0; // bumps on every local crew edit; sync must not clobber
+let crewSavePending = 0;
+let crewSaveQueue = Promise.resolve();
+let crewSaveTimer = 0;
+
+function cloneCrewRows(rows = crewRows()) {
+  return (rows || []).map((r) => ({
+    clientId: String(r.clientId || ""),
+    direction: String(r.direction || ""),
+    leadId: String(r.leadId || ""),
+    members: [...(r.members || [])].map(String).filter(Boolean),
+  }));
+}
+
+function crewPopOpen() {
+  const pop = $("crewAddPop");
+  return Boolean(crewAddSession) || Boolean(pop && !pop.hidden);
+}
+
+/** True while local crew edits are not fully ack'd by the server. */
+function crewGuardingLocal() {
+  return crewDirtyGen > 0 || crewSavePending > 0 || crewPopOpen();
+}
+
+function patchLocalCrewRow(cid, dir, leadId, members) {
+  if (!state.db) return null;
+  if (!state.db.meta) state.db.meta = {};
+  const next = {
+    clientId: String(cid || ""),
+    direction: String(dir || ""),
+    leadId: String(leadId || ""),
+    members: [...(members || [])].map(String).filter(Boolean),
+  };
+  const kept = cloneCrewRows().filter(
+    (r) => !(r.clientId === next.clientId && r.direction === next.direction)
+  );
+  state.db.meta.crews = [...kept, next];
+  if (next.leadId || next.members.length) state.db.meta.crewOn = true;
+  // Mark dirty BEFORE any await/microtask so live-sync cannot restore removed people.
+  crewDirtyGen += 1;
+  return next;
+}
+
+function paintCrewCard(card, saved) {
+  if (!card) return;
+  const leadId = String(saved?.leadId || "");
+  const members = [...(saved?.members || [])].map(String).filter(Boolean);
+  const memKey = members.join(",");
+  if (card.dataset.lead === leadId && card.dataset.members === memKey && card.querySelector(".crew-chips, .crew-empty")) {
+    return;
+  }
+  card.dataset.lead = leadId;
+  card.dataset.members = memKey;
+  const host = card.querySelector(".crew-chips, .crew-empty");
+  const html = crewDirectionChipsHtml({ leadId, members });
+  if (host) host.outerHTML = html;
+  else card.insertAdjacentHTML("beforeend", html);
+}
+
+function refreshCrewCardsFromState() {
+  const root = $("board")?.querySelector(".crew-shell");
+  if (!root || state.view !== "crew") return;
+  for (const card of root.querySelectorAll("[data-crew-board]")) {
+    const saved =
+      crewRows().find(
+        (r) =>
+          String(r.clientId || "") === String(card.dataset.cid || "") &&
+          String(r.direction || "") === String(card.dataset.dir || "")
+      ) || {};
+    paintCrewCard(card, saved);
+  }
+}
+
+/** Live sync / applyState must not wipe in-flight crew edits. */
+function preserveLocalCrewsOver(db) {
+  if (!crewGuardingLocal() || !state.db?.meta) return;
+  const localCrews = cloneCrewRows();
+  const localOn = state.db.meta.crewOn;
+  const localRev = Number(state.db.meta.rev || 0) || 0;
+  if (db?.meta && typeof db.meta === "object") {
+    db.meta.crews = localCrews;
+    db.meta.crewOn = localOn;
+    const remoteRev = Number(db.meta.rev || 0) || 0;
+    if (localRev > remoteRev) db.meta.rev = localRev;
+  }
+}
+
+function closeCrewAddPop() {
+  const pop = $("crewAddPop");
+  crewAddSession = null;
+  if (!pop) return;
+  pop.hidden = true;
+  delete pop.dataset.cid;
+  delete pop.dataset.dir;
+  delete pop.dataset.seat;
+}
+
+function paintCrewAddSeats() {
+  const body = $("crewAddBody");
+  const title = $("crewAddTitle");
+  const back = $("crewAddBack");
+  const pop = $("crewAddPop");
+  if (!body) return;
+  if (pop) delete pop.dataset.seat;
+  if (crewAddSession) crewAddSession.seat = null;
+  if (title) title.textContent = "Seat";
+  if (back) back.hidden = true;
+  body.innerHTML = `<div class="crew-seat-grid">${CREW_SEATS.map(
+    (s) => `<button type="button" class="crew-seat-btn" data-crew-seat="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`
+  ).join("")}</div>`;
+}
+
+function crewAddSelectedIds() {
+  return [...($("crewAddBody")?.querySelectorAll("[data-crew-toggle].is-on") || [])]
+    .map((btn) => btn.dataset.crewToggle)
+    .filter(Boolean);
+}
+
+function refreshCrewAddApplyBtn() {
+  const btn = $("crewAddApply");
+  if (!btn) return;
+  const n = crewAddSelectedIds().length;
+  const seat = CREW_SEATS.find((s) => s.id === ($("crewAddPop")?.dataset.seat || crewAddSession?.seat));
+  const multi = seat && seat.id !== "teamlead";
+  btn.disabled = n < 1;
+  btn.textContent = n < 1 ? "Add" : multi && n > 1 ? `Add · ${n}` : "Add";
+}
+
+function paintCrewAddPeople(seatId) {
+  const body = $("crewAddBody");
+  const title = $("crewAddTitle");
+  const back = $("crewAddBack");
+  const pop = $("crewAddPop");
+  if (!body || !pop) return;
+  const seat = CREW_SEATS.find((s) => s.id === seatId) || CREW_SEATS[0];
+  pop.dataset.seat = seat.id;
+  if (crewAddSession) crewAddSession.seat = seat.id;
+  if (title) title.textContent = seat.label;
+  if (back) back.hidden = false;
+  const cid = pop.dataset.cid || crewAddSession?.cid || "";
+  const dir = pop.dataset.dir || crewAddSession?.dir || "";
+  const saved =
+    crewRows().find((r) => String(r.clientId || "") === String(cid) && String(r.direction || "") === String(dir)) ||
+    {};
+  const leadId = String(saved.leadId || "");
+  const members = (saved.members || []).map(String);
+  const taken = new Set([leadId, ...members].filter(Boolean));
+  const pool = (state.db?.people || []).filter((p) => {
+    if (p.role !== seat.role) return false;
+    if (seat.id === "teamlead") return true;
+    return !taken.has(p.id);
+  });
+  const multi = seat.id !== "teamlead";
+  body.innerHTML = pool.length
+    ? `<div class="crew-people-pick" data-crew-multi="${multi ? "1" : "0"}">${pool
+        .map((p) => {
+          const on = seat.id === "teamlead" && p.id === leadId;
+          return `<button type="button" class="crew-person-btn${on ? " is-on" : ""}" data-crew-toggle="${escapeHtml(p.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(p.name || p.id)}</button>`;
+        })
+        .join("")}</div>
+        <div class="crew-add-foot">
+          <button type="button" class="btn primary" id="crewAddApply" data-crew-apply disabled>Add</button>
+        </div>`
+    : `<p class="crew-empty">No free ${escapeHtml(seat.label)} in Team.</p>`;
+  refreshCrewAddApplyBtn();
+}
+
+function openCrewAddPop(cid, dir) {
+  const pop = $("crewAddPop");
+  if (!pop) return;
+  crewAddSession = { cid: String(cid || ""), dir: String(dir || ""), seat: null };
+  pop.dataset.cid = crewAddSession.cid;
+  pop.dataset.dir = crewAddSession.dir;
+  delete pop.dataset.seat;
+  pop.hidden = false;
+  paintCrewAddSeats();
+}
+
+function toggleCrewPerson(btn) {
+  const multi = $("crewAddBody")?.querySelector(".crew-people-pick")?.dataset.crewMulti === "1";
+  if (!btn) return;
+  if (!multi) {
+    $("crewAddBody")?.querySelectorAll("[data-crew-toggle].is-on").forEach((el) => {
+      if (el !== btn) {
+        el.classList.remove("is-on");
+        el.setAttribute("aria-pressed", "false");
+      }
+    });
+  }
+  const on = !btn.classList.contains("is-on");
+  btn.classList.toggle("is-on", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  refreshCrewAddApplyBtn();
+}
+
+function applyCrewPicks() {
+  const pop = $("crewAddPop");
+  if (!pop || pop.dataset.crewApplying === "1") return;
+  const cid = pop.dataset.cid || crewAddSession?.cid;
+  const dir = pop.dataset.dir || crewAddSession?.dir;
+  const seat = pop.dataset.seat || crewAddSession?.seat;
+  const ids = crewAddSelectedIds();
+  if (!cid || !dir || !seat || !ids.length) return;
+  pop.dataset.crewApplying = "1";
+  try {
+    const saved =
+      crewRows().find((r) => String(r.clientId || "") === String(cid) && String(r.direction || "") === String(dir)) ||
+      {};
+    let leadId = String(saved.leadId || "");
+    let members = (saved.members || []).map(String);
+    if (seat === "teamlead") leadId = ids[0] || "";
+    else {
+      for (const id of ids) {
+        if (!members.includes(id)) members = [...members, id];
+      }
+    }
+    const next = patchLocalCrewRow(cid, dir, leadId, members);
+    const card = $("board")?.querySelector(
+      `[data-crew-board][data-cid="${CSS.escape(cid)}"][data-dir="${CSS.escape(dir)}"]`
+    );
+    paintCrewCard(card, next);
+    paintCrewAddSeats();
+    queueCrewSave({ quiet: true });
+  } finally {
+    delete pop.dataset.crewApplying;
+  }
+}
+
+function removeCrewChip(card, removeKey) {
+  if (!card) return;
+  const cid = card.dataset.cid;
+  const dir = card.dataset.dir;
+  // Prefer live meta.crews — dataset can lag behind a prior optimistic edit.
+  const saved = crewRows().find(
+    (r) => String(r.clientId || "") === String(cid) && String(r.direction || "") === String(dir)
+  );
+  let leadId = saved ? String(saved.leadId || "") : String(card.dataset.lead || "");
+  let members = saved
+    ? [...(saved.members || [])].map(String).filter(Boolean)
+    : String(card.dataset.members || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+  if (removeKey === "teamlead") leadId = "";
+  else members = members.filter((id) => id !== removeKey);
+  const next = patchLocalCrewRow(cid, dir, leadId, members);
+  paintCrewCard(card, next);
+  queueCrewSave({ quiet: true });
+}
+
+function bindCrewBoard() {
+  const root = $("board")?.querySelector(".crew-shell");
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = "1";
+  root.addEventListener("click", (e) => {
+    const add = e.target.closest("[data-crew-add]");
+    if (add) {
+      e.preventDefault();
+      e.stopPropagation();
+      const card = add.closest("[data-crew-board]");
+      if (!card) return;
+      openCrewAddPop(card.dataset.cid, card.dataset.dir);
+      return;
+    }
+    const rm = e.target.closest("[data-crew-remove]");
+    if (rm) {
+      e.preventDefault();
+      e.stopPropagation();
+      removeCrewChip(rm.closest("[data-crew-board]"), rm.dataset.crewRemove);
+      return;
+    }
+    const pop = $("crewAddPop");
+    if (pop && !pop.hidden) {
+      if (e.target === pop || e.target.id === "crewAddClose") {
+        closeCrewAddPop();
+        return;
+      }
+      if (e.target.closest(".crew-add-panel")) {
+        e.stopPropagation();
+        if (e.target.id === "crewAddBack" || e.target.closest("#crewAddBack")) {
+          paintCrewAddSeats();
+          return;
+        }
+        const seat = e.target.closest("[data-crew-seat]");
+        if (seat) {
+          paintCrewAddPeople(seat.dataset.crewSeat);
+          return;
+        }
+        const toggle = e.target.closest("[data-crew-toggle]");
+        if (toggle) {
+          toggleCrewPerson(toggle);
+          return;
+        }
+        if (e.target.closest("[data-crew-apply]") || e.target.id === "crewAddApply") {
+          applyCrewPicks();
+        }
+      }
+    }
+  });
+}
+
+function queueCrewSave(opts = {}) {
+  clearTimeout(crewSaveTimer);
+  // Coalesce rapid chip removes / multi-adds into one write.
+  crewSaveTimer = setTimeout(() => {
+    saveCrew(opts).catch(() => toast("Could not save crew"));
+  }, 140);
+}
+
+function saveCrew(opts = {}) {
+  const run = () => saveCrewNow(opts);
+  crewSaveQueue = crewSaveQueue.then(run, run);
+  return crewSaveQueue;
+}
+
+async function saveCrewNow(opts = {}) {
+  if (!canOps()) return;
+  const quiet = Boolean(opts.quiet);
+  const genAtStart = crewDirtyGen;
+  const rows = cloneCrewRows();
+  crewSavePending++;
+  try {
+    const out = await api("/api/crew", { rows });
+    if (out.error || !out.state) {
+      toast(out.error || "Could not save crew");
+      return;
+    }
+    // Snapshot any edits that landed while the request was in flight.
+    const newerLocal = crewDirtyGen !== genAtStart ? cloneCrewRows() : null;
+    const newerOn = newerLocal ? state.db?.meta?.crewOn : null;
+    const serverCrews = cloneCrewRows(out.state?.meta?.crews || out.crews || []);
+    applyState(out.state, { render: false });
+    if (newerLocal && state.db?.meta) {
+      state.db.meta.crews = newerLocal;
+      if (newerOn != null) state.db.meta.crewOn = newerOn;
+      // Flush the newer local rows — do not clear dirty yet.
+      queueCrewSave({ quiet: true });
+    } else if (state.db?.meta) {
+      // This ack matches the edit we sent — take server crews and release the guard.
+      state.db.meta.crews = serverCrews;
+      crewDirtyGen = 0;
+      if (state.view === "crew") refreshCrewCardsFromState();
+    }
+    if (!quiet && !crewPopOpen() && !newerLocal) {
+      toast(out.crewOn ? "Crew saved" : "Crew saved · Team Lead visibility stays as it was");
+      render();
+    }
+  } finally {
+    crewSavePending = Math.max(0, crewSavePending - 1);
+  }
 }
 
 function renderTeam() {
@@ -12038,8 +14279,10 @@ function renderTeam() {
     render();
     return;
   }
+  // Top: Add + посада. Below: people by seat. Filter lives in a shop-style pop.
   const people = [...studioPeople()];
-  const filter = state.teamGroupFilter || "all";
+  const filter = "all";
+  const filterOpen = false;
   const chips = [
     `<button type="button" class="team-chip${filter === "all" ? " is-on" : ""}" data-team-group="all">All</button>`,
     ...TEAM_GROUPS.map((g) => {
@@ -12048,22 +14291,31 @@ function renderTeam() {
     }),
   ].join("");
   const body = `
-      <div class="team-shell">
-        <p class="team-hint">Open a person for PIN, pay, and FOP.</p>
-        <div class="team-filters" role="toolbar" aria-label="Filter by role">${chips}</div>
-        ${teamGroupSectionsHtml(people)}
-        <p class="ios-section-label">Add person</p>
-        <div class="team-add">
-          <select class="ios-select" id="addJob">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-          <button class="ios-btn ios-btn-primary" type="button" id="addPerson">Add</button>
+      <div class="team-shell settings-reading">
+        <div class="team-add-row">
+          <label class="team-role-filter">Role
+            <select class="settings-select" id="addJob" aria-label="Role for new person">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+          </label>
+          <div class="team-add-spacer" aria-hidden="true"></div>
+          <button class="btn primary" type="button" id="addPerson">+ Add person</button>
         </div>
+        ${teamListHtml(people)}
       </div>
       `;
-  $("board").innerHTML = studioPageHtml({ body });
-  bindStudioTabs();
+  $("board").innerHTML = settingsPageChrome({ body });
+  bindCabinetSectionTabs();
+  $("teamFilterBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.teamFilterOpen = !state.teamFilterOpen;
+    const pop = $("teamFilterPop");
+    const btn = $("teamFilterBtn");
+    if (pop) pop.hidden = !state.teamFilterOpen;
+    if (btn) btn.setAttribute("aria-expanded", state.teamFilterOpen ? "true" : "false");
+  });
   $("board").querySelectorAll("[data-team-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.teamGroupFilter = btn.dataset.teamGroup || "all";
+      state.teamFilterOpen = false;
       renderTeam();
     });
   });
@@ -12078,7 +14330,6 @@ function renderTeam() {
       return;
     }
     applyState(out.state);
-    toast("Person added");
     const added = (out.person && out.person.id) || (out.state.people || []).slice().reverse().find((p) => p.role === job)?.id;
     if (added) openPersonCard(added);
   };
@@ -12099,7 +14350,7 @@ function openDeletePerson(id) {
     return;
   }
   if (p.role === "client") {
-    toast("Client logins are in Studio · Clients — not Team");
+    toast("Client logins are in Cabinet · Client — not Team");
     return;
   }
   const held = assignedTo(id);
@@ -12149,11 +14400,6 @@ async function confirmDeletePerson() {
     }
     reassignTo = raw === "__none__" ? "" : raw;
   }
-  const flushed = await flushTeamNames();
-  if (flushed.error) {
-    toast(flushed.error);
-    return;
-  }
   const payload = { id, role: me().role, actorId: me().id };
   if (held.length) payload.reassignTo = reassignTo;
   const out = await api("/api/people/delete", payload);
@@ -12184,25 +14430,18 @@ function helpPersonOptions(t, selectedId, assigneeId, fromTask) {
   const source = fromDom.length ? fromDom : helpEntries(t).map((row) => row.id);
   const taken = new Set(source.filter((id) => id && id !== selectedId));
   if (who) taken.add(who);
-  return designers()
-    .filter((p) => p.id !== who && (p.id === selectedId || !taken.has(p.id)))
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === selectedId && p.id !== who ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-    )
-    .join("");
+  const entries = assignEntries(designers(), t, [selectedId]).filter(
+    ({ person: p }) => p.id !== who && (p.id === selectedId || !taken.has(p.id))
+  );
+  return assignOptionsHtml(entries, selectedId === who ? "" : selectedId);
 }
-function playableRoleOptions(list, selected, taken, kind) {
+function playableRoleOptions(list, selected, taken, kind, t) {
   const skip = new Set([...(taken || [])].filter((id) => id && id !== selected));
   const label = kind === "dev" ? "pick DEV" : "pick AD";
-  const opts = list
-    .filter((p) => p.id === selected || !skip.has(p.id))
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-    )
-    .join("");
-  return `<option value="">— ${label}</option>${opts}`;
+  const entries = assignEntries(list, t, [selected]).filter(
+    ({ person: p }) => p.id === selected || !skip.has(p.id)
+  );
+  return assignOptionsHtml(entries, selected, `— ${label}`);
 }
 function quoteOnDrive(t) {
   if (hrefOf(t?.quoteUrl || "")) return true;
@@ -12241,7 +14480,7 @@ function moneyChipHtml(t) {
   return `<span class="money-chip ${escapeHtml(key)}">${escapeHtml(label)}</span>`;
 }
 function slotomaniaMoneyHtml(t) {
-  if (!isSlotomania(t) || !canOps()) return "";
+  if (!isSlotomania(t) || !isFinance()) return "";
   const boardHours = Number(t.hours) || 0;
   const hours = Number(t.quoteHours) || 0;
   const amount = Number(t.quoteAmount) || hours * 40;
@@ -12266,12 +14505,12 @@ function slotomaniaMoneyHtml(t) {
   const amountHint = hours
     ? `quoted ${hours} h × $40 = $${amount}`
     : boardHours
-      ? `board ${boardHours} h — set quote hours, then Approve`
-      : "quote PDF in Drive lights Quoted; then set hours + Approve";
+      ? `board ${boardHours} h`
+      : "";
+  const moneyLine = [status, amountHint, invMeta].filter(Boolean).join(" · ");
   return `<section class="sl-money">
       <h3>Slotomania money</h3>
-      <p class="status-hint">${escapeHtml(status)} · ${escapeHtml(amountHint)}${invMeta ? ` · ${escapeHtml(invMeta)}` : ""}.</p>
-      ${surfaceNoteHtml("Flow: Quote (Drive folder) → Approve hours → PO → Invoiced. Name invoices like the quote file.")}
+      ${moneyLine ? `<p class="status-hint">${escapeHtml(moneyLine)}</p>` : ""}
       ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stQuoteHours">Quote hours</label>
@@ -12290,10 +14529,10 @@ function slotomaniaMoneyHtml(t) {
 function playableOwnerHtml(id, empty) {
   return id && person(id) ? personCell(id) : `<span class="play-seat-empty">${empty}</span>`;
 }
-function playableSplitRowHtml(kind, row, taken) {
+function playableSplitRowHtml(kind, row, taken, t) {
   const list = kind === "dev" ? programmers() : artDirectors();
   return `<div class="play-seat-row play-split-row" data-kind="${kind}">
-      <select class="play-split-person">${playableRoleOptions(list, row.id, taken, kind)}</select>
+      <select class="play-split-person">${playableRoleOptions(list, row.id, taken, kind, t)}</select>
       <input class="play-split-hours" type="number" min="0.1" step="0.1" value="${row.hours || ""}" />
       <button type="button" class="btn ghost help-del" title="Remove">×</button>
     </div>`;
@@ -12333,13 +14572,7 @@ function playableSeatHtml(kind, t, editable) {
     const roster = motionDesigners();
     const ownerPick = canAssignPlayable()
       ? `<select id="stMotion" class="play-owner-pick" aria-label="${title}">
-          <option value="">— ${title}</option>
-          ${roster
-            .map(
-              (p) =>
-                `<option value="${p.id}" ${ownerId === p.id ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-            )
-            .join("")}
+          ${assignOptionsHtml(assignEntries(roster, t, [ownerId]), ownerId, `— ${title}`)}
         </select>`
       : `<div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>`;
     const ownerRow = editable
@@ -12375,13 +14608,7 @@ function playableSeatHtml(kind, t, editable) {
   const roster = isAd ? artDirectors() : programmers();
   const ownerPick = canAssignPlayable()
     ? `<select id="${isAd ? "stPerson" : "stProgrammer"}" class="play-owner-pick" aria-label="${title}">
-        <option value="">— ${title}</option>
-        ${roster
-          .map(
-            (p) =>
-              `<option value="${p.id}" ${ownerId === p.id ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-          )
-          .join("")}
+        ${assignOptionsHtml(assignEntries(roster, t, [ownerId]), ownerId, `— ${title}`)}
       </select>`
     : `<div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>`;
   const ownerRow = editable
@@ -12397,7 +14624,7 @@ function playableSeatHtml(kind, t, editable) {
   const splitRows = splits
     .map((row) =>
       splitEdit
-        ? playableSplitRowHtml(kind, row, taken)
+        ? playableSplitRowHtml(kind, row, taken, t)
         : `<div class="play-seat-row"><span>${personCell(row.id)}</span><span class="help-h">${row.hours}h</span></div>`
     )
     .join("");
@@ -12535,7 +14762,7 @@ function refreshPlayableCrew(t) {
     billedEl.textContent = `${roundHours(live + buf)}h`;
   }
 }
-function refreshPlayableSplitSelects() {
+function refreshPlayableSplitSelects(t) {
   const adTaken = [$("stPerson")?.value, ...readPlayableSplits("ad", $("stPerson")?.value).map((row) => row.id)];
   const devTaken = [
     $("stProgrammer")?.value,
@@ -12545,8 +14772,9 @@ function refreshPlayableSplitSelects() {
     const sel = row.querySelector(".play-split-person");
     const keep = sel?.value || "";
     if (!sel) return;
-    sel.innerHTML = playableRoleOptions(artDirectors(), keep, adTaken, "ad");
-    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    sel.innerHTML = playableRoleOptions(artDirectors(), keep, adTaken, "ad", t);
+    if (keep && [...sel.options].some((o) => o.value === keep && !o.disabled)) sel.value = keep;
+    else if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
     else if (keep && keep === $("stPerson")?.value) row.remove();
     else sel.value = keep || "";
   });
@@ -12554,8 +14782,9 @@ function refreshPlayableSplitSelects() {
     const sel = row.querySelector(".play-split-person");
     const keep = sel?.value || "";
     if (!sel) return;
-    sel.innerHTML = playableRoleOptions(programmers(), keep, devTaken, "dev");
-    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    sel.innerHTML = playableRoleOptions(programmers(), keep, devTaken, "dev", t);
+    if (keep && [...sel.options].some((o) => o.value === keep && !o.disabled)) sel.value = keep;
+    else if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
     else if (keep && keep === $("stProgrammer")?.value) row.remove();
     else sel.value = keep || "";
   });
@@ -12573,7 +14802,7 @@ function bindPlayableCrew(t) {
       applyPlayablePoolToOwner("ad");
       applyPlayablePoolToOwner("dev");
     }
-    refreshPlayableSplitSelects();
+    refreshPlayableSplitSelects(t);
     refreshPlayableCrew(t);
     $("drawer")?.dispatchEvent(new Event("input", { bubbles: true }));
   };
@@ -12588,7 +14817,7 @@ function bindPlayableCrew(t) {
     if (taken.has(prevId)) return;
     $(rowsId)?.insertAdjacentHTML(
       "beforeend",
-      playableSplitRowHtml(kind, { id: prevId, hours: prevHours || 0.5 }, [...taken, prevId])
+      playableSplitRowHtml(kind, { id: prevId, hours: prevHours || 0.5 }, [...taken, prevId], t)
     );
   };
   $("stPerson")?.addEventListener("change", () => {
@@ -12632,19 +14861,20 @@ function bindPlayableCrew(t) {
       return;
     }
     const taken = new Set([ownerSel.value, ...readPlayableSplits(kind, ownerSel.value).map((row) => row.id)]);
-    const next = list.find((p) => !taken.has(p.id));
+    const pool = activeAssignPeople(list, t);
+    const next = pool.find((p) => !taken.has(p.id));
     if (!next) {
       toast(
-        list.length
-          ? `Only ${person(ownerSel.value)?.name || title} is on the team as ${title}. DL adds another in Team.`
-          : `No ${title} on the team yet. DL adds one in Team.`
+        pool.length
+          ? `Only ${person(ownerSel.value)?.name || title} is on this board's crew as ${title}.`
+          : `No ${title} on this board's crew yet. Add them in Crew.`
       );
       return;
     }
     const slice = Math.min(0.5, seat.rest);
     box?.insertAdjacentHTML(
       "beforeend",
-      playableSplitRowHtml(kind, { id: next?.id || "", hours: next ? slice : "" }, [...taken, next?.id])
+      playableSplitRowHtml(kind, { id: next?.id || "", hours: next ? slice : "" }, [...taken, next?.id], t)
     );
     paint();
   };
@@ -12689,12 +14919,7 @@ function helpSplitHtml(t, editable) {
 }
 function playtikaLeadOptions(t, selectedId) {
   const selected = selectedId || "";
-  return designers()
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-    )
-    .join("");
+  return assignOptionsHtml(assignEntries(designers(), t, [selected]), selected, "— unassigned");
 }
 function playtikaLengthRowHtml(row, editable) {
   const sec = row?.sec != null ? row.sec : "";
@@ -12908,9 +15133,13 @@ function bindPlaytikaCrew(t) {
     }
     const taken = new Set(readHelpFromCard(assigneeId).map((row) => row.id));
     taken.add(assigneeId);
-    const next = designers().find((p) => !taken.has(p.id));
+    const next = activeAssignPeople(designers(), t).find((p) => !taken.has(p.id));
     if (!next) {
-      toast("Everyone already has hours on this task");
+      toast(
+        crewMembersForTask(t)
+          ? "Everyone on this board's crew already has hours"
+          : "Everyone already has hours on this task"
+      );
       return;
     }
     const wrap = $("helpRows");
@@ -13007,9 +15236,13 @@ function bindHelpSplit(t) {
     const assigneeId = $("stPerson")?.value || t.assigneeId;
     const taken = new Set(readHelpFromCard(assigneeId).map((row) => row.id));
     if (assigneeId) taken.add(assigneeId);
-    const next = designers().find((p) => !taken.has(p.id));
+    const next = activeAssignPeople(designers(), t).find((p) => !taken.has(p.id));
     if (!next) {
-      toast("Everyone already has hours on this task");
+      toast(
+        crewMembersForTask(t)
+          ? "Everyone on this board's crew already has hours"
+          : "Everyone already has hours on this task"
+      );
       return;
     }
     const draft = { ...t, assigneeId, help: [...readHelpFromCard(assigneeId), { id: next.id, hours: 0.5 }] };
@@ -13165,13 +15398,7 @@ function openTask(id) {
   const mayAssign = play ? canAssignPlayable() : canAssign();
   const assignSelect = !play && mayAssign
     ? `<select id="stPerson">
-        <option value="">— unassigned</option>
-        ${designers()
-          .map(
-            (p) =>
-              `<option value="${p.id}" ${t.assigneeId === p.id ? "selected" : ""}>${escapeHtml(p.name)} · ${jobMeta(p).code}</option>`
-          )
-          .join("")}
+        ${assignOptionsHtml(assignEntries(designers(), t, [t.assigneeId]), t.assigneeId, "— unassigned")}
       </select>`
     : personCell(t.assigneeId);
   const heroAssign = assignHero
@@ -13259,14 +15486,22 @@ function openTask(id) {
   ]
     .filter(Boolean)
     .join("");
+  const moreItems = [
+    canOps() && t.studioStatus !== "closed" ? `<button type="button" class="drawer-more-item" id="closeOne">Mark Closed</button>` : "",
+    canOps() && isDeletableTask(t) ? `<button type="button" class="drawer-more-item danger" id="deleteTask">Delete</button>` : "",
+  ].filter(Boolean);
+  const moreMenu = moreItems.length
+    ? `<div class="drawer-more">
+        <button type="button" class="btn ghost" id="drawerMore" aria-haspopup="true" aria-expanded="false">More ⋯</button>
+        <div class="drawer-more-pop" id="drawerMorePop" hidden>${moreItems.join("")}</div>
+      </div>`
+    : "";
   const bodyOps = [
     canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
-    canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="closeOne">Mark Closed</button>` : "",
-    canOps() && isDeletableTask(t) ? `<button type="button" class="btn danger" id="deleteTask">Delete</button>` : "",
   ]
     .filter(Boolean)
     .join("");
-  const opsMain = [stickyOps, bodyOps].filter(Boolean).join("");
+  const opsMain = [moreMenu, stickyOps, bodyOps].filter(Boolean).join("");
   const handLabel = handoffLabel(t);
   const handReady =
     handLabel === "SFX in"
@@ -13286,16 +15521,41 @@ function openTask(id) {
         ? `<button type="button" class="btn ghost" id="cancelTask" disabled>Cancel</button>
         <button type="button" class="btn primary card-save" id="saveTask" disabled>Save</button>`
         : "";
+  const titleHtml = canOps()
+    ? `<h2 class="task-name-display" id="stNameDisplay" title="Click to edit" tabindex="0">${escapeHtml(t.name)}</h2>
+      <input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" hidden />`
+    : `<h2>${escapeHtml(t.name)}</h2>`;
+  const due = deadlineMark(t);
+  const dueBits = String(due.iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dueMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dueDayLabel = dueBits
+    ? `${Number(dueBits[3])} ${dueMonths[Number(dueBits[2]) - 1] || ""}${
+        due.cls === "late" ? " · late" : due.title === "Due today" ? " · today" : ""
+      }`.trim()
+    : due.label || "—";
+  const billedH = play ? playableDeskTotal(t) : hoursOf(t);
+  const crewH = play ? playableCrewTotal(t) : Number(t.hours) || 0;
+  const whoFaces = whoIds(t).map(whoFaceHtml).join("");
+  const metaBits = [
+    `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
+    isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : "",
+    `<span class="meta-stat">Dead line <b>${escapeHtml(dueDayLabel)}</b></span>`,
+    play || pt
+      ? `<span class="meta-stat">Billed <b>${billedH || 0} h</b></span>`
+      : `<span class="meta-stat">${t.shifts || 0} shift · ${t.hours || 0} h</span>`,
+    play || pt ? `<span class="meta-stat">Crew <b>${crewH || 0} h</b></span>` : "",
+    whoFaces ? `<span class="meta-who who-faces">${whoFaces}</span>` : "",
+    moneyChipHtml(t),
+  ]
+    .filter(Boolean)
+    .join(" ");
   $("drawer").innerHTML = `
     <div class="drawer-head">
-      ${
-        canOps()
-          ? `<input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" />`
-          : `<h2>${escapeHtml(t.name)}</h2>`
-      }
+      <span class="pill line-${escapeHtml(taskLine(t) || t.line || "")} drawer-line-tag">${escapeHtml(taskLine(t) || t.line || "")}</span>
+      ${titleHtml}
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
-    <div class="meta"><span class="pill line-${escapeHtml(taskLine(t) || t.line || "")}">${escapeHtml(taskLine(t) || t.line || "")}</span> ${isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : ""} ${play ? (playableCardMeta(t) ? `${playableCardMeta(t)} · ` : "") : pt ? `${hoursOf(t)} h · ` : `${t.shifts || 0} shift · ${t.hours || 0} h · `}<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${moneyChipHtml(t)}</div>
+    <div class="meta drawer-meta-strip">${metaBits}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">
@@ -13312,7 +15572,7 @@ function openTask(id) {
     ${ioStack}
     ${assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
-    ${phone ? (bodyOps ? `<div class="card-ops-actions">${bodyOps}</div>` : "") : ""}
+    ${phone ? ((bodyOps || moreItems.length) ? `<div class="card-ops-actions">${bodyOps}${moreItems.join("")}</div>` : "") : ""}
     </div>
     <div class="drawer-actions">
       ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${opsMain}</div>`}
@@ -13559,7 +15819,6 @@ function openTask(id) {
       }
       mentionPicked.clear();
       applyState(out.state, { render: reopen !== false });
-      toast("Ping sent");
       if (reopen) openTask(t.id);
       else if ($("stComment")) $("stComment").value = "";
       return true;
@@ -13600,8 +15859,7 @@ function openTask(id) {
             ? "Need Fixing · HTML · note on the card"
             : "Need Fixing · Art · note on the card"
       );
-    } else if (toIds.length) toast("Note added · pinged");
-    else toast("Note added · Comments folder");
+    }
     if (reopen) openTask(t.id);
     else {
       if ($("stComment")) $("stComment").value = "";
@@ -13665,12 +15923,10 @@ function openTask(id) {
       }
       applyState(ping.state, { render: false });
       briefMentions.picked.clear();
-      toast("Brief saved · pinged");
       openTask(t.id);
       return;
     }
     briefMentions.picked.clear();
-    toast("Brief saved");
   });
   $("stCommentFiles")?.addEventListener("change", async (e) => {
     await addCommentFiles([...e.target.files]);
@@ -14008,8 +16264,6 @@ function openTask(id) {
     await runPool(jobs, 3, async (job) => {
       if (await addCardDriveFile(job)) ok += 1;
     });
-    if (ok === 1) toast("File added");
-    else if (ok > 1) toast(`${ok} files added`);
   }
   $("stComment")?.addEventListener("paste", async (e) => {
     const files = [];
@@ -14145,7 +16399,6 @@ function openTask(id) {
       (el) => !el.classList.contains("notes-num") && !el.classList.contains("notes-loop") && !el.classList.contains("notes-ping-to")
     );
     if (when) when.textContent = `${commentWhen(updated.editedAt || updated.at)}${updated.editedAt ? " · edited" : ""}`;
-    toast(Array.isArray(updated.notifyIds) && updated.notifyIds.length ? "Note updated · pinged" : "Note updated");
   }
   $("drawer")?.querySelectorAll(".notes-edit").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -14344,8 +16597,10 @@ function openTask(id) {
     });
   });
   syncDoneOption();
-  if (window.Feel) Feel.open($("drawerBg"));
-  else $("drawerBg").classList.add("show");
+  const drawerBg = $("drawerBg");
+  if (drawerBg) drawerBg.setAttribute("aria-hidden", "false");
+  if (window.Feel) Feel.open(drawerBg);
+  else drawerBg?.classList.add("show");
   document.documentElement.classList.add("card-open");
   syncDrawerKeyboard();
   $("stHours")?.addEventListener("input", () => {
@@ -14647,10 +16902,10 @@ function openTask(id) {
     if (canMarkUrgent() && $("stUrgent")) {
       patch.urgent = $("stUrgent").value === "1";
     }
-    if (canOps() && $("stPoNumber")) {
+    if (isFinance() && $("stPoNumber")) {
       patch.poNumber = String($("stPoNumber").value || "").trim();
     }
-    if (canOps() && isSlotomania(t) && $("stQuoteHours")) {
+    if (isFinance() && isSlotomania(t) && $("stQuoteHours")) {
       const qh = parseShifts($("stQuoteHours").value);
       if ($("stQuoteHours").value && qh === null) {
         toast("Quote hours must be 0 or more");
@@ -14660,7 +16915,7 @@ function openTask(id) {
       patch.quoteAmount = roundHours(patch.quoteHours * 40);
       if (patch.quoteHours > 0 && !String(t.quoteStatus || "").trim()) patch.quoteStatus = "sent";
     }
-    if (canOps() && isSlotomania(t) && $("stHoursApproved")) {
+    if (isFinance() && isSlotomania(t) && $("stHoursApproved")) {
       patch.hoursApproved = Boolean($("stHoursApproved").checked);
     }
     if (studioStatus === "closed" || studioStatus === "cancelled") patch.urgent = false;
@@ -14741,7 +16996,9 @@ function openTask(id) {
         { ...patch, note: handNote },
         {
           close: !fromChip && !noteDraft(),
-          toast: handed ? (toTl ? "Sent to TL" : "Sent to LP") : "",
+          // Chip / status move: pill already shows the new state — no echo popup.
+          quiet: fromChip || statusMoving || handed,
+          toast: "Saved",
         },
       );
       if (!fromChip && noteDraft()) toast("Card saved. OK still sends the note.");
@@ -14770,6 +17027,51 @@ function openTask(id) {
       setBusy(btn, false);
     }
   });
+  $("drawerMore")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const pop = $("drawerMorePop");
+    const btn = $("drawerMore");
+    if (!pop || !btn) return;
+    const open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  if (state._drawerMoreAbort) state._drawerMoreAbort.abort();
+  state._drawerMoreAbort = new AbortController();
+  document.addEventListener(
+    "pointerdown",
+    (ev) => {
+      const wrap = $("drawer")?.querySelector(".drawer-more");
+      if (!wrap || wrap.contains(ev.target)) return;
+      const pop = $("drawerMorePop");
+      const btn = $("drawerMore");
+      if (pop) pop.hidden = true;
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    },
+    { signal: state._drawerMoreAbort.signal },
+  );
+  const nameDisplay = $("stNameDisplay");
+  const nameInput = $("stName");
+  if (nameDisplay && nameInput) {
+    const reveal = () => {
+      nameDisplay.hidden = true;
+      nameInput.hidden = false;
+      nameInput.focus();
+      nameInput.select();
+    };
+    nameDisplay.addEventListener("click", reveal);
+    nameDisplay.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        reveal();
+      }
+    });
+    nameInput.addEventListener("blur", () => {
+      nameDisplay.textContent = nameInput.value || t.name;
+      nameInput.hidden = true;
+      nameDisplay.hidden = false;
+    });
+  }
   $("deleteTask")?.addEventListener("click", () => askDeleteTasks([t.id]));
   $("closeOne")?.addEventListener("click", () => {
     updateTask(
@@ -14905,6 +17207,8 @@ async function closeDrawer(opts = {}) {
   const drawerBg = $("drawerBg");
   if (window.Feel) await Feel.close(drawerBg);
   else drawerBg?.classList.remove("show");
+  if (drawerBg) drawerBg.setAttribute("aria-hidden", "true");
+  releaseChromePointer();
   document.documentElement.classList.remove("card-open");
   clearDrawerKeyboardInset();
   stopCardPresence();
@@ -14990,18 +17294,16 @@ async function updateTask(id, patch, opts = {}) {
     return false;
   }
   applyState(out.state);
+  // No echo toast for status/save — the UI already shows the result.
+  // Keep only Drive failure / rename / explicit opts.toast.
   if (opts.quiet) {
-    /* pipeline steppers save without a toast so the row stays put */
+    /* pipeline steppers stay quiet */
   } else if (out.drive && out.drive.ok === false && patch.brief != null) {
     toast(out.drive.error || "Saved on the board, not on Drive");
   } else if (out.drive?.rename?.renamed) {
     toast("Renamed on the board, Drive folder, and brief Doc");
   } else if (opts.toast) {
     toast(opts.toast);
-  } else if (wantedStatus != null && live) {
-    toast(statusText(gotStatus || wantedStatus, live));
-  } else {
-    toast("Saved");
   }
   if (opts.close) {
     closeDrawer({ force: true });
@@ -15081,16 +17383,22 @@ async function sendToClient(ids, opts = {}) {
   applyState(out.state);
   const pack = (out.exported || []).map((row) => row.reply).join("\n\n");
   await copyForClient(pack);
-  if (preview) toast("Preview · Client");
 }
 async function exportMonday() {
   await sendToClient([...state.selected]);
 }
 function applyState(db, opts = {}) {
+  // Any state apply (save ack, live sync, other APIs) must not resurrect
+  // crew members the user just removed / is still editing.
+  if (db && crewGuardingLocal()) preserveLocalCrewsOver(db);
   state.db = db;
-  state.finApi = null;
-  state.finApiMonth = null;
-  state.finApiLoading = null;
+  if (!opts.keepFinance) {
+    state.finApi = null;
+    state.finApiMonth = null;
+    state.finApiLoading = null;
+    state.finSnapCache = {};
+    state.overviewLoading = false;
+  }
   state.selected = new Set([...state.selected].filter((id) => db.tasks.some((t) => t.id === id)));
   paintAppBadge();
   if (opts.render === false) return;
@@ -15229,7 +17537,7 @@ function paintPushHint(opts = {}) {
     return;
   }
   if (Notification?.permission === "denied") {
-    text.textContent = "Notices are blocked. Phone Settings → LG Board → Allow Notifications.";
+    text.textContent = "Notices are blocked. Phone Settings → Lisenbart Board → Allow Notifications.";
     if (allow) allow.hidden = true;
     if (test) test.hidden = true;
     box.hidden = false;
@@ -15449,7 +17757,18 @@ function applyRemoteState(db) {
   const dirty = cardIsDirty();
   const before = unreadCount();
   const prev = drawerOpen ? state.db?.tasks?.find((row) => row.id === openId) : null;
-  applyState(db);
+  // Crew page: soft update only — full remount flashes chips and kills Add+.
+  // applyState itself preserves local crews while crewGuardingLocal().
+  // Money rates: never remount while NBU/Tax is focused (typing / arrows).
+  if (state.view === "crew") {
+    applyState(db, { render: false });
+    if (!crewGuardingLocal()) refreshCrewCardsFromState();
+  } else if (financeRatesBusy()) {
+    applyState(db, { render: false, keepFinance: true });
+    refreshFinanceFxViews();
+  } else {
+    applyState(db);
+  }
   if (unreadCount() > before) pingNewNotice();
   if (!drawerOpen) return;
   const still = (db.tasks || []).some((row) => row.id === openId);
@@ -15565,7 +17884,19 @@ function setInboxOpen(open) {
   if (!panel || !btn) return;
   panel.hidden = !open;
   btn.setAttribute("aria-expanded", open ? "true" : "false");
-  if (open) renderInboxList();
+  document.removeEventListener("pointerdown", onInboxOutside, true);
+  if (open) {
+    renderInboxList();
+    setTimeout(() => document.addEventListener("pointerdown", onInboxOutside, true), 0);
+  }
+}
+function onInboxOutside(e) {
+  const panel = $("inboxPanel");
+  const btn = $("inboxBtn");
+  if (!panel || panel.hidden) return;
+  if (panel.contains(e.target) || btn?.contains(e.target)) return;
+  // Close notices but do not swallow — topbar seat / other controls stay live.
+  setInboxOpen(false);
 }
 function renderInbox() {
   const N = window.LGNotices;
@@ -15666,6 +17997,7 @@ $("who").addEventListener("change", (e) => {
   state.hoursDir = null;
   state.hoursDone = false;
   state.view = next?.role === "finance" ? "close" : next?.role === "client" ? "report" : "board";
+  if (next?.role === "finance") state.moneyClient = state.moneyClient || "all";
   setInboxOpen(false);
   if (state.session) writeSession({ ...state.session, seatId: e.target.value });
   const account = accountByEmail(state.session?.email);
@@ -15797,8 +18129,9 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
     render();
     return;
   }
-  if (view === "close") {
-    state.view = "close";
+  if (view === "overview" || view === "close" || view === "payouts") {
+    state.view = view === "overview" ? "close" : view;
+    if (state.view === "close") state.moneyClient = state.moneyClient || "all";
     render();
     return;
   }
@@ -15813,17 +18146,12 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
     render();
   }
 });
-$("navTeam")?.addEventListener("pointerup", (e) => {
+$("navCabMoney")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
   if (!isFinance() || !claimChromePointer()) return;
   setNavOpen(false);
-  if (openStudioTeam()) render();
-});
-$("navCabinets")?.addEventListener("pointerup", (e) => {
-  if (!primaryPointerUp(e)) return;
-  if (!isFinance() || !claimChromePointer()) return;
-  setNavOpen(false);
-  if (openStudioClientsHub()) render();
+  if (openCabinetMoney()) render();
+  collapseRailFlyout();
 });
 function onNavOwnerFinance(e) {
   if (e?.type === "pointerup" && !primaryPointerUp(e)) return;
@@ -15831,11 +18159,52 @@ function onNavOwnerFinance(e) {
   if (e?.type === "pointerup" && !claimChromePointer()) return;
   setNavOpen(false);
   if (openOwnerFinance()) render();
+  collapseRailFlyout();
 }
-$("navOwnerFinance")?.addEventListener("pointerup", onNavOwnerFinance);
-$("navOwnerFinance")?.addEventListener("click", (e) => {
+$("navCabOwnerFinance")?.addEventListener("pointerup", onNavOwnerFinance);
+$("navCabOwnerFinance")?.addEventListener("click", (e) => {
   e.preventDefault();
   onNavOwnerFinance(e);
+});
+$("navCabHours")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!isFinance() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openCabinetHours()) render();
+  collapseRailFlyout();
+});
+$("navCabSettings")?.addEventListener("pointerup", (e) => {
+  if (!primaryPointerUp(e)) return;
+  if (!canOps() || !claimChromePointer()) return;
+  setNavOpen(false);
+  if (openCabinetSettings()) render();
+  collapseRailFlyout();
+});
+$("railPin")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!deskRailOn()) return;
+  setRailPinned(!railPinned());
+});
+(() => {
+  const side = $("sidebar");
+  if (!side) return;
+  side.addEventListener("pointerenter", () => {
+    if (!deskRailOn() || railPinned()) return;
+    clearTimeout(railLeaveTimer);
+    setRailFlyout(true);
+  });
+  side.addEventListener("pointerleave", () => {
+    if (!deskRailOn() || railPinned()) return;
+    if (phoneSettingsOpen()) return;
+    clearTimeout(railLeaveTimer);
+    railLeaveTimer = window.setTimeout(() => collapseRailFlyout(), 160);
+  });
+})();
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (phoneSettingsOpen()) return;
+  collapseRailFlyout();
 });
 $("pushAllow")?.addEventListener("click", async () => {
   const go = $("pushAllow");
@@ -15882,11 +18251,24 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#phoneSettingsPop, #phoneSettingsBtn")) return;
   setPhoneSettingsOpen(false);
 });
-window.matchMedia("(max-width: 980px)").addEventListener("change", () => {
-  if (!window.matchMedia("(max-width: 980px)").matches) setNavOpen(false);
+document.addEventListener("click", (e) => {
+  const pop = $("loginSeatPop");
+  if (!pop) return;
+  if (e.target.closest("#loginSeatPop, #homeDoors")) return;
+  // Outside doors + seat popup → back to home (doors stay put, popup closes).
+  if (!document.documentElement.classList.contains("in-app") && state.loginDoor) {
+    showHome();
+  }
+});
+const onPhoneShellChange = () => {
+  if (!isPhone()) setNavOpen(false);
+  syncRailChrome();
   if (state.db) render();
   paintPushHint();
-});
+};
+phoneShellQuery().addEventListener("change", onPhoneShellChange);
+window.matchMedia("(orientation: portrait)").addEventListener("change", onPhoneShellChange);
+window.matchMedia("(hover: hover) and (pointer: fine)").addEventListener("change", onPhoneShellChange);
 $("delCancel").onclick = () => $("delModal").classList.remove("show");
 $("delConfirm").onclick = () => confirmDeletePerson();
 $("delMove").addEventListener("change", () => {
@@ -15978,8 +18360,29 @@ $("emailApply").onclick = async () => {
     `On the board: ${out.added || 0} new · ${out.updated || 0} hours updated. Drive and Excel catch up in the background.`
   );
 };
-$("drawerBg").addEventListener("click", (e) => {
-  if (e.target === $("drawerBg")) closeDrawer();
+function forwardOverlayHit(x, y, ignoreRoot) {
+  releaseChromePointer();
+  const under = document.elementFromPoint(x, y);
+  if (!under || (ignoreRoot && ignoreRoot.contains(under))) return;
+  const hit = under.closest(
+    "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .nav-item, .ios-seg, .team-chip, .month-btn, .desk-hop-trigger, .desk-hop-menu-item, .view-tab, .row, .phone-card, .phone-board-card"
+  );
+  if (hit && !hit.disabled) hit.click();
+}
+$("drawerBg").addEventListener("pointerdown", (e) => {
+  if (e.target !== $("drawerBg")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const x = e.clientX;
+  const y = e.clientY;
+  const bg = $("drawerBg");
+  if (bg) bg.style.pointerEvents = "none";
+  Promise.resolve(closeDrawer()).finally(() => {
+    requestAnimationFrame(() => {
+      if (bg) bg.style.pointerEvents = "";
+      forwardOverlayHit(x, y, bg);
+    });
+  });
 });
 $("statusPopClose")?.addEventListener("click", closeStatusPop);
 // Outside click closes the status sheet AND activates whatever was under the dimmer
@@ -15990,14 +18393,12 @@ $("statusPopBg")?.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   const x = e.clientX;
   const y = e.clientY;
+  const bg = $("statusPopBg");
+  if (bg) bg.style.pointerEvents = "none";
   closeStatusPop();
   requestAnimationFrame(() => {
-    const under = document.elementFromPoint(x, y);
-    if (!under || $("statusPopBg")?.contains(under)) return;
-    const hit = under.closest(
-      "a, button, [data-status-pop], [data-who-pop], [data-name-pop], .side button, .side a, .nav-link, .ios-seg, .team-chip, .month-btn, .desk-hop-trigger, .desk-hop-menu-item"
-    );
-    if (hit && !hit.disabled) hit.click();
+    if (bg) bg.style.pointerEvents = "";
+    forwardOverlayHit(x, y, bg);
   });
 });
 document.addEventListener("keydown", (e) => {
@@ -16008,6 +18409,15 @@ document.addEventListener("keydown", (e) => {
   }
   if ($("statusPopBg")?.classList.contains("show")) {
     closeStatusPop();
+    return;
+  }
+  if (inboxOpen()) {
+    setInboxOpen(false);
+    return;
+  }
+  if ($("personCardBg") && !$("personCardBg").hidden) {
+    closePersonCard();
+    releaseChromePointer();
     return;
   }
   if ($("taskDelModal")?.classList.contains("show")) {
@@ -16053,8 +18463,8 @@ probeStudioApi()
           return;
         }
       } catch (_) {}
-      if (isCursorAppHost()) {
-        await openStaticPreview();
+      if (isCursorAppHost() || bootFlags()?.published || bootFlags()?.cursorOpen) {
+        showLogin();
         return;
       }
       showLogin();
@@ -16063,11 +18473,13 @@ probeStudioApi()
     state.previewMode = false;
     applyState(meOut.state, { render: false });
     state.month = calendarMonth();
+    await refreshClientRegistry({ quiet: true });
     adoptPreferredMonth(knownClientId(meOut.session.clientId || state.boardClient));
     if (!applySession(meOut.session)) {
       showLogin();
       return;
     }
+    adoptWorkBoard();
     if (meOut.session.role === "client" || String(meOut.session.email || "").includes("@lg-board")) {
       const want = clientLink(meOut.session.clientId || (String(meOut.session.email || "").includes("slotomania") ? "slotomania" : "superplay"));
       const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;

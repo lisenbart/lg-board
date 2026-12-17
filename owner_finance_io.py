@@ -661,19 +661,63 @@ def _is_employee_paid(db, client_id, month, person_id, direction, mode="hourly")
         return False
 
 
+def board_months(db: dict, *, prefer: str | None = None) -> list[str]:
+    """Every YYYY-MM that can hold accruals or Paid stamps on this board."""
+    months: set[str] = set()
+    meta = (db or {}).get("meta") or {}
+    cur = str(prefer or meta.get("month") or "")[:7]
+    if re.match(r"^\d{4}-\d{2}$", cur):
+        months.add(cur)
+    for task in (db or {}).get("tasks") or []:
+        ym = str(task.get("month") or "")[:7]
+        if re.match(r"^\d{4}-\d{2}$", ym):
+            months.add(ym)
+    paid_root = meta.get("employeePaid") or {}
+    if isinstance(paid_root, dict):
+        for by_month in paid_root.values():
+            if not isinstance(by_month, dict):
+                continue
+            for ym in by_month:
+                key = str(ym)[:7]
+                if re.match(r"^\d{4}-\d{2}$", key):
+                    months.add(key)
+    if not months and re.match(r"^\d{4}-\d{2}$", cur):
+        months.add(cur)
+    return sorted(months)
+
+
 def team_debt(db: dict, month: str, usd_uah: float) -> dict:
-    """Accrued − Paid for SuperPlay / Playtika / Slotomania. FOP cover as separate line when present."""
+    """Accrued − Paid across all board months (not only the desk month).
+
+    Paid stamps stay per-client / per-month / per-mode — unchanged.
+    FOP cover is the unpaid fixed-DM ``fopUsd`` sum across those months.
+    """
     import finance_io
 
-    snap = finance_io.snapshot(db, month)
-    fx = float(usd_uah or 0) or float((snap.get("nbu") or {}).get("rate") or 41.2)
-    people: dict[str, dict] = {}
+    months = board_months(db, prefer=month)
+    if not months and re.match(r"^\d{4}-\d{2}$", str(month or "")[:7]):
+        months = [str(month)[:7]]
 
-    def add_row(person_id: str, name: str, usd: float, *, kind: str, client_id: str, mode: str, direction: str):
+    fx = float(usd_uah or 0) or 41.2
+    people: dict[str, dict] = {}
+    fop_cover_usd = 0.0
+    by_month: dict[str, float] = {}
+
+    def add_row(
+        person_id: str,
+        name: str,
+        usd: float,
+        *,
+        kind: str,
+        client_id: str,
+        mode: str,
+        direction: str,
+        ym: str,
+    ):
         if usd <= 0.005:
             return
         pid = str(person_id or "").strip() or "unknown"
-        paid = _is_employee_paid(db, client_id, month, pid, direction, mode=mode)
+        paid = _is_employee_paid(db, client_id, ym, pid, direction, mode=mode)
         if paid:
             return
         cur = people.setdefault(
@@ -687,49 +731,92 @@ def team_debt(db: dict, month: str, usd_uah: float) -> dict:
             },
         )
         cur["usd"] = round(cur["usd"] + usd, 2)
+        by_month[ym] = round(by_month.get(ym, 0.0) + usd, 2)
 
-    # SuperPlay + Playtika payroll from snapshot
-    for row in snap.get("payroll") or []:
-        pid = str(row.get("id") or "")
-        name = str(row.get("name") or pid)
-        mgx = float(row.get("payUsdMgx") or 0)
-        play = float(row.get("payUsdPlay") or 0)
-        pt = float(row.get("payUsdPt") or 0)
-        if mgx:
-            add_row(pid, name, mgx, kind="hourly", client_id="superplay", mode="hourly", direction="mgx")
-        if play:
-            add_row(pid, name, play, kind="hourly", client_id="superplay", mode="hourly", direction="playables")
-        if pt:
-            add_row(pid, name, pt, kind="hourly", client_id="playtika", mode="hourly", direction="mgx")
-
-    # Fixed DM packs (incl. FOP top-up when person_is_fop)
-    fop_cover_usd = 0.0
-    fixed = snap.get("spPlayableFixed") or {}
-    for row in fixed.get("payroll") or []:
-        pid = str(row.get("id") or "")
-        name = str(row.get("name") or pid)
-        base = float(row.get("payUsd") or 0)
-        fop = float(row.get("fopUsd") or 0)
-        paid = _is_employee_paid(db, "superplay", month, pid, "playables", mode="fixed")
-        if paid:
+    for ym in months:
+        try:
+            snap = finance_io.snapshot(db, ym)
+        except Exception:
             continue
-        if base:
-            add_row(pid, name, base, kind="fixed", client_id="superplay", mode="fixed", direction="playables")
-        if fop:
-            fop_cover_usd = round(fop_cover_usd + fop, 2)
+        if not fx or fx <= 0:
+            fx = float((snap.get("nbu") or {}).get("rate") or 41.2)
 
-    # Slotomania due packs (task-level crewPaid)
-    sl = snap.get("slPay") or snap.get("slPlayables") or {}
-    for pack in sl.get("playables") or []:
-        if str(pack.get("crewStatus") or "") != "due":
-            continue
-        for person in pack.get("people") or []:
-            if person.get("paid"):
+        for row in snap.get("payroll") or []:
+            pid = str(row.get("id") or "")
+            name = str(row.get("name") or pid)
+            mgx = float(row.get("payUsdMgx") or 0)
+            play = float(row.get("payUsdPlay") or 0)
+            pt = float(row.get("payUsdPt") or 0)
+            if mgx:
+                add_row(
+                    pid,
+                    name,
+                    mgx,
+                    kind="hourly",
+                    client_id="superplay",
+                    mode="hourly",
+                    direction="mgx",
+                    ym=ym,
+                )
+            if play:
+                add_row(
+                    pid,
+                    name,
+                    play,
+                    kind="hourly",
+                    client_id="superplay",
+                    mode="hourly",
+                    direction="playables",
+                    ym=ym,
+                )
+            if pt:
+                add_row(
+                    pid,
+                    name,
+                    pt,
+                    kind="hourly",
+                    client_id="playtika",
+                    mode="hourly",
+                    direction="mgx",
+                    ym=ym,
+                )
+
+        fixed = snap.get("spPlayableFixed") or {}
+        for row in fixed.get("payroll") or []:
+            pid = str(row.get("id") or "")
+            name = str(row.get("name") or pid)
+            base = float(row.get("payUsd") or 0)
+            fop = float(row.get("fopUsd") or 0)
+            paid = _is_employee_paid(db, "superplay", ym, pid, "playables", mode="fixed")
+            if paid:
                 continue
-            pid = str(person.get("id") or "")
-            name = str(person.get("name") or pid)
-            usd = float(person.get("payUsd") or 0)
-            if usd:
+            if base:
+                add_row(
+                    pid,
+                    name,
+                    base,
+                    kind="fixed",
+                    client_id="superplay",
+                    mode="fixed",
+                    direction="playables",
+                    ym=ym,
+                )
+            if fop:
+                fop_cover_usd = round(fop_cover_usd + fop, 2)
+                by_month[ym] = round(by_month.get(ym, 0.0) + fop, 2)
+
+        sl = snap.get("slPay") or snap.get("slPlayables") or {}
+        for pack in sl.get("playables") or []:
+            if str(pack.get("crewStatus") or "") != "due":
+                continue
+            for person in pack.get("people") or []:
+                if person.get("paid"):
+                    continue
+                pid = str(person.get("id") or "")
+                name = str(person.get("name") or pid)
+                usd = float(person.get("payUsd") or 0)
+                if usd <= 0.005:
+                    continue
                 key = f"{pid}:sl"
                 cur = people.setdefault(
                     key,
@@ -742,6 +829,7 @@ def team_debt(db: dict, month: str, usd_uah: float) -> dict:
                     },
                 )
                 cur["usd"] = round(cur["usd"] + usd, 2)
+                by_month[ym] = round(by_month.get(ym, 0.0) + usd, 2)
 
     rows = sorted(people.values(), key=lambda r: (-r["usd"], r["name"]))
     for r in rows:
@@ -750,6 +838,9 @@ def team_debt(db: dict, month: str, usd_uah: float) -> dict:
     fop_uah = round(fop_cover_usd * fx, 2)
     return {
         "month": month,
+        "scope": "all",
+        "months": months,
+        "byMonthUsd": {m: by_month.get(m, 0.0) for m in months},
         "usdUah": fx,
         "people": rows,
         "totalUsd": total_usd,
@@ -759,7 +850,7 @@ def team_debt(db: dict, month: str, usd_uah: float) -> dict:
             "usd": fop_cover_usd,
             "uah": fop_uah,
             "note": (
-                "FOP 6% top-up on unpaid SuperPlay fixed DM seats (board already stores fopUsd)."
+                "FOP 6% top-up on unpaid SuperPlay fixed DM seats across all months (board fopUsd)."
                 if fop_cover_usd > 0.005
                 else "No separate employer FOP-tax ledger beyond fixed DM fopUsd on unpaid seats."
             ),
