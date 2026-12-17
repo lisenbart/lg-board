@@ -78,6 +78,47 @@ Enabled packs: `fop_io.SEED_PROFILES` via `system.employees.ensure_fop_profiles`
 
 Onboarding a new FOP seat: fill **Employees person card** (same density as Yulia) in the same pass as Drive docs. Half-empty card with only `workTitle` is forbidden — `FOP_CARD_APPLY` + `deploy/update.sh` exist to heal live `db.json`. Live desk deploys from **GitHub `lisenbart/lg-board` `studio`**.
 
+## Owner Finance (особистий кабінет · Фінанси)
+
+Closed page for the **board owner only** (Dmytro). Not Money · Month / Payouts.
+
+### Access
+
+- Server gate: `owner_finance_io.session_is_owner(sess)` on every `/api/owner/finance/*` route.
+- Email allowlist +/or `ownerAuth` session — never UI-hide alone. Manager / crew get **403**.
+- Webhook `POST /api/hooks/monobank` has no session (Monobank pushes); it only ingests StatementItem rows into local store.
+
+### Monobank (read-only)
+
+- Token: `MONOBANK_TOKEN` in process env / VPS `.env` — never front, never git.
+- Module: `monobank_io` + `owner_finance_io`.
+- FOP accounts only (`type == fop`); personal cards hidden.
+- Statements cached under `data/owner_finance/store.json` (gitignored); pull ≤31-day chunks with 60s personal cooldown; webhook appends new ops.
+- USD→UAH from public `GET /bank/currency`, cached ~30 min (fallback NBU/meta).
+
+### Matching client inflows → invoices
+
+- Counterparty heuristics: SuperPlay vs Playtika-payer (Playtika + Slotomania under one payer).
+- Auto-match: amount + currency + date ±7 days against catalog built from:
+  - SuperPlay `issue_invoice` index
+  - Slotomania task `invoiceAmount` / date / number
+  - Playtika bank orders (`hours × $35` when no explicit amount)
+- Unmatched inflows stay flagged; owner can `POST /api/owner/finance/match`.
+
+### Team debt + tax reserve
+
+- Debt = accrued − Paid for SuperPlay / Playtika / Slotomania in the board month (Paid stamps unchanged).
+- FOP 6% employer top-up on unpaid fixed DM seats (`fopUsd`) shows as a separate line when present.
+- Tax reserve = `taxReservePct` (default 6%, owner setting) × client inflows in the current calendar quarter.
+- **Мої гроші** = FOP balances (UAH + USD×FX) − team debt − tax reserve.
+
+### Desk
+
+- Cabinet nav **Фінанси** only when `session.ownerFinance`.
+- APIs: `GET /api/owner/finance/summary`, `POST .../sync|match|settings|webhook`.
+
+---
+
 ## Out of scope here
 
 - Person profile / bank / FOP profile edits → **Employees** (`system/EMPLOYEES.md`, Team person card)

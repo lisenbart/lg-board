@@ -6909,3 +6909,125 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
     justify-items: end;
   }
 }
+
+/* Owner Finance (Фінанси) — DL only */
+.owner-fin {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 8px 4px 48px;
+  display: grid;
+  gap: 22px;
+}
+.owner-fin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.owner-fin-head h2 {
+  margin: 0;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  letter-spacing: -0.03em;
+}
+.owner-fin-meta {
+  color: var(--muted, #6b6f86);
+  font-size: 0.85rem;
+}
+.owner-fin-hero {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .owner-fin-hero { grid-template-columns: 1fr; }
+}
+.owner-fin-card {
+  border: 1px solid color-mix(in srgb, var(--line, #d8dbe8) 80%, transparent);
+  border-radius: 16px;
+  padding: 16px 18px;
+  background: color-mix(in srgb, var(--panel, #fff) 92%, #f3f0ff);
+}
+.owner-fin-card.mine {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #f7f3ff, #eef7ff);
+}
+.owner-fin-card.mine.is-neg {
+  background: linear-gradient(135deg, #fff1f1, #ffe8e0);
+  border-color: #e8a0a0;
+}
+.owner-fin-card .lbl {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #6b6f86);
+  margin-bottom: 6px;
+}
+.owner-fin-card .val {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.55rem, 3.4vw, 2.35rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.owner-fin-card .sub {
+  margin-top: 6px;
+  color: var(--muted, #6b6f86);
+  font-size: 0.9rem;
+}
+.owner-fin-warn {
+  margin-top: 8px;
+  color: #b42318;
+  font-weight: 600;
+}
+.owner-fin-accounts {
+  display: grid;
+  gap: 8px;
+}
+.owner-fin-acc {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel, #fff) 88%, #e8eefc);
+}
+.owner-fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.owner-fin-table th,
+.owner-fin-table td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line, #d8dbe8) 70%, transparent);
+  vertical-align: top;
+}
+.owner-fin-table th { color: var(--muted, #6b6f86); font-weight: 600; }
+.owner-fin-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.owner-fin-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eee;
+}
+.owner-fin-badge.warn { background: #ffe8c7; color: #8a4b00; }
+.owner-fin-badge.ok { background: #d9f5e3; color: #0f6b3a; }
+.owner-fin-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.owner-fin-settings { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.owner-fin-settings input {
+  width: 4.5rem;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #d8dbe8);
+}
+.owner-fin select {
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #d8dbe8);
+}

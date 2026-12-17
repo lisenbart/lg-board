@@ -99,6 +99,13 @@ suggest_act_date = fop_io.suggest_act_date
 
 playtika = playtika_bank
 
+# --- Owner Finance (FOP balances / inflows — owner session only) ---------
+
+try:
+    import owner_finance_io as owner_finance
+except Exception:  # pragma: no cover
+    owner_finance = None  # type: ignore
+
 __all__ = [
     "snapshot",
     "picture",
@@ -146,4 +153,5 @@ __all__ = [
     "person_act_summary",
     "suggest_act_date",
     "playtika",
+    "owner_finance",
 ]
