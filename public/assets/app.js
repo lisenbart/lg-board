@@ -9709,16 +9709,17 @@ function renderSuperPlayEmployees(fin) {
   const hourlyBody = hourlyRows.map((row) => employeePayRow(row, "playables", fin, "hourly")).join("");
   const hourlyTable = hourlyRows.length
     ? `<div class="fin-dir-block" data-pay-mode="hourly">
-        <h3 class="fin-dir-title">2 · Playables · Hourly</h3>
+        <h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3>
+        ${surfaceNoteHtml(`Crew pay on DS/DD/DX (and early DM still billed hourly). Fixed DM packs are not here.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Hours</th><th class="num">$/h</th><th class="num">Hours × $/h</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${hourlyBody}</tbody>
-            <tfoot><tr><td>Total · people</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
+            <tfoot><tr><td>EMPL</td><td class="num" data-empl-hours></td><td></td><td class="num" data-empl-usd>${usd(hourlyUsd)}</td><td class="num" data-empl-uah>${uah(hourlyUsd * fx)}</td><td></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>`
-    : `<div class="fin-dir-block" data-pay-mode="hourly"><h3 class="fin-dir-title">2 · Playables · Hourly</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
+    : `<div class="fin-dir-block" data-pay-mode="hourly"><h3 class="fin-dir-title">2 · Playables · Hourly (all except DM)</h3><p class="io-empty">No hourly Playables this month.</p></div>`;
 
   const people = fixed.payroll || [];
   const body = people
@@ -9743,19 +9744,24 @@ function renderSuperPlayEmployees(fin) {
         <td class="num"><b>${usd(row.payWithFopUsd || row.payUsd || 0)}</b></td>
         <td class="num" data-uah><b>${uah((row.payWithFopUsd || row.payUsd || 0) * fx)}</b></td>
         <td>${employeePaidBtn(row.id, "playables", paid, "fixed")}</td>
-        <td><div class="fin-acct-cell">${payAccountCellHtml(copy)}${actBtn}</div></td>
+        <td><div class="fin-pay sl-copy-only">
+          <span class="fin-pan">${copy ? escapeHtml(copy.label) : "No card / IBAN — edit in Team"}</span>
+          <button type="button" class="btn ghost fin-copy"${copy ? "" : " disabled"}>${copy ? `Copy ${copy.kind}` : "Copy"}</button>
+          ${actBtn}
+        </div></td>
       </tr>`;
     })
     .join("");
   const dmBlock = `
       <div class="fin-dir-block" data-pay-mode="fixed">
         <h3 class="fin-dir-title">3 · Playables · Fixed DM</h3>
+        ${surfaceNoteHtml(`LP $100 · AD $120 · DEV $160 · Sound $15 → Anna · MD $15/h. FOP 6% (5%+1%) on flagged executors. Act button is Finance-only.`)}
         <div class="fin-scroll">
           <table class="fin-table">
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body || `<tr><td colspan="8" class="muted">No DM fixed seats this month.</td></tr>`}</tbody>
             <tfoot><tr>
-              <td>Total · ${(fixed.people || fixed.rows || []).length || fixed.packCount || 0} people</td>
+              <td>EMPL</td>
               <td class="num">${fixed.packCount || 0}</td>
               <td class="num">${usd(fixed.emplBase || 0)}</td>
               <td class="num">${usd(fixed.emplFop || 0)}</td>
@@ -9770,7 +9776,7 @@ function renderSuperPlayEmployees(fin) {
   return `
     <section class="group fin-card">
       <div class="fin-rates">
-        ${finNbuFieldHtml(fx)}
+        <label>NBU USD/UAH <input id="finNbu" type="number" min="0" step="0.01" value="${fx}" /></label>
       </div>
       ${mgxBlock}
       ${hourlyTable}
