@@ -10540,7 +10540,7 @@ html:not(.phone-ui):not(.hours-host) .top-row > .top-end {
   font-size: 20px;
   font-weight: 800;
   line-height: 1.15;
-  cursor: text;
+  /* caret only while editing — see .task-name-edit / cursor layer */
 }
 .drawer-head .task-name-edit {
   flex: 1 1 0;
@@ -11852,116 +11852,183 @@ html:not(.phone) .xl-table thead th {
 }
 
 
+
 /* ——— Cursor language (desk) ———
-   One rule for the whole in-app desk: no arrow↔hand strobe on labels,
-   no I-beam on button/row text. Hit targets own the cursor; children inherit.
-   Only real fields get the text caret. */
+   Nuclear: the desk never shows I-beam on chrome text, and never flips
+   default↔pointer while crossing nested labels inside one hit target.
+   Strategy: everything default+no-select; each hit target AND its subtree
+   are pointer; only real fields are text. */
 html.in-app,
-html.in-app body {
+html.in-app body,
+html.in-app #app,
+html.in-app .main,
+html.in-app #board,
+html.in-app #drawer,
+html.in-app .sidebar {
   cursor: default;
 }
 
-html.in-app button,
+html.in-app #board,
+html.in-app #board *,
+html.in-app .sidebar,
+html.in-app .sidebar *,
+html.in-app #drawer,
+html.in-app #drawer *,
+html.in-app .topbar,
+html.in-app .topbar *,
+html.in-app .toolbar,
+html.in-app .toolbar *,
+html.in-app #kpis,
+html.in-app #kpis *,
+html.in-app #load,
+html.in-app #load *,
+html.in-app .tabs,
+html.in-app .tabs *,
+html.in-app .cab-section-tabs,
+html.in-app .cab-section-tabs *,
+html.in-app .desk-hop-menu,
+html.in-app .desk-hop-menu *,
+html.in-app .status-pop,
+html.in-app .status-pop *,
+html.in-app #statusPopBg,
+html.in-app #statusPopBg * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Hit target + full subtree share ONE cursor (pointer). */
 html.in-app a,
-html.in-app summary,
-html.in-app label,
-html.in-app .btn,
-html.in-app .pill,
-html.in-app .row,
-html.in-app .chip,
-html.in-app .pipe-filter,
-html.in-app .kpi,
-html.in-app .kpi-chip,
-html.in-app .ios-seg,
-html.in-app .ios-switch,
-html.in-app .ios-btn,
-html.in-app .nav-item,
-html.in-app .nav-group-h,
-html.in-app .nav-label,
-html.in-app .team-row,
-html.in-app .team-chip,
-html.in-app .cab-table-row,
-html.in-app .cab-toggle,
-html.in-app .xl-row,
-html.in-app .fin-table tr.fin-proj,
-html.in-app .overview-row,
-html.in-app .desk-hop-trigger,
-html.in-app .desk-hop-menu-item,
-html.in-app .desk-hop-signout,
-html.in-app .desk-hop-pref .ios-switch,
-html.in-app .status-btn,
-html.in-app .status-pop-btn,
-html.in-app .drawer-more-item,
-html.in-app .urgent-toggle,
-html.in-app .linkish,
-html.in-app .pipe-group-head[data-pipe-toggle],
-html.in-app [role="button"],
-html.in-app [role="menuitem"],
-html.in-app [role="menuitemradio"],
-html.in-app [role="tab"],
-html.in-app [role="switch"],
-html.in-app [data-status-pop],
-html.in-app [data-who-pop],
-html.in-app [data-open-person],
-html.in-app [data-open-cabinet],
-html.in-app [data-nav],
-html.in-app [data-pipe-filter] {
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Nested nodes keep the hit-target cursor — never flip to I-beam on label text. */
-html.in-app button *,
 html.in-app a *,
+html.in-app button,
+html.in-app button *,
+html.in-app summary,
 html.in-app summary *,
-html.in-app label *,
+html.in-app .btn,
 html.in-app .btn *,
+html.in-app .pill,
 html.in-app .pill *,
+html.in-app .row,
 html.in-app .row *,
+html.in-app .chip,
 html.in-app .chip *,
+html.in-app .pipe-filter,
 html.in-app .pipe-filter *,
+html.in-app .kpi,
 html.in-app .kpi *,
+html.in-app .kpi-chip,
 html.in-app .kpi-chip *,
+html.in-app .ios-seg,
 html.in-app .ios-seg *,
+html.in-app .ios-switch,
+html.in-app .ios-switch *,
+html.in-app .ios-btn,
 html.in-app .ios-btn *,
+html.in-app .nav-item,
 html.in-app .nav-item *,
+html.in-app .nav-group-h,
 html.in-app .nav-group-h *,
+html.in-app .team-row,
 html.in-app .team-row *,
+html.in-app .team-chip,
 html.in-app .team-chip *,
+html.in-app .cab-table-row,
 html.in-app .cab-table-row *,
+html.in-app .cab-toggle,
 html.in-app .cab-toggle *,
+html.in-app .xl-row,
 html.in-app .xl-row *,
+html.in-app .fin-table tr.fin-proj,
 html.in-app .fin-table tr.fin-proj *,
+html.in-app .overview-row,
 html.in-app .overview-row *,
+html.in-app .desk-hop-trigger,
 html.in-app .desk-hop-trigger *,
+html.in-app .desk-hop-menu-item,
 html.in-app .desk-hop-menu-item *,
+html.in-app .desk-hop-signout,
+html.in-app .desk-hop-signout *,
+html.in-app .status-btn,
 html.in-app .status-btn *,
+html.in-app .status-pop-btn,
 html.in-app .status-pop-btn *,
+html.in-app .drawer-more-item,
 html.in-app .drawer-more-item *,
+html.in-app .urgent-toggle,
 html.in-app .urgent-toggle *,
+html.in-app .linkish,
 html.in-app .linkish *,
+html.in-app .view-tab,
+html.in-app .view-tab *,
+html.in-app .fin-tab,
+html.in-app .fin-tab *,
+html.in-app .pipe-group-head[data-pipe-toggle],
+html.in-app .pipe-group-head[data-pipe-toggle] *,
+html.in-app .load-card,
+html.in-app .load-card *,
+html.in-app .month-btn,
+html.in-app .month-btn *,
+html.in-app .inbox-btn,
+html.in-app .inbox-btn *,
+html.in-app .inbox-item,
+html.in-app .inbox-item *,
+html.in-app .rail-pin,
+html.in-app .rail-pin *,
+html.in-app [role="button"],
 html.in-app [role="button"] *,
+html.in-app [role="menuitem"],
 html.in-app [role="menuitem"] *,
+html.in-app [role="menuitemradio"],
 html.in-app [role="menuitemradio"] *,
+html.in-app [role="tab"],
 html.in-app [role="tab"] *,
+html.in-app [role="switch"],
 html.in-app [role="switch"] *,
+html.in-app [data-status-pop],
 html.in-app [data-status-pop] *,
+html.in-app [data-who-pop],
 html.in-app [data-who-pop] *,
+html.in-app [data-open-person],
 html.in-app [data-open-person] *,
+html.in-app [data-open-cabinet],
 html.in-app [data-open-cabinet] *,
+html.in-app [data-nav],
 html.in-app [data-nav] *,
+html.in-app [data-pipe-filter],
 html.in-app [data-pipe-filter] * {
-  cursor: inherit !important;
-  user-select: inherit;
-  -webkit-user-select: inherit;
+  cursor: pointer !important;
 }
 
-/* Real editors — the only place for the text caret. */
+/* Whole interactive table surface — no default gaps between cells/rows. */
+html.in-app .group.sheet,
+html.in-app .group.sheet *,
+html.in-app .pipe-page .group.sheet,
+html.in-app .cab-table,
+html.in-app .cab-table *,
+html.in-app .team-table-wrap,
+html.in-app .team-table-wrap *,
+html.in-app .xl-table,
+html.in-app .xl-table tbody,
+html.in-app .xl-table tbody * {
+  cursor: pointer !important;
+}
+html.in-app .group.sheet .cols,
+html.in-app .group.sheet .cols *,
+html.in-app .xl-table thead,
+html.in-app .xl-table thead *,
+html.in-app .cab-table-head,
+html.in-app .cab-table-head *,
+html.in-app .team-table-head,
+html.in-app .team-table-head * {
+  cursor: default !important;
+}
+
+/* Real editors only. */
 html.in-app input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="image"]):not([type="range"]):not([type="color"]),
 html.in-app textarea,
 html.in-app select,
-html.in-app [contenteditable="true"] {
+html.in-app [contenteditable="true"],
+html.in-app .task-name-display,
+html.in-app .task-name-edit {
   cursor: text !important;
   user-select: text !important;
   -webkit-user-select: text !important;
@@ -11976,22 +12043,29 @@ html.in-app input[type="color"] {
 }
 
 html.in-app :disabled,
+html.in-app :disabled *,
 html.in-app [disabled],
-html.in-app [aria-disabled="true"] {
+html.in-app [disabled] *,
+html.in-app [aria-disabled="true"],
+html.in-app [aria-disabled="true"] * {
   cursor: default !important;
 }
-html.in-app :disabled *,
-html.in-app [disabled] *,
-html.in-app [aria-disabled="true"] * {
-  cursor: inherit !important;
-}
 
-/* Keep resize / busy cursors when those modes are active. */
 html.in-app body.col-resizing,
 html.in-app body.col-resizing * {
+  cursor: col-resize !important;
+}
+html.in-app .col-splitter {
   cursor: col-resize !important;
 }
 html.in-app .is-busy,
 html.in-app .is-busy * {
   cursor: wait !important;
+}
+
+/* Pseudo-elements are NOT matched by `*` — chevrons/carets were flipping
+   the cursor back to auto while the parent stayed pointer. */
+html.in-app *::before,
+html.in-app *::after {
+  cursor: inherit !important;
 }
