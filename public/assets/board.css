@@ -7031,3 +7031,60 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
   border-radius: 8px;
   border: 1px solid var(--line, #d8dbe8);
 }
+
+/* Phone status sheet: Samsung Chrome is often ~320–360 CSS px.
+   Fixed 148px chips then wrap to one column, the sheet grows past
+   the screen, and overflow stays visible — Need Fixing / Closed / Pause
+   sit below the fold with no scroll. iPhone (~390) still fits two columns.
+   Cap the sheet to the visible viewport, scroll inside, keep two columns. */
+html.phone-ui .status-pop-bg.show {
+  align-items: flex-end;
+  justify-content: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+html.phone-ui .status-pop-bg.show .status-pop {
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  max-height: 100svh;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  border-radius: 16px 16px 0 0;
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+html.phone-ui #statusPopGrid.status-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+html.phone-ui #statusPopGrid .status-btn,
+html.phone-ui .status-pop-grid .status-btn {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+}
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 900px) {
+  html:not(.hours-host) .status-pop-bg.show {
+    align-items: flex-end;
+    padding: 0;
+    overflow: hidden;
+  }
+  html:not(.hours-host) .status-pop-bg.show .status-pop {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    max-height: 100svh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+  }
+}
