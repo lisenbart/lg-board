@@ -4245,6 +4245,13 @@ def test_playable_card_pipeline() -> None:
         and 'return "WIP · DEV"' in js.split("function statusText")[1].split("function isExecView")[0],
     )
     check(
+        "phone status sheet scrolls and keeps two chip columns",
+        "html.phone-ui .status-pop-bg.show .status-pop" in css
+        and "overflow-y: auto" in css.split("html.phone-ui .status-pop-bg.show .status-pop")[1].split("}")[0]
+        and "grid-template-columns: repeat(2, minmax(0, 1fr))" in css
+        and "100svh" in css,
+    )
+    check(
         "status pop wait reason + fixed chip size",
         "statusPopWaitReason" in js
         and "now.hidden = false" in js.split("function openStatusPop")[1].split("function bindStatusPop")[0]
