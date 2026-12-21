@@ -7,7 +7,12 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  event.respondWith(fetch(event.request));
+  // Safari: intercepting document navigations with respondWith(fetch())
+  // can fail the tab as WebKitServiceWorker "TypeError: Load failed".
+  if (event.request.mode === "navigate") return;
+  event.respondWith(
+    fetch(event.request).catch(() => fetch(event.request))
+  );
 });
 
 async function paintBadge(count) {

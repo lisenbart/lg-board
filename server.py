@@ -41,7 +41,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-21-client-signout"
+BUILD = "2026-12-22-safari-desk-load"
 LOCK = threading.Lock()
 
 
@@ -1960,6 +1960,25 @@ def video_pending_progress(upload_id: str) -> dict | None:
         }
 
 
+class _HeadBodySink:
+    """Pass HEAD response headers through, then swallow the body."""
+
+    def __init__(self, raw):
+        self._raw = raw
+        self.discard = False
+
+    def write(self, data):
+        if self.discard:
+            return len(data) if data else 0
+        return self._raw.write(data)
+
+    def flush(self):
+        return self._raw.flush()
+
+    def close(self):
+        return None
+
+
 class Handler(SimpleHTTPRequestHandler):
     timeout = 45
     extensions_map = {
@@ -2005,6 +2024,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/sw.js":
             self.send_header("Service-Worker-Allowed", "/")
         super().end_headers()
+        # Headers are on the wire; HEAD must not send the HTML/JSON body.
+        if self.command == "HEAD" and isinstance(self.wfile, _HeadBodySink):
+            self.wfile.discard = True
 
     def _json(self, code: int, payload, cookie: str | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
@@ -2242,6 +2264,17 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         self._guard(self._handle_get)
+
+    def do_HEAD(self) -> None:
+        # Desk routes (/superplay etc.) are virtual — default SimpleHTTP HEAD
+        # looks for a file and 404s. Safari / probes that HEAD the page then
+        # fail even though GET serves the desk HTML.
+        orig = self.wfile
+        self.wfile = _HeadBodySink(orig)
+        try:
+            self.do_GET()
+        finally:
+            self.wfile = orig
 
     def _handle_get(self) -> None:
         path = urlparse(self.path).path

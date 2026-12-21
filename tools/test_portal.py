@@ -6687,6 +6687,7 @@ def test_http(base: str) -> str | None:
         code == 200
         and "addEventListener(\"push\"" in sw
         and "addEventListener(\"fetch\"" in sw
+        and 'mode === "navigate"' in sw
         and "silent: false" in sw
         and "showNotification" in sw
         and sw.find("showNotification") < sw.find("matchAll")
@@ -6742,6 +6743,19 @@ def test_http(base: str) -> str | None:
         and "SuperPlay — Lisenbart Board" not in sp_html
         and "Slotomania — Lisenbart Board" not in sp_html,
         sp_html[sp_html.find("<title>") : sp_html.find("</title>") + 8] if "<title>" in sp_html else str(code),
+    )
+    head_req = urllib.request.Request(f"{base}/superplay", method="HEAD")
+    try:
+        with urllib.request.urlopen(head_req, timeout=8) as head_res:
+            head_code = head_res.status
+            head_body = head_res.read()
+    except urllib.error.HTTPError as e:
+        head_code = e.code
+        head_body = e.read()
+    check(
+        "HEAD /superplay is the client desk",
+        head_code == 200 and head_body == b"",
+        f"{head_code} body={head_body[:40]!r}",
     )
     code, payload, _ = _http(f"{base}/slotomania")
     sl_html = payload.decode("utf-8", errors="replace") if isinstance(payload, (bytes, bytearray)) else str(payload)
