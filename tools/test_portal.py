@@ -1235,6 +1235,16 @@ def test_phone_queue_mvp() -> None:
     check("DL phone bar has Finance", 'label: "Finance"' in js and 'label: "Queue"' in js)
     check("card Close sits in the header", 'class="drawer-x" id="closeCard"' in js)
     check("phone Sign out sits in the boards menu", 'id="phoneSignOut"' in js)
+    paint_hop = js.split("function paintDeskHop", 1)[1].split("function openLoginGate", 1)[0]
+    sign_out = js.split("async function signOutNow", 1)[1].split("// pointerup + elementFromPoint", 1)[0]
+    check(
+        "client door keeps desktop Sign out in avatar menu",
+        'id="deskHopSignOut"' in js
+        and "Seat hop stays studio-only" in paint_hop
+        and "isClient() || isHoursPage() || !document.documentElement" not in paint_hop
+        and 'location.replace("/")' in sign_out
+        and "pathClientId()" in sign_out,
+    )
     check(
         "phone boards menu scrolls and keeps Sign out in view",
         'class="side-scroll"' in html

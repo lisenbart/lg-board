@@ -1310,10 +1310,18 @@ function fillDeskHopMenu(html) {
 }
 function deskHopAccountFooterHtml() {
   const p = me();
+  const clientDoor = isClient() || isHoursPage();
+  const cid = clientDoor ? activeClientId() : "";
   const door = STUDIO_ROLES.find((r) => r.role === p?.role);
-  const code = door?.label || jobMeta(p).code || "?";
-  const name = displayName(p) || p?.name || "You";
-  const seatLine = [code, ROLE_LABEL[p?.role] || p?.role || ""].filter(Boolean).join(" · ");
+  const code = clientDoor
+    ? clientMark(cid)
+    : door?.label || jobMeta(p).code || "?";
+  const name = clientDoor
+    ? clientMeta(cid).label || "Client"
+    : displayName(p) || p?.name || "You";
+  const seatLine = clientDoor
+    ? "Client"
+    : [code, ROLE_LABEL[p?.role] || p?.role || ""].filter(Boolean).join(" · ");
   return `<div class="desk-hop-account">
     <div class="desk-hop-account-head">
       <strong>${escapeHtml(name)}</strong>
@@ -1478,8 +1486,9 @@ function paintDeskHop() {
     preview.hidden = !state.previewMode;
   }
   if (!hop) return;
-  // Avatar menu always available in-app (Sound / Pings / Sign out). Seat hop is canary/DL.
-  if (isClient() || isHoursPage() || !document.documentElement.classList.contains("in-app")) {
+  // Avatar menu always available in-app (Sound / Pings / Sign out) — including
+  // client doors (/superplay|/playtika|/slotomania). Seat hop stays studio-only.
+  if (!document.documentElement.classList.contains("in-app")) {
     closeDeskHopMenu();
     hop.hidden = true;
     hop.replaceChildren();
@@ -1490,7 +1499,7 @@ function paintDeskHop() {
   // Drop the old bolted-on yellow strip if a prior build left it.
   $("previewBanner")?.remove();
   pruneDeskHopMemory(state.db?.people || []);
-  const roles = previewSeatRoles();
+  const roles = canDeskHop() ? previewSeatRoles() : [];
   if (deskHopMenuRole && deskHopMenuRole !== DESK_HOP_ROLES_MENU) {
     const openRow = roles.find((row) => row.role === deskHopMenuRole);
     if (!openRow || openRow.people.length < 2) closeDeskHopMenu();
@@ -1499,7 +1508,11 @@ function paintDeskHop() {
   const curPerson = (state.db?.people || []).find((p) => p.id === cur);
   const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
   const curRow = canDeskHop() ? roles.find((row) => row.role === curRole) || roles[0] : null;
-  const label = curRow?.label || jobMeta(me()).code || "You";
+  const clientDoor = isClient() || isHoursPage();
+  const label =
+    curRow?.label ||
+    (clientDoor ? clientMark(activeClientId()) : jobMeta(me()).code) ||
+    "You";
   const title = "Account · Sound · Sign out";
   hop.hidden = false;
   ensureDeskHopRootBound(hop);
@@ -18505,7 +18518,9 @@ async function signOutNow(fromBtn) {
     document.documentElement.classList.remove("card-open");
     clearDrawerKeyboardInset();
     setNavOpen(false);
-    if (isHoursPage()) {
+    // Client doors + /hours share the hours-host path family — leave them for
+    // the root home so Studio / other client cabinets are reachable again.
+    if (isHoursPage() || pathClientId()) {
       location.replace("/");
       return;
     }
