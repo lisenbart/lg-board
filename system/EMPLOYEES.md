@@ -85,7 +85,7 @@ Known FOP executors are seeded here and merged by `ensure_profiles` / `system.em
 | --- | --- | --- |
 | `artdir2` (Юля) | AD | Full pack — template reference |
 | `manager` (Анастасія) | LP | Full pack — contract `16/12/26`, work **Продюсування інтерактивних рекламних анімацій** |
-| `programmer1` (Богдан) | DEV | Flag + work title until Drive pack is ready |
+| `programmer1` (Богдан) | DEV | Full pack — contract `21/12/26`, work **Розробка HTML5 інтерактивної рекламної анімації** |
 
 ### Merge behaviour
 
@@ -98,7 +98,9 @@ Known FOP executors are seeded here and merged by `ensure_profiles` / `system.em
 
 - Act: `data/finance/templates/act_fop.docx`
 - Contract: `data/finance/templates/contract_fop.docx` (Yulia skeleton; executor block replaced per pack)
+- Yulia Drive: root `1xeoDI6MH7u3tyPefSAYigqEPYgoX-5LE` · agreement `1Wpt5cqtQYlPVmKW5IwrsxNFvWU2-RvwB` · acts `1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C`
 - Anastasiia Drive: root `1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY` · agreement `1rznMky1Y5s7hod_Ujoy027FgCggLuDlv` · acts `1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4`
+- Bohdan Drive: root `1GGC-z9tzwep4tcE_ftReFELEzCfH2pM5` · agreement `1HaZo6FG04M3OUjmXDZ2cAQy8Bj9sYTJF` · acts `1Yu3Tk2fSRCvpKLDiVRPmZ0WWV1fTtVXK`
 
 ---
 

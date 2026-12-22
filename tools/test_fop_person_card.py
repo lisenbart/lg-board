@@ -86,13 +86,17 @@ def main() -> int:
     else:
         ok("front finance prompt points profile to Employees")
 
-    # --- Seed packs: Yulia complete; Anastasiia same shape ---
+    # --- Seed packs: Yulia complete; Anastasiia / Bohdan same shape ---
     yulia = fop_io.SEED_PROFILES.get("artdir2") or {}
     ana = fop_io.SEED_PROFILES.get("manager") or {}
+    bohdan = fop_io.SEED_PROFILES.get("programmer1") or {}
     missing_y = [k for k in REQUIRED_FOP_KEYS if not yulia.get(k) and yulia.get(k) is not False]
     missing_a = [k for k in REQUIRED_FOP_KEYS if not ana.get(k) and ana.get(k) is not False]
+    missing_b = [k for k in REQUIRED_FOP_KEYS if not bohdan.get(k) and bohdan.get(k) is not False]
     if missing_y:
         fail(f"artdir2 seed incomplete: {missing_y}")
+    elif not yulia.get("agreementFolderId"):
+        fail("Yulia seed missing agreementFolderId")
     else:
         ok("Yulia SEED_PROFILES complete")
     if missing_a:
@@ -101,11 +105,23 @@ def main() -> int:
         fail("Anastasiia seed missing agreementFolderId / bankEdrpou")
     else:
         ok("Anastasiia SEED_PROFILES matches Yulia density")
+    if missing_b:
+        fail(f"programmer1 (Bohdan) seed incomplete: {missing_b}")
+    elif not bohdan.get("agreementFolderId") or not bohdan.get("bankEdrpou"):
+        fail("Bohdan seed missing agreementFolderId / bankEdrpou")
+    elif bohdan.get("contractNo") != "21/12/26" or bohdan.get("contractDate") != "2026-12-21":
+        fail("Bohdan contract must be 21/12/26 dated 2026-12-21")
+    else:
+        ok("Bohdan SEED_PROFILES matches Yulia density")
 
     if not getattr(fop_io, "FOP_CARD_APPLY", {}).get("manager"):
         fail("FOP_CARD_APPLY must stamp manager for one-shot card fill")
     else:
         ok("FOP_CARD_APPLY stamps manager")
+    if not getattr(fop_io, "FOP_CARD_APPLY", {}).get("programmer1"):
+        fail("FOP_CARD_APPLY must stamp programmer1 for one-shot card fill")
+    else:
+        ok("FOP_CARD_APPLY stamps programmer1")
 
     # --- ensure_profiles force-fills a half-empty live card ---
     db = {
@@ -187,6 +203,65 @@ def main() -> int:
         fail("deploy/update.sh must run fop_io.ensure_profiles on live db.json")
     else:
         ok("deploy/update.sh applies FOP profiles")
+
+    # --- Act/contract renderer must stamp each executor, not Yulia leftover ---
+    from datetime import date
+    import io
+    import zipfile
+
+    def _docx_text(blob: bytes) -> str:
+        xml = zipfile.ZipFile(io.BytesIO(blob)).read("word/document.xml").decode("utf-8")
+        return xml
+
+    contract_path = ROOT / "data" / "finance" / "templates" / "contract_fop.docx"
+    if not contract_path.is_file():
+        fail("data/finance/templates/contract_fop.docx missing")
+    else:
+        ok("contract_fop.docx template present")
+
+    packs = {
+        "artdir2": yulia,
+        "manager": ana,
+        "programmer1": bohdan,
+    }
+    yulia_marks = ("Пахомова Юлія Олегівна", "UA223052990000026003020225467", "yulia.pakhomova90@gmail.com")
+    for pid, pack in packs.items():
+        try:
+            act = fop_io.render_act_docx(
+                act_no=f"{pack.get('contractNo')}-1",
+                contract_no=str(pack.get("contractNo") or ""),
+                contract_date=date.fromisoformat(str(pack.get("contractDate"))),
+                act_day=date(2026, 12, 31),
+                period_from=date.fromisoformat(str(pack.get("contractDate"))),
+                period_to=date(2026, 12, 31),
+                qty=1,
+                unit_uah=100.0,
+                total_uah=100.0,
+                work_title=str(pack.get("workTitle") or ""),
+                pack=pack,
+            )
+            contract = fop_io.render_contract_docx(
+                pack=pack,
+                contract_no=str(pack.get("contractNo") or ""),
+                contract_date=date.fromisoformat(str(pack.get("contractDate"))),
+            )
+        except Exception as e:  # noqa: BLE001
+            fail(f"{pid} render failed: {e}")
+            continue
+        act_xml = _docx_text(act)
+        con_xml = _docx_text(contract)
+        legal = str(pack.get("legalName") or "")
+        iban = str(pack.get("iban") or "")
+        if legal not in act_xml or iban not in act_xml:
+            fail(f"{pid} act missing executor identity")
+        elif legal not in con_xml or iban not in con_xml:
+            fail(f"{pid} contract missing executor identity")
+        elif pid != "artdir2" and any(m in act_xml or m in con_xml for m in yulia_marks):
+            fail(f"{pid} act/contract still contains Yulia identity")
+        elif str(pack.get("contractNo") or "") not in act_xml:
+            fail(f"{pid} act missing contract number")
+        else:
+            ok(f"{pid} act+contract stamp executor identity")
 
     if fails:
         print(f"\n{len(fails)} failure(s)")

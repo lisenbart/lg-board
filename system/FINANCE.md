@@ -75,7 +75,7 @@ Enabled packs: `fop_io.SEED_PROFILES` via `system.employees.ensure_fop_profiles`
 | --- | --- | --- | --- |
 | `artdir2` Юля | AD | `09/12/26` | Створення художнього оформлення (арту)… |
 | `manager` Анастасія | LP | `16/12/26` | Продюсування інтерактивних рекламних анімацій |
-| `programmer1` Богдан | DEV | — | flag until Drive pack ready |
+| `programmer1` Богдан | DEV | `21/12/26` | Розробка HTML5 інтерактивної рекламної анімації |
 
 Onboarding a new FOP seat: fill **Employees person card** (same density as Yulia) in the same pass as Drive docs. Half-empty card with only `workTitle` is forbidden — `FOP_CARD_APPLY` + `deploy/update.sh` exist to heal live `db.json`. Live desk deploys from **GitHub `lisenbart/lg-board` `studio`**.
 
