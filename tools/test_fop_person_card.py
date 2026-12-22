@@ -86,11 +86,13 @@ def main() -> int:
     else:
         ok("front finance prompt points profile to Employees")
 
-    # --- Seed packs: Yulia complete; Anastasiia same shape ---
+    # --- Seed packs: Yulia complete; Anastasiia / Bohdan same shape ---
     yulia = fop_io.SEED_PROFILES.get("artdir2") or {}
     ana = fop_io.SEED_PROFILES.get("manager") or {}
+    bohdan = fop_io.SEED_PROFILES.get("programmer1") or {}
     missing_y = [k for k in REQUIRED_FOP_KEYS if not yulia.get(k) and yulia.get(k) is not False]
     missing_a = [k for k in REQUIRED_FOP_KEYS if not ana.get(k) and ana.get(k) is not False]
+    missing_b = [k for k in REQUIRED_FOP_KEYS if not bohdan.get(k) and bohdan.get(k) is not False]
     if missing_y:
         fail(f"artdir2 seed incomplete: {missing_y}")
     else:
@@ -101,11 +103,23 @@ def main() -> int:
         fail("Anastasiia seed missing agreementFolderId / bankEdrpou")
     else:
         ok("Anastasiia SEED_PROFILES matches Yulia density")
+    if missing_b:
+        fail(f"programmer1 (Bohdan) seed incomplete: {missing_b}")
+    elif not bohdan.get("agreementFolderId") or not bohdan.get("bankEdrpou"):
+        fail("Bohdan seed missing agreementFolderId / bankEdrpou")
+    elif bohdan.get("contractNo") != "21/12/26" or bohdan.get("contractDate") != "2026-12-21":
+        fail("Bohdan contract must be 21/12/26 dated 2026-12-21")
+    else:
+        ok("Bohdan SEED_PROFILES matches Yulia density")
 
     if not getattr(fop_io, "FOP_CARD_APPLY", {}).get("manager"):
         fail("FOP_CARD_APPLY must stamp manager for one-shot card fill")
     else:
         ok("FOP_CARD_APPLY stamps manager")
+    if not getattr(fop_io, "FOP_CARD_APPLY", {}).get("programmer1"):
+        fail("FOP_CARD_APPLY must stamp programmer1 for one-shot card fill")
+    else:
+        ok("FOP_CARD_APPLY stamps programmer1")
 
     # --- ensure_profiles force-fills a half-empty live card ---
     db = {

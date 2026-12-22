@@ -88,12 +88,30 @@ SEED_PROFILES = {
         "actsFolderId": "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C",
         "actSeq": 0,
     },
-    # Bohdan: flag only — contract/docs filled when Drive pack is ready.
     "programmer1": {
         "enabled": True,
         "seat": "DEV",
         "rateUsd": float(finance_io.PLAYABLE_FIXED_DEV),
+        "contractNo": "21/12/26",
+        "contractDate": "2026-12-21",
         "workTitle": "Розробка HTML5 інтерактивної рекламної анімації",
+        "workPhrase": "розроблення HTML5 інтерактивної рекламної анімації",
+        "legalName": "Льопа Богдан Вікторович",
+        "shortName": "Льопа Б.В.",
+        "edrpou": "201160000000000181865",
+        "edrpouDate": "21.12.2026",
+        "rnokpp": "3681804179",
+        "address": "21015, Вінницька обл., місто Вінниця, вул. Запорізька, буд. 20а, кв. 125",
+        "iban": "UA413220010000026008380135777",
+        "bank": "АТ «Універсал Банк»",
+        "mfo": "322001",
+        "bankEdrpou": "21133352",
+        "email": "bogdanlyopa@gmail.com",
+        "phone": "+380972522512",
+        "taxNote": "Платник єдиного податку 3 групи, 5%, без ПДВ",
+        "driveFolderId": "1GGC-z9tzwep4tcE_ftReFELEzCfH2pM5",
+        "actsFolderId": "1Yu3Tk2fSRCvpKLDiVRPmZ0WWV1fTtVXK",
+        "agreementFolderId": "1HaZo6FG04M3OUjmXDZ2cAQy8Bj9sYTJF",
         "actSeq": 0,
     },
     "manager": {
@@ -129,6 +147,7 @@ SEED_PROFILES = {
 # then never overwrite hand edits again until the stamp value changes.
 FOP_CARD_APPLY = {
     "manager": "2026-12-16-anastasiia-fop-card-v2",
+    "programmer1": "2026-12-22-bohdan-fop-card-v1",
 }
 
 UA_ONES = [
