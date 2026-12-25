@@ -58,7 +58,7 @@ Hard rules:
 
 ## FOP acts (money documents)
 
-Finance owns **acts**: draft → sign → pay, DOCX/PDF, Drive upload of the act file, open-pack selection, FX on the act.
+Finance owns **acts**: draft → sign → pay, DOCX/PDF, Drive upload of the act file, open-pack selection, FX on the act. Draft files go to the person's **ACTs** folder. Marking **Paid** copies the act into that person's **Paid** folder (`person.fop.paidFolderId`).
 
 Person legal / bank / contract / Drive **folders** are **Employees SoT** — see `system/EMPLOYEES.md`. Do not store a second profile copy under Money.
 

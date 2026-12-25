@@ -41,7 +41,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-20-status-pop"
+BUILD = "2026-12-25-fop-paid-folder"
 LOCK = threading.Lock()
 
 

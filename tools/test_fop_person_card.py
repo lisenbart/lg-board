@@ -30,6 +30,7 @@ REQUIRED_FOP_KEYS = (
     "mfo",
     "driveFolderId",
     "actsFolderId",
+    "paidFolderId",
     "taxNote",
 )
 
@@ -58,6 +59,8 @@ def main() -> int:
             "FOP_CARD_APPLY",
             "ensure_profiles",
             "agreementFolderId",
+            "paidFolderId",
+            "1k7syE3mVA5CT1dpwpsoUzDqqpIYbteMA",
             "pcFopBankEdrpou",
             "lisenbart/lg-board",
             "openPersonCard",
@@ -95,20 +98,20 @@ def main() -> int:
     missing_b = [k for k in REQUIRED_FOP_KEYS if not bohdan.get(k) and bohdan.get(k) is not False]
     if missing_y:
         fail(f"artdir2 seed incomplete: {missing_y}")
-    elif not yulia.get("agreementFolderId"):
-        fail("Yulia seed missing agreementFolderId")
+    elif not yulia.get("agreementFolderId") or not yulia.get("paidFolderId"):
+        fail("Yulia seed missing agreementFolderId / paidFolderId")
     else:
         ok("Yulia SEED_PROFILES complete")
     if missing_a:
         fail(f"manager (Anastasiia) seed incomplete: {missing_a}")
-    elif not ana.get("agreementFolderId") or not ana.get("bankEdrpou"):
-        fail("Anastasiia seed missing agreementFolderId / bankEdrpou")
+    elif not ana.get("agreementFolderId") or not ana.get("bankEdrpou") or not ana.get("paidFolderId"):
+        fail("Anastasiia seed missing agreementFolderId / bankEdrpou / paidFolderId")
     else:
         ok("Anastasiia SEED_PROFILES matches Yulia density")
     if missing_b:
         fail(f"programmer1 (Bohdan) seed incomplete: {missing_b}")
-    elif not bohdan.get("agreementFolderId") or not bohdan.get("bankEdrpou"):
-        fail("Bohdan seed missing agreementFolderId / bankEdrpou")
+    elif not bohdan.get("agreementFolderId") or not bohdan.get("bankEdrpou") or not bohdan.get("paidFolderId"):
+        fail("Bohdan seed missing agreementFolderId / bankEdrpou / paidFolderId")
     elif bohdan.get("contractNo") != "21/12/26" or bohdan.get("contractDate") != "2026-12-21":
         fail("Bohdan contract must be 21/12/26 dated 2026-12-21")
     else:
@@ -180,8 +183,10 @@ def main() -> int:
         ("pcDriveFolderFieldHtml(\"pcFopDrive\"", "Drive root uses Copy/Open row"),
         ("pcDriveFolderFieldHtml(\"pcFopAgreement\"", "Agreement uses Copy/Open row"),
         ("pcDriveFolderFieldHtml(\"pcFopActs\"", "ACTs uses Copy/Open row"),
+        ("pcDriveFolderFieldHtml(\"pcFopPaid\"", "Paid uses Copy/Open row"),
         ("bindLinkRows(body)", "person card binds Copy/Open"),
         ("agreementFolderId:", "savePersonCard writes agreementFolderId"),
+        ("paidFolderId:", "savePersonCard writes paidFolderId"),
         ("bankEdrpou:", "savePersonCard writes bankEdrpou"),
         ("fop.legalName ||", "Pay/FOP display fallbacks"),
     ):

@@ -27,6 +27,10 @@ TEMPLATE_PATH = ROOT / "data" / "finance" / "templates" / "act_fop.docx"
 CONTRACT_TEMPLATE_PATH = ROOT / "data" / "finance" / "templates" / "contract_fop.docx"
 ACTS_DIR = ROOT / "data" / "fop_acts"
 
+# LLC / employees / PE — person packs live under PE_*.
+EMPLOYEES_DRIVE_ID = "1k7syE3mVA5CT1dpwpsoUzDqqpIYbteMA"
+PE_DRIVE_ID = "1OjJlZgV6eOicgSRXOIr3QLXUhWUC_ufF"
+
 # Act/contract DOCX templates were authored on Yulia's pack — replace these
 # strings when rendering for another executor.
 _TEMPLATE_EXECUTOR = {
@@ -89,6 +93,7 @@ SEED_PROFILES = {
         "driveFolderId": "1xeoDI6MH7u3tyPefSAYigqEPYgoX-5LE",
         "actsFolderId": "1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C",
         "agreementFolderId": "1Wpt5cqtQYlPVmKW5IwrsxNFvWU2-RvwB",
+        "paidFolderId": "1fRpgt6-sGxPS_BP6OnvT7k2F5Wzn0cYq",
         "actSeq": 0,
     },
     "programmer1": {
@@ -115,6 +120,7 @@ SEED_PROFILES = {
         "driveFolderId": "1GGC-z9tzwep4tcE_ftReFELEzCfH2pM5",
         "actsFolderId": "1Yu3Tk2fSRCvpKLDiVRPmZ0WWV1fTtVXK",
         "agreementFolderId": "1HaZo6FG04M3OUjmXDZ2cAQy8Bj9sYTJF",
+        "paidFolderId": "19A_dkGwuJah_3ap2gjad3l36ifATfXc5",
         "actSeq": 0,
     },
     "manager": {
@@ -142,6 +148,7 @@ SEED_PROFILES = {
         "driveFolderId": "1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY",
         "actsFolderId": "1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4",
         "agreementFolderId": "1rznMky1Y5s7hod_Ujoy027FgCggLuDlv",
+        "paidFolderId": "1Nwv1RfTlfwYOwFVWlTR7A-88q6_2FlgT",
         "actSeq": 0,
     },
 }
@@ -219,6 +226,11 @@ W_T = re.compile(r"(<w:t(?:\s[^>]*)?>)(.*?)(</w:t>)", re.DOTALL)
 W_P = re.compile(r"<w:p[ >].*?</w:p>", re.DOTALL)
 
 ACT_STATUSES = ("draft", "pending_sign", "pending_payment", "paid")
+
+
+def drive_folder_url(folder_id: str) -> str:
+    fid = str(folder_id or "").strip()
+    return f"https://drive.google.com/drive/folders/{fid}" if fid else ""
 
 
 def fop_pct() -> float:
@@ -321,6 +333,14 @@ def ensure_profiles(db: dict) -> bool:
             dirty = True
     if "fopActs" not in meta:
         meta["fopActs"] = []
+        dirty = True
+    employees_url = drive_folder_url(EMPLOYEES_DRIVE_ID)
+    pe_url = drive_folder_url(PE_DRIVE_ID)
+    if meta.get("driveEmployees") != employees_url:
+        meta["driveEmployees"] = employees_url
+        dirty = True
+    if meta.get("driveEmployeesPe") != pe_url:
+        meta["driveEmployeesPe"] = pe_url
         dirty = True
     return dirty
 
@@ -1009,8 +1029,64 @@ def set_act_status(db: dict, act_id: str, status: str) -> dict:
     act["updatedAt"] = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     if status == "paid":
         act["paidAt"] = act["updatedAt"]
+        push_paid_act_to_drive(db, act)
     meta = db.setdefault("meta", {})
     meta["fopActs"] = rows
+    return act
+
+
+def push_paid_act_to_drive(db: dict, act: dict) -> dict:
+    """Copy the paid act into the person's Drive Paid folder. Soft-fail."""
+    import drive_io
+
+    if str(act.get("paidDriveFileId") or "").strip():
+        return act
+    person_id = str(act.get("personId") or "").strip()
+    person = next((p for p in (db.get("people") or []) if str(p.get("id") or "") == person_id), None)
+    folder_id = str(profile(person).get("paidFolderId") or "").strip()
+    if not folder_id:
+        act["paidDriveError"] = "no Paid folder on this FOP profile"
+        return act
+
+    uploads: list[tuple[str, bytes, str]] = []
+    try:
+        pdf = resolve_act_file(act, "pdf")
+        uploads.append((pdf.name, pdf.read_bytes(), "application/pdf"))
+    except FileNotFoundError:
+        pass
+    try:
+        docx = resolve_act_file(act, "docx")
+        uploads.append(
+            (
+                docx.name,
+                docx.read_bytes(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        )
+    except FileNotFoundError:
+        pass
+    if not uploads:
+        act["paidDriveError"] = "local act file missing"
+        return act
+
+    try:
+        last = None
+        for name, blob, mime in uploads:
+            last = drive_io.upload_bytes(folder_id, name, blob, mime)
+            if mime == "application/pdf":
+                act["paidDriveFileId"] = last.get("id") or ""
+                act["paidDriveUrl"] = last.get("url") or ""
+                act["paidDriveName"] = name
+            else:
+                act["paidDriveDocxId"] = last.get("id") or ""
+                act["paidDriveDocxUrl"] = last.get("url") or ""
+        if not act.get("paidDriveFileId") and last:
+            act["paidDriveFileId"] = last.get("id") or ""
+            act["paidDriveUrl"] = last.get("url") or ""
+            act["paidDriveName"] = str(act.get("filename") or "")
+        act.pop("paidDriveError", None)
+    except Exception as e:  # noqa: BLE001 — paid stamp still stands
+        act["paidDriveError"] = str(e)
     return act
 
 
@@ -1041,7 +1117,7 @@ def _trash_act_drive_files(act: dict) -> dict:
     import drive_io
 
     ids: list[str] = []
-    for key in ("driveFileId", "driveDocxId"):
+    for key in ("driveFileId", "driveDocxId", "paidDriveFileId", "paidDriveDocxId"):
         fid = str(act.get(key) or "").strip()
         if fid and fid not in ids:
             ids.append(fid)
