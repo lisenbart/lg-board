@@ -54,6 +54,17 @@ Hard rules:
 4. Legacy keys `{dir}:{personId}` / bare `{personId}` count as **hourly only** — never as fixed. Writing a new stamp drops the ambiguous legacy key for that person/dir.
 5. Slotomania crew hours stay on `crewPaid` / `crewPaidPeople` (task-level) — not `employeePaid`.
 
+## Prepaid DM packs
+
+Client paid as for 20 fixed DM packs; people were paid the same advance. The board counts only cards that already exist. The missing packs live on `meta.dmPrepaid` — do not create empty pipeline cards to force the counter to 20.
+
+1. First heal (`ensure_dm_prepaid` on boot, task create/update, deploy) freezes `baselineTaskIds` = fixed DM cards that already exist, `packsTotal` = 5.
+2. A later fixed DM card consumes one prepaid pack, oldest first. Covered pack: client-in $0 (already received), LP / AD / DEV / Sound due $0 when that seat still has prepaid packs. MD hourly extras stay due.
+3. If a covered card’s seat is a person with no prepaid packs left, that seat stays To pay.
+4. Month books keep work cost (`empl`) for delivered packs. Payouts and Owner Finance team debt use `payDueUsd` / `fopDueUsd`.
+5. FOP acts stay a separate document flow — prepaid does not lock packs off an act.
+6. Deleting a covered card returns that pack to the balance. Do not re-seed after consumption.
+
 ---
 
 ## FOP acts (money documents)

@@ -785,8 +785,8 @@ def team_debt(db: dict, month: str, usd_uah: float) -> dict:
         for row in fixed.get("payroll") or []:
             pid = str(row.get("id") or "")
             name = str(row.get("name") or pid)
-            base = float(row.get("payUsd") or 0)
-            fop = float(row.get("fopUsd") or 0)
+            base = float(row["payDueUsd"] if "payDueUsd" in row else row.get("payUsd") or 0)
+            fop = float(row["fopDueUsd"] if "fopDueUsd" in row else row.get("fopUsd") or 0)
             paid = _is_employee_paid(db, "superplay", ym, pid, "playables", mode="fixed")
             if paid:
                 continue

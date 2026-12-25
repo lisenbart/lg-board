@@ -102,6 +102,9 @@ if client_io.actualize_slotomania(db):
 if fop_io.ensure_profiles(db):
     dirty = True
     print("[update] FOP profiles / person cards applied from seed", flush=True)
+if finance_io.ensure_dm_prepaid(db):
+    dirty = True
+    print("[update] DM prepaid balance seeded from existing fixed cards", flush=True)
 if dirty:
     Path("data/db.json").write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 excel_io.write_month(db, ym)

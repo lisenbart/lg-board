@@ -45,6 +45,8 @@ def picture(db: dict, month: str, nbu: dict | None = None) -> dict:
 
 playable_billing_mode = finance_io.playable_billing_mode
 superplay_playable_fixed = finance_io.superplay_playable_fixed
+ensure_dm_prepaid = finance_io.ensure_dm_prepaid
+dm_prepaid_view = finance_io.dm_prepaid_view
 slotomania_playables = finance_io.slotomania_playables
 hours_of = finance_io.hours_of
 bill_rate_for_task = finance_io.bill_rate_for_task
