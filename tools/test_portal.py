@@ -854,6 +854,10 @@ def test_slotomania_crew_pay() -> None:
     css = (ROOT / "public" / "assets" / "board.css").read_text(encoding="utf-8")
     check("Mark paid lives on Slotomania Employeers", "stampCrewPaid" in js and "Pay this pack" in js)
     check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
+    check(
+        "waiting Slotomania payout can approve hours",
+        "sl-approve-hours" in js and "approveSlotomaniaHours" in js and "data-sl-pay-locked" in js,
+    )
     check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)
     money_fn = js.split("function showBoardMoneyCols", 1)[1].split("function showBoardCrewPaidCol", 1)[0]

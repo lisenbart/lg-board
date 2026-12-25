@@ -4565,6 +4565,7 @@ html.phone-ui .ios-footnote {
 .fin-paid-btn.is-unpaid { background: #e4f5ea; color: #5f8f6f; }
 .fin-paid-btn.is-paid { background: #1f9d55; color: #fff; }
 .fin-paid-btn.is-static { cursor: default; }
+.fin-paid-btn.is-locked { cursor: pointer; }
 .fin-paid-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .crew-pay-chip,
 .inv-pay-chip {
@@ -4591,7 +4592,7 @@ html.phone-ui .ios-footnote {
   .sl-play-h {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
-  .sl-play-empl, .sl-mark-paid, .sl-wait-note { grid-column: 1 / -1; }
+  .sl-play-empl, .sl-mark-paid, .sl-approve-hours, .sl-wait-note { grid-column: 1 / -1; }
   .sl-wait-note { text-align: left; max-width: none; }
 }
 .dep-MGX { background: var(--purple); font-size: 11px; font-weight: 500; padding: 2px 6px; }
