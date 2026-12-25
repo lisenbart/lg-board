@@ -41,7 +41,7 @@ DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
 PORT = board_env.port()
-BUILD = "2026-12-25-sl-pay-anytime"
+BUILD = "2026-12-25-dm-prepaid"
 LOCK = threading.Lock()
 
 
@@ -244,6 +244,8 @@ def load_db() -> dict:
     if direction_io.repair_task_lines(db):
         dirty = True
     if direction_io.repair_task_departments(db):
+        dirty = True
+    if finance_io.ensure_dm_prepaid(db):
         dirty = True
     meta = db.setdefault("meta", {})
     before_bank = json.dumps(meta.get("playtikaBank") or {}, sort_keys=True)
@@ -4025,6 +4027,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                     need_pack = False
                 db.setdefault("tasks", []).insert(0, task)
+                finance_io.ensure_dm_prepaid(db)
                 notice_io.on_landed(db, task, str(data.get("actorId") or ""))
                 db.setdefault("events", []).insert(
                     0, {"at": utc_now(), "text": f"Created task {name}"}
@@ -4062,6 +4065,7 @@ class Handler(SimpleHTTPRequestHandler):
                 snapshot = _clone(tasks)
                 remember_dropped(db, tasks)
                 db["tasks"] = [t for t in (db.get("tasks") or []) if str(t.get("id") or "") not in gone]
+                finance_io.ensure_dm_prepaid(db)
                 names = ", ".join(str(t.get("name") or "") for t in tasks)
                 db.setdefault("events", []).insert(
                     0, {"at": utc_now(), "text": f"Deleted {names}"}
@@ -4245,6 +4249,7 @@ class Handler(SimpleHTTPRequestHandler):
                     },
                 )
                 _constructor_sync_tasks(db, packs)
+                finance_io.ensure_dm_prepaid(db)
                 save_db(db)
                 specs = [
                     {
@@ -4995,6 +5000,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                 )
                 _constructor_sync_task(db, task)
+                finance_io.ensure_dm_prepaid(db)
                 save_db(db)
                 sess = self._session()
                 self._json(

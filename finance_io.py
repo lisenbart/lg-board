@@ -57,6 +57,17 @@ PLAYABLE_FIXED_DEV = 160.0
 PLAYABLE_FIXED_SOUND = 15.0  # 1h × $15 → Anna
 PLAYABLE_SOUND_PERSON_ID = "artdir1"
 PLAYABLE_MD_RATE = 15.0
+
+# Client paid as for 20 DM packs while the board only had the cards that already
+# existed. Those missing packs stay a prepaid balance until new fixed DM cards
+# appear. Do not invent empty pipeline cards to make the counter 20.
+DM_PREPAID_PACKS = 5
+DM_PREPAID_SEATS = (
+    ("manager", "LP", PLAYABLE_FIXED_LP),
+    ("artdir2", "AD", PLAYABLE_FIXED_AD),
+    ("programmer1", "DEV", PLAYABLE_FIXED_DEV),
+    ("artdir1", "Sound", PLAYABLE_FIXED_SOUND),
+)
 FOP_PCT = 0.06
 # Legacy ids — prefer person.fop.enabled via fop_io.is_fop.
 FOP_PERSON_IDS = frozenset({"programmer1", "artdir2", "manager"})
@@ -428,6 +439,166 @@ def superplay_fixed_pack_seats(task: dict, people: list[dict] | None = None, fx:
     return seats
 
 
+def _fixed_dm_tasks(db: dict) -> list[dict]:
+    out: list[dict] = []
+    for task in db.get("tasks") or []:
+        if playable_billing_mode(task) == "fixed" and task.get("id"):
+            out.append(task)
+    return out
+
+
+def _dm_task_order_key(task: dict) -> tuple[str, str]:
+    created = ""
+    for row in task.get("activity") or []:
+        text = str((row or {}).get("text") or "")
+        if text.startswith("Created"):
+            created = str((row or {}).get("at") or "")
+            break
+    if not created:
+        created = str(task.get("createdAt") or task.get("statusAt") or "")
+    return (created, str(task.get("id") or ""))
+
+
+def _utc_stamp() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def dm_prepaid_view(db: dict, *, fx: float | None = None) -> dict:
+    """Prepaid DM packs: baseline cards stay billed; later cards consume the balance."""
+    meta = db.get("meta") or {}
+    raw = meta.get("dmPrepaid")
+    inactive = {
+        "active": False,
+        "packsTotal": 0,
+        "packsLeft": 0,
+        "packsUsed": 0,
+        "consumedTaskIds": [],
+        "coveredSeats": {},
+        "clientReceivedUsd": 0.0,
+        "clientLeftUsd": 0.0,
+        "peoplePaidUsd": 0.0,
+        "peopleLeftUsd": 0.0,
+        "people": [],
+    }
+    if not isinstance(raw, dict) or not isinstance(raw.get("baselineTaskIds"), list):
+        return inactive
+    try:
+        total = int(raw.get("packsTotal") or DM_PREPAID_PACKS)
+    except (TypeError, ValueError):
+        total = DM_PREPAID_PACKS
+    if total <= 0:
+        return inactive
+    fx_rate = float(fx if fx is not None else FALLBACK_NBU)
+    baseline = {str(item) for item in raw.get("baselineTaskIds") or [] if item}
+    newcomers = [task for task in _fixed_dm_tasks(db) if str(task.get("id") or "") not in baseline]
+    newcomers.sort(key=_dm_task_order_key)
+    consumed = newcomers[:total]
+    people_src = {str(p.get("id") or ""): p for p in pay_people(db)}
+    pools: dict[str, dict] = {}
+    for pid, seat, rate in DM_PREPAID_SEATS:
+        person = people_src.get(pid) or {"id": pid}
+        fop = person_is_fop(person)
+        unit = round(float(rate) * (1.0 + FOP_PCT), 2) if fop else round(float(rate), 2)
+        pools[pid] = {
+            "id": pid,
+            "name": person.get("name") or pid,
+            "seat": seat,
+            "rateUsd": float(rate),
+            "fop": fop,
+            "unitUsd": unit,
+            "packsTotal": total,
+            "packsUsed": 0,
+            "packsLeft": total,
+        }
+    covered: dict[str, list[dict]] = {}
+    consumed_ids: list[str] = []
+    for task in consumed:
+        tid = str(task.get("id") or "")
+        consumed_ids.append(tid)
+        hit: list[dict] = []
+        for seat in superplay_fixed_pack_seats(task, list(people_src.values()), fx=fx_rate):
+            pid = str(seat.get("id") or "")
+            seat_name = str(seat.get("seat") or "")
+            pool = pools.get(pid)
+            if not pool or seat_name != pool["seat"]:
+                continue
+            if int(pool["packsLeft"]) <= 0:
+                continue
+            pool["packsLeft"] = int(pool["packsLeft"]) - 1
+            pool["packsUsed"] = int(pool["packsUsed"]) + 1
+            hit.append({"id": pid, "seat": seat_name})
+        covered[tid] = hit
+    people_rows = []
+    people_paid = 0.0
+    people_left = 0.0
+    for pid, _seat, _rate in DM_PREPAID_SEATS:
+        pool = pools[pid]
+        paid = round(float(pool["unitUsd"]) * total, 2)
+        left = round(float(pool["unitUsd"]) * int(pool["packsLeft"]), 2)
+        people_paid = round(people_paid + paid, 2)
+        people_left = round(people_left + left, 2)
+        people_rows.append(
+            {
+                "id": pid,
+                "name": pool["name"],
+                "seat": pool["seat"],
+                "packsTotal": total,
+                "packsUsed": int(pool["packsUsed"]),
+                "packsLeft": int(pool["packsLeft"]),
+                "rateUsd": pool["rateUsd"],
+                "fop": pool["fop"],
+                "unitUsd": pool["unitUsd"],
+                "paidUsd": paid,
+                "leftUsd": left,
+                "leftUah": round(left * fx_rate, 2),
+            }
+        )
+    used = len(consumed_ids)
+    left_packs = max(0, total - used)
+    client_received = round(total * PLAYABLE_FIXED_CLIENT, 2)
+    client_left = round(left_packs * PLAYABLE_FIXED_CLIENT, 2)
+    return {
+        "active": True,
+        "packsTotal": total,
+        "packsLeft": left_packs,
+        "packsUsed": used,
+        "baselineCount": len(baseline),
+        "consumedTaskIds": consumed_ids,
+        "coveredSeats": covered,
+        "clientPerPack": PLAYABLE_FIXED_CLIENT,
+        "clientReceivedUsd": client_received,
+        "clientLeftUsd": client_left,
+        "clientLeftUah": round(client_left * fx_rate, 2),
+        "peoplePaidUsd": people_paid,
+        "peopleLeftUsd": people_left,
+        "peopleLeftUah": round(people_left * fx_rate, 2),
+        "people": people_rows,
+    }
+
+
+def ensure_dm_prepaid(db: dict) -> bool:
+    """Seed the prepaid DM balance once from the fixed cards that already exist."""
+    meta = db.setdefault("meta", {})
+    raw = meta.get("dmPrepaid")
+    dirty = False
+    if not isinstance(raw, dict) or not isinstance(raw.get("baselineTaskIds"), list):
+        ids = sorted({str(task.get("id") or "") for task in _fixed_dm_tasks(db) if task.get("id")})
+        meta["dmPrepaid"] = {
+            "packsTotal": DM_PREPAID_PACKS,
+            "baselineTaskIds": ids,
+            "consumedTaskIds": [],
+            "seededAt": _utc_stamp(),
+        }
+        raw = meta["dmPrepaid"]
+        dirty = True
+    view = dm_prepaid_view(db)
+    consumed = list(view.get("consumedTaskIds") or [])
+    if list(raw.get("consumedTaskIds") or []) != consumed:
+        raw["consumedTaskIds"] = consumed
+        dirty = True
+    return dirty
+
+
 def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu: dict | None = None) -> dict:
     """Fixed-pack SuperPlay Playables for Finance page 2 + FOP 6% on monthly payout."""
     meta = meta or db.get("meta") or {}
@@ -445,6 +616,9 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
     hourly_empl = 0.0
     hourly_mgr_h = 0.0
     pay_acc: dict[str, dict] = {}
+    prepaid = dm_prepaid_view(db, fx=fx)
+    covered_ids = set(prepaid.get("consumedTaskIds") or [])
+    covered_seats = prepaid.get("coveredSeats") or {}
 
     for task in excel_io.tasks_for_finance(db, month):
         if not direction_io.is_playables(task) or not client_io.is_superplay(task):
@@ -471,6 +645,20 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
         empl = round(sum(float(s.get("payUsd") or 0) for s in seats), 2)
         hours = round(hours_of(task, shift_hours), 1)
         hourly_client = round(hours * play_rate, 2)
+        tid = str(task.get("id") or "")
+        covered = tid in covered_ids
+        covered_here = {
+            (str(item.get("id") or ""), str(item.get("seat") or ""))
+            for item in (covered_seats.get(tid) or [])
+        }
+        pack_due = 0.0
+        for seat in seats:
+            key = (str(seat.get("id") or ""), str(seat.get("seat") or ""))
+            seat_covered = covered and key in covered_here
+            seat["prepaid"] = seat_covered
+            seat["payDueUsd"] = 0.0 if seat_covered else round(float(seat.get("payUsd") or 0), 2)
+            pack_due = round(pack_due + float(seat["payDueUsd"]), 2)
+        client_pack = 0.0 if covered else PLAYABLE_FIXED_CLIENT
         pack = {
             "id": task.get("id"),
             "name": task.get("name") or task.get("game") or task.get("id"),
@@ -478,10 +666,12 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
             "line": client_io.line_of(task),
             "hours": hours,
             "billing": "fixed",
-            "clientIn": PLAYABLE_FIXED_CLIENT,
+            "prepaid": covered,
+            "clientIn": client_pack,
             "hourlyClientIn": hourly_client,
-            "deltaClientIn": round(PLAYABLE_FIXED_CLIENT - hourly_client, 2),
+            "deltaClientIn": round(client_pack - hourly_client, 2),
             "emplUsd": empl,
+            "emplDueUsd": pack_due,
             "emplUah": round(empl * fx, 2),
             "people": seats,
         }
@@ -503,15 +693,20 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
                     "legalName": seat.get("legalName") or person.get("legalName") or "",
                     "jobTitle": seat.get("jobTitle") or person.get("jobTitle") or "",
                     "packs": 0,
+                    "packsCovered": 0,
                     "hours": 0.0,
                     "payUsd": 0.0,
+                    "payDueUsd": 0.0,
                     "seats": [],
                     "fop": person_is_fop(person),
                 }
                 cur = pay_acc[pid]
             cur["packs"] += 1
+            if seat.get("prepaid"):
+                cur["packsCovered"] = int(cur.get("packsCovered") or 0) + 1
             cur["hours"] = round(float(cur["hours"]) + float(seat.get("hours") or 0), 1)
             cur["payUsd"] = round(float(cur["payUsd"]) + float(seat.get("payUsd") or 0), 2)
+            cur["payDueUsd"] = round(float(cur.get("payDueUsd") or 0) + float(seat.get("payDueUsd") or 0), 2)
             cur["seats"].append(seat.get("seat") or "")
 
     payroll = []
@@ -520,20 +715,34 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
         person = by_id.get(str(row.get("id") or ""))
         row["fop"] = person_is_fop(person) if person is not None else bool(row.get("fop"))
         fop = round(base * FOP_PCT, 2) if row.get("fop") else 0.0
+        due = round(float(row.get("payDueUsd") or 0), 2)
+        due_fop = round(due * FOP_PCT, 2) if row.get("fop") else 0.0
         row["payUsd"] = base
         row["fopUsd"] = fop
         row["payWithFopUsd"] = round(base + fop, 2)
         row["payUah"] = round(base * fx, 2)
         row["fopUah"] = round(fop * fx, 2)
         row["payWithFopUah"] = round((base + fop) * fx, 2)
+        row["payDueUsd"] = due
+        row["fopDueUsd"] = due_fop
+        row["payDueWithFopUsd"] = round(due + due_fop, 2)
+        row["payDueUah"] = round(due * fx, 2)
+        row["fopDueUah"] = round(due_fop * fx, 2)
+        row["payDueWithFopUah"] = round((due + due_fop) * fx, 2)
+        row["packsCovered"] = int(row.get("packsCovered") or 0)
         row["seats"] = sorted({s for s in row.get("seats") or [] if s})
         payroll.append(row)
     payroll.sort(key=lambda r: (r.get("payOrder") or 99, r.get("name") or ""))
 
-    client_in = round(len(packs) * PLAYABLE_FIXED_CLIENT, 2)
+    covered_count = sum(1 for pack in packs if pack.get("prepaid"))
+    billable_count = len(packs) - covered_count
+    client_in = round(sum(float(pack.get("clientIn") or 0) for pack in packs), 2)
     empl_base = round(sum(float(r.get("payUsd") or 0) for r in payroll), 2)
     empl_fop = round(sum(float(r.get("fopUsd") or 0) for r in payroll), 2)
     empl = round(empl_base + empl_fop, 2)
+    empl_due_base = round(sum(float(r.get("payDueUsd") or 0) for r in payroll), 2)
+    empl_due_fop = round(sum(float(r.get("fopDueUsd") or 0) for r in payroll), 2)
+    empl_due = round(empl_due_base + empl_due_fop, 2)
     hourly_client = round(sum(float(p.get("hourlyClientIn") or 0) for p in packs), 2)
     mgr = next((p for p in people if p.get("role") == "manager"), None)
     if hourly_mgr_h > 0 and mgr:
@@ -563,6 +772,8 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
         "packs": packs,
         "payroll": payroll,
         "packCount": len(packs),
+        "billablePackCount": billable_count,
+        "coveredPackCount": covered_count,
         "hourlyOnlyCount": hourly_only,
         "hourlyPlay": hourly_play,
         "clientIn": client_in,
@@ -571,8 +782,13 @@ def superplay_playable_fixed(db: dict, month: str, meta: dict | None = None, nbu
         "emplBase": empl_base,
         "emplFop": empl_fop,
         "empl": empl,
+        "emplDueBase": empl_due_base,
+        "emplDueFop": empl_due_fop,
+        "emplDue": empl_due,
         "emplUah": round(empl * fx, 2),
+        "emplDueUah": round(empl_due * fx, 2),
         "clientInUah": round(client_in * fx, 2),
+        "prepaid": prepaid,
     }
 
 

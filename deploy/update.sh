@@ -104,6 +104,9 @@ if fop_io.ensure_profiles(db):
     mgr = next((x for x in db.get("people") or [] if x.get("id") == "manager"), None)
     legal = ((mgr or {}).get("fop") or {}).get("legalName") or ""
     print(f"[update] FOP profiles / person cards applied ({legal or 'ok'})", flush=True)
+if finance_io.ensure_dm_prepaid(db):
+    dirty = True
+    print("[update] DM prepaid balance seeded from existing fixed cards", flush=True)
 if dirty:
     Path("data/db.json").write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 excel_io.write_month(db, ym)
