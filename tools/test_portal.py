@@ -819,6 +819,14 @@ def test_slotomania_crew_pay() -> None:
     check("all people Paid turns pack Paid", client_io.crew_pay_status(coin) == "paid", str(coin.get("crewPaidPeople")))
     client_io.set_person_crew_paid(db, "t-sl-3", coin_ids[0], False, "2026-10-29T13:02:00Z")
     check("undo one person clears pack Paid", client_io.crew_pay_status(coin) == "due" and not client_io.crew_paid(coin), str(coin.get("crewPaidPeople")))
+    chars_task = next(t for t in db["tasks"] if t.get("id") == "t-sl-4")
+    check("Characters hours are not approved", client_io.crew_pay_status(chars_task) == "waiting", str(chars_task.get("hoursApproved")))
+    check(
+        "unapproved Slotomania playable can still be marked Paid",
+        client_io.set_crew_paid(db, ["t-sl-4"], True, "2026-10-29T14:00:00Z") == 1
+        and client_io.crew_pay_status(chars_task) == "paid",
+        str(chars_task.get("crewPaid")),
+    )
     check(
         "employee Paid stamps SuperPlay Employeers",
         client_io.set_employee_paid(db, "superplay", "2026-10", "artdir1", True, "mgx") == 1
@@ -855,8 +863,8 @@ def test_slotomania_crew_pay() -> None:
     check("Mark paid lives on Slotomania Employeers", "stampCrewPaid" in js and "Pay this pack" in js)
     check("person Paid toggles on Slotomania rows", "stampPersonCrewPaid" in js and "data-sl-person-paid" in js)
     check(
-        "waiting Slotomania payout can approve hours",
-        "sl-approve-hours" in js and "approveSlotomaniaHours" in js and "data-sl-pay-locked" in js,
+        "Slotomania To pay stays open before hours are approved",
+        "data-sl-pay-locked" not in js and 'opts.packStatus !== "waiting"' not in js,
     )
     check("Employeers person Paid button", "stampEmployeePaid" in js and "fin-paid-btn" in js and "fin-paid-btn.is-unpaid" in css)
     check("pale / green Paid markers", "sl-pay-chip.unpaid" in css and "crew-pay-chip.paid" in css)

@@ -10143,14 +10143,14 @@ function slCrewRow(row, opts = {}) {
   const iban = normalizeIban(p.iban);
   const copy = payCopy({ person: p });
   const personPaid = Boolean(row.paid);
-  const canToggle = opts.canTogglePaid !== false && opts.packStatus !== "waiting";
+  const canToggle = opts.canTogglePaid !== false;
   const rateCell = opts.rateInput
     ? `<input class="fin-person-rate" data-id="${p.id}" data-dir="slotomania" type="number" min="0" step="0.5" value="${fallback}" />`
     : `${fallback}`;
   const who = finWhoHtml(p);
   const paidCell = canToggle
     ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Still to pay"}">${personPaid ? "Paid" : "To pay"}</button>`
-    : `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-locked" data-sl-pay-locked="1" data-task="${escapeHtml(opts.taskId || "")}" title="Approve hours first">${personPaid ? "Paid" : "To pay"}</button>`;
+    : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "To pay"}</span>`;
   return `<tr class="fin-pay-row" data-id="${p.id}" data-dir="slotomania" data-hours="${hours}" data-fallback="${fallback}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
@@ -10187,8 +10187,8 @@ function slCrewTable(people, emplUsd, emplUah, opts = {}) {
 function renderSlotomaniaEmployees(fin) {
   const view = slPayView(fin);
   const playables = view.playables || [];
-  const dueIds = new Set(playables.filter((p) => p.crewStatus === "due").map((p) => p.id));
-  state.slPack = new Set([...(state.slPack || [])].filter((id) => dueIds.has(id)));
+  const openIds = new Set(playables.filter((p) => p.crewStatus !== "paid").map((p) => p.id));
+  state.slPack = new Set([...(state.slPack || [])].filter((id) => openIds.has(id)));
   const picked = [...state.slPack];
   const totals = view.totals || {};
   const empty = `<p class="io-empty">No Slotomania playables this month.</p>`;
@@ -10223,7 +10223,7 @@ function renderSlotomaniaEmployees(fin) {
           const status = pack.crewStatus || "due";
           const checked = state.slPack.has(pack.id) ? " checked" : "";
           const pick =
-            status === "due"
+            status !== "paid"
               ? `<label class="sl-play-pick"><input type="checkbox" class="sl-pack-pick" data-id="${escapeHtml(pack.id)}"${checked} /> Pack</label>`
               : `<span class="sl-play-pick sl-play-pick-off"></span>`;
           const quoteBits = [];
@@ -10239,9 +10239,7 @@ function renderSlotomaniaEmployees(fin) {
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
-              : status === "due"
-                ? `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark all paid</button>`
-                : `<button type="button" class="btn primary sl-approve-hours" data-id="${escapeHtml(pack.id)}">Approve hours</button>`;
+              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark all paid</button>`;
           return `<article class="sl-playable is-${status}" data-id="${escapeHtml(pack.id)}" data-status="${status}">
         <header class="sl-play-h">
           ${pick}
@@ -10257,7 +10255,7 @@ function renderSlotomaniaEmployees(fin) {
           rateInput: true,
           taskId: pack.id,
           packStatus: status,
-          canTogglePaid: status !== "waiting",
+          canTogglePaid: true,
         })}
       </article>`;
         })
@@ -10397,16 +10395,6 @@ function bindEmployeePay() {
   });
   root.querySelectorAll(".sl-mark-paid").forEach((el) => {
     el.addEventListener("click", () => stampCrewPaid([el.dataset.id], el.dataset.paid !== "0"));
-  });
-  root.querySelectorAll(".sl-approve-hours").forEach((el) => {
-    el.addEventListener("click", () => approveSlotomaniaHours(el.dataset.id));
-  });
-  root.querySelectorAll("[data-sl-pay-locked]").forEach((el) => {
-    el.addEventListener("click", () => {
-      toast("Approve hours first");
-      const card = el.closest(".sl-playable");
-      card?.querySelector(".sl-approve-hours")?.focus();
-    });
   });
   root.querySelectorAll("[data-sl-person-paid]").forEach((el) => {
     el.addEventListener("click", () =>
@@ -10994,14 +10982,6 @@ async function printFopAct(actId) {
   } catch (err) {
     toast(err?.message || "Could not print act");
   }
-}
-
-async function approveSlotomaniaHours(taskId) {
-  const id = String(taskId || "").trim();
-  if (!id) return;
-  const ok = await updateTask(id, { hoursApproved: true }, { quiet: true });
-  if (!ok) return;
-  toast("Hours approved · To pay is open");
 }
 
 async function stampCrewPaid(ids, paid) {
