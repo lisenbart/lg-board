@@ -11,11 +11,11 @@ Use this when changing Team roster, person card Pay/FOP fields, PIN, or bank on 
 
 ## Hard rules
 
-1. **Complete FOP pack** — when onboarding a contractor, the card must get the same field set as Yulia (`artdir2`): legal, short name, EDR + date, ІПН, address, IBAN, bank, MFO, bank EDRPOU, contract no/date, work title, tax note, Drive + agreement + ACTs folder ids. Drive files without a filled card = incomplete work.
+1. **Complete FOP pack** — when onboarding a contractor, the card must get the same field set as Yulia (`artdir2`): legal, short name, EDR + date, ІПН, address, IBAN, bank, MFO, bank EDRPOU, contract no/date, work title, tax note, Drive + agreement + ACTs + Paid folder ids. Drive files without a filled card = incomplete work.
 2. **Pay mirrors FOP** — `#pcLegal` / `#pcPhone` / `#pcBank` / `#pcIban` / `#pcTax` / `#pcEmail` fall back to `fop.*` when person Pay fields are empty.
 3. **Save every FOP key** shown in the form (`edrpouDate`, `bankEdrpou`, `agreementFolderId`, `phone`, `email` on `fop`, …). Do not drop keys on save.
 4. Do not invent rates or tax math in the card — seat rate is stored; Money snapshot stays Finance.
-5. **Drive folder ids** (`#pcFopDrive`, `#pcFopAgreement`, `#pcFopActs`) must use `pcDriveFolderFieldHtml` — **Copy** (Drive URL) + **Open** (new tab). Never a bare input for these three.
+5. **Drive folder ids** (`#pcFopDrive`, `#pcFopAgreement`, `#pcFopActs`, `#pcFopPaid`) must use `pcDriveFolderFieldHtml` — **Copy** (Drive URL) + **Open** (new tab). Never a bare input for these folder ids.
 
 ## Helpers
 

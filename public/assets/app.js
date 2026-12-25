@@ -12156,6 +12156,7 @@ function openPersonCard(personId) {
           ${pcDriveFolderFieldHtml("pcFopDrive", "Drive folder id", fop.driveFolderId || "")}
           ${pcDriveFolderFieldHtml("pcFopAgreement", "Agreement folder id", fop.agreementFolderId || "")}
           ${pcDriveFolderFieldHtml("pcFopActs", "ACTs folder id", fop.actsFolderId || "")}
+          ${pcDriveFolderFieldHtml("pcFopPaid", "Paid folder id", fop.paidFolderId || "")}
           <label class="span-2">Tax note <input id="pcFopTaxNote" value="${escapeHtml(fop.taxNote || "")}" /></label>
         </div>
       </section>`;
@@ -12218,6 +12219,7 @@ async function savePersonCard() {
       driveFolderId: $("pcFopDrive")?.value || "",
       agreementFolderId: $("pcFopAgreement")?.value || "",
       actsFolderId: $("pcFopActs")?.value || "",
+      paidFolderId: $("pcFopPaid")?.value || "",
       taxNote: $("pcFopTaxNote")?.value || "",
       rnokpp: secretInputValue("pcTax", "tax"),
     },

@@ -59,6 +59,7 @@ Required for an enabled contractor (same shape as Yulia / `artdir2`):
 | `driveFolderId` | `#pcFopDrive` | person FOP root on Drive · **Copy / Open** |
 | `agreementFolderId` | `#pcFopAgreement` | договір folder · **Copy / Open** |
 | `actsFolderId` | `#pcFopActs` | акти folder · **Copy / Open** |
+| `paidFolderId` | `#pcFopPaid` | Paid folder · **Copy / Open** |
 
 ### Drive folder id fields (Copy / Open)
 
@@ -69,7 +70,7 @@ Any person-card field that stores a Google Drive **folder id** (or folder URL) m
 - Empty id → both actions disabled.
 - Helpers: `pcDriveFolderFieldHtml`, `driveFolderHref`, `bindLinkRows` on `data-drive-folder` rows (same pattern as task link rows).
 
-Do not ship a bare `<input>` for these three ids without Copy/Open — desk and design system both require the actions.
+Do not ship a bare `<input>` for these folder ids without Copy/Open — desk and design system both require the actions.
 | `taxNote` | `#pcFopTaxNote` | e.g. 3 група 5% без ПДВ |
 | `actSeq` | (system) | last act counter — do not hand-edit lightly |
 
@@ -98,9 +99,11 @@ Known FOP executors are seeded here and merged by `ensure_profiles` / `system.em
 
 - Act: `data/finance/templates/act_fop.docx`
 - Contract: `data/finance/templates/contract_fop.docx` (Yulia skeleton; executor block replaced per pack)
-- Yulia Drive: root `1xeoDI6MH7u3tyPefSAYigqEPYgoX-5LE` · agreement `1Wpt5cqtQYlPVmKW5IwrsxNFvWU2-RvwB` · acts `1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C`
-- Anastasiia Drive: root `1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY` · agreement `1rznMky1Y5s7hod_Ujoy027FgCggLuDlv` · acts `1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4`
-- Bohdan Drive: root `1GGC-z9tzwep4tcE_ftReFELEzCfH2pM5` · agreement `1HaZo6FG04M3OUjmXDZ2cAQy8Bj9sYTJF` · acts `1Yu3Tk2fSRCvpKLDiVRPmZ0WWV1fTtVXK`
+- Employees Drive: `LLC / employees` `1k7syE3mVA5CT1dpwpsoUzDqqpIYbteMA` · PE `1OjJlZgV6eOicgSRXOIr3QLXUhWUC_ufF`
+- Yulia Drive: root `1xeoDI6MH7u3tyPefSAYigqEPYgoX-5LE` · agreement `1Wpt5cqtQYlPVmKW5IwrsxNFvWU2-RvwB` · acts `1s2QXk_bsF4nfM8oy6s0PUqXPJ444Pp8C` · paid `1fRpgt6-sGxPS_BP6OnvT7k2F5Wzn0cYq`
+- Anastasiia Drive: root `1PYRZV_3z5fPLqOGvHsgZ0fqYkmmPMEYY` · agreement `1rznMky1Y5s7hod_Ujoy027FgCggLuDlv` · acts `1EAY9AwMlN3v2nVf2kVpLd6zhK67xLaQ4` · paid `1Nwv1RfTlfwYOwFVWlTR7A-88q6_2FlgT`
+- Bohdan Drive: root `1GGC-z9tzwep4tcE_ftReFELEzCfH2pM5` · agreement `1HaZo6FG04M3OUjmXDZ2cAQy8Bj9sYTJF` · acts `1Yu3Tk2fSRCvpKLDiVRPmZ0WWV1fTtVXK` · paid `19A_dkGwuJah_3ap2gjad3l36ifATfXc5`
+- Draft acts upload to **ACTs**. When Finance marks the act **Paid**, the board copies the file into that person's **Paid** folder.
 
 ---
 
