@@ -12,7 +12,8 @@ export LG_BOARD_PINLESS=0
 unset LG_BOARD_MIRROR || true
 export LG_BOARD_BIND=0.0.0.0
 export LG_BOARD_PORT="${PORT:-${LG_BOARD_PORT:-43161}}"
-export LG_BOARD_DB="${LG_BOARD_DB:-$ROOT/data/canary-desk/db.json}"
+export LG_BOARD_PUBLIC="${LG_BOARD_PUBLIC:-$ROOT/public-v2}"
+export LG_BOARD_DB="${LG_BOARD_DB:-$ROOT/data/canary-desk-v2/db.json}"
 
 python3 tools/prep_canary_desk.py
 
