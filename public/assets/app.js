@@ -4943,7 +4943,10 @@ function renderChrome() {
     } else {
       title.removeAttribute("data-door-by");
       if (overline) overline.textContent = cabinetViewOn() ? "Cabinet" : clientMeta(cid).label;
-      title.textContent = boardHeading().replace(/^Settings · /, "");
+      title.textContent =
+        state.view === "cabinets" || state.view === "team" || state.view === "crew"
+          ? "Settings"
+          : boardHeading().replace(/^Settings · /, "");
     }
   }
   if (boardLogo) boardLogo.hidden = !showSpLogo;
@@ -4959,8 +4962,7 @@ function renderChrome() {
       state.view === "cabinets" ||
       state.view === "team" ||
       state.view === "crew" ||
-      state.view === "guide" ||
-      state.view === "ownerFinance";
+      state.view === "guide";
   }
   renderBoardsNav();
   renderMonth();
@@ -7732,8 +7734,88 @@ function playtikaBankBlockHtml(bank) {
     </section>`;
 }
 
+function playtikaHoursStripHtml(bank) {
+  if (!bank) return "";
+  const left = Number.isFinite(Number(bank.left)) ? Number(bank.left) : 0;
+  const warn = Number(bank.warnBelow) || 40;
+  const low = left <= warn ? " · order more" : "";
+  const monthName = monthLabel(state.month).split(" ")[0] || "";
+  return `<div class="hours-kpis fin-kpis pt-bank-strip">
+      <div class="kpi is-hero"><span>Left</span><b data-pt-bank="left">${fmtReportNum(left, 1)}</b><small>order more below ${warn} h</small></div>
+      <div class="kpi"><span>Carry</span><b>${fmtReportNum(Number(bank.carry) || 0, 1)}</b><small>from previous order</small></div>
+      <div class="kpi"><span>Orders</span><b>${fmtReportNum(Number(bank.orderHours) || 0, 1)}</b><small>new credits</small></div>
+      <div class="kpi"><span>Used</span><b data-pt-bank="used">${fmtReportNum(Number(bank.used) || 0, 1)}</b><small>all months</small></div>
+      <div class="kpi"><span>This month</span><b>${fmtReportNum(Number(bank.usedMonth) || 0, 1)}</b><small>${escapeHtml(monthName)}</small></div>
+    </div>`;
+}
+
+function playtikaBankOrderRows(bank) {
+  const rows = Array.isArray(bank?.orders) ? bank.orders : [];
+  if (rows.length) return rows;
+  const carry = Number(bank?.carry) || 0;
+  const orderHours =
+    bank?.orderHours != null ? Number(bank.orderHours) || 0 : Math.max(0, roundHours((Number(bank?.ordered) || 0) - carry));
+  return [
+    { id: "pb-carry", hours: carry, note: "", kind: "carry" },
+    ...(orderHours > 0 ? [{ id: "pb-order-1", hours: orderHours, note: "", kind: "order" }] : []),
+  ];
+}
+
+function playtikaBankRowHtml(row, edit) {
+  const kind = String(row.kind || "order") === "carry" ? "carry" : "order";
+  const hours = Number(row.hours) || 0;
+  const note = String(row.note || "");
+  const idAttr = kind === "carry" ? ` id="ptBankCarry"` : "";
+  const hoursField = edit
+    ? `<input class="pt-bank-tile-input pt-bank-hours" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(hours))}" aria-label="${kind === "carry" ? "Carry" : "Order"} hours"${idAttr} />`
+    : `<b>${escapeHtml(String(hours))}</b>`;
+  const noteField = edit
+    ? `<input class="pt-bank-note" type="text" value="${escapeHtml(note)}" placeholder="${kind === "carry" ? "Carry left from previous order — set when known" : "PO · note"}" aria-label="Note" />`
+    : `<span class="pt-bank-note-read">${escapeHtml(note || "—")}</span>`;
+  const kindField = edit
+    ? `<select class="pt-bank-kind" aria-label="Credit kind"${kind === "carry" ? " disabled" : ""}>
+        <option value="carry"${kind === "carry" ? " selected" : ""}>Carry</option>
+        <option value="order"${kind === "order" ? " selected" : ""}>Order</option>
+      </select>`
+    : `<span>${kind === "carry" ? "Carry" : "Order"}</span>`;
+  const drop =
+    edit && kind !== "carry"
+      ? `<button type="button" class="pt-bank-drop" aria-label="Remove credit">×</button>`
+      : `<span class="pt-bank-drop-spacer" aria-hidden="true"></span>`;
+  return `<div class="pt-bank-credit" data-bank-row data-id="${escapeHtml(row.id || "")}" data-kind="${kind}" data-at="${escapeHtml(row.at || "")}" data-invoice="${escapeHtml(row.invoice || "")}" data-paid="${row.paid ? "1" : ""}" data-paid-at="${escapeHtml(row.paidAt || "")}">
+      ${hoursField}
+      ${noteField}
+      ${kindField}
+      ${drop}
+    </div>`;
+}
+
 function playtikaBankEditHtml(bank) {
-  return playtikaBankBlockHtml(bank);
+  if (!bank) return "";
+  const edit = canEditPlaytikaBank();
+  const used = Number(bank.used) || 0;
+  const warn = Number(bank.warnBelow) || 40;
+  const rows = playtikaBankOrderRows(bank);
+  const carry = rows.filter((row) => String(row.kind || "") === "carry").reduce((s, row) => s + (Number(row.hours) || 0), 0);
+  const orderHours = rows.filter((row) => String(row.kind || "") !== "carry").reduce((s, row) => s + (Number(row.hours) || 0), 0);
+  return `<section class="pt-bank-block pt-bank-edit${edit ? " is-edit" : ""}" data-used="${used}" data-warn="${warn}">
+      <header class="pt-bank-head"><h3>Hour bank</h3><span>DL only · edit</span></header>
+      <div class="pt-bank-credits">${rows.map((row) => playtikaBankRowHtml(row, edit)).join("")}</div>
+      ${
+        edit
+          ? `<div class="pt-bank-edit-foot">
+              <button type="button" class="pt-bank-add">+ Add credit</button>
+              <label class="pt-bank-warn">Warn below <input id="ptBankWarn" type="text" inputmode="decimal" value="${escapeHtml(String(warn))}" aria-label="Warn below hours" /> h</label>
+              <button type="button" class="btn primary" id="ptBankSave">Save bank</button>
+            </div>`
+          : ""
+      }
+      <p class="pt-bank-rule">Carry = leftover from the previous Playtika order (cannot delete). New invoices credit Ordered. Board task hours debit Used. Left = Ordered − Used (all months).</p>
+      <input type="hidden" id="ptBankOrders" value="${escapeHtml(String(roundHours(orderHours)))}" />
+      <span hidden data-pt-bank="total">${escapeHtml(String(roundHours(carry + orderHours)))}</span>
+      <span hidden data-pt-bank="left">${escapeHtml(String(Number(bank.left) || 0))}</span>
+      <span hidden data-pt-bank="used">${escapeHtml(String(used))}</span>
+    </section>`;
 }
 
 function playtikaBankKpisHtml(bank) {
@@ -7754,7 +7836,8 @@ function playtikaBankBlockEl() {
 
 function playtikaBankEditBox() {
   const block = playtikaBankBlockEl();
-  return block?.querySelector(".pt-bank-edit") || null;
+  if (!block) return null;
+  return block.querySelector(".pt-bank-edit") || (block.classList.contains("pt-bank-edit") ? block : block);
 }
 
 function parseBankHoursInput(raw) {
@@ -7768,6 +7851,21 @@ function parseBankHoursInput(raw) {
 function readPlaytikaBankHours() {
   // Must read from the visible Hours bank — NOT empty #ptBankPanel.
   const root = playtikaBankBlockEl() || $("board");
+  const creditRows = root?.querySelectorAll("[data-bank-row]");
+  if (creditRows && creditRows.length) {
+    let carrySum = 0;
+    let orderSum = 0;
+    let ready = true;
+    creditRows.forEach((row) => {
+      const parsed = parseBankHoursInput(row.querySelector(".pt-bank-hours")?.value);
+      if (parsed == null) ready = false;
+      const hours = parsed == null ? 0 : parsed;
+      const kind = row.querySelector(".pt-bank-kind")?.value || row.dataset.kind || "order";
+      if (kind === "carry") carrySum += hours;
+      else orderSum += hours;
+    });
+    return { carry: roundHours(carrySum), orders: roundHours(orderSum), ready };
+  }
   const carryRaw = root?.querySelector("#ptBankCarry")?.value;
   const ordersRaw = root?.querySelector("#ptBankOrders")?.value;
   const carry = parseBankHoursInput(carryRaw);
@@ -7805,6 +7903,24 @@ function normalizeBankHoursInput(input) {
 }
 
 function readPlaytikaBankOrders() {
+  const root = playtikaBankBlockEl();
+  const creditRows = root?.querySelectorAll("[data-bank-row]");
+  if (creditRows && creditRows.length) {
+    return [...creditRows].map((row, i) => {
+      const kind = row.querySelector(".pt-bank-kind")?.value || row.dataset.kind || "order";
+      const hours = parseBankHoursInput(row.querySelector(".pt-bank-hours")?.value);
+      return {
+        id: row.dataset.id || (kind === "carry" ? "pb-carry" : `pb-${i + 1}`),
+        at: row.dataset.at || new Date().toISOString(),
+        hours: hours == null ? 0 : hours,
+        note: String(row.querySelector(".pt-bank-note")?.value || "").trim(),
+        kind: kind === "carry" ? "carry" : "order",
+        invoice: row.dataset.invoice || "",
+        paid: row.dataset.paid === "1",
+        paidAt: row.dataset.paidAt || "",
+      };
+    });
+  }
   const snapOrders = playtikaBankSnap().orders || [];
   const prevCarry = snapOrders.find((o) => o.kind === "carry") || {};
   const prevOrders = snapOrders.filter((o) => o.kind !== "carry");
@@ -7845,7 +7961,9 @@ async function savePlaytikaBankQuiet() {
   // Never save mid-keystroke / empty field — wait until both cells parse.
   const live = readPlaytikaBankHours();
   if (!live.ready) return;
-  const warnBelow = Number(root.dataset.warn) || 40;
+  const warnParsed = parseBankHoursInput(root.querySelector("#ptBankWarn")?.value);
+  const warnBelow = warnParsed == null ? Number(root.dataset.warn) || 40 : warnParsed;
+  root.dataset.warn = String(warnBelow);
   const orders = readPlaytikaBankOrders();
   const seq = ++ptBankSaveSeq;
   const out = await api("/api/playtika/bank", {
@@ -7902,14 +8020,66 @@ function bindPlaytikaBankEdit() {
       }
     });
   });
+  bindPlaytikaBankInputs(box);
   box.addEventListener("click", (e) => {
     const tile = e.target.closest(".pt-bank-tile.is-edit");
-    if (!tile || e.target.closest("input")) return;
-    tile.querySelector("input")?.focus();
+    if (tile && !e.target.closest("input")) tile.querySelector("input")?.focus();
+    if (e.target.closest(".pt-bank-add")) {
+      const list = box.querySelector(".pt-bank-credits");
+      if (!list) return;
+      list.insertAdjacentHTML(
+        "beforeend",
+        playtikaBankRowHtml({ id: `pb-${Date.now()}`, hours: 0, note: "", kind: "order" }, true)
+      );
+      bindPlaytikaBankInputs(box);
+      refreshPlaytikaBankTiles();
+      return;
+    }
+    const drop = e.target.closest(".pt-bank-drop");
+    if (drop) {
+      const row = drop.closest("[data-bank-row]");
+      if (row && row.dataset.kind !== "carry") {
+        row.remove();
+        refreshPlaytikaBankTiles();
+        savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+      }
+      return;
+    }
+    if (e.target.closest("#ptBankSave")) {
+      savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+    }
+  });
+}
+
+function bindPlaytikaBankInputs(box) {
+  box.querySelectorAll(".pt-bank-tile-input, .pt-bank-note, .pt-bank-kind, #ptBankWarn").forEach((input) => {
+    if (input.dataset.boundBank === "1") return;
+    input.dataset.boundBank = "1";
+    input.addEventListener("input", refreshPlaytikaBankTiles);
+    input.addEventListener("change", () => {
+      refreshPlaytikaBankTiles();
+      savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+    });
+    if (input.matches("input")) {
+      input.addEventListener("blur", () => {
+        if (input.classList.contains("pt-bank-hours") || input.id === "ptBankWarn") normalizeBankHoursInput(input);
+        refreshPlaytikaBankTiles();
+        savePlaytikaBankQuiet().catch(() => toast("Could not save hour bank"));
+      });
+    }
   });
 }
 
 function renderClientReport() {
+  if (isFinance() && !isClient() && state.hoursClient === "all") {
+    $("board").innerHTML = hoursPageChrome({
+      body: `${hoursSummaryStripHtml()}${hoursAllBodyHtml()}`,
+      actions: `<button type="button" class="btn" id="btnHoursXlsx">Download Excel</button>`,
+    });
+    bindHoursClientSwitch();
+    bindHoursDownload();
+    return;
+  }
   // Hours = projects + hours for client invoice / bank check. Not a second Money calculator.
   // SuperPlay / Slotomania clients see names only. Playtika sees hours + prepaid bank.
   const ptClient = isClient() && activeClientId() === "playtika";
@@ -7925,18 +8095,22 @@ function renderClientReport() {
   const hoursDownload = `<button type="button" class="btn" id="btnHoursXlsx">Download Excel</button>`;
   const wrapDlHours = (inner, chrome = {}) => {
     if (!(isFinance() && !isClient())) return inner;
-    return hoursPageChrome({ body: inner, actions: chrome.actions || "", kpis: chrome.kpis || "" });
+    const strip =
+      activeClientId() === "playtika" ? playtikaHoursStripHtml(playtikaBankSnap()) : hoursClientStripHtml();
+    return hoursPageChrome({
+      body: `${strip}${inner}`,
+      actions: chrome.actions || "",
+    });
   };
   if (!all.length) {
     $("board").innerHTML = wrapDlHours(
       `
-      ${bank ? playtikaBankBlockHtml(bank) : ""}
+      ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
       <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
-      bindCabinetSectionTabs();
-      bindMoneyClientSwitch("report");
+      bindHoursClientSwitch();
     }
     bindHoursDownload();
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
@@ -7945,15 +8119,14 @@ function renderClientReport() {
   if (!tasks.length) {
     $("board").innerHTML = wrapDlHours(
       `
-      ${bank ? playtikaBankBlockHtml(bank) : ""}
+      ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
       <div class="sp-empty">${
         hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
       }</div>`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
-      bindCabinetSectionTabs();
-      bindMoneyClientSwitch("report");
+      bindHoursClientSwitch();
     }
     bindHoursDownload();
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
@@ -7972,6 +8145,9 @@ function renderClientReport() {
   // Playtika / Slotomania bill hours, not shifts — drop the Shifts column there.
   const hideShifts =
     !hideHours && (activeClientId() === "playtika" || activeClientId() === "slotomania");
+  const dlHours = isFinance() && !isClient();
+  const hoursProjectName = (t) => (dlHours ? pipeTaskParts(t).title || t.name : t.name);
+  const hoursProjectLabel = dlHours ? "Project" : `${year} project`;
   const sectionHtml = (sec) => {
     const rows = sec.rows
       .map((t) =>
@@ -7982,7 +8158,7 @@ function renderClientReport() {
           </tr>`
           : hideShifts
             ? `<tr class="sp-row">
-            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
+            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
             <td class="sp-st">${statusChip(t)}</td>
             <td class="sp-num" title="${escapeHtml(lengthHoursHint(t))}">${fmtReportNum(hoursOf(t), 1)}${
                 lengthHoursEntries(t).length
@@ -7992,7 +8168,7 @@ function renderClientReport() {
             <td class="sp-num"></td>
           </tr>`
             : `<tr class="sp-row">
-            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
+            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
             <td class="sp-st">${statusChip(t)}</td>
             <td class="sp-num">${fmtReportNum(t.shifts, 3)}</td>
             <td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td>
@@ -8049,15 +8225,15 @@ function renderClientReport() {
       ]
     : hideShifts
       ? [
-          { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
-          { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
-          { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
+        { sort: "name", label: hoursProjectLabel, cls: "sp-name", col: "sp-col-name" },
+        { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+        { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
           { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
         ]
       : [
-          { sort: "name", label: `${year} project`, cls: "sp-name", col: "sp-col-name" },
-          { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
-          { sort: "shifts", label: "Shifts", cls: "sp-num", col: "sp-col-num" },
+        { sort: "name", label: hoursProjectLabel, cls: "sp-name", col: "sp-col-name" },
+        { sort: "status", label: "Status", cls: "sp-st", col: "sp-col-st" },
+        { sort: "shifts", label: "Shifts", cls: "sp-num", col: "sp-col-num" },
           { sort: "hours", label: "Hours", cls: "sp-num", col: "sp-col-num" },
           { sort: "", label: "", cls: "sp-num sp-sum-h", col: "sp-col-num" },
         ];
@@ -8124,7 +8300,11 @@ function renderClientReport() {
     ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
     : "";
   // FIX2 §6: Hour bank hero on top (width = table), then the project list.
-  const bankBlock = bank ? playtikaBankBlockHtml(bank) : "";
+  const bankBlock = bank
+    ? isFinance() && !isClient()
+      ? playtikaBankEditHtml(bank)
+      : playtikaBankBlockHtml(bank)
+    : "";
   const topKpis = hideHours
     ? `${dirKpis}${clientDoneKpi}`
     : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
@@ -8135,13 +8315,14 @@ function renderClientReport() {
     : "";
   const reportBody = `
     <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
-      ${bankBlock}
+      ${isFinance() && !isClient() ? "" : bankBlock}
       <div class="sp-blocks">${sheets}</div>
+      ${isFinance() && !isClient() ? bankBlock : ""}
       ${clientStatusNote}
     </section>`;
   $("board").innerHTML =
     isFinance() && !isClient()
-      ? wrapDlHours(reportBody, { kpis: topKpis, actions: hoursDownload })
+      ? wrapDlHours(reportBody, { actions: hoursDownload })
       : hideHours && isClient()
         ? `<section class="door client-door">
       <div class="door-in">
@@ -8166,7 +8347,7 @@ function renderClientReport() {
       ${clientStatusNote}
     </section>`;
   if (isFinance() && !isClient()) {
-    bindMoneyClientSwitch("report");
+    bindHoursClientSwitch();
   }
   $("board").querySelectorAll("[data-hours-dir]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -11230,11 +11411,11 @@ function clientLabelHtml(id, label) {
 function moneyKpiStripHtml(totals, period) {
   const taxAmt = Math.max(0, Number(totals.clientIn || 0) - Number(totals.afterTax || 0));
   return `<div class="fin-kpis overview-kpis calm-money-kpis" title="${escapeHtml(period || "")}">
-      <div class="kpi is-hero"><span>Studio remainder</span><b>${usd(totals.studio)}</b></div>
-      <div class="kpi"><span>Client in</span><b>${usd(totals.clientIn)}</b></div>
-      <div class="kpi"><span>Tax · ${taxPct()}%</span><b>${usd(taxAmt)}</b></div>
+      <div class="kpi is-hero"><span>Studio remainder</span><b>${usd(totals.studio)}</b><small>what stays with the studio</small></div>
+      <div class="kpi"><span>Client in</span><b>${usd(totals.clientIn)}</b><small>invoiced</small></div>
+      <div class="kpi"><span>Tax · ${taxPercent(taxPct())}%</span><b>${usd(taxAmt)}</b><small>of client in</small></div>
       <div class="kpi"><span>After tax</span><b>${usd(totals.afterTax)}</b></div>
-      <div class="kpi"><span>Crew payable</span><b>${usd(totals.empl)}</b></div>
+      <div class="kpi"><span>Crew payable</span><b>${usd(totals.empl)}</b><small>to pay out</small></div>
     </div>`;
 }
 
@@ -11246,12 +11427,15 @@ function moneyAllClientsBodyHtml() {
   const bodyRows = rows
     .map((r) => {
       const muted = !r.clientIn ? " muted" : "";
+      const cell = (n) => (r.clientIn ? usd(n) : "—");
+      const billing = cabinetBillingLabel(clientMeta(r.id).money);
       return `<tr class="overview-row${muted}" data-overview-client="${escapeHtml(r.id)}" role="button" tabindex="0">
         <td>${clientLabelHtml(r.id, r.label)}</td>
-        <td class="num"><b>${usd(r.clientIn)}</b></td>
-        <td class="num hide-sm">${usd(r.afterTax)}</td>
-        <td class="num hide-sm">${usd(r.empl)}</td>
-        <td class="num">${usd(r.studio)}</td>
+        <td>${escapeHtml(billing)}</td>
+        <td class="num"><b>${cell(r.clientIn)}</b></td>
+        <td class="num hide-sm">${cell(r.afterTax)}</td>
+        <td class="num hide-sm">${cell(r.empl)}</td>
+        <td class="num">${cell(r.studio)}</td>
       </tr>`;
     })
     .join("");
@@ -11263,18 +11447,21 @@ function moneyAllClientsBodyHtml() {
   return `${moneyKpiStripHtml(totals, period)}
     ${status}
     <section class="group fin-card overview-card">
+      <div class="hours-group-h">By client</div>
       <div class="fin-scroll">
         <table class="fin-table overview-table">
           <thead><tr>
             <th>Client</th>
+            <th>Billing</th>
             <th class="num">Client in</th>
             <th class="num hide-sm">After tax</th>
             <th class="num hide-sm">Crew</th>
             <th class="num">Studio</th>
           </tr></thead>
-          <tbody>${bodyRows || `<tr><td colspan="5" class="muted">No clients.</td></tr>`}</tbody>
+          <tbody>${bodyRows || `<tr><td colspan="6" class="muted">No clients.</td></tr>`}</tbody>
           <tfoot><tr>
             <td>Total</td>
+            <td></td>
             <td class="num"><b>${usd(totals.clientIn)}</b></td>
             <td class="num hide-sm">${usd(totals.afterTax)}</td>
             <td class="num hide-sm">${usd(totals.empl)}</td>
@@ -11349,7 +11536,18 @@ function moneyOneClientBodyHtml(cid) {
     const fin =
       state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
     const pct = taxPercent(fin.tax);
+    const liveGroup = isSpInvoiceBooks()
+      ? { ...(spFixed(fin)?.books || {}), id: "superplay" }
+      : financeClient(fin);
+    const liveBooks = studioBooks(liveGroup, fin);
+    if (cid === "superplay" || isSpInvoiceBooks()) {
+      return `<section class="fin month-calc money-one">
+        ${moneySuperPlayStripHtml(fin, liveBooks, pct)}
+        ${superPlayMonthBodyHtml(fin)}
+      </section>`;
+    }
     return `<section class="fin month-calc">
+        ${moneyKpiStripHtml(liveBooks, period)}
         ${finRatesHtml(fin, pct)}
         ${renderStudio(fin, { rates: false })}
         ${renderMonthHowIn(fin)}
@@ -11469,7 +11667,10 @@ function renderPayouts() {
   ensureFinanceSnapshot();
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
-  $("board").innerHTML = moneyPageChrome({ body: renderEmployees(fin) });
+  $("board").innerHTML = moneyPageChrome({
+    body: `${payoutsSummaryStripHtml(fin)}${renderEmployees(fin)}`,
+    actions: finNbuFieldHtml(fin.fx),
+  });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("payouts");
   bindEmployeePay();
@@ -11619,6 +11820,86 @@ function renderMonthHowIn(fin) {
   return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true, invoices: true })}</div>`;
 }
 
+function moneySuperPlayStripHtml(fin, books, pct) {
+  const fixed = spFixed(fin) || {};
+  const mgx = fixed.mgx || {};
+  const hourly = fixed.hourlyPlay || {};
+  const playRate = Number(hourly.rate) || 40;
+  const packCount = fixed.packCount || (fixed.packs || []).length || 0;
+  const covered = fixed.coveredPackCount || 0;
+  const billable = fixed.billablePackCount ?? packCount;
+  const taxAmt = Math.max(0, Number(books.clientIn || 0) - Number(books.afterTax || 0));
+  const dmNote = covered ? `${covered} prepaid` : `${packCount} packs`;
+  const invoices = books.clientIn ? "this month" : "no client in";
+  return `<div class="fin-kpis overview-kpis calm-money-kpis money-sp-strip" data-client-in="${Number(books.clientIn) || 0}">
+      <div class="kpi is-hero"><span>Total client in</span><b>${usd(books.clientIn || 0)}</b><small>${escapeHtml(invoices)}</small></div>
+      <div class="kpi"><span>MGX · hours × $35</span><b>${usd(mgx.clientIn || 0)}</b><small>${fmtReportNum(mgx.hours || 0, 1)} h</small></div>
+      <div class="kpi"><span>Playables hourly · × $${playRate}</span><b>${usd(hourly.clientIn || 0)}</b><small>${fmtReportNum(hourly.hours || 0, 1)} h</small></div>
+      <div class="kpi"><span>DM fixed · ${billable} × $1100</span><b>${usd(fixed.clientIn || 0)}</b><small>${escapeHtml(dmNote)}</small></div>
+      <div class="kpi"><span>Tax · <input id="finTaxPct" class="fin-tax-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(String(pct))}" aria-label="Tax percent" />%</span><b data-sp-tax>−${usd(taxAmt)}</b><small>of client in</small></div>
+    </div>`;
+}
+
+function superPlayMonthBodyHtml(fin) {
+  const fixed = spFixed(fin) || {};
+  const tasks = (state.db?.tasks || []).filter((t) => taskMonth(t) === state.month && clientOf(t) === "superplay");
+  const mgxTasks = tasks.filter((t) => !isPlayables(t));
+  const hourlyTasks = tasks.filter((t) => isPlayables(t) && playableBillingMode(t) !== "fixed");
+  const packs = fixed.packs || [];
+  const playRate = Number(fixed.hourlyPlay?.rate) || 40;
+  const mgxRate = Number(state.db?.meta?.clientRateUsd) || 35;
+  const mgxRows = mgxTasks
+    .map((t) => {
+      const h = hoursOf(t);
+      return `<tr><td>${escapeHtml(pipeTaskParts(t).title || t.name)}</td><td class="num">${fmtReportNum(h, 1)}</td><td class="num">${usd(h * mgxRate)}</td></tr>`;
+    })
+    .join("");
+  const hourlyRows = hourlyTasks
+    .map((t) => {
+      const h = hoursOf(t);
+      return `<tr><td>${escapeHtml(pipeTaskParts(t).title || t.name)}</td><td>${escapeHtml(taskLine(t) || "")}</td><td class="num">${fmtReportNum(h, 1)}</td><td class="num">${usd(h * playRate)}</td></tr>`;
+    })
+    .join("");
+  const packRows = packs
+    .map((pack) => {
+      const seats = (pack.people || []).map((s) => s.seat).filter(Boolean).join(" · ") || "—";
+      const prepaid = pack.prepaid ? " · prepaid" : "";
+      return `<tr><td>${escapeHtml(pipeTaskParts({ name: pack.name }).title || pack.name)}</td><td>${escapeHtml(pack.line || "")}</td><td class="num">${fmtReportNum(pack.hours || 0, 1)}</td><td class="num">${usd(pack.clientIn || 0)}</td><td>${escapeHtml(seats)}${prepaid}</td></tr>`;
+    })
+    .join("");
+  const packHours = packs.reduce((s, p) => s + (Number(p.hours) || 0), 0);
+  const packIn = packs.reduce((s, p) => s + (Number(p.clientIn) || 0), 0);
+  return `<div class="money-sp-actions">
+      <span class="money-sp-note">Same split as invoices: MGX hourly · all Playables except DM (hourly) · DM packs at $1100.</span>
+      ${monthInvoiceActionsHtml({ id: "superplay" }, fin)}
+    </div>
+    ${dmPrepaidHtml(fin)}
+    <div class="hours-group">
+      <div class="hours-group-h">1 · MGX (hourly) <span>${mgxTasks.length} projects · ${fmtReportNum(fixed.mgx?.hours || 0, 1)} h × $${mgxRate}</span></div>
+      ${
+        mgxRows
+          ? `<div class="fin-scroll"><table class="fin-table"><thead><tr><th>Project</th><th class="num">Hours</th><th class="num">Client $</th></tr></thead><tbody>${mgxRows}</tbody></table></div>`
+          : `<p class="io-empty">No MGX hours this month.</p>`
+      }
+    </div>
+    <div class="hours-group">
+      <div class="hours-group-h">2 · Playables · Hourly <span>${hourlyTasks.length} projects</span></div>
+      ${
+        hourlyRows
+          ? `<div class="fin-scroll"><table class="fin-table"><thead><tr><th>Project</th><th>Line</th><th class="num">Hours</th><th class="num">Client $</th></tr></thead><tbody>${hourlyRows}</tbody></table></div>`
+          : `<p class="io-empty">No hourly Playables this month.</p>`
+      }
+    </div>
+    <div class="hours-group">
+      <div class="hours-group-h">3 · Playables · Fixed DM <span>${packs.length} pack${packs.length === 1 ? "" : "s"} × $1100</span></div>
+      ${
+        packRows
+          ? `<div class="fin-scroll"><table class="fin-table"><thead><tr><th>Playable</th><th>Line</th><th class="num">Hours</th><th class="num">Client $</th><th>Seats</th></tr></thead><tbody>${packRows}<tr class="sp-dir-total"><td>Total</td><td></td><td class="num">${fmtReportNum(packHours, 1)}</td><td class="num">${usd(packIn)}</td><td></td></tr></tbody></table></div>`
+          : `<p class="io-empty">No DM packs this month.</p>`
+      }
+    </div>`;
+}
+
 function bindMonthInvoiceActions() {
   $("btnCreateInvoices")?.addEventListener("click", () => createMonthInvoices());
   $("btnOpenFolder")?.addEventListener("click", () => openInvoiceFolder("mgx"));
@@ -11726,10 +12007,59 @@ function finNbuFieldHtml(fx, { label = "Mono USD/UAH" } = {}) {
           ? "sample"
           : src || "live";
   // Read-only: FX comes from Monobank via /api/nbu — no manual typing.
-  return `<label class="fin-rate-label">USD/UAH [${escapeHtml(shown || "—")}] <span class="muted fin-fx-src">${escapeHtml(srcLab)}</span>
+  const srcBit = src === "monobank" || srcLab === "Monobank" ? " · Monobank" : src === "nbu" ? " · NBU" : "";
+  return `<span class="fin-fx-read">USD/UAH ${escapeHtml(shown || "—")}${srcBit}</span>
       <span class="fin-rate-field" hidden>
       <input id="finNbu" class="fin-nbu-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(shown)}" aria-label="Monobank USD/UAH" readonly tabindex="-1" />
-    </span></label>`;
+    </span>`;
+}
+
+function payoutsSummaryStripHtml(fin) {
+  const cid = activeClientId();
+  const fx = Number(fin?.fx) || nbuRate();
+  if (cid === "slotomania") {
+    const totals = slPayView(fin).totals || {};
+    return `<div class="fin-kpis sl-pay-kpis">
+        <div class="kpi is-hero"><span>Due · ${totals.dueCount || 0} playable${totals.dueCount === 1 ? "" : "s"}</span><b>${usd(totals.dueUsd || 0)}</b></div>
+        <div class="kpi"><span>Paid · ${totals.paidCount || 0}</span><b>${usd(totals.paidUsd || 0)}</b></div>
+        <div class="kpi"><span>Waiting · ${totals.waitingCount || 0}</span><b>${usd(totals.waitingUsd || 0)}</b><small>hours not approved</small></div>
+      </div>`;
+  }
+  let toPay = 0;
+  let paid = 0;
+  let people = 0;
+  const add = (amt, isPaid) => {
+    const n = Number(amt) || 0;
+    if (isPaid) paid += n;
+    else toPay += n;
+    people += 1;
+  };
+  if (isSpInvoiceBooks()) {
+    for (const row of fin.payroll || []) {
+      if (employeeInDirection(row, "mgx")) add(employeeDirHours(row, "mgx") * employeeDirRate(row, "mgx"), employeePaidLookup(fin, row.person.id, "mgx", "hourly"));
+      if (employeeInDirection(row, "playables")) {
+        const hourlyIds = new Set((spHourlyPlayPayroll(fin) || []).map((r) => r.person?.id || r.id));
+        if (hourlyIds.has(row.person.id)) add(employeeDirHours(row, "playables") * employeeDirRate(row, "playables"), employeePaidLookup(fin, row.person.id, "playables", "hourly"));
+      }
+    }
+    for (const row of spFixed(fin)?.payroll || []) {
+      const dueUsd = row.payDueUsd ?? row.payUsd ?? 0;
+      const duePay = row.payDueWithFopUsd ?? row.payWithFopUsd ?? dueUsd;
+      const coveredOnly = dueUsd <= 0 && (row.packsCovered || 0) > 0;
+      add(duePay, coveredOnly || employeePaidLookup(fin, row.id, "playables", "fixed"));
+    }
+  } else {
+    for (const row of fin.payroll || []) {
+      if (!employeeInDirection(row, "mgx")) continue;
+      add(employeeDirHours(row, "mgx") * employeeDirRate(row, "mgx"), employeePaidLookup(fin, row.person.id, "mgx", "hourly"));
+    }
+  }
+  const label = clientMeta(cid).label;
+  return `<div class="fin-kpis">
+      <div class="kpi is-hero"><span>To pay · ${escapeHtml(label)}</span><b>${usd(toPay)}</b><small>${people} people · ${escapeHtml(monthLabel(state.month).split(" ")[0] || "")}</small></div>
+      <div class="kpi"><span>In UAH</span><b>${uah(toPay * fx)}</b><small>at ${escapeHtml(String(fx))} ₴/$</small></div>
+      <div class="kpi"><span>Paid</span><b>${usd(paid)}</b></div>
+    </div>`;
 }
 
 function finRatesHtml(fin, pct) {
@@ -11802,6 +12132,12 @@ function refreshStudioMoney() {
   if (!root) return;
   const fx = employeePayFx();
   const tax = studioTaxFraction();
+  const strip = root.querySelector(".money-sp-strip");
+  if (strip) {
+    const clientIn = Number(strip.dataset.clientIn) || 0;
+    const taxEl = strip.querySelector("[data-sp-tax]");
+    if (taxEl) taxEl.textContent = `−${usd(clientIn * tax)}`;
+  }
   root.querySelectorAll("table.fin-studio-table").forEach((table) => {
     const clientIn = Number(table.dataset.clientIn) || 0;
     const empl = Number(table.dataset.empl) || 0;
@@ -11953,9 +12289,6 @@ function renderEmployees(fin) {
     .join("");
   return `
     <section class="group fin-card">
-      <div class="fin-rates">
-        ${finNbuFieldHtml(fin.fx)}
-      </div>
       ${blocks}
     </section>`;
 }
@@ -12083,12 +12416,8 @@ function renderSuperPlayEmployees(fin) {
       </div>`;
   return `
     <section class="group fin-card">
-      <div class="fin-rates">
-        ${finNbuFieldHtml(fx)}
-      </div>
       ${mgxBlock}
       ${hourlyTable}
-      ${dmPrepaidHtml(fin)}
       ${dmBlock}
     </section>`;
 }
@@ -12269,10 +12598,6 @@ function renderSlotomaniaEmployees(fin) {
     : empty;
   return `
     <section class="group fin-card sl-playables">
-      <div class="fin-rates">
-        ${finNbuFieldHtml(fin.fx)}
-      </div>
-      ${kpis}
       ${packBar}
       ${blocks}
     </section>`;
@@ -12412,6 +12737,7 @@ function ensurePersonCardModal() {
       <header class="person-card-h">
         <div>
           <h3 id="personCardTitle">Person card</h3>
+          <p class="person-card-sub">Team · studio source of truth · Excel mirrors on save</p>
         </div>
         <button type="button" class="btn ghost" id="personCardClose">Close</button>
       </header>
@@ -12560,11 +12886,16 @@ function openPersonCard(personId) {
           <label>FOP bank <input id="pcFopBank" value="${escapeHtml(fop.bank || p.bank || "")}" /></label>
           <label>MFO <input id="pcFopMfo" value="${escapeHtml(fop.mfo || "")}" /></label>
           <label>Bank EDRPOU <input id="pcFopBankEdrpou" value="${escapeHtml(fop.bankEdrpou || "")}" /></label>
+          <label class="span-2">Tax note <input id="pcFopTaxNote" value="${escapeHtml(fop.taxNote || "")}" /></label>
+        </div>
+      </section>
+      <section class="person-card-sec">
+        <h4>Drive folders</h4>
+        <div class="person-card-grid">
           ${pcDriveFolderFieldHtml("pcFopDrive", "Drive folder id", fop.driveFolderId || "")}
           ${pcDriveFolderFieldHtml("pcFopAgreement", "Agreement folder id", fop.agreementFolderId || "")}
           ${pcDriveFolderFieldHtml("pcFopActs", "ACTs folder id", fop.actsFolderId || "")}
           ${pcDriveFolderFieldHtml("pcFopPaid", "Paid folder id", fop.paidFolderId || "")}
-          <label class="span-2">Tax note <input id="pcFopTaxNote" value="${escapeHtml(fop.taxNote || "")}" /></label>
         </div>
       </section>`;
   }
@@ -13553,7 +13884,7 @@ function openStudioPayouts() {
 
 function openStudioHours() {
   if (!isFinance()) return false;
-  state.hoursClient = activeClientId();
+  state.hoursClient = "all";
   if (state.view === "report") return false;
   state.view = "report";
   return true;
@@ -13646,8 +13977,9 @@ function renderOwnerFinance() {
     bindCabinetSectionTabs();
     return;
   }
-  board.innerHTML = studioPageHtml({
+  board.innerHTML = moneyPageChrome({
     body: `<div class="owner-fin" id="ownerFinRoot"><p class="muted">Loading…</p></div>`,
+    clients: false,
   });
   bindCabinetSectionTabs();
   paintOwnerFinance(state.ownerFinanceSnap);
@@ -13725,43 +14057,32 @@ function paintOwnerFinance(snap) {
 
   root.innerHTML = `<div class="owner-fin calm-bank">
     <div class="owner-fin-head">
-      <div class="owner-fin-meta">Updated ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}
-        · FX ${fx ? fx.toFixed(2) : "—"} ₴/$ ${fxSrc ? `· ${escapeHtml(fxSrc)}` : ""}
-        ${bankNote ? `<span class="muted"> · ${escapeHtml(bankNote)}</span>` : ""}</div>
+      <div class="owner-fin-meta">Updated ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}</div>
       <div class="owner-fin-actions">
         <button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button>
       </div>
     </div>
-    <div class="owner-fin-hero kpi-row">
-      <div class="owner-fin-card">
-        <div class="lbl">On FOP accounts</div>
-        <div class="val">${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</div>
-      </div>
-      <div class="owner-fin-card is-warn">
-        <div class="lbl">Owed to team</div>
-        <div class="val">${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</div>
-      </div>
-      <div class="owner-fin-card">
-        <div class="lbl">Tax reserve <span class="owner-fin-inline-rate">Rate % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /> <button type="button" class="btn ghost" id="ownerTaxSave">Save</button></span></div>
-        <div class="val">${fmtOwnerMoney(reserve.reserveUah, "UAH")}</div>
-      </div>
-      <div class="owner-fin-card mine hero${mineNeg ? " is-neg" : ""}">
-        <div class="lbl">Yours after debt and reserve</div>
-        <div class="val">${fmtOwnerMoney(snap.mineUah, "UAH")}</div>
-        ${mineNeg ? `<div class="owner-fin-warn">Below zero — reserve or debt exceeds FOP balance.</div>` : ""}
-      </div>
+    <div class="fin-kpis owner-fin-hero">
+      <div class="kpi is-hero${mineNeg ? " is-neg" : ""}"><span>Yours after debt and reserve</span><b>${fmtOwnerMoney(snap.mineUah, "UAH")}</b><small>what you can take</small></div>
+      <div class="kpi"><span>On FOP accounts</span><b>${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</b><small>${(snap.accounts || []).length} accounts</small></div>
+      <div class="kpi"><span><i class="bank-owed-dot" aria-hidden="true"></i>Owed to team</span><b>${fmtOwnerMoney(debt.totalWithFopUah ?? debt.totalUah, "UAH")}</b><small>from Payouts</small></div>
+      <div class="kpi"><span>Tax reserve · ${escapeHtml(String(pct))}%</span><b>${fmtOwnerMoney(reserve.reserveUah, "UAH")}</b><small>keep aside</small></div>
+    </div>
+    <div class="bank-rate-row">
+      <label>Tax reserve rate % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
+      <button type="button" class="btn ghost" id="ownerTaxSave">Save</button>
     </div>
     <div class="bank-block">
-      <h3>Accounts</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Account</th><th>IBAN</th><th class="num">Balance</th><th class="num">In ₴</th></tr></thead><tbody>${accountsTable}</tbody></table></div>
+      <div class="hours-group-h">Accounts</div>
+      <div class="fin-scroll"><table class="owner-fin-table fin-table"><thead><tr><th>Account</th><th>IBAN</th><th class="num">Balance</th><th class="num">In ₴</th></tr></thead><tbody>${accountsTable}</tbody></table></div>
     </div>
     <div class="bank-block">
-      <h3>Owed to team</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Who</th><th>For</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRowsEn}</tbody></table></div>
+      <div class="hours-group-h">Owed to team <span>from Payouts</span></div>
+      <div class="fin-scroll"><table class="owner-fin-table fin-table"><thead><tr><th>Who</th><th>For</th><th class="num">USD</th><th class="num">UAH</th></tr></thead><tbody>${peopleRowsEn}</tbody></table></div>
     </div>
     <div class="bank-block">
-      <h3>Client payments in</h3>
-      <div class="fin-scroll"><table class="owner-fin-table"><thead><tr><th>Date</th><th>Payer</th><th class="num">Amount</th><th>Matched</th></tr></thead><tbody>${inflows}</tbody></table></div>
+      <div class="hours-group-h">Client payments in</div>
+      <div class="fin-scroll"><table class="owner-fin-table fin-table"><thead><tr><th>Date</th><th>Payer</th><th class="num">Amount</th><th>Matched</th></tr></thead><tbody>${inflows}</tbody></table></div>
     </div>
   </div>`;
 
@@ -13821,7 +14142,7 @@ function moneyClientSwitchHtml(aria, opts = {}) {
   const withAll = Boolean(opts.all);
   const active = withAll ? state.moneyClient || "all" : activeClientId();
   const allBtn = withAll
-    ? `<button type="button" class="ios-seg${active === "all" ? " is-on" : ""}" data-money-client="all" role="tab" aria-selected="${active === "all"}"><span>All</span></button>`
+    ? `<button type="button" class="ios-seg${active === "all" ? " is-on" : ""}" data-money-client="all" role="tab" aria-selected="${active === "all"}"><span>All clients</span></button>`
     : "";
   return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${allBtn}${liveClients()
     .map(
@@ -13928,9 +14249,88 @@ function moneyPageChrome({ body = "", actions = "", clients = true, allClients =
     </section>`;
 }
 
+function hoursClientStripHtml() {
+  const cid = activeClientId();
+  const rows = (state.db?.tasks || []).filter((t) => taskMonth(t) === state.month && clientOf(t) === cid);
+  const hours = rows.reduce((s, t) => s + hoursOf(t), 0);
+  const shifts = rows.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
+  const note = cid === "superplay" ? `${fmtReportNum(shifts, 1)} shifts · ${rows.length} projects` : `${rows.length} projects`;
+  return `<div class="hours-kpis fin-kpis">
+      <div class="kpi is-hero"><span>${escapeHtml(clientMeta(cid).label)}</span><b>${fmtReportNum(hours, 1)} h</b><small>${escapeHtml(note)}</small></div>
+    </div>`;
+}
+
+function hoursClientSwitchHtml() {
+  const active = state.hoursClient === "all" ? "all" : activeClientId();
+  const btn = (id, label) =>
+    `<button type="button" class="ios-seg${id === active ? " is-on" : ""}" data-hours-client="${escapeHtml(id)}" role="tab" aria-selected="${id === active}"><span>${escapeHtml(label)}</span></button>`;
+  return `<div class="ios-segment money-clients hours-clients" role="tablist" aria-label="Client">${btn("all", "All")}${liveClients()
+    .map((c) => btn(c.id, c.label))
+    .join("")}</div>`;
+}
+
+function hoursSummaryStripHtml() {
+  const bank = playtikaBankSnap();
+  const monthRows = (state.db?.tasks || []).filter((t) => taskMonth(t) === state.month);
+  const hours = monthRows.reduce((s, t) => s + hoursOf(t), 0);
+  const shifts = monthRows.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
+  const slotHours = monthRows.filter((t) => clientOf(t) === "slotomania").reduce((s, t) => s + hoursOf(t), 0);
+  const left = Number(bank?.left);
+  const leftLabel = Number.isFinite(left) ? `${fmtReportNum(left, 1)} h left` : "—";
+  const ordered = Number(bank?.ordered);
+  const used = Number(bank?.used);
+  const bankNote =
+    Number.isFinite(ordered) && Number.isFinite(used)
+      ? `${fmtReportNum(ordered, 1)} ordered · ${fmtReportNum(used, 1)} used`
+      : "";
+  return `<div class="hours-kpis fin-kpis">
+      <div class="kpi is-hero"><span>Playtika · hour bank</span><b>${escapeHtml(leftLabel)}</b>${bankNote ? `<small>${escapeHtml(bankNote)}</small>` : ""}</div>
+      <div class="kpi"><span>Hours this month</span><b>${fmtReportNum(hours, 1)} h</b><small>${fmtReportNum(shifts, 1)} shifts · ${monthRows.length} projects</small></div>
+      <div class="kpi"><span>Slotomania</span><b>${fmtReportNum(slotHours, 1)} h</b><small>hours this month</small></div>
+    </div>`;
+}
+
+function bindHoursClientSwitch() {
+  $("board")?.querySelectorAll("[data-hours-client]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.hoursClient;
+      if (!next || next === (state.hoursClient === "all" ? "all" : activeClientId())) return;
+      state.hoursClient = next;
+      if (next !== "all") setBoardClient(next);
+      state.view = "report";
+      render();
+    });
+  });
+}
+
+function hoursAllBodyHtml() {
+  const blocks = liveClients()
+    .flatMap((c) => {
+      const tasks = (state.db?.tasks || []).filter((t) => taskMonth(t) === state.month && clientOf(t) === c.id);
+      if (!tasks.length) return [];
+      const sections = reportSections(tasks);
+      return sections.map((sec) => {
+        const totalH = sec.rows.reduce((s, t) => s + hoursOf(t), 0);
+        const totalS = sec.rows.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
+        const body = sec.rows
+          .map(
+            (t) =>
+              `<tr class="sp-row"><td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(pipeTaskParts(t).title || t.name)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td></tr>`
+          )
+          .join("");
+        return `<div class="hours-group">
+          <div class="hours-group-h">${escapeHtml(c.label)} · ${escapeHtml(sec.label)} <span>${sec.rows.length} project${sec.rows.length === 1 ? "" : "s"} · ${fmtReportNum(totalH, 1)} h</span></div>
+          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th>Project</th><th>Status</th><th class="sp-num">Shifts</th><th class="sp-num">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td>Total · ${sec.rows.length} projects</td><td></td><td class="sp-num">${fmtReportNum(totalS, 1)}</td><td class="sp-num">${fmtReportNum(totalH, 1)}</td></tr></tbody></table></div></div>
+        </div>`;
+      });
+    })
+    .join("");
+  return blocks || `<div class="sp-empty">No hours in ${escapeHtml(monthLabel(state.month))}.</div>`;
+}
+
 function hoursPageChrome({ body = "", actions = "", kpis = "" }) {
   // Hours = client reconciliation list — not Money tabs.
-  const clients = moneyClientSwitchHtml("Client");
+  const clients = hoursClientSwitchHtml();
   return `<section class="ios-page studio-page hours-page">
       <header class="ios-page-header studio-head hours-toolbar">
         ${clients}
@@ -13989,7 +14389,12 @@ function cabinetFormInnerHtml(row) {
       <div class="ios-group">
         ${cabinetFieldRow(
           "Model",
-          `<select class="cab-money ios-select">
+          `<div class="cab-model" role="tablist" aria-label="Billing model">
+            <button type="button" class="cab-model-btn${row.money === "month_end" || !row.money ? " is-on" : ""}" data-cab-money="month_end">Month-end invoice</button>
+            <button type="button" class="cab-model-btn${row.money === "prepaid_hours" ? " is-on" : ""}" data-cab-money="prepaid_hours">Prepaid hours bank</button>
+            <button type="button" class="cab-model-btn${row.money === "quote_po" ? " is-on" : ""}" data-cab-money="quote_po">Quote → PO → invoice</button>
+          </div>
+          <select class="cab-money ios-select" hidden>
             <option value="month_end"${row.money === "month_end" ? " selected" : ""}>Month-end invoice</option>
             <option value="prepaid_hours"${row.money === "prepaid_hours" ? " selected" : ""}>Prepaid hours bank</option>
             <option value="quote_po"${row.money === "quote_po" ? " selected" : ""}>Quote → PO → invoice</option>
@@ -14426,12 +14831,13 @@ async function openCabinetDrawer(id, { quiet = false } = {}) {
   if (!drawer || !bg) return;
   drawer.innerHTML = `
     <div class="drawer-head cab-drawer-head">
-      <span class="ios-hero-icon${clientDotClass(row.id)}" aria-hidden="true">${escapeHtml(mark)}</span>
+      <button type="button" class="drawer-x" id="closeCabinetDrawer" aria-label="Close">×</button>
       <div class="cab-drawer-title">
+        <span class="cab-drawer-kicker">Client cabinet · ${escapeHtml(cabinetBillingLabel(row.money))} · ${escapeHtml(cabinetBoardsLabel(row))}</span>
         <h2>${escapeHtml(row.label || row.id)}</h2>
         <span class="ios-status ${row.archived ? "is-archived" : "is-active"}">${escapeHtml(status)}</span>
       </div>
-      <button type="button" class="drawer-x" id="closeCabinetDrawer" aria-label="Close">×</button>
+      <button type="button" class="btn primary cab-save" disabled>Save</button>
     </div>
     <div class="drawer-body">
       <article class="ios-cabinet cab-drawer-card" data-id="${escapeHtml(row.id)}">
@@ -14440,12 +14846,7 @@ async function openCabinetDrawer(id, { quiet = false } = {}) {
     </div>
     <div class="drawer-actions">
       <div class="drawer-actions-main">
-        <div class="drawer-more">
-          <button type="button" class="btn ghost" id="cabDrawerMore" aria-haspopup="true" aria-expanded="false">More ⋯</button>
-          <div class="drawer-more-pop" id="cabDrawerMorePop" hidden>
-            <button type="button" class="drawer-more-item${row.archived ? "" : " danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
-          </div>
-        </div>
+        <button type="button" class="btn ghost${row.archived ? "" : " danger"} cab-archive">${row.archived ? "Unarchive" : "Archive"}</button>
       </div>
       <div class="drawer-actions-end">
         <button type="button" class="btn ghost" id="cancelCabinetDrawer">Cancel</button>
@@ -14503,10 +14904,13 @@ function bindCabinetDrawerCard(card) {
   };
   syncDirs();
   card.dataset.cabBase = cabinetCardFingerprint(card);
-  const saveBtn = $("drawer")?.querySelector(".cab-save") || card.querySelector(".cab-save");
+  const saveBtns = [...($("drawer")?.querySelectorAll(".cab-save") || [])];
+  const saveBtn = saveBtns[0] || card.querySelector(".cab-save");
   const refresh = () => {
     syncDirs();
-    if (saveBtn) setIdleEnabled(saveBtn, cabinetCardFingerprint(card) !== (card.dataset.cabBase || ""));
+    const dirty = cabinetCardFingerprint(card) !== (card.dataset.cabBase || "");
+    saveBtns.forEach((btn) => setIdleEnabled(btn, dirty));
+    if (!saveBtns.length && saveBtn) setIdleEnabled(saveBtn, dirty);
   };
   card.querySelectorAll(".cab-dir-toggle").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -14517,13 +14921,23 @@ function bindCabinetDrawerCard(card) {
       refresh();
     });
   });
+  card.querySelectorAll("[data-cab-money]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sel = card.querySelector(".cab-money");
+      if (!sel) return;
+      sel.value = btn.dataset.cabMoney || "month_end";
+      card.querySelectorAll("[data-cab-money]").forEach((b) => b.classList.toggle("is-on", b === btn));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      refresh();
+    });
+  });
   card.querySelectorAll("input, select").forEach((el) => {
     el.addEventListener("input", refresh);
     el.addEventListener("change", refresh);
   });
   refresh();
-  saveBtn?.addEventListener("click", async () => {
-    if (!saveBtn || saveBtn.disabled) return;
+  const saveCabinet = async (btn) => {
+    if (!btn || btn.disabled) return;
     const payload = cabinetPayloadFromCard(card);
     if (!payload.label) {
       toast("Name cannot be empty");
@@ -14533,7 +14947,7 @@ function bindCabinetDrawerCard(card) {
       toast("Pick MGX and/or Playables");
       return;
     }
-    setBusy(saveBtn, true, "Saving…");
+    setBusy(btn, true, "Saving…");
     try {
       const out = state.previewMode
         ? previewCabinetWrite(payload)
@@ -14550,8 +14964,11 @@ function bindCabinetDrawerCard(card) {
       paintCabinetsView();
       renderBoardsNav();
     } finally {
-      setBusy(saveBtn, false);
+      setBusy(btn, false);
     }
+  };
+  (saveBtns.length ? saveBtns : saveBtn ? [saveBtn] : []).forEach((btn) => {
+    btn.addEventListener("click", () => saveCabinet(btn));
   });
   $("drawer")?.querySelectorAll(".cab-archive").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -14658,7 +15075,6 @@ function teamListHtml(people) {
         <span>Name</span><span>Seat</span><span>PIN</span><span>Payout</span>
       </div>
       ${blocks}
-      <p class="team-foot-note">Row opens the person panel (name, seat, PIN reset, payout). No Role filter — groups do that job.</p>
     </div>`;
 }
 
@@ -14717,22 +15133,32 @@ function crewDirectionChipsHtml(saved) {
     );
   }
   if (!chips.length) {
-    return `<div class="crew-empty-state">
-        <p class="crew-empty-title">No crew on this line yet.</p>
-        <p class="crew-empty-hint">Crew set here is offered first in Who works this.</p>
-      </div>`;
+    return `<div class="crew-empty crew-offered">No crew yet</div>`;
   }
-  return `<div class="crew-chips">${chips.join("")}</div>`;
+  return `<div class="crew-chips crew-offered">${chips.join("")}</div>`;
 }
 
-function crewDirectionCardHtml(cid, direction, saved, clientLabel) {
-  const title = clientLabel ? `${clientLabel} · ${direction.label}` : direction.label;
-  return `<article class="crew-dir-card" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}" data-lead="${escapeHtml(String(saved.leadId || ""))}" data-members="${escapeHtml((saved.members || []).map(String).join(","))}">
-      <header class="crew-dir-h">
-        <h3>${escapeHtml(title)}</h3>
-        <button type="button" class="btn crew-add-btn" data-crew-add>Add</button>
-      </header>
-      ${crewDirectionChipsHtml(saved)}
+function crewOfferedHtml(saved) {
+  const leadId = String(saved.leadId || "");
+  const members = (saved.members || []).map(String);
+  const ids = [...(leadId ? [leadId] : []), ...members.filter((id) => id !== leadId)];
+  if (!ids.length) return `<div class="crew-empty crew-offered">No crew yet</div>`;
+  const people = ids
+    .map((id) => {
+      const p = person(id);
+      const name = p ? displayName(p) : id;
+      const rm = id === leadId ? "teamlead" : id;
+      return `<span class="crew-chip" data-crew-chip data-pid="${escapeHtml(id)}">${p ? avatarHtml(p) : ""}<span>${escapeHtml(name)}</span><button type="button" class="crew-chip-x" data-crew-remove="${escapeHtml(rm)}" aria-label="Remove">×</button></span>`;
+    })
+    .join("");
+  return `<div class="crew-chips crew-offered">${people}</div>`;
+}
+
+function crewDirectionCardHtml(cid, direction, saved) {
+  return `<article class="crew-dir-card crew-line-row" data-crew-board data-cid="${escapeHtml(cid)}" data-dir="${escapeHtml(direction.id)}" data-lead="${escapeHtml(String(saved.leadId || ""))}" data-members="${escapeHtml((saved.members || []).map(String).join(","))}">
+      <span class="crew-line-name">${escapeHtml(direction.label)}</span>
+      ${crewOfferedHtml(saved)}
+      <button type="button" class="btn crew-add-btn" data-crew-add>+ Add</button>
     </article>`;
 }
 
@@ -14742,23 +15168,31 @@ function renderCrew() {
     render();
     return;
   }
-  // Client → horizontal direction cards → Add+ (seat, then person).
-  const cid = activeClientId();
-  const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
-  const dirs = clientDirections(client);
-  const cards = dirs.length
-    ? `<div class="crew-dir-grid">${dirs
+  // All clients, one row per line. Add still opens the existing seat → person pop.
+  const cards = liveClients()
+    .map((client) => {
+      const dirs = clientDirections(client);
+      if (!dirs.length) return "";
+      const rows = dirs
         .map((direction) => {
-          const saved = crewRows().find((r) => r.clientId === cid && r.direction === direction.id) || {};
-          return crewDirectionCardHtml(cid, direction, saved, client?.label || "");
+          const saved = crewRows().find((r) => r.clientId === client.id && r.direction === direction.id) || {};
+          return crewDirectionCardHtml(client.id, direction, saved);
         })
-        .join("")}</div>`
-    : `<p class="ios-empty">${client?.label ? "No boards for this client." : "Add a client first."}</p>`;
+        .join("");
+      return `<section class="crew-client-group">
+        <div class="hours-group-h">${escapeHtml(client.label)}</div>
+        <div class="crew-table">
+          <div class="crew-table-head" aria-hidden="true"><span>Line</span><span>Offered first in Who</span><span></span></div>
+          ${rows}
+        </div>
+      </section>`;
+    })
+    .filter(Boolean)
+    .join("");
   const keep = crewAddSession ? { ...crewAddSession } : null;
   $("board").innerHTML = settingsPageChrome({
     body: `<div class="team-shell crew-shell settings-reading">
-      ${moneyClientSwitchHtml("Client for crew")}
-      ${cards}
+      ${cards || `<p class="ios-empty">Add a client first.</p>`}
       <div class="crew-add-pop" id="crewAddPop" hidden>
         <div class="crew-add-panel" role="dialog" aria-modal="true" aria-label="Add to crew">
           <header class="crew-add-h">
@@ -14772,7 +15206,6 @@ function renderCrew() {
     </div>`,
   });
   bindCabinetSectionTabs();
-  bindMoneyClientSwitch("crew");
   bindCrewBoard();
   if (keep?.cid && keep?.dir) {
     openCrewAddPop(keep.cid, keep.dir);
@@ -14834,8 +15267,8 @@ function paintCrewCard(card, saved) {
   }
   card.dataset.lead = leadId;
   card.dataset.members = memKey;
-  const host = card.querySelector(".crew-chips, .crew-empty");
-  const html = crewDirectionChipsHtml({ leadId, members });
+  const host = card.querySelector(".crew-chips, .crew-empty, .crew-offered");
+  const html = crewOfferedHtml({ leadId, members });
   if (host) host.outerHTML = html;
   else card.insertAdjacentHTML("beforeend", html);
 }
@@ -19005,7 +19438,7 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
     return;
   }
   if (view === "report") {
-    state.hoursClient = activeClientId();
+    state.hoursClient = "all";
     state.view = "report";
     render();
   }
