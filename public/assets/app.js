@@ -1575,8 +1575,8 @@ function openLoginGate() {
 function loginDoorsHtml(active) {
   const on = String(active || "");
   return `<div class="home-doors" id="homeDoors" role="tablist" aria-label="Door">
-      <button type="button" class="home-door${on === "client" ? " is-on" : ""}" id="doorClient" role="tab" aria-selected="${on === "client" ? "true" : "false"}"><strong>Client</strong></button>
-      <button type="button" class="home-door is-studio${on === "studio" || on === "mirror" ? " is-on" : ""}" id="doorStudio" role="tab" aria-selected="${on === "studio" || on === "mirror" ? "true" : "false"}"><strong>Studio</strong></button>
+      <button type="button" class="home-door${on === "client" ? " is-on" : ""}" id="doorClient" role="tab" aria-selected="${on === "client" ? "true" : "false"}"><strong>Client</strong><span>login + PIN</span></button>
+      <button type="button" class="home-door is-studio${on === "studio" || on === "mirror" ? " is-on" : ""}" id="doorStudio" role="tab" aria-selected="${on === "studio" || on === "mirror" ? "true" : "false"}"><strong>Studio</strong><span>pick your seat</span></button>
     </div>`;
 }
 function loginSeatPopHtml(inner) {
@@ -1711,9 +1711,10 @@ function paintStudioSeats(roles, error) {
   $("loginTitle").hidden = true;
   $("loginLead").hidden = true;
   $("loginLead").textContent = "";
-  const head = `<div class="login-seat-head">
-      <h2 class="login-seat-title">Pick your seat</h2>
-      <p class="login-seat-sub">${pinless ? "Canary · no PIN" : "PIN on the next step"}</p>
+  const head = `<button type="button" class="login-back" id="loginBack">‹ Back</button>
+    <div class="login-seat-head">
+      <h2 class="login-seat-title">Studio</h2>
+      <p class="login-seat-sub">Pick your seat</p>
     </div>`;
   const seats =
     head +
@@ -1733,6 +1734,7 @@ function paintStudioSeats(roles, error) {
     `</div>`;
   $("loginAccounts").innerHTML = loginStageHtml("studio", seats);
   bindLoginDoors();
+  $("loginBack")?.addEventListener("click", () => showHome());
   fetch("/api/version", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((pack) => {
@@ -1820,7 +1822,11 @@ function showStudioPin(role, error) {
     $("loginAccounts").innerHTML = loginStageHtml(
       "studio",
       `<form id="loginForm" class="login-form">
-      <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
+      <button type="button" class="login-back" id="loginBack">‹ Back</button>
+      <div class="login-seat-head">
+        <h2 class="login-seat-title">${escapeHtml(role.label || ROLE_LABEL[role.role] || "Studio")}</h2>
+        <p class="login-seat-sub">${wantPassword ? "DL password — not the desk PIN" : "Enter your PIN"}</p>
+      </div>
       ${passwordField}
       ${pinField}
       ${error ? `<p class="login-err">${escapeHtml(error)}</p>` : ""}
@@ -1856,7 +1862,7 @@ function showSeatPicker(seats) {
   $("loginLead").textContent = "";
   $("loginAccounts").innerHTML = loginStageHtml(
     "studio",
-    `<button type="button" class="btn ghost login-back" id="loginBack">Back</button>` +
+      `<button type="button" class="login-back" id="loginBack">‹ Back</button>` +
       `<div class="login-seat-list">` +
       seats
         .map((p) => {
@@ -1896,7 +1902,12 @@ function paintPinlessClientSeats(error) {
   document.title = "Client — Lisenbart Board";
   $("loginAccounts").innerHTML = loginStageHtml(
     "client",
-    (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
+    `<button type="button" class="login-back" id="loginBack">‹ Back</button>
+    <div class="login-seat-head">
+      <h2 class="login-seat-title">Client</h2>
+      <p class="login-seat-sub">Pick a client</p>
+    </div>` +
+      (error ? `<p class="login-err">${escapeHtml(error)}</p>` : "") +
       `<div class="login-seat-list">` +
       seats
         .map((c) => {
@@ -1918,6 +1929,7 @@ function paintPinlessClientSeats(error) {
       `</div>`,
   );
   bindLoginDoors();
+  $("loginBack")?.addEventListener("click", loginBackHome);
   $("loginAccounts").querySelectorAll(".login-seat").forEach((el) => {
     el.addEventListener("click", () => {
       const cid = el.dataset.client;
@@ -1992,7 +2004,11 @@ function showDoorForm(door, error) {
   $("loginAccounts").innerHTML = loginStageHtml(
     "client",
     `<form id="loginForm" class="login-form">
-      <button type="button" class="btn ghost login-back" id="loginBack">Back</button>
+      <button type="button" class="login-back" id="loginBack">‹ Back</button>
+      <div class="login-seat-head">
+        <h2 class="login-seat-title">Sign in</h2>
+        <p class="login-seat-sub">${pageClient ? "Type the PIN you were given." : "Type the login and PIN you were given."}</p>
+      </div>
       ${loginField}
       <label class="login-pin-lab" for="loginPin">PIN</label>
       <input id="loginPin" class="login-pin" type="password" maxlength="32" autocomplete="current-password" />
@@ -2109,6 +2125,12 @@ function showNeedServer() {
 function whoLabel(p) {
   if (!p) return "";
   return displayName(p) || p.name || "";
+}
+
+function emptyStateHtml(title, hint) {
+  const line = escapeHtml(title);
+  const sub = hint ? `<span>${escapeHtml(hint)}</span>` : "";
+  return `<div class="rd-empty"><i aria-hidden="true"></i><b>${line}</b>${sub}</div>`;
 }
 
 function escapeHtml(s) {
@@ -4296,10 +4318,14 @@ function renderWho() {
   if (ident) ident.hidden = client;
   mail.hidden = client;
   mail.textContent = client ? "" : whoLabel(p);
-  // Sign out lives in sidebar Settings (desktop + phone).
-  if (out) out.hidden = true;
+  // Desk Sign out lives in the avatar menu. Client doors have no sidebar, so the top bar keeps Sign out.
+  const door = isClient() || isHoursPage();
+  if (out) {
+    out.hidden = !door;
+    out.textContent = "Sign out";
+  }
   const tools = out?.closest(".who-tools") || sel?.closest(".who-tools");
-  if (tools) tools.hidden = true;
+  if (tools) tools.hidden = !door;
   sel.hidden = true;
   sel.innerHTML = "";
   if (hint) {
@@ -4782,11 +4808,12 @@ function renderPhoneInbox() {
 function renderPhoneQueue() {
   let tasks = sortedTasks(visibleTasks());
   const dirs = phoneDirSwitchHtml();
-  const empty = `<p class="io-empty" style="padding:16px">${
+  const empty = emptyStateHtml(
     isPerformer()
       ? `Nothing assigned in ${monthLabel(state.month)}`
-      : `No projects in ${monthLabel(state.month)}`
-  }</p>`;
+      : `No projects in ${monthLabel(state.month)}`,
+    "",
+  );
   // Always the proven full-width phone-queue — never phone-board cards on live.
   $("board").innerHTML = `${dirs}<div class="phone-queue">${
     tasks.length ? tasks.map(phoneCardHtml).join("") : empty
@@ -4918,14 +4945,17 @@ function renderChrome() {
   const overline = $("boardOverline");
   const boardLogo = $("boardLogo");
   const clientHours = isClient() || isHoursPage();
-  const showSpLogo = clientHours && cid === "superplay";
+  const doorMark = $("doorMark");
+  if (doorMark) doorMark.hidden = !clientHours;
   if (title) {
-    title.hidden = showSpLogo;
+    title.hidden = false;
     if (clientHours) {
       const label = clientMeta(cid).label;
-      if (overline) overline.textContent = "Projects";
-      title.textContent = label;
-      title.setAttribute("data-door-by", "by Lisenbart Games");
+      const kind = cid === "playtika" ? "Hours" : "Projects";
+      const mon = String(monthLabel(state.month) || "").split(" ")[0] || "";
+      if (overline) overline.textContent = label;
+      title.textContent = mon ? `${kind} · ${mon}` : kind;
+      title.removeAttribute("data-door-by");
     } else if (
       state.view === "board" ||
       state.view === "excel" ||
@@ -4949,7 +4979,7 @@ function renderChrome() {
           : boardHeading().replace(/^Settings · /, "");
     }
   }
-  if (boardLogo) boardLogo.hidden = !showSpLogo;
+  if (boardLogo) boardLogo.hidden = true;
   const pill = document.querySelector(".top-row > .pill");
   if (pill) {
     // Design FIXES: title already carries the line as plum subtitle — no duplicate chip.
@@ -5009,7 +5039,7 @@ function renderChrome() {
   if (state.view === "payouts" && !isFinance()) state.view = "board";
   if (state.view === "team" && !isFinance()) state.view = "board";
   if (state.view === "close" && !isFinance()) state.view = "board";
-  if (state.view === "report" && !isFinance()) state.view = "board";
+  if (state.view === "report" && !isFinance() && !isClient()) state.view = "board";
   if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
   if (state.view === "crew" && !isFinance()) state.view = "board";
   const views = $("views");
@@ -5374,10 +5404,10 @@ function renderKpis() {
     const hours = tasks.reduce((s, t) => s + hoursForPerson(t, me().id), 0);
     const active = tasks.filter((t) => isBoardActive(t)).length;
     // One summary line — work list stays the first read, not a KPI dashboard.
-    $("kpis").innerHTML = `<div class="kpi-strip" role="group" aria-label="My month">
-      ${kpiChipHtml({ value: String(tasks.length), label: "mine" })}
-      ${kpiChipHtml({ value: String(active), label: "active" })}
-      ${kpiChipHtml({ value: `${hours.toFixed(1)} h`, label: "hours" })}
+    $("kpis").innerHTML = `<div class="pipe-filters performer-tiles" role="group" aria-label="My month">
+      <div class="pipe-tile"><span class="lb">Mine</span><b>${tasks.length}</b><small>this month</small></div>
+      <div class="pipe-tile"><span class="lb">Active</span><b class="${active ? "" : "is-zero"}">${active}</b><small>not closed</small></div>
+      <div class="pipe-tile"><span class="lb">Hours</span><b>${hours.toFixed(1)} h</b><small>my hours</small></div>
     </div>`;
     renderPlaytikaBankPanel();
     return;
@@ -5414,7 +5444,11 @@ function renderKpis() {
       ${chip("open", `All open · ${openN}`)}
       ${chip("who", "Who ▾")}
       ${chip("done", "Closed")}
-    </div>`;
+    </div>${
+      activeClientId() === "playtika" && playtikaBankSnap()
+        ? `<div class="pipe-bank">${playtikaBankTopKpisHtml(playtikaBankSnap())}</div>`
+        : ""
+    }`;
     $("kpis").querySelectorAll("[data-pipe-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.pipeFilter;
@@ -5426,6 +5460,13 @@ function renderKpis() {
         }
         state.designerFilter = state.designerFilter === id ? null : id;
         if (state.view === "excel" || state.view === "guide") state.view = "board";
+        render();
+      });
+    });
+    $("kpis").querySelectorAll("[data-pt-bank-kpi]").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (!canEditPlaytikaBank()) return;
+        state.ptBankOpen = !state.ptBankOpen;
         render();
       });
     });
@@ -8087,8 +8128,8 @@ function renderClientReport() {
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
   const all = monthTasks({ all: true });
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
-  if (hideHours && state.hoursDone && !doneCount) state.hoursDone = false;
-  const scoped = hideHours && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
+  if (isClient() && state.hoursDone && !doneCount) state.hoursDone = false;
+  const scoped = isClient() && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
   // Full month list — no Search strip on Hours.
   const tasks = reportSortedTasks(scoped);
   const year = String(state.month || "").slice(0, 4) || "2026";
@@ -8105,8 +8146,8 @@ function renderClientReport() {
   if (!all.length) {
     $("board").innerHTML = wrapDlHours(
       `
-      ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
-      <div class="sp-empty">No projects in ${escapeHtml(monthLabel(state.month))}.</div>`,
+      ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : isClient() ? playtikaHoursStripHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
+      ${emptyStateHtml(`No projects in ${monthLabel(state.month)}.`, "")}`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
@@ -8119,10 +8160,8 @@ function renderClientReport() {
   if (!tasks.length) {
     $("board").innerHTML = wrapDlHours(
       `
-      ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
-      <div class="sp-empty">${
-        hideHours && state.hoursDone ? "No Done or Closed projects." : "No projects match."
-      }</div>`,
+      ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : isClient() ? playtikaHoursStripHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
+      ${emptyStateHtml(state.hoursDone ? "No Done or Closed projects." : "No projects match.", "")}`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
@@ -8263,14 +8302,14 @@ function renderClientReport() {
     const rows = sec.rows
       .map(
         (t) =>
-          `<div class="door-row" role="listitem"><b>${escapeHtml(t.name)}</b>${statusChip(t)}</div>`,
+          `<div class="door-row" role="listitem"><b title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</b>${statusChip(t)}</div>`,
       )
       .join("");
     return `<div class="door-grp"><span>${escapeHtml(sec.label)}</span><span>${sec.rows.length}</span></div>${rows}`;
   };
-  // Client door: list layout (FixDoor). Finance Hours keeps the table.
+  // Client door: table look (name · status). Finance Hours keeps the hours table.
   const doorListHtml = () => {
-    const parts = [];
+    const parts = [`<div class="door-head"><span>${escapeHtml(year)} project name</span><span>Status</span></div>`];
     let totN = 0;
     for (const sec of sections) {
       if (state.hoursDir === "mgx" && String(sec.dir || sec.direction || "").toLowerCase() === "playables") continue;
@@ -8291,28 +8330,35 @@ function renderClientReport() {
       ]
         .filter(Boolean)
         .join("");
-  const dirKpis = hideHours
-    ? `${mgx.rows.length ? hoursKpiHtml(mgxCount, "MGX", "mgx") : ""}
-        ${play.rows.length ? hoursKpiHtml(playCount, "Playable", "playables") : ""}`
-    : `${mgx.rows.length ? hoursKpiHtml(`${fmtReportNum(mgx.hours, 1)} h`, "MGX", "mgx") : ""}
+  const dirKpis = isClient()
+    ? `${mgx.rows.length && play.rows.length ? `${hoursKpiHtml("", "MGX", "mgx")}${hoursKpiHtml("", "Playables", "playables")}` : ""}`
+    : hideHours
+      ? `${mgx.rows.length ? hoursKpiHtml(mgxCount, "MGX", "mgx") : ""}
+        ${play.rows.length ? hoursKpiHtml(playCount, "Playables", "playables") : ""}`
+      : `${mgx.rows.length ? hoursKpiHtml(`${fmtReportNum(mgx.hours, 1)} h`, "MGX", "mgx") : ""}
         ${play.rows.length ? hoursKpiHtml(`${fmtReportNum(play.hours, 1)} h`, "Playable", "playables") : ""}`;
-  const clientDoneKpi = hideHours
-    ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><b>${doneCount}</b><span>Done</span></button>`
+  const clientAllKpi = isClient()
+    ? `<button type="button" class="kpi${!state.hoursDone && !state.hoursDir ? " on" : ""}" data-hours-all="1" aria-pressed="${!state.hoursDone && !state.hoursDir ? "true" : "false"}"><span>All · ${all.length}</span></button>`
     : "";
-  // FIX2 §6: Hour bank hero on top (width = table), then the project list.
+  const clientDoneKpi = isClient()
+    ? `<button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><span>Done · ${doneCount}</span></button>`
+    : "";
+  // Client Playtika sees the hour-bank strip; DL Hours keeps the editor.
   const bankBlock = bank
     ? isFinance() && !isClient()
       ? playtikaBankEditHtml(bank)
-      : playtikaBankBlockHtml(bank)
+      : isClient()
+        ? playtikaHoursStripHtml(bank)
+        : playtikaBankBlockHtml(bank)
     : "";
-  const topKpis = hideHours
-    ? `${dirKpis}${clientDoneKpi}`
-    : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
+  const topKpis = isClient()
+    ? `${dirKpis}${clientAllKpi}${clientDoneKpi}`
+    : hideHours
+      ? `${dirKpis}${clientDoneKpi}`
+      : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
   const nameW = savedHoursNameWidth();
   const hoursModeClass = hideHours ? "is-projects" : hideShifts ? "is-no-shifts" : "is-with-shifts";
-  const clientStatusNote = isClient()
-    ? `<p class="client-status-note">Statuses: Ready to Start · WIP · Client review · On Pause · Cancelled · Closed.</p>`
-    : "";
+  const clientStatusNote = "";
   const reportBody = `
     <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
       ${isFinance() && !isClient() ? "" : bankBlock}
@@ -8370,6 +8416,11 @@ function renderClientReport() {
   });
   $("kpiClientDone")?.addEventListener("click", () => {
     state.hoursDone = !state.hoursDone;
+    render();
+  });
+  $("board").querySelector("[data-hours-all]")?.addEventListener("click", () => {
+    state.hoursDone = false;
+    state.hoursDir = null;
     render();
   });
   bindHoursNameSplitters($("board")?.querySelector(".sp-report"));
@@ -8938,13 +8989,14 @@ function renderBoard() {
           </section>`;
         })
         .join("")
-    : `<section class="group sheet calm-pipe" style="--name-width:${nameW}px"><div class="cell empty" style="padding:12px 16px">${
+    : emptyStateHtml(
         isPerformer()
           ? `Nothing assigned in ${monthLabel(state.month)}`
           : state.designerFilter === "done"
             ? `No Closed projects in ${monthLabel(state.month)}`
-            : `No projects in ${monthLabel(state.month)}`
-      }</div></section>`;
+            : `No projects in ${monthLabel(state.month)}`,
+        isPerformer() ? "LP puts you on a task in Who." : "Create task stays in the toolbar.",
+      );
 
   $("board").innerHTML = `<div class="pipe-page">${tasks.length ? head : ""}${htmlBody}</div>`;
 
@@ -11815,7 +11867,7 @@ function renderMonthHowIn(fin) {
   }
   const group = financeClient(fin);
   if (!(group.projects || (group.byLine || []).length || group.clientIn)) {
-    return `<div class="fin-empty">No hours in ${escapeHtml(fin.month)}.</div>`;
+    return emptyStateHtml(`No hours in ${monthLabel(fin.month) || fin.month}.`, "");
   }
   return `<div class="month-how">${renderClientGroup(group, fin, { quiet: true, invoices: true })}</div>`;
 }
@@ -12276,7 +12328,7 @@ function renderEmployees(fin) {
   const cid = activeClientId();
   // Playtika is MGX-only.
   const buckets = [{ dir: "mgx", title: "MGX" }];
-  const empty = `<p class="io-empty">No hours this month on ${escapeHtml(clientMeta(cid).label)}.</p>`;
+  const empty = emptyStateHtml(`No hours this month on ${clientMeta(cid).label}.`, "");
   const blocks = buckets
     .map((bucket) => {
       const rows = fin.payroll.filter((row) => employeeInDirection(row, bucket.dir));
@@ -14325,7 +14377,7 @@ function hoursAllBodyHtml() {
       });
     })
     .join("");
-  return blocks || `<div class="sp-empty">No hours in ${escapeHtml(monthLabel(state.month))}.</div>`;
+  return blocks || emptyStateHtml(`No hours in ${monthLabel(state.month)}.`, "");
 }
 
 function hoursPageChrome({ body = "", actions = "", kpis = "" }) {
@@ -15060,7 +15112,7 @@ function teamListHtml(people) {
       if (!rows.length) {
         return `<section class="team-section role-${escapeHtml(g.id)}" data-role="${escapeHtml(g.id)}">
           <div class="team-group-h">${escapeHtml(g.label)}</div>
-          <p class="team-empty-hint">No one here yet.</p>
+          ${emptyStateHtml("No one here yet.", "Add person stays in the toolbar.")}
         </section>`;
       }
       return `<section class="team-section role-${escapeHtml(g.id)}" data-role="${escapeHtml(g.id)}">
@@ -15069,7 +15121,7 @@ function teamListHtml(people) {
         </section>`;
     })
     .join("");
-  if (!blocks) return `<p class="team-empty-hint">No one here yet.</p>`;
+  if (!blocks) return emptyStateHtml("No one here yet.", "Add person stays in the toolbar.");
   return `<div class="team-board team-table-wrap">
       <div class="team-table-head" aria-hidden="true">
         <span>Name</span><span>Seat</span><span>PIN</span><span>Payout</span>
