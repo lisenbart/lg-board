@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/redesign-tokens.css?v=1" />
   <link rel="stylesheet" href="assets/board.css?v=430" />
-  <link rel="stylesheet" href="assets/redesign.css?v=6" />
+  <link rel="stylesheet" href="assets/redesign.css?v=9" />
   <script>
     (function () {
       const host = location.hostname;
@@ -201,15 +201,19 @@
   <div class="modal-bg" id="createTaskModal">
     <div class="modal">
       <form id="createTaskForm">
-        <h3>Create task</h3>
+        <div class="create-head">
+          <h3>Create task</h3>
+          <span class="create-where" id="createTaskWhere"></span>
+        </div>
+        <label class="create-label" for="createTaskName">Name</label>
         <input id="createTaskName" type="text" autocomplete="off" spellcheck="false" placeholder="DS-P-060_MergeSolitaire" />
-        <p class="create-month-hint" id="createTaskMonthHint"></p>
-        <details class="create-month-more" id="createTaskMonthMore">
+        <label class="create-label" for="createTaskMonth">Wrong month? Lands in</label>
+        <select id="createTaskMonth"></select>
+        <p class="create-month-hint" id="createTaskMonthHint" hidden></p>
+        <details class="create-month-more" id="createTaskMonthMore" hidden>
           <summary>Wrong month?</summary>
-          <label class="create-month">Lands in
-            <select id="createTaskMonth"></select>
-          </label>
         </details>
+        <p class="create-note">Writes the Drive folder, brief Doc and Excel row.</p>
         <p class="login-err" id="createTaskErr"></p>
         <p class="create-wait" id="createTaskWait" hidden>Writing Drive folder, brief Doc, and Excel row…</p>
         <div class="modal-actions">
@@ -295,6 +299,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=606"></script>
+  <script src="assets/app.js?v=608"></script>
 </body>
 </html>

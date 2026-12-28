@@ -1373,8 +1373,8 @@ function openDeskHopRolesMenu() {
         ? `${row.people.length} seats`
         : shortPersonName(row.people[0]?.name || "");
       const roleName = ROLE_LABEL[row.role] || row.role;
-      const line = multi ? `${code} · ${roleName} · ${who}` : `${code} · ${who} · ${roleName}`;
-      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(line)}</strong></span></button>`;
+      const line = multi ? `${roleName} · ${who}` : `${who} · ${roleName}`;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-code">${escapeHtml(code)}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(line)}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>`;
     })
     .join("");
   const html = `${deskHopAccountFooterHtml()}${seats}${deskHopPrefsFooterHtml()}`;
@@ -2622,7 +2622,7 @@ function sequenceRowHtml(t, { canPaste = false } = {}) {
   const paste = Boolean(canPaste && canPasteSequence(t));
   const waitingMd = `Waiting for ${escapeHtml(person(t.motionId)?.name || "MD")}`;
   return `<div class="link-sub">
-      <h4>Sequence</h4>
+      <h4>Sequence · MD</h4>
       ${linkRowHtml({
         id: paste ? "stSequence" : "stSequenceView",
         value: seqVal,
@@ -5115,13 +5115,15 @@ function refreshCreateMonthHint() {
   const more = $("createTaskMonthMore");
   const now = calendarMonth();
   if (!hint || !land) return;
-  if (land === now) {
+    if (land === now) {
     hint.textContent = monthLabel(land);
     hint.classList.remove("is-warn");
+    hint.hidden = true;
     if (more) more.open = false;
   } else {
     hint.textContent = `${monthLabel(land)} · not this month`;
     hint.classList.add("is-warn");
+    hint.hidden = false;
     if (more) more.open = true;
   }
 }
@@ -5138,6 +5140,11 @@ function openCreateTask() {
   fillMonthSelect($("createTaskMonth"), now);
   refreshCreateMonthHint();
   if (name) name.placeholder = sl ? "Coin Cruiser" : pt ? "13580276486" : "DS-P-060_MergeSolitaire";
+  const where = $("createTaskWhere");
+  if (where) {
+    const line = state.direction === "playables" ? "Playables" : "MGX";
+    where.textContent = `${clientMeta(cid).label} · ${line}`;
+  }
   $("createTaskModal").classList.add("show");
   refreshCreateGo();
   $("createTaskName").focus();
@@ -6626,7 +6633,7 @@ function resultHtml(t, performer, canPaste) {
       })}
       ${sequenceRowHtml(t)}
       <div class="link-sub">
-        <h4>HTML</h4>
+        <h4>HTML · DEV</h4>
         ${linkRowHtml({
           id: "stHtml",
           value: htmlVal,
@@ -6667,14 +6674,14 @@ function resultHtml(t, performer, canPaste) {
       })}
       ${sequenceRowHtml(t, { canPaste: true })}
       <div class="link-sub">
-        <h4>HTML</h4>
+        <h4>HTML · DEV</h4>
         ${body}
       </div>
     </section>`;
   }
   const htmlDraftRow = htmlDraft
     ? `<div class="link-sub">
-        <h4>HTML</h4>
+        <h4>HTML · DEV</h4>
         ${linkRowHtml({ id: "stHtmlView", value: htmlDraft, placeholder: "", canPaste: false, emptyText: "", updatedAt: t.htmlUpdatedAt })}
       </div>`
     : "";
@@ -7311,7 +7318,7 @@ function renderLoad() {
       const hrs = r.hours ? `${r.hours.toFixed(1)} h` : "0 h";
       const share = Math.max(8, Math.round((r.hours / Math.max(fair * 2, 1)) * 100));
       return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" title="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
-        ${personCell(r.person.id)}
+        ${personCell(r.person.id)}<span class="load-role">${escapeHtml(role)}</span>
         <span class="load-bar" aria-hidden="true"><u style="width:${Math.min(100, share)}%"></u></span>
         <span class="load-nums">${r.count} · ${hrs}</span>
       </button>`;
@@ -10170,14 +10177,14 @@ async function pickStatusFromPop(t, key, opts) {
 }
 const STATUS_PHASES = ["start", "work", "review", "client", "fix", "done", "paused", "cancelled"];
 const STATUS_PHASE_LABEL = {
-  start: "START",
-  work: "WORK",
-  review: "STUDIO CHECK",
-  client: "CLIENT",
-  fix: "FIX",
-  done: "DONE",
-  paused: "PAUSED",
-  cancelled: "STOPPED",
+  start: "Start",
+  work: "Work",
+  review: "Studio check",
+  client: "Client",
+  fix: "Fix",
+  done: "Done",
+  paused: "Hold · LP / DL",
+  cancelled: "Hold · LP / DL",
 };
 function statusPhaseOfKey(key, label = "") {
   const lab = String(label || "");
@@ -10235,7 +10242,8 @@ function openStatusPop(t, anchor) {
   if (currentEl) {
     if (ops) {
       currentEl.hidden = false;
-      currentEl.textContent = `now: ${currentLabel}`;
+      const shortName = pipeTaskParts(t).title || t.name || "";
+      currentEl.textContent = `${shortName} · now: ${currentLabel}`;
     } else {
       currentEl.hidden = true;
       currentEl.textContent = "";
@@ -10329,14 +10337,18 @@ function openStatusPop(t, anchor) {
         .filter((k) => k !== SEND_CLIENT && k !== SEND_PREVIEW)
         .forEach((key) => items.push({ key, label: statusPopLabel(t, key), flags: {} }));
     }
-    STATUS_PHASES.forEach((ph) => {
-      const groupItems = items.filter((it) => statusPhaseOfKey(it.key, it.label) === ph);
+    const popPhases = ["start", "work", "review", "client", "fix", "done", "hold"];
+    popPhases.forEach((ph) => {
+      const groupItems = items.filter((it) => {
+        const phase = statusPhaseOfKey(it.key, it.label);
+        return ph === "hold" ? phase === "paused" || phase === "cancelled" : phase === ph;
+      });
       if (!groupItems.length) return;
       const group = document.createElement("div");
       group.className = `status-pop-group is-${ph}`;
       const lab = document.createElement("span");
       lab.className = "status-pop-phase";
-      lab.textContent = STATUS_PHASE_LABEL[ph] || ph;
+      lab.textContent = ph === "hold" ? "Hold · LP / DL" : STATUS_PHASE_LABEL[ph] || ph;
       const wrap = document.createElement("div");
       wrap.className = "status-pop-items";
       groupItems.forEach((it) => paintInto(wrap, it.key, it.label, it.flags));
@@ -10349,6 +10361,8 @@ function openStatusPop(t, anchor) {
   }
   clearStatusPopAnchor();
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
+  const foot = bg.querySelector(".status-pop-actions-foot");
+  if (foot) foot.hidden = isPhone();
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
   // Claude PNG: DL/LP sheet is centred. Performer Next step stays under the pill.
@@ -16279,10 +16293,8 @@ function openTask(id) {
     ? `<div class="who-status">
         <label>Status</label>
         ${statusButtonsHtml(t, canEdit, lockedStatus)}
-        ${statusReceipt}
       </div>`
     : `<input type="hidden" id="stStatus" value="${escapeHtml(t.studioStatus || "new")}" />
-      ${statusReceipt}
       <p class="status-hint" id="stDoneHint" hidden></p>`;
   const whoBlock = whoAssign || statusKeys.length
     ? `<section class="who-block">
@@ -16346,10 +16358,15 @@ function openTask(id) {
         ? `<button type="button" class="btn ghost" id="cancelTask" disabled>Cancel</button>
         <button type="button" class="btn primary card-save" id="saveTask" disabled>Save</button>`
         : "";
+  const cardParts = pipeTaskParts(t);
+  const cardCode = String(t.name || "").includes("_") ? String(t.name).split("_")[0] : "";
+  const cardLine = isPlayables(t) ? "Playables" : "MGX";
+  const cardKicker = [cardCode, clientMeta(taskClient || activeClientId()).label, cardLine].filter(Boolean).join(" · ");
+  const shownName = cardParts.title || t.name;
   const titleHtml = canOps()
-    ? `<h2 class="task-name-display" id="stNameDisplay" title="Click to edit" tabindex="0">${escapeHtml(t.name)}</h2>
+    ? `<h2 class="task-name-display" id="stNameDisplay" title="Click to edit" tabindex="0">${escapeHtml(shownName)}</h2>
       <input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" hidden />`
-    : `<h2>${escapeHtml(t.name)}</h2>`;
+    : `<h2>${escapeHtml(shownName)}</h2>`;
   const due = deadlineMark(t);
   const dueBits = String(due.iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   const dueMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -16363,14 +16380,8 @@ function openTask(id) {
   const whoFaces = whoIds(t).map(whoFaceHtml).join("");
   const metaBits = [
     `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
-    isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} URGENT</span>` : "",
-    `<span class="meta-stat">Dead line <b>${escapeHtml(dueDayLabel)}</b></span>`,
-    play || pt
-      ? `<span class="meta-stat">Billed <b>${billedH || 0} h</b></span>`
-      : `<span class="meta-stat">${t.shifts || 0} shift · ${t.hours || 0} h</span>`,
-    play || pt ? `<span class="meta-stat">Crew <b>${crewH || 0} h</b></span>` : "",
-    whoFaces ? `<span class="meta-who who-faces">${whoFaces}</span>` : "",
-    moneyChipHtml(t),
+    isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} Urgent</span>` : "",
+    `<span class="meta-stat${due.cls === "late" ? " is-late" : ""}">${due.cls === "late" ? `<i class="late-dot" aria-hidden="true"></i>` : ""}${escapeHtml(dueDayLabel)}</span>`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -16381,10 +16392,12 @@ function openTask(id) {
       <button type="button" class="drawer-nav-save" id="saveTaskNav">Save</button>
     </div>
     <div class="drawer-head">
+      <p class="drawer-kicker">${escapeHtml(cardKicker)}</p>
       <span class="pill line-${escapeHtml(taskLine(t) || t.line || "")} drawer-line-tag">${escapeHtml(taskLine(t) || t.line || "")}</span>
       ${titleHtml}
     </div>
     <div class="meta drawer-meta-strip">${metaBits}</div>
+    ${!phone && stickyOps ? `<div class="drawer-send">${stickyOps}</div>` : ""}
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
     <div class="card-job tone-${job.tone}${isBoardActive(t) ? " is-turn" : " is-wait"}">
@@ -16401,10 +16414,15 @@ function openTask(id) {
     ${ioStack}
     ${assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
+    ${statusReceipt ? `<section class="status-history">${statusReceipt}</section>` : ""}
     ${phone ? ((bodyOps || moreItems.length) ? `<div class="card-ops-actions">${bodyOps}${moreItems.join("")}</div>` : "") : ""}
     </div>
     <div class="drawer-actions">
-      ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${opsMain}</div>`}
+      ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${[
+        canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
+        canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn ghost" id="closeOne">Mark Closed</button>` : "",
+        canOps() && isDeletableTask(t) ? `<button type="button" class="btn ghost drawer-del" id="deleteTask">Delete</button>` : "",
+      ].filter(Boolean).join("")}</div>`}
       <div class="drawer-actions-end">
         <span class="save-wait" id="saveWait" hidden></span>
         ${endActions}
@@ -17899,7 +17917,7 @@ function openTask(id) {
       }
     });
     nameInput.addEventListener("blur", () => {
-      nameDisplay.textContent = nameInput.value || t.name;
+      nameDisplay.textContent = pipeTaskParts({ name: nameInput.value || t.name }).title || nameInput.value || t.name;
       nameInput.hidden = true;
       nameDisplay.hidden = false;
     });
