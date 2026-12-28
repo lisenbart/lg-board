@@ -1526,11 +1526,16 @@ function paintDeskHop() {
     trigger.className = "desk-hop-trigger is-multi";
     trigger.setAttribute("aria-haspopup", "menu");
     trigger.setAttribute("aria-label", "Account menu");
-    trigger.innerHTML = `<span class="desk-hop-trigger-label"></span>`;
+    trigger.innerHTML = `<span class="desk-hop-avatar"></span><span class="desk-hop-trigger-label"></span><span class="desk-hop-trigger-role"></span>`;
     hop.insertBefore(trigger, hop.firstChild);
   }
   const lab = trigger.querySelector(".desk-hop-trigger-label");
   if (lab && lab.textContent !== label) lab.textContent = label;
+  const av = trigger.querySelector(".desk-hop-avatar");
+  if (av && av.textContent !== label) av.textContent = String(label || "?").slice(0, 2);
+  const roleEl = trigger.querySelector(".desk-hop-trigger-role");
+  const roleText = clientDoor ? "Client" : ROLE_LABEL[me()?.role] || "";
+  if (roleEl && roleEl.textContent !== roleText) roleEl.textContent = roleText;
   if (trigger.getAttribute("title") !== title) trigger.title = title;
   syncDeskHopTrigger();
   // Keep an open menu in sync, but fingerprints skip no-op innerHTML churn.
@@ -4395,6 +4400,97 @@ function setMonth(ym) {
   render();
 }
 
+function cabinetViewOn() {
+  return ["report", "close", "overview", "payouts", "ownerFinance", "cabinets", "team", "crew"].includes(state.view);
+}
+function sideMode() {
+  if (!isFinance() || isPhone()) return "pipeline";
+  if (state._sideView !== state.view) {
+    state._sideView = state.view;
+    sessionStorage.setItem("lg-side-mode", cabinetViewOn() ? "cabinet" : "pipeline");
+  }
+  return sessionStorage.getItem("lg-side-mode") === "cabinet" ? "cabinet" : "pipeline";
+}
+function syncSideSwitch() {
+  const sw = $("sideSwitch");
+  const mode = sideMode();
+  document.documentElement.classList.toggle("side-cabinet", mode === "cabinet");
+  document.documentElement.classList.toggle("side-pipeline", mode !== "cabinet");
+  if (!sw) return;
+  const show = isFinance() && !isPhone() && !isClient() && !isHoursPage();
+  sw.hidden = !show;
+  sw.querySelectorAll("[data-side-mode]").forEach((btn) => {
+    btn.classList.toggle("is-on", btn.dataset.sideMode === mode);
+  });
+}
+function pipeScopeTasks() {
+  return monthTasks().filter((t) => {
+    if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
+    if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+    if (isTeamLead() && !leadCanSeeTask(t)) return false;
+    return true;
+  });
+}
+function pipeTaskParts(t) {
+  const name = String(t?.name || "");
+  const cut = name.indexOf("_");
+  const head = cut > 0 ? name.slice(0, cut) : "";
+  const code = head.replace(/^[A-Za-z]+-P-/, "").replace(/^[A-Za-z]+-/, "");
+  const title = cut > 0 ? name.slice(cut + 1) : name;
+  return { code: /\d/.test(code) ? code : "", title: title || name };
+}
+function pipeResultHtml(t) {
+  const href = taskLinkUrl(t);
+  if (href) {
+    return `<a class="pipe-result" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">Link ↗</a>`;
+  }
+  if (!canPasteResult(t)) return "";
+  return `<input class="pipe-paste" data-pipe-paste="${escapeHtml(t.id)}" placeholder="paste" aria-label="Paste result link" />`;
+}
+async function savePipeResult(id, raw) {
+  const t = state.db?.tasks?.find((row) => row.id === id);
+  const url = String(raw || "").trim();
+  if (!t || !url || !canPasteResult(t)) return;
+  const patch = { role: me().role };
+  if (isPlayables(t) && playableInHtml(t)) {
+    patch.htmlUrl = url;
+    patch.resultUrl = url;
+  } else {
+    patch.resultUrl = url;
+  }
+  const ok = await updateTask(id, patch, { quiet: true, stay: true, toast: "" });
+  if (ok === false) return;
+  if (patch.htmlUrl != null) t.htmlUrl = patch.htmlUrl;
+  if (patch.resultUrl != null) t.resultUrl = patch.resultUrl;
+}
+function bindPipePaste(root) {
+  (root || document).querySelectorAll("[data-pipe-paste]").forEach((el) => {
+    if (el.dataset.pasteBound === "1") return;
+    el.dataset.pasteBound = "1";
+    const commit = () => savePipeResult(el.dataset.pipePaste, el.value);
+    el.addEventListener("click", (e) => e.stopPropagation());
+    el.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commit();
+      }
+    });
+    el.addEventListener("paste", () => setTimeout(commit, 0));
+    el.addEventListener("change", commit);
+  });
+}
+function statusBarColor(t) {
+  const cls = statusPillClass(t);
+  if (/sent|approve|preview|client/.test(cls)) return "var(--st-client)";
+  if (/revision|fix/.test(cls)) return "var(--st-fix)";
+  if (/check|tlcheck|done|ready/.test(cls) && !/status-new|status-closed/.test(cls)) return "var(--st-check)";
+  if (/closed/.test(cls)) return "var(--st-done)";
+  if (/paused|cancelled/.test(cls)) return "var(--st-paused)";
+  if (/wip|todev|sfx|html|md/.test(cls)) return "var(--st-work)";
+  return "var(--st-start)";
+}
+
 function renderBoardsNav() {
   const root = $("boardsNav");
   const studio = $("studioNav");
@@ -4457,6 +4553,7 @@ function renderBoardsNav() {
     })
     .join("");
   setHtmlIfChanged(root, html);
+  syncSideSwitch();
   if (studio) {
     // Calm · Brand S1: Cabinet is DL-only (not LP / TL / crew).
     const dl = isFinance();
@@ -4472,6 +4569,7 @@ function renderBoardsNav() {
     $("navCabSettings")?.classList.toggle("active", sec === "settings");
     $("navCabOwnerFinance")?.classList.remove("active");
   }
+  if (studio && sideMode() === "pipeline") studio.hidden = true;
 }
 
 function openClientNav(btn) {
@@ -4599,9 +4697,10 @@ function phoneCardHtml(t) {
   const job = cardJob(t);
   const turn = isBoardActive(t) && job?.title ? String(job.title) : "";
   const meta = [turn, due.label || "", hours, cue ? "Note" : ""].filter(Boolean).join(" · ");
+  const lateDot = deadlineMark(t).cls === "late" ? `<span class="phone-late-dot" aria-hidden="true"></span>` : "";
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
+    <span class="phone-card-name" title="${escapeHtml(t.name)}">${flag}${lateDot}${escapeHtml(pipeTaskParts(t).title)}</span>
     ${chip}
-    <span class="phone-card-name" title="${escapeHtml(t.name)}">${flag}${escapeHtml(t.name)}</span>
     ${phoneWhoCell(t)}
     <span class="phone-card-meta">${escapeHtml(meta)}</span>
   </div>`;
@@ -4768,7 +4867,7 @@ function renderPhoneBar() {
     items.push({ view: "report", label: "Hours" });
     items.push({ view: "close", label: "Money" });
     // Owner Finance — DL only (never manager / crew).
-    if (canOwnerFinance()) items.push({ view: "ownerFinance", label: "Фінанси" });
+    if (canOwnerFinance()) items.push({ view: "ownerFinance", label: "Bank" });
   }
   setHtmlIfChanged(
     bar,
@@ -4816,6 +4915,7 @@ function renderChrome() {
     document.title = screen && screen !== "Lisenbart Board" ? `${screen} — Lisenbart Board` : "Lisenbart Board";
   }
   const title = document.querySelector(".board-title");
+  const overline = $("boardOverline");
   const boardLogo = $("boardLogo");
   const clientHours = isClient() || isHoursPage();
   const showSpLogo = clientHours && cid === "superplay";
@@ -4823,12 +4923,14 @@ function renderChrome() {
     title.hidden = showSpLogo;
     if (clientHours) {
       const label = clientMeta(cid).label;
-      title.innerHTML = `${escapeHtml(label)} <span class="board-title-sub">Production board</span>`;
+      if (overline) overline.textContent = "Projects";
+      title.textContent = label;
       title.setAttribute("data-door-by", "by Lisenbart Games");
     } else if (
       state.view === "board" ||
       state.view === "excel" ||
-      state.view === "guide"
+      state.view === "guide" ||
+      state.view === "timeline"
     ) {
       title.removeAttribute("data-door-by");
       const client = clientMeta(cid).label;
@@ -4836,12 +4938,12 @@ function renderChrome() {
         (clientDirections(clientMeta(cid)).find((d) => d.id === state.direction) || {}).label ||
         state.direction ||
         "";
-      title.innerHTML = dir
-        ? `${escapeHtml(client)} <span class="board-title-sub">${escapeHtml(dir)}</span>`
-        : escapeHtml(boardHeading());
+      if (overline) overline.textContent = client;
+      title.textContent = dir || boardHeading();
     } else {
       title.removeAttribute("data-door-by");
-      title.textContent = boardHeading();
+      if (overline) overline.textContent = cabinetViewOn() ? "Cabinet" : clientMeta(cid).label;
+      title.textContent = boardHeading().replace(/^Settings · /, "");
     }
   }
   if (boardLogo) boardLogo.hidden = !showSpLogo;
@@ -4882,8 +4984,9 @@ function renderChrome() {
   } else if (deskView) {
     tabs.push({
       id: "board",
-      label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Pipeline",
+      label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Tasks",
     });
+    if (!isPhone()) tabs.push({ id: "timeline", label: "Timeline" });
     tabs.push({ id: "excel", label: "Excel" });
     tabs.push({ id: "guide", label: "How it works" });
   }
@@ -4895,7 +4998,7 @@ function renderChrome() {
   if (
     !isClient() &&
     !deskView &&
-    !["overview", "close", "team", "crew", "payouts", "report", "inbox", "cabinets", "ownerFinance"].includes(state.view)
+    !["overview", "close", "team", "crew", "payouts", "report", "inbox", "cabinets", "ownerFinance", "timeline"].includes(state.view)
   ) {
     state.view = "board";
   }
@@ -4992,7 +5095,7 @@ function renderToolbar() {
       ${searchHtml()}
     `
     : `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${canOps() && (state.view === "board" || state.view === "timeline") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
       ${searchHtml()}
@@ -5273,16 +5376,33 @@ function renderKpis() {
   // Drop stale To Client filter — chip is gone.
   if (state.designerFilter === "readySend") state.designerFilter = null;
   // FIX2 §3: quick-filter chips instead of stat pills.
-  if (state.view === "board" || state.view === "excel") {
+  if (state.view === "board" || state.view === "excel" || state.view === "timeline") {
     const f = state.designerFilter || "open";
+    const scope = pipeScopeTasks();
+    const lateRows = scope.filter((t) => pipelineDueBucket(t) === "late");
+    const oldest = lateRows.reduce((n, t) => {
+      const d = deadlineMark(t);
+      if (!d.iso) return n;
+      const days = Math.round((new Date(`${d.iso}T12:00:00`) - new Date().setHours(12, 0, 0, 0)) / -86400000);
+      return Math.max(n, days);
+    }, 0);
+    const tile = (id, label, count, sub, late) =>
+      `<button type="button" class="pipe-tile${f === id ? " is-on" : ""}" data-pipe-filter="${id}">
+        <span class="lb">${late ? "<i></i>" : ""}${escapeHtml(label)}</span>
+        <b class="${count ? "" : "is-zero"}">${count}</b>
+        <small>${escapeHtml(sub)}</small>
+      </button>`;
+    const openN = scope.filter((t) => isBoardActive(t)).length;
     const chip = (id, label) =>
       `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}" data-pipe-filter="${id}">${escapeHtml(label)}</button>`;
     $("kpis").innerHTML = `<div class="pipe-filters" role="group" aria-label="Quick filters">
-      ${chip("open", "All open")}
-      ${chip("late", "Late")}
-      ${chip("lpCheck", "LP check")}
-      ${chip("backClient", "Back from client")}
-      ${chip("withClient", "With client")}
+      ${tile("late", "Late", lateRows.length, oldest ? `oldest · ${oldest} days` : "none late", true)}
+      ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "waiting for LP", false)}
+      ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "needs fixing", false)}
+      ${tile("withClient", "With client", scope.filter((t) => ["approve", "preview", "clientart"].includes(t.studioStatus)).length, "waiting for feedback", false)}
+    </div>
+    <div class="pipe-chips" role="group" aria-label="More filters">
+      ${chip("open", `All open · ${openN}`)}
       ${chip("who", "Who ▾")}
       ${chip("done", "Closed")}
     </div>`;
@@ -5292,7 +5412,7 @@ function renderKpis() {
         if (id === "who") {
           // People load / who filter — reuse load strip toggle when present.
           const load = $("load");
-          if (load) load.hidden = !load.hidden;
+          if (load) load.scrollIntoView({ block: "nearest" });
           return;
         }
         state.designerFilter = state.designerFilter === id ? null : id;
@@ -7189,10 +7309,11 @@ function renderLoad() {
       const on = state.designerFilter === r.person.id ? " on" : "";
       const role = JOB_BADGE[r.person.role]?.code || ROLE_LABEL[r.person.role] || r.person.role || "";
       const hrs = r.hours ? `${r.hours.toFixed(1)} h` : "0 h";
+      const share = Math.max(8, Math.round((r.hours / Math.max(fair * 2, 1)) * 100));
       return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" title="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
         ${personCell(r.person.id)}
-        <span class="load-tag">${escapeHtml(role)}</span>
-        <span class="load-nums"><b>${r.count}</b> ${projLabel(r.count)} · <b>${hrs}</b></span>
+        <span class="load-bar" aria-hidden="true"><u style="width:${Math.min(100, share)}%"></u></span>
+        <span class="load-nums">${r.count} · ${hrs}</span>
       </button>`;
     })
     .join("");
@@ -7282,8 +7403,7 @@ function dueWords(t) {
 }
 function dueCell(t) {
   const d = dueWords(t);
-  const sub = d.sub ? ` · ${d.sub}` : "";
-  return `<div class="due due-${d.cls}" title="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}${escapeHtml(sub)}</span></div>`;
+  return `<div class="due due-${d.cls}" title="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}</span>${d.sub ? `<small>${escapeHtml(d.sub)}</small>` : ""}</div>`;
 }
 function pipelineDueBucket(t) {
   if ((t.studioStatus || "") === "closed" || (t.studioStatus || "") === "cancelled") return "closed";
@@ -8542,6 +8662,14 @@ function renderBoard() {
     renderExcelSheet();
     return;
   }
+  if (state.view === "timeline") {
+    if (isPhone()) {
+      state.view = "board";
+    } else {
+      renderTimeline();
+      return;
+    }
+  }
   if (state.view === "guide") {
     renderGuide();
     return;
@@ -8572,22 +8700,16 @@ function renderBoard() {
   const hoursCls = anyHours ? "" : " no-hours";
   state._pipeShowHours = anyHours;
   const moneyHead = moneyCols
-    ? `<div class="cell cell-quote">Quote</div><div class="cell cell-invoiced">Invoiced</div><div class="cell cell-paid">Paid</div>`
+    ? `<div>Quote</div><div>Invoiced</div><div>Paid</div>`
     : "";
-  // FIX2 §3: Project · Status · Dead line · Who · Links · Hours (Line badge in Project).
-  const frozenHead = `<div class="frozen"><div class="cell">Project</div></div>`;
-  const head = `<div class="cols ${mode}${moneyCls}">
-      ${frozenHead}
-      <div class="meta">
-        <div class="cell">Status</div>
-        <div class="cell">Dead line</div>
-        <div class="cell">Who</div>
-        <div class="cell">Links</div>
-        ${anyHours ? `<div class="cell">Hours</div>` : ""}
-        ${moneyHead}
-      </div>
-    </div>`;
+  const playBoard = state.direction === "playables" || activeClientId() === "slotomania";
+  const hoursHead = playBoard ? "" : activeClientId() === "playtika" ? `<div>Hours</div>` : `<div>Shifts / h</div>`;
+  const colKind = moneyCols ? "sl" : activeClientId() === "playtika" ? "pt" : playBoard ? "" : "mgx";
+  const head = `<div class="pipe-cols ${colKind}">
+        <div>Project</div><div>Status</div><div>Dead line</div><div>Who</div>${hoursHead}<div>Result</div>${moneyHead}
+      </div>`;
   const nameW = 330;
+  const sheetKind = `${moneyCls}${colKind ? ` ${colKind}` : ""}`;
 
   const buckets = [
     { id: "late", label: "Late", tone: "late" },
@@ -8612,7 +8734,7 @@ function renderBoard() {
                 <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
               </button>
               <div class="pipe-group-body" hidden>
-                <div class="group sheet calm-pipe${moneyCls}${hoursCls}" style="--name-width:${nameW}px">
+                <div class="group sheet calm-pipe${sheetKind}${hoursCls}" style="--name-width:${nameW}px">
                   ${body}
                 </div>
               </div>
@@ -8622,14 +8744,13 @@ function renderBoard() {
             <div class="pipe-group-head static">
               <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
             </div>
-            <div class="group sheet calm-pipe${moneyCls}${hoursCls}" style="--name-width:${nameW}px">
-              ${showHead ? head : ""}
+            <div class="group sheet calm-pipe${sheetKind}${hoursCls}" style="--name-width:${nameW}px">
               ${body}
             </div>
           </section>`;
         })
         .join("")
-    : `<section class="group sheet calm-pipe" style="--name-width:${nameW}px">${head}<div class="cell empty" style="padding:12px 16px">${
+    : `<section class="group sheet calm-pipe" style="--name-width:${nameW}px"><div class="cell empty" style="padding:12px 16px">${
         isPerformer()
           ? `Nothing assigned in ${monthLabel(state.month)}`
           : state.designerFilter === "done"
@@ -8637,7 +8758,7 @@ function renderBoard() {
             : `No projects in ${monthLabel(state.month)}`
       }</div></section>`;
 
-  $("board").innerHTML = `<div class="pipe-page">${htmlBody}</div>`;
+  $("board").innerHTML = `<div class="pipe-page">${tasks.length ? head : ""}${htmlBody}</div>`;
 
   $("board").querySelectorAll("[data-pipe-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -8658,8 +8779,92 @@ function renderBoard() {
   });
   bindStatusPop($("board"));
   bindWhoPop($("board"));
+  bindPipePaste($("board"));
   $("board").querySelectorAll(".group.sheet").forEach((g) => bindSplitter(g));
   bindTimeEdits();
+}
+
+function timelineStartIso(t) {
+  const log = Array.isArray(t.statusLog) ? t.statusLog : [];
+  const first = log.find((row) => row && row.at);
+  if (first) return String(first.at).slice(0, 10);
+  return `${taskMonth(t) || state.month}-01`;
+}
+function renderTimeline() {
+  const tasks = sortedTasks(visibleTasks());
+  const ym = state.month;
+  const [y, m] = ym.split("-").map(Number);
+  const start = new Date(y, m - 1, 1);
+  start.setDate(start.getDate() - 3);
+  const end = new Date(y, m, 0);
+  end.setDate(end.getDate() + 7);
+  const days = [];
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    days.push(new Date(d));
+  }
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const span = Math.max(1, days.length);
+  const pct = (iso) => {
+    const dt = new Date(`${iso}T12:00:00`);
+    const i = Math.round((dt - days[0]) / 86400000);
+    return Math.max(0, Math.min(100, (i / span) * 100));
+  };
+  const todayPct = pct(`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`);
+  const dayHead = days.map((d) => `<span>${d.getDate()}</span>`).join("");
+  const buckets = [
+    { id: "late", label: "Late" },
+    { id: "week", label: "Due this week" },
+    { id: "later", label: "Later" },
+    { id: "closed", label: "Closed" },
+  ];
+  const grouped = Object.fromEntries(buckets.map((b) => [b.id, []]));
+  for (const t of tasks) grouped[pipelineDueBucket(t)].push(t);
+  const body = buckets
+    .map((b) => {
+      const rows = grouped[b.id];
+      if (!rows.length) return "";
+      const html = rows
+        .map((t) => {
+          const parts = pipeTaskParts(t);
+          const from = timelineStartIso(t);
+          const due = deadlineMark(t).iso || from;
+          const late = pipelineDueBucket(t) === "late";
+          const to = late ? today.toISOString().slice(0, 10) : due;
+          const left = pct(from);
+          const right = pct(to);
+          const width = Math.max(2, right - left);
+          const duePct = pct(due);
+          const over = late && due ? Math.round((today - new Date(`${due}T12:00:00`)) / 86400000) : 0;
+          const after = late
+            ? `${statusText(t.studioStatus || "new", t)} · ${over} days over`
+            : statusText(t.studioStatus || "new", t);
+          const labelAt = late ? right : duePct;
+          return `<div class="tl-row" data-id="${escapeHtml(t.id)}">
+            <div class="tl-name">${urgentMark(t)}${whoCell(t)}<span>${escapeHtml(parts.title)}</span></div>
+            <div class="tl-days">
+              <i class="tl-today" style="left:${todayPct}%"></i>
+              <span class="tl-bar" style="left:${left}%;width:${width}%;background:${statusBarColor(t)}"></span>
+              <i class="tl-diamond${late ? " is-late" : ""}" style="left:calc(${duePct}% - 6px)"></i>
+              <span class="tl-after" style="left:calc(${labelAt}% + 10px)">${escapeHtml(after)}</span>
+            </div>
+          </div>`;
+        })
+        .join("");
+      return `<div class="tl-group">${escapeHtml(b.label)} · ${rows.length}</div>${html}`;
+    })
+    .join("");
+  $("board").innerHTML = `<div class="tl-card">
+      <div class="tl-head"><div class="tl-name">Project</div><div class="tl-days tl-daynums">${dayHead}<i class="tl-today" style="left:${todayPct}%"></i></div></div>
+      ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
+    </div>`;
+  $("board").querySelectorAll(".tl-row").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-who-pop]")) return;
+      openTask(el.dataset.id);
+    });
+  });
+  bindWhoPop($("board"));
 }
 
 function bindNumStep(el, commit, step = 1) {
@@ -8985,9 +9190,10 @@ function rowHtml(t, mode, gap) {
     }
     return hours ? `${hours}h` : "";
   })();
-  const showHours = state._pipeShowHours !== false;
+  const extraHours = !isPlayables(t);
+  const parts = pipeTaskParts(t);
   const frozen = `<div class="frozen">
-          <div class="cell name" title="${nameTitle}">${lineBadge}${flag}<span class="name-text">${escapeHtml(t.name)}</span></div>
+          <div class="cell name" title="${nameTitle}">${flag}${parts.code ? `<span class="pipe-code">${escapeHtml(parts.code)}</span>` : ""}<span class="name-text">${escapeHtml(parts.title)}</span></div>
         </div>`;
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
@@ -8997,8 +9203,8 @@ function rowHtml(t, mode, gap) {
         <div class="cell cell-status"><button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${statusMoney}</div>
         <div class="cell cell-due">${dueCell(t)}</div>
         <div class="cell cell-who">${whoCell(t)}</div>
-        <div class="cell cell-links">${links}</div>
-        ${showHours ? `<div class="cell cell-hours">${hoursBit}</div>` : ""}
+        ${extraHours ? `<div class="cell cell-hours">${hoursBit}</div>` : ""}
+        <div class="cell cell-links">${pipeResultHtml(t)}</div>
         ${moneyCells}
       </div>
     </div>`;
@@ -9621,6 +9827,8 @@ function closeWhoPop() {
 function fillWhoPop(t) {
   const box = $("whoPopList");
   if (!box) return;
+  const title = $("whoPopTitle");
+  if (title) title.textContent = `People on ${pipeTaskParts(t).title}`;
   box.replaceChildren();
   whoIds(t).forEach((id) => {
     const p = person(id);
@@ -11006,11 +11214,13 @@ function clientLabelHtml(id, label) {
   return `<span class="client-dot-label"><span class="client-dot${clientDotClass(id)}" aria-hidden="true"></span>${escapeHtml(text)}</span>`;
 }
 function moneyKpiStripHtml(totals, period) {
+  const taxAmt = Math.max(0, Number(totals.clientIn || 0) - Number(totals.afterTax || 0));
   return `<div class="fin-kpis overview-kpis calm-money-kpis" title="${escapeHtml(period || "")}">
+      <div class="kpi is-hero"><span>Studio remainder</span><b>${usd(totals.studio)}</b></div>
       <div class="kpi"><span>Client in</span><b>${usd(totals.clientIn)}</b></div>
+      <div class="kpi"><span>Tax · ${taxPct()}%</span><b>${usd(taxAmt)}</b></div>
       <div class="kpi"><span>After tax</span><b>${usd(totals.afterTax)}</b></div>
       <div class="kpi"><span>Crew payable</span><b>${usd(totals.empl)}</b></div>
-      <div class="kpi is-hero"><span>Studio remainder</span><b>${usd(totals.studio)}</b></div>
     </div>`;
 }
 
@@ -11220,7 +11430,7 @@ function renderClose() {
     body,
     clients: true,
     allClients: true,
-    period: false, /* month lives in topbar */
+    period: true,
   });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("close", { all: true });
@@ -16165,10 +16375,14 @@ function openTask(id) {
     .filter(Boolean)
     .join(" ");
   $("drawer").innerHTML = `
+    <div class="drawer-nav">
+      <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
+      <strong>Task</strong>
+      <button type="button" class="drawer-nav-save" id="saveTaskNav">Save</button>
+    </div>
     <div class="drawer-head">
       <span class="pill line-${escapeHtml(taskLine(t) || t.line || "")} drawer-line-tag">${escapeHtml(taskLine(t) || t.line || "")}</span>
       ${titleHtml}
-      <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
     </div>
     <div class="meta drawer-meta-strip">${metaBits}</div>
     <p class="card-watch" id="cardWatch" hidden></p>
@@ -16258,6 +16472,8 @@ function openTask(id) {
     setIdleEnabled(btn, dirty);
     setIdleEnabled(cancel, dirty || noteDraft() || uploadsBusy());
     btn?.classList.toggle("is-ready", dirty);
+    const navSave = $("saveTaskNav");
+    if (navSave) navSave.disabled = !dirty;
   }
   let linkTimer = 0;
   const savePerformerLink = () => {
@@ -17624,6 +17840,7 @@ function openTask(id) {
     }
   }
   $("saveTask")?.addEventListener("click", () => commitCard());
+  $("saveTaskNav")?.addEventListener("click", () => $("saveTask")?.click());
   $("finalizeOne")?.addEventListener("click", () => {
     if (!canOps() || !isPlaytika(t) || isPlayables(t) || t.studioStatus !== "preview") return;
     if (!canSetStatus("finalize", t)) {
@@ -18723,6 +18940,13 @@ $("boardsNav")?.addEventListener("pointerup", (e) => {
   const btn = hitFromPointer(e, $("boardsNav"), "button[data-nav]");
   if (!btn || !claimChromePointer()) return;
   openClientNav(btn);
+});
+$("sideSwitch")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-side-mode]");
+  if (!btn || !isFinance()) return;
+  sessionStorage.setItem("lg-side-mode", btn.dataset.sideMode);
+  syncSideSwitch();
+  renderBoardsNav();
 });
 $("views")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
