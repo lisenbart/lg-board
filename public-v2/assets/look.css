@@ -164,6 +164,136 @@ html:not(.phone-ui) .toolbar .btn.primary {
   box-shadow: none;
   padding: 0 16px;
 }
+html:not(.phone-ui) .toolbar #btnDrivePull { order: 2; }
+
+/* Dead line text stays ink. Late is only the red dot. */
+html:not(.phone-ui) .due,
+html:not(.phone-ui) .due-late,
+html:not(.phone-ui) .due-soon,
+html:not(.phone-ui) .due-week,
+html:not(.phone-ui) .due-ok {
+  color: var(--rd-ink);
+}
+html:not(.phone-ui) .due-late > span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--rd-red);
+  vertical-align: 1px;
+}
+html:not(.phone-ui) .due small { color: var(--rd-muted); font-weight: 500; }
+
+html:not(.phone-ui) #load .load-bar {
+  display: block;
+  min-width: 56px;
+  height: 6px;
+}
+html:not(.phone-ui) #load .load-bar u { min-width: 8px; }
+
+/* Timeline month bands, labels and the TODAY tag. */
+html:not(.phone-ui) .tl-head { min-height: 56px; align-items: end; }
+html:not(.phone-ui) .tl-daynums {
+  height: 48px;
+  padding-top: 18px;
+  box-sizing: border-box;
+}
+html:not(.phone-ui) .tl-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #f4f4f7;
+  pointer-events: none;
+}
+html:not(.phone-ui) .tl-month {
+  position: absolute;
+  top: 2px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rd-ink);
+  white-space: nowrap;
+}
+html:not(.phone-ui) .tl-month.is-off { color: var(--rd-faint); font-weight: 600; }
+html:not(.phone-ui) .tl-today-tag {
+  position: absolute;
+  top: 1px;
+  transform: translateX(-50%);
+  background: var(--rd-yellow);
+  color: var(--rd-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  z-index: 2;
+}
+html:not(.phone-ui) .tl-days { overflow: hidden; }
+html:not(.phone-ui) .tl-head .tl-days { overflow: visible; }
+
+/* Money month already lives in the header. */
+html:not(.phone-ui) .money-period-wrap { display: none; }
+
+html:not(.phone-ui) .settings-toolbar-actions .btn.primary,
+html:not(.phone-ui) .settings-toolbar-actions #cabAdd {
+  height: 34px;
+  border-radius: 17px;
+  background: var(--rd-accent);
+  color: #fff;
+  border: 0;
+  padding: 0 14px;
+  font-weight: 600;
+}
+html:not(.phone-ui) .cab-add-row { margin: 0 0 12px; }
+
+/* Cabinet summary is one white strip, not separate cards. */
+html:not(.phone-ui) .hours-kpis,
+html:not(.phone-ui) .money-page .fin-kpis,
+html:not(.phone-ui) .owner-fin .fin-kpis {
+  display: flex !important;
+  gap: 0 !important;
+  width: 100%;
+  min-height: 58px;
+  background: #fff !important;
+  border-radius: 12px;
+  overflow: hidden;
+}
+html:not(.phone-ui) .hours-kpis .kpi,
+html:not(.phone-ui) .money-page .fin-kpis .kpi,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi {
+  flex: 1 1 0;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border-right: 1px solid var(--rd-line) !important;
+  background: #fff !important;
+}
+html:not(.phone-ui) .hours-kpis .kpi.is-hero,
+html:not(.phone-ui) .money-page .fin-kpis .kpi.is-hero,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi.is-hero {
+  background: var(--rd-hero) !important;
+}
+
+/* Task card: inset white groups on the grey panel. */
+html:not(.phone-ui) #drawer.drawer { width: 500px !important; }
+html:not(.phone-ui) .drawer-body .pin,
+html:not(.phone-ui) .drawer-body .notes,
+html:not(.phone-ui) .drawer-body .io,
+html:not(.phone-ui) .drawer-body .help-split,
+html:not(.phone-ui) .drawer-body .card-ops,
+html:not(.phone-ui) .drawer-body .who-block {
+  background: #fff !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+html:not(.phone-ui) .drawer-actions {
+  background: #fff;
+  border-top: 1px solid var(--rd-line);
+  min-height: 56px;
+  align-items: center;
+}
 
 html:not(.phone-ui) .desk-meta,
 html:not(.phone-ui) #deskMeta {
@@ -181,6 +311,9 @@ html:not(.phone-ui) .desk-meta:has(.kpi-strip),
 html:not(.phone-ui) #deskMeta:has(.kpi-strip) {
   display: flex;
   grid-template-columns: none;
+}
+html:not(.phone-ui) #deskMeta:not(:has(.pipe-tile)):not(:has(.load-card)) {
+  display: none;
 }
 html:not(.phone-ui) .pipe-tile {
   min-height: 92px;
@@ -281,7 +414,18 @@ html:not(.phone-ui) #board > .ios-page > .ios-page-header {
   min-height: 34px;
   margin: 0 0 16px;
 }
-html:not(.phone-ui) #board > .ios-page > .ios-stack { padding: 0; }
+html:not(.phone-ui) #board > .ios-page > .ios-stack {
+  padding: 0;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+}
+html:not(.phone-ui) .owner-fin,
+html:not(.phone-ui) .owner-fin-hero,
+html:not(.phone-ui) .hours-kpis {
+  width: 100%;
+  max-width: none;
+}
 
 html:not(.phone-ui) .hours-page .sp-table,
 html:not(.phone-ui) .hours-page table {
@@ -307,6 +451,239 @@ html:not(.phone-ui) .hours-page .sp-table th:nth-child(2),
 html:not(.phone-ui) .hours-page .sp-table td:nth-child(2) {
   width: 168px;
   text-align: center;
+}
+
+/* Task card: brief and notes stay two lines until Show. */
+html:not(.phone-ui) .drawer-body .card-job { display: none !important; }
+html:not(.phone-ui) .drawer .pin.phone-fold .pin-fold-btn,
+html:not(.phone-ui) .drawer .notes.phone-fold .notes-fold-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--rd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 10px 14px 2px;
+  min-height: 0;
+}
+html:not(.phone-ui) .drawer .pin-fold-cue {
+  color: var(--rd-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+html:not(.phone-ui) .drawer .pin-preview {
+  display: none;
+  margin: 0;
+  padding: 4px 14px 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--rd-ink);
+}
+html:not(.phone-ui) .drawer .phone-fold.is-folded .pin-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html:not(.phone-ui) .drawer .phone-fold.is-folded .pin-fold-body,
+html:not(.phone-ui) .drawer .phone-fold.is-folded .notes-fold-body { display: none; }
+html:not(.phone-ui) .drawer .notes.phone-fold .notes-fold-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html:not(.phone-ui) .drawer .notes.phone-fold .notes-fold-btn { flex: 1; }
+html:not(.phone-ui) .drawer .link-row-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+html:not(.phone-ui) .drawer .link-row-field .link-row-input { padding-right: 64px !important; }
+html:not(.phone-ui) .drawer .link-paste {
+  position: absolute;
+  right: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--rd-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+html:not(.phone-ui) .drawer .play-seat-head .job-badge {
+  background: transparent;
+  color: var(--rd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+}
+html:not(.phone-ui) .drawer .play-seat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+}
+html:not(.phone-ui) .drawer .play-seat-add {
+  margin: 0 14px 8px auto;
+  display: block;
+  border: 0;
+  background: transparent;
+  color: var(--rd-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Summary strip: label on top, figure and note on one line. */
+html:not(.phone-ui) .hours-kpis,
+html:not(.phone-ui) .money-page .fin-kpis,
+html:not(.phone-ui) .owner-fin .fin-kpis {
+  min-height: 64px;
+}
+html:not(.phone-ui) .hours-kpis .kpi,
+html:not(.phone-ui) .money-page .fin-kpis .kpi,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi,
+html:not(.phone-ui) .owner-fin-hero .kpi {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 10px 16px !important;
+}
+html:not(.phone-ui) .hours-kpis .kpi span,
+html:not(.phone-ui) .money-page .fin-kpis .kpi span,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi span,
+html:not(.phone-ui) .owner-fin-hero .kpi span {
+  grid-column: 1 / -1;
+  width: auto;
+  line-height: 16px;
+  height: auto;
+}
+html:not(.phone-ui) .hours-kpis .kpi b,
+html:not(.phone-ui) .money-page .fin-kpis .kpi b,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi b,
+html:not(.phone-ui) .owner-fin-hero .kpi b {
+  grid-column: 1;
+  white-space: nowrap;
+}
+html:not(.phone-ui) .hours-kpis .kpi small,
+html:not(.phone-ui) .money-page .fin-kpis .kpi small,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi small,
+html:not(.phone-ui) .owner-fin-hero .kpi small,
+html:not(.phone-ui) .hours-kpis .kpi em,
+html:not(.phone-ui) .money-page .fin-kpis .kpi em {
+  grid-column: 2;
+  display: block !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rd-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+html:not(.phone-ui) .hours-page .sp-table th:nth-child(2) {
+  text-align: center;
+}
+
+html:not(.phone-ui) .status-pop {
+  display: flex !important;
+  flex-direction: column;
+  width: 480px !important;
+  max-height: calc(100vh - 32px) !important;
+  overflow: hidden !important;
+}
+html:not(.phone-ui) #statusPopGrid.status-pop-grid,
+html:not(.phone-ui) #statusPopGrid.status-pop-grid.is-phased {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  min-height: 0;
+  min-width: 0;
+}
+html:not(.phone-ui) #statusPopGrid .status-pop-group {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 0 0 auto !important;
+}
+html:not(.phone-ui) #statusPopGrid .status-pop-items {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+html:not(.phone-ui) #statusPopGrid .status-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: none !important;
+}
+html:not(.phone-ui) .status-pop-actions-foot { flex: none; }
+
+html:not(.phone-ui) .drawer .play-seat-row.is-owner,
+html:not(.phone-ui) .drawer .play-seat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html:not(.phone-ui) .drawer .play-owner-pick {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f4f7;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--rd-ink);
+}
+html:not(.phone-ui) .drawer .play-seat-row input[type="number"],
+html:not(.phone-ui) .drawer .play-seat-row .help-h {
+  width: 52px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f4f7;
+  text-align: center;
+}
+
+html:not(.phone-ui) .rd-empty span:empty { display: none; }
+html:not(.phone-ui) .money-page .sp-table td,
+html:not(.phone-ui) .money-page table td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.phone-ui .drawer .link-row-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+html.phone-ui .drawer .link-row-field .link-row-input { padding-right: 64px; }
+html.phone-ui .drawer .link-paste {
+  position: absolute;
+  right: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--rd-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 @container main (max-width: 1000px) {

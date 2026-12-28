@@ -54,7 +54,10 @@ def main() -> int:
     meta["mirrorOf"] = str(src.relative_to(ROOT) if src.is_relative_to(ROOT) else src)
     meta["mirroredAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     meta["canaryAt"] = meta["mirroredAt"]
-    dest = ROOT / "data" / "canary-desk" / "db.json"
+    dest_env = (__import__("os").environ.get("LG_BOARD_DB") or "").strip()
+    dest = Path(dest_env) if dest_env else ROOT / "data" / "canary-desk" / "db.json"
+    if not dest.is_absolute():
+        dest = ROOT / dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and dest.resolve() == src.resolve():
         print("refusing: source and dest are the same file", file=sys.stderr)

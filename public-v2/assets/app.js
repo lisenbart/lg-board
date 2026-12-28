@@ -2283,10 +2283,12 @@ function linkRowHtml({ id, value, placeholder, canPaste, emptyText, updatedAt })
   const clear = canPaste
     ? `<button type="button" class="link-clear" data-link-clear="${escapeHtml(id)}" aria-label="Clear link"${raw ? "" : " hidden"}>×</button>`
     : "";
+  const pasteBtn = canPaste
+    ? `<button type="button" class="link-paste" data-link-paste="${escapeHtml(id)}">Paste</button>`
+    : "";
   if (!canPaste && !raw) return `<p class="io-empty">${emptyText || ""}</p>`;
   return `<div class="link-row" data-link-row="${escapeHtml(id)}">
-      ${field}
-      ${clear}
+      <div class="link-row-field">${field}${clear}${pasteBtn}</div>
       <div class="link-row-actions">
         <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} title="Copy link">Copy</button>
         <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} title="Open in a new tab">Open</a>
@@ -2350,6 +2352,24 @@ function bindLinkRows(root, onMainInput) {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
       input.focus();
+    });
+    row.querySelector(".link-paste")?.addEventListener("click", async () => {
+      if (!input || input.readOnly) return;
+      let text = "";
+      try {
+        text = await navigator.clipboard.readText();
+      } catch {
+        text = "";
+      }
+      const clipped = firstUrl(text) || String(text || "").trim();
+      if (!clipped) {
+        input.focus();
+        return;
+      }
+      input.value = clipped;
+      onChange();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     });
     input?.addEventListener("paste", (e) => {
       const clipped = firstUrl(e.clipboardData?.getData("text/plain") || "");
@@ -5247,7 +5267,6 @@ function renderToolbar() {
     state.view === "overview" ||
     state.view === "close" ||
     state.view === "ownerFinance" ||
-    state.view === "guide" ||
     state.view === "inbox" ||
     state.view === "report"
   ) {
@@ -5270,9 +5289,9 @@ function renderToolbar() {
     const sl = activeClientId() === "slotomania";
     const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
     const html = `
+      ${searchHtml()}
       ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
       ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
-      ${searchHtml()}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
@@ -5286,7 +5305,7 @@ function renderToolbar() {
       ${searchHtml()}
     `
     : `
-      ${canOps() && (state.view === "board" || state.view === "timeline") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${canOps() && (state.view === "board" || state.view === "timeline" || state.view === "guide") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
       ${searchHtml()}
@@ -6088,20 +6107,26 @@ function pinHtml(t) {
         </div>
       </div>`
     : "";
-  if (!phone) {
-    return `<article class="pin">
-      <header class="pin-head">Brief</header>
-      ${body}
-      ${actions}
-      ${files}
-      ${composer}
-    </article>`;
-  }
-  const preview = raw
-    ? escapeHtml(raw.replace(/\s+/g, " ").slice(0, 110)) + (raw.length > 110 ? "…" : "")
-    : canOps()
+  const briefFlat = raw.replace(/\s+/g, " ");
+  const preview = briefFlat
+    ? escapeHtml(briefFlat.slice(0, phone ? 110 : 160)) + (briefFlat.length > (phone ? 110 : 160) ? "…" : "")
+    : canOps() && phone
       ? "Tap to write brief"
       : "No brief yet";
+  if (!phone) {
+    return `<article class="pin phone-fold is-folded" id="pinFold">
+      <button type="button" class="pin-head pin-fold-btn" id="pinFoldBtn" aria-expanded="false">
+        <span>Brief</span><span class="pin-fold-cue">Show</span>
+      </button>
+      <p class="pin-preview">${preview}</p>
+      <div class="pin-fold-body">
+        ${body}
+        ${actions}
+        ${files}
+        ${composer}
+      </div>
+    </article>`;
+  }
   return `<article class="pin phone-fold is-folded" id="pinFold">
       <button type="button" class="pin-head pin-fold-btn" id="pinFoldBtn" aria-expanded="false">
         Brief<span class="pin-fold-cue">Show</span>
@@ -6780,6 +6805,25 @@ function notesHtml(t) {
     : "";
   const phone = isPhone();
   const foldEmpty = phone && !rows.length;
+  if (!phone) {
+    const last = rows.length ? String(rows[rows.length - 1].body || "").replace(/\s+/g, " ") : "";
+    const preview = last
+      ? escapeHtml(last.slice(0, 140)) + (last.length > 140 ? "…" : "")
+      : "No client notes yet";
+    return `<div class="notes phone-fold is-folded${rows.length ? "" : " is-empty"}" id="notesFold">
+      <div class="notes-head notes-fold-bar">
+        <button type="button" class="notes-fold-btn" id="notesFoldBtn" aria-expanded="false">
+          <span>Client notes</span><span class="pin-fold-cue">Show</span>
+        </button>
+        ${driveLink}
+      </div>
+      <p class="pin-preview">${preview}</p>
+      <div class="notes-fold-body">
+        ${items}
+        ${composer}
+      </div>
+    </div>`;
+  }
   if (!foldEmpty) {
     return `<div class="notes${rows.length ? "" : " is-empty"}">
       <header class="notes-head"><span>Client notes</span>${driveLink}</header>
@@ -7478,7 +7522,6 @@ function renderLoad() {
     state.view === "crew" ||
     state.view === "payouts" ||
     state.view === "cabinets" ||
-    state.view === "excel" ||
     state.view === "guide" ||
     state.view === "report" ||
     state.view === "ownerFinance"
@@ -9154,7 +9197,7 @@ function renderBoard() {
           : state.designerFilter === "done"
             ? `No Closed projects in ${monthLabel(state.month)}`
             : `No projects in ${monthLabel(state.month)}`,
-        isPerformer() ? "LP puts you on a task in Who." : "Create task stays in the toolbar.",
+        "",
       );
 
   $("board").innerHTML = `<div class="pipe-page">${tasks.length ? head : ""}${htmlBody}</div>`;
@@ -9211,6 +9254,24 @@ function renderTimeline() {
   };
   const todayPct = pct(`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`);
   const dayHead = days.map((d) => `<span>${d.getDate()}</span>`).join("");
+  const monthShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const bands = [];
+  const labels = [];
+  let bandFrom = null;
+  days.forEach((d, i) => {
+    const outside = d.getFullYear() !== y || d.getMonth() !== m - 1;
+    if (outside && bandFrom == null) bandFrom = i;
+    if (bandFrom != null && (!outside || i === days.length - 1)) {
+      const end = outside && i === days.length - 1 ? i + 1 : i;
+      bands.push(`<i class="tl-band" style="left:${(bandFrom / span) * 100}%;width:${((end - bandFrom) / span) * 100}%"></i>`);
+      bandFrom = null;
+    }
+    if (i === 0 || d.getDate() === 1) {
+      const text = d.getMonth() === m - 1 && d.getFullYear() === y ? monthLabel(ym) : monthShort[d.getMonth()];
+      labels.push(`<em class="tl-month${d.getMonth() === m - 1 ? "" : " is-off"}" style="left:${(i / span) * 100}%">${escapeHtml(text)}</em>`);
+    }
+  });
+  const monthChrome = `${bands.join("")}${labels.join("")}<b class="tl-today-tag" style="left:${todayPct}%">TODAY</b>`;
   const buckets = [
     { id: "late", label: "Late" },
     { id: "week", label: "Due this week" },
@@ -9242,6 +9303,7 @@ function renderTimeline() {
           return `<div class="tl-row" data-id="${escapeHtml(t.id)}">
             <div class="tl-name">${urgentMark(t)}${whoCell(t)}<span>${escapeHtml(parts.title)}</span></div>
             <div class="tl-days">
+              ${bands.join("")}
               <i class="tl-today" style="left:${todayPct}%"></i>
               <span class="tl-bar" style="left:${left}%;width:${width}%;background:${statusBarColor(t)}"></span>
               <i class="tl-diamond${late ? " is-late" : ""}" style="left:calc(${duePct}% - 6px)"></i>
@@ -9254,7 +9316,7 @@ function renderTimeline() {
     })
     .join("");
   $("board").innerHTML = `<div class="tl-card">
-      <div class="tl-head"><div class="tl-name">Project</div><div class="tl-days tl-daynums">${dayHead}<i class="tl-today" style="left:${todayPct}%"></i></div></div>
+      <div class="tl-head"><div class="tl-name">Project</div><div class="tl-days tl-daynums">${monthChrome}${dayHead}<i class="tl-today" style="left:${todayPct}%"></i></div></div>
       ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
     </div>`;
   $("board").querySelectorAll(".tl-row").forEach((el) => {
@@ -12206,7 +12268,7 @@ function renderStudioGroup(group, fin) {
 }
 
 function finNbuFieldHtml(fx, { label = "Mono USD/UAH" } = {}) {
-  const shown = Number.isFinite(Number(fx)) ? String(fx) : "";
+  const shown = Number.isFinite(Number(fx)) ? Number(fx).toFixed(2).replace(".", ",") : "";
   const src = String(state.nbu?.source || state.finApi?.nbu?.source || "").toLowerCase();
   const side = String(state.nbu?.side || state.finApi?.nbu?.side || "").toLowerCase();
   const srcLab =
@@ -14996,13 +15058,14 @@ function paintCabinetsView() {
           <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active</button>
           <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived</button>
         </div>
-        <div class="team-add-spacer" aria-hidden="true"></div>
-        <button type="button" class="btn primary" id="cabAdd">+ Add client</button>
       </div>
       ${status !== "archived" ? cabinetAddCardHtml() : ""}
       ${list}
     </div>`;
-  $("board").innerHTML = settingsPageChrome({ body });
+  $("board").innerHTML = settingsPageChrome({
+    body,
+    actions: `<button type="button" class="btn primary" id="cabAdd">+ Add client</button>`,
+  });
   bindCabinetSectionTabs();
   $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -19607,6 +19670,16 @@ $("sideSwitch")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-side-mode]");
   if (!btn || !isFinance()) return;
   sessionStorage.setItem("lg-side-mode", btn.dataset.sideMode);
+  if (btn.dataset.sideMode === "pipeline" && cabinetViewOn()) {
+    state.view = "board";
+    render();
+    return;
+  }
+  if (btn.dataset.sideMode === "cabinet" && !cabinetViewOn()) {
+    openCabinetHours();
+    render();
+    return;
+  }
   syncSideSwitch();
   renderBoardsNav();
 });

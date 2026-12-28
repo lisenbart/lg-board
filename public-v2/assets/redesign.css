@@ -248,39 +248,39 @@ html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host)
     height: 100%;
   }
   html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:hover,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:focus-within {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:has(:focus-visible) {
     width: var(--rd-side-w);
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .brand-word,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .rail-pin,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .side-switch button,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group-h .name,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group-h .count,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .dir-full,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .cab-copy,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .client-dot {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .brand-word,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .rail-pin,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .side-switch button,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h .name,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h .count,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .dir-full,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .client-dot {
     display: none;
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group-h .client-sq,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-child .dir-short {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h .client-sq,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-child .dir-short {
     display: inline-flex !important;
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .side-switch {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .side-switch {
     grid-template-columns: 1fr;
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .side-switch button {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .side-switch button {
     font-size: 0;
     height: 32px;
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .side-switch button[data-side-mode="pipeline"]::before { content: "▦"; font-size: 14px; }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .side-switch button[data-side-mode="cabinet"]::before { content: "$"; font-size: 14px; color: var(--rd-yellow); }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group-h .nav-chev,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group:not(.is-current) .nav-item.nav-child,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-child .pip,
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-child .dir-full {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .side-switch button[data-side-mode="pipeline"]::before { content: "▦"; font-size: 14px; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .side-switch button[data-side-mode="cabinet"]::before { content: "$"; font-size: 14px; color: var(--rd-yellow); }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h .nav-chev,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group:not(.is-current) .nav-item.nav-child,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-child .pip,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-child .dir-full {
     display: none !important;
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group.is-current .nav-item.nav-child {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group.is-current .nav-item.nav-child {
     display: inline-flex !important;
     justify-content: center;
     width: 44px;
@@ -290,7 +290,7 @@ html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host)
     font-size: 10.5px;
     font-weight: 700;
   }
-  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:focus-within) .nav-group-h {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h {
     justify-content: center;
     padding: 0;
   }
