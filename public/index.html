@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/redesign-tokens.css?v=1" />
   <link rel="stylesheet" href="assets/board.css?v=430" />
-  <link rel="stylesheet" href="assets/redesign.css?v=20" />
+  <link rel="stylesheet" href="assets/redesign.css?v=30" />
   <script>
     (function () {
       const host = location.hostname;
@@ -107,9 +107,13 @@
           <div class="title-stack">
             <span class="board-overline" id="boardOverline">SuperPlay</span>
             <h1 class="board-title">Playables</h1>
+            <span class="phone-open-count" id="phoneOpenCount" hidden></span>
           </div>
           <img class="board-logo" id="boardLogo" src="assets/superplay.svg" width="61" height="32" alt="SuperPlay" hidden />
           <span class="pill dep-playables" hidden>Playables</span>
+          <button type="button" class="phone-search-btn" id="phoneSearch" hidden aria-label="Search project">⌕</button>
+          <button type="button" class="phone-mark-all" id="phoneInboxAllTop" hidden>Mark all read</button>
+          <button type="button" class="phone-sync-btn" id="phoneBankSync" hidden>Sync</button>
           <div class="month-switch" id="monthSwitch">
             <button type="button" class="month-btn" id="monthPrev" title="Previous month">‹</button>
             <div class="month-now">
@@ -300,6 +304,6 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=616"></script>
+  <script src="assets/app.js?v=622"></script>
 </body>
 </html>

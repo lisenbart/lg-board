@@ -418,14 +418,48 @@ function setNavOpen(on) {
   if (!on) setPhoneSettingsOpen(false);
 }
 function phoneSettingsOpen() {
-  return Boolean($("phoneSettingsPop") && !$("phoneSettingsPop").hidden);
+  // P5 keeps Sound / Pings / Sign out on the boards sheet — no separate gear pop.
+  return false;
 }
 function setPhoneSettingsOpen(on) {
   const pop = $("phoneSettingsPop");
   const btn = $("phoneSettingsBtn");
   if (!pop) return;
+  if (!$("phoneSettingsBtn")) {
+    pop.hidden = false;
+    return;
+  }
   pop.hidden = !on;
   if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
+}
+let phoneSeatPickRole = "";
+function phoneSeatSheetHtml() {
+  if (!canDeskHop()) return "";
+  const roles = previewSeatRoles();
+  if (!roles.length) return "";
+  const cur = state.session?.seatId || state.roleId || "";
+  const curPerson = (state.db?.people || []).find((p) => p.id === cur);
+  const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
+  const rows = roles
+    .map((row) => {
+      const on = row.role === curRole;
+      const multi = row.people.length > 1;
+      const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
+      const code = row.label || JOB_BADGE[row.role]?.code || "?";
+      const line = `${code} · ${who}`;
+      const people =
+        multi && phoneSeatPickRole === row.role
+          ? row.people
+              .map((p) => {
+                const picked = p.id === cur;
+                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}"><span>${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
+              })
+              .join("")
+          : "";
+      return `<button type="button" class="phone-seat-row${on ? " is-on" : ""}" data-phone-seat-role="${escapeHtml(row.role)}"><span>${escapeHtml(line)}</span><span aria-hidden="true">${on && !multi ? "✓" : multi ? "›" : ""}</span></button>${people}`;
+    })
+    .join("");
+  return `<p class="phone-sheet-kicker">Seat · canary</p><div class="phone-sheet-card">${rows}</div>`;
 }
 function paintSideSettingsFoot() {
   const foot = $("sideFoot");
@@ -444,30 +478,23 @@ function paintSideSettingsFoot() {
   const badge = jobMeta(p);
   const soundOn = soundPrefs.on && soundPrefs.volume > 0;
   const pingsOn = pushIsOn();
-  const keepOpen = phoneSettingsOpen();
+  const seatCode = badge.code === "FN" ? "DL" : badge.code;
   foot.innerHTML = `
       <div class="phone-foot-bar">
-        <div class="phone-who" data-desk-hide="1">${escapeHtml(whoLabel(p) || p?.name || "")}${badge.code ? ` · ${escapeHtml(badge.code)}` : ""}</div>
-        <button type="button" class="phone-gear" id="phoneSettingsBtn" aria-label="Settings" aria-haspopup="true" aria-expanded="${keepOpen ? "true" : "false"}" title="Settings">
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-            <path fill="currentColor" d="M10 7.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm7.1 2.1-.9-.2a5.9 5.9 0 0 0-.5-1.2l.5-.8a.8.8 0 0 0-.1-1l-.9-.9a.8.8 0 0 0-1-.1l-.8.5c-.4-.2-.8-.4-1.2-.5l-.2-.9a.8.8 0 0 0-.8-.6H9.8a.8.8 0 0 0-.8.6l-.2.9c-.4.1-.8.3-1.2.5l-.8-.5a.8.8 0 0 0-1 .1l-.9.9a.8.8 0 0 0-.1 1l.5.8c-.2.4-.4.8-.5 1.2l-.9.2a.8.8 0 0 0-.6.8v1.3c0 .4.3.7.6.8l.9.2c.1.4.3.8.5 1.2l-.5.8a.8.8 0 0 0 .1 1l.9.9a.8.8 0 0 0 1 .1l.8-.5c.4.2.8.4 1.2.5l.2.9c.1.3.4.6.8.6h1.3c.4 0 .7-.3.8-.6l.2-.9c.4-.1.8-.3 1.2-.5l.8.5a.8.8 0 0 0 1-.1l.9-.9a.8.8 0 0 0 .1-1l-.5-.8c.2-.4.4-.8.5-1.2l.9-.2a.8.8 0 0 0 .6-.8V10a.8.8 0 0 0-.6-.7z"/>
-          </svg>
-        </button>
+        <div class="phone-sheet-grab" aria-hidden="true"></div>
+        <div class="phone-who" data-desk-hide="1">${escapeHtml(shortPersonName(whoLabel(p) || p?.name || ""))}${seatCode ? ` · ${escapeHtml(seatCode)}` : ""}</div>
+        <strong class="phone-boards-title">Boards</strong>
       </div>
-      <div class="phone-settings-pop" id="phoneSettingsPop"${keepOpen ? "" : " hidden"}>
-        <div class="phone-toggle" id="phoneSoundRow">
-          <div class="phone-toggle-copy">
-            <strong>Sound</strong>
-            <span>${soundOn ? "Beep while the board is open" : "Off"}</span>
-          </div>
-          <button type="button" class="ios-switch${soundOn ? " is-on" : ""}" id="phoneSound" role="switch" aria-checked="${soundOn ? "true" : "false"}" aria-label="Sound"></button>
-        </div>
+      ${phoneSeatSheetHtml()}
+      <p class="phone-sheet-kicker">This phone</p>
+      <div class="phone-sheet-card phone-settings-pop" id="phoneSettingsPop">
         <div class="phone-toggle" id="phonePingsRow">
-          <div class="phone-toggle-copy">
-            <strong>Pings</strong>
-            <span>${pingsOn ? "Popup when the board is closed" : "Off until you allow notices"}</span>
-          </div>
+          <div class="phone-toggle-copy"><strong>Pings</strong></div>
           <button type="button" class="ios-switch${pingsOn ? " is-on" : ""}" id="phonePings" role="switch" aria-checked="${pingsOn ? "true" : "false"}" aria-label="Pings"></button>
+        </div>
+        <div class="phone-toggle" id="phoneSoundRow">
+          <div class="phone-toggle-copy"><strong>Sound</strong></div>
+          <button type="button" class="ios-switch${soundOn ? " is-on" : ""}" id="phoneSound" role="switch" aria-checked="${soundOn ? "true" : "false"}" aria-label="Sound"></button>
         </div>
         ${
           pingsOn
@@ -484,11 +511,30 @@ function paintSideSettingsFoot() {
     if (soundPrefs.on) playNoticeSound({ preview: true });
     paintSideSettingsFoot();
   };
-  $("phoneSettingsBtn")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setPhoneSettingsOpen(!phoneSettingsOpen());
-  });
   $("phoneSettingsPop")?.addEventListener("click", (e) => e.stopPropagation());
+  foot.querySelectorAll("[data-phone-seat-role]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const role = btn.dataset.phoneSeatRole;
+      const row = previewSeatRoles().find((r) => r.role === role);
+      if (!row) return;
+      if (row.people.length === 1) {
+        switchPreviewSeat(row.people[0].id);
+        setNavOpen(false);
+      } else {
+        phoneSeatPickRole = phoneSeatPickRole === role ? "" : role;
+        paintSideSettingsFoot();
+      }
+    });
+  });
+  foot.querySelectorAll("[data-phone-seat-id]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      switchPreviewSeat(btn.dataset.phoneSeatId);
+      phoneSeatPickRole = "";
+      setNavOpen(false);
+    });
+  });
   $("phoneSound")?.addEventListener("click", (e) => {
     e.stopPropagation();
     toggleSound();
@@ -514,6 +560,13 @@ function paintSideSettingsFoot() {
     });
   });
   $("phoneSignOut")?.addEventListener("click", () => signOutNow($("phoneSignOut")));
+  syncPhoneSheetOrder();
+}
+function syncPhoneSheetOrder() {
+  if (!document.documentElement.classList.contains("in-app") || !isPhone()) return;
+  const side = $("sidebar");
+  if (!side) return;
+  side.querySelectorAll(":scope > .phone-foot-bar").forEach((el) => el.remove());
 }
 function clientOf(t) {
   const raw = String(t?.clientId || "").toLowerCase();
@@ -1545,7 +1598,7 @@ function paintDeskHop() {
   }
 }
 function openLoginGate() {
-  document.documentElement.classList.remove("in-app", "phone-ui");
+  document.documentElement.classList.remove("in-app", "phone-ui", "phone", "phone-plain-top");
   $("loginGate").hidden = false;
   stopLiveSync();
   const out = $("signOut");
@@ -2227,9 +2280,13 @@ function linkRowHtml({ id, value, placeholder, canPaste, emptyText, updatedAt })
     : raw
       ? `<input class="link-row-input is-ro" value="${escapeHtml(raw)}" readonly tabindex="0" aria-label="Link" />`
       : "";
+  const clear = canPaste
+    ? `<button type="button" class="link-clear" data-link-clear="${escapeHtml(id)}" aria-label="Clear link"${raw ? "" : " hidden"}>×</button>`
+    : "";
   if (!canPaste && !raw) return `<p class="io-empty">${emptyText || ""}</p>`;
   return `<div class="link-row" data-link-row="${escapeHtml(id)}">
       ${field}
+      ${clear}
       <div class="link-row-actions">
         <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} title="Copy link">Copy</button>
         <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} title="Open in a new tab">Open</a>
@@ -2250,7 +2307,9 @@ function syncLinkRow(row) {
     : linkHostLabel(raw);
   const copy = row.querySelector(".link-copy");
   const open = row.querySelector(".link-open");
+  const clear = row.querySelector(".link-clear");
   const chip = row.querySelector(".link-host");
+  if (clear) clear.hidden = !raw;
   if (copy) copy.disabled = !href;
   if (open) {
     if (href) {
@@ -2284,6 +2343,14 @@ function bindLinkRows(root, onMainInput) {
     };
     input?.addEventListener("input", onChange);
     input?.addEventListener("change", onChange);
+    row.querySelector(".link-clear")?.addEventListener("click", () => {
+      if (!input || input.readOnly) return;
+      input.value = "";
+      onChange();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.focus();
+    });
     input?.addEventListener("paste", (e) => {
       const clipped = firstUrl(e.clipboardData?.getData("text/plain") || "");
       if (!clipped || !input) return;
@@ -4340,7 +4407,10 @@ function renderWho() {
 
 function renderMonth() {
   const here = state.month === calendarMonth();
-  $("monthLabel").textContent = monthLabel(state.month);
+  const short = isPhone()
+    ? new Date(`${state.month || "2026-12"}-01T12:00:00`).toLocaleString("en-US", { month: "short" })
+    : monthLabel(state.month);
+  $("monthLabel").textContent = short;
   if ($("monthMeta")) $("monthMeta").textContent = "";
   $("monthLabel").parentElement.classList.toggle("this-month", here);
 }
@@ -4596,6 +4666,7 @@ function renderBoardsNav() {
     $("navCabOwnerFinance")?.classList.remove("active");
   }
   if (studio && sideMode() === "pipeline") studio.hidden = true;
+  syncPhoneSheetOrder();
 }
 
 function openClientNav(btn) {
@@ -4720,15 +4791,11 @@ function phoneCardHtml(t) {
   // Status chip only opens the status pop — never a dead span that opens the card.
   const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
   // Scan order: status · name → my turn cue → due/hours/note. Who stays as faces.
-  const job = cardJob(t);
-  const turn = isBoardActive(t) && job?.title ? String(job.title) : "";
-  const meta = [turn, due.label || "", hours, cue ? "Note" : ""].filter(Boolean).join(" · ");
   const lateDot = deadlineMark(t).cls === "late" ? `<span class="phone-late-dot" aria-hidden="true"></span>` : "";
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
     <span class="phone-card-name" title="${escapeHtml(t.name)}">${flag}${lateDot}${escapeHtml(pipeTaskParts(t).title)}</span>
     ${chip}
     ${phoneWhoCell(t)}
-    <span class="phone-card-meta">${escapeHtml(meta)}</span>
   </div>`;
 }
 
@@ -4778,36 +4845,95 @@ function noticeBoardOpts() {
   };
 }
 
+function phoneNoticeRowHtml(n, { read = false } = {}) {
+  const N = window.LGNotices;
+  return `<button type="button" class="phone-notice${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
+      <strong>${escapeHtml(N.titleOf(n))}</strong>
+      <span>${escapeHtml(N.detailOf(n))}</span>
+    </button>`;
+}
 function renderPhoneInbox() {
   const N = window.LGNotices;
   const unread = N && state.db && me()?.id ? N.forPerson(state.db, me().id, true, noticeBoardOpts()) : [];
   const kept = readClientNotices();
-  const lead = unread.length
-    ? `<div class="phone-inbox-lead"><button type="button" class="btn ghost" id="phoneInboxAll">Mark all read</button></div>`
-    : "";
+  const openCount = $("phoneOpenCount");
+  if (openCount) {
+    openCount.hidden = false;
+    openCount.textContent = unread.length ? `${unread.length} new` : "";
+  }
   if (!unread.length && !kept.length) {
-    $("board").innerHTML = `${lead}<p class="io-empty">Nothing for you right now.</p>`;
+    $("board").innerHTML = emptyStateHtml("Nothing for you right now.", "");
     return;
   }
-  const keptBlock = kept.length
-    ? `<p class="inbox-kind">Read · stays on the card</p>${kept.map((n) => noticeCardHtml(n, { read: true })).join("")}`
+  const groups = [];
+  const map = new Map();
+  for (const notice of unread) {
+    if (!map.has(notice.kind)) {
+      const group = { kind: notice.kind, items: [] };
+      map.set(notice.kind, group);
+      groups.push(group);
+    }
+    map.get(notice.kind).items.push(notice);
+  }
+  const unreadHtml = groups
+    .map((group) => {
+      const label = N.labelOf(group.kind, group.items[0]);
+      return `<section class="phone-inbox-group">
+        <h2>${escapeHtml(label)} <span>${group.items.length}</span></h2>
+        <div class="phone-inbox-card">${group.items.map((n) => phoneNoticeRowHtml(n)).join("")}</div>
+      </section>`;
+    })
+    .join("");
+  const keptHtml = kept.length
+    ? `<section class="phone-inbox-group">
+        <h2>Read <span>${kept.length}</span></h2>
+        <div class="phone-inbox-card">${kept.map((n) => phoneNoticeRowHtml(n, { read: true })).join("")}</div>
+      </section>`
     : "";
-  $("board").innerHTML = `${lead}<div class="phone-queue">${unread.map((n) => noticeCardHtml(n)).join("")}${keptBlock}</div>`;
-  $("board").querySelectorAll(".phone-card").forEach((el) => {
+  $("board").innerHTML = `${unreadHtml}${keptHtml}`;
+  $("board").querySelectorAll(".phone-notice").forEach((el) => {
     el.addEventListener("click", async () => {
       const taskId = el.dataset.task;
       await ackNotices({ ids: [el.dataset.id] });
       if (taskId) openTask(taskId);
     });
   });
-  $("phoneInboxAll")?.addEventListener("click", async () => {
-    await ackNotices({ all: true });
-  });
 }
 
+function phoneFilterChipsHtml() {
+  if (isPerformer()) return "";
+  const f = state.designerFilter || "open";
+  const scope = pipeScopeTasks();
+  const chip = (id, label, late) =>
+    `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}" data-pipe-filter="${id}">${late ? `<i class="phone-late-dot"></i>` : ""}${escapeHtml(label)}</button>`;
+  const openN = scope.filter((t) => isBoardActive(t)).length;
+  return `<div class="pipe-chips phone-filters" role="group" aria-label="Quick filters">
+      ${chip("open", `All open · ${openN}`)}
+      ${chip("late", "Late", true)}
+      ${chip("lpCheck", "LP check")}
+      ${chip("backClient", "Back from client")}
+      ${chip("withClient", "With client")}
+      ${chip("who", "Who ▾")}
+      ${chip("done", "Closed")}
+    </div>`;
+}
+function bindPhoneFilters() {
+  $("board").querySelectorAll("[data-pipe-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.pipeFilter;
+      if (id === "who") {
+        document.documentElement.classList.toggle("phone-who-open");
+        return;
+      }
+      state.designerFilter = state.designerFilter === id ? null : id;
+      render();
+    });
+  });
+}
 function renderPhoneQueue() {
   let tasks = sortedTasks(visibleTasks());
   const dirs = phoneDirSwitchHtml();
+  const openN = tasks.filter((t) => isBoardActive(t)).length;
   const empty = emptyStateHtml(
     isPerformer()
       ? `Nothing assigned in ${monthLabel(state.month)}`
@@ -4815,9 +4941,15 @@ function renderPhoneQueue() {
     "",
   );
   // Always the proven full-width phone-queue — never phone-board cards on live.
-  $("board").innerHTML = `${dirs}<div class="phone-queue">${
+  $("board").innerHTML = `${dirs}${phoneFilterChipsHtml()}<div class="phone-queue">${
     tasks.length ? tasks.map(phoneCardHtml).join("") : empty
   }</div>`;
+  const openCount = $("phoneOpenCount");
+  if (openCount) {
+    openCount.hidden = false;
+    openCount.textContent = `${openN} open`;
+  }
+  bindPhoneFilters();
   $("board").querySelectorAll(".phone-card").forEach((el) => {
     el.addEventListener("click", (e) => {
       // Status / who chips never open the card — even a dead status span.
@@ -4853,23 +4985,31 @@ function readClientNotices() {
     .filter((n) => n.kind === "task.comment" && reads[n.id])
     .slice(0, 12);
 }
-function noticeCardHtml(n, { read = false } = {}) {
-  const N = window.LGNotices;
-  const mark = (N.KINDS[n.kind] || {}).mark || "none";
-  return `<button type="button" class="phone-card${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
-      <span class="notice-chip notice-${mark}">${escapeHtml(N.labelOf(n.kind, n))}</span>
-      <span class="phone-card-name">${escapeHtml(N.titleOf(n))}</span>
-      <span class="phone-card-meta"><span>${escapeHtml(N.detailOf(n))}</span></span>
-    </button>`;
-}
-
 function renderPhoneBar() {
   const bar = $("phoneBar");
   const menu = $("phoneMenu");
   const inApp = document.documentElement.classList.contains("in-app");
   const phone = inApp && isPhone();
-  if (menu) menu.hidden = !phone;
+  const queueView = phone && state.view === "board";
+  document.documentElement.classList.toggle("phone-plain-top", phone && !queueView);
+  if (menu) {
+    menu.hidden = !queueView;
+    if (queueView) {
+      const dir = state.direction === "playables" ? "Playables" : "MGX";
+      const cid = activeClientId();
+      menu.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)} · ${escapeHtml(dir)} <span aria-hidden="true">▾</span>`;
+    }
+  }
+  const searchBtn = $("phoneSearch");
+  if (searchBtn) searchBtn.hidden = !queueView;
+  const markAll = $("phoneInboxAllTop");
+  if (markAll) markAll.hidden = !(phone && state.view === "inbox" && unreadNoticeCount() > 0);
+  const bankSync = $("phoneBankSync");
+  if (bankSync) bankSync.hidden = !(phone && state.view === "ownerFinance");
+  const openCount = $("phoneOpenCount");
+  if (openCount && (!phone || (state.view !== "board" && state.view !== "inbox"))) openCount.hidden = true;
   document.documentElement.classList.toggle("phone-ui", phone);
+  document.documentElement.classList.toggle("phone", phone);
   if (!phone) {
     const hint = $("pushHint");
     if (hint) hint.hidden = true;
@@ -4920,7 +5060,7 @@ function renderPhoneBar() {
           item.count > 0
             ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
             : "";
-        return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}">${escapeHtml(item.label)}${count}</button>`;
+        return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}"><i class="phone-bar-ico" aria-hidden="true"></i><span>${escapeHtml(item.label)}</span>${count}</button>`;
       })
       .join("")
   );
@@ -4978,6 +5118,24 @@ function renderChrome() {
           ? "Settings"
           : boardHeading().replace(/^Settings · /, "");
     }
+    if (isPhone()) {
+      if (state.view === "ownerFinance") title.textContent = "Bank";
+      if (state.view === "inbox") title.textContent = "For you";
+      if (state.view === "report") title.textContent = "Hours";
+      if (state.view === "close" || state.view === "payouts" || state.view === "overview") title.textContent = "Money";
+      const topRow = document.querySelector(".top-row");
+      const stack = document.querySelector(".title-stack");
+      if (overline && topRow && stack) {
+        if (state.view !== "board" && state.view !== "excel" && state.view !== "guide" && state.view !== "timeline") {
+          overline.hidden = false;
+          overline.textContent = title.textContent;
+          if (overline.parentElement !== topRow) topRow.insertBefore(overline, topRow.firstChild);
+        } else {
+          overline.hidden = true;
+          if (overline.parentElement !== stack) stack.insertBefore(overline, stack.firstChild);
+        }
+      }
+    }
   }
   if (boardLogo) boardLogo.hidden = true;
   const pill = document.querySelector(".top-row > .pill");
@@ -4992,7 +5150,8 @@ function renderChrome() {
       state.view === "cabinets" ||
       state.view === "team" ||
       state.view === "crew" ||
-      state.view === "guide";
+      state.view === "guide" ||
+      (isPhone() && (state.view === "inbox" || state.view === "ownerFinance"));
   }
   renderBoardsNav();
   renderMonth();
@@ -7782,7 +7941,7 @@ function playtikaHoursStripHtml(bank) {
   const low = left <= warn ? " · order more" : "";
   const monthName = monthLabel(state.month).split(" ")[0] || "";
   return `<div class="hours-kpis fin-kpis pt-bank-strip">
-      <div class="kpi is-hero"><span>Left</span><b data-pt-bank="left">${fmtReportNum(left, 1)}</b><small>order more below ${warn} h</small></div>
+      <div class="kpi is-hero"><span>${isPhone() ? "Left · Playtika bank" : "Left"}${low}</span><b data-pt-bank="left">${fmtReportNum(left, 1)}</b><small>order more below ${warn} h</small></div>
       <div class="kpi"><span>Carry</span><b>${fmtReportNum(Number(bank.carry) || 0, 1)}</b><small>from previous order</small></div>
       <div class="kpi"><span>Orders</span><b>${fmtReportNum(Number(bank.orderHours) || 0, 1)}</b><small>new credits</small></div>
       <div class="kpi"><span>Used</span><b data-pt-bank="used">${fmtReportNum(Number(bank.used) || 0, 1)}</b><small>all months</small></div>
@@ -13889,7 +14048,7 @@ function cabinetSectionTabsHtml() {
   if (sec === "money") {
     label = "Money";
     parts = [seg("month", "Month"), seg("payouts", "Payouts")];
-    if (canOwnerFinance()) parts.push(seg("bank", "Bank"));
+    if (canOwnerFinance() && !isPhone()) parts.push(seg("bank", "Bank"));
   } else if (sec === "settings") {
     label = "Settings";
     // S1: Settings (incl. Crew) is DL-only — no LP Crew tab.
@@ -19594,6 +19753,21 @@ function dismissPushHint() {
 }
 $("pushHintClose")?.addEventListener("click", dismissPushHint);
 $("phoneMenu")?.addEventListener("click", () => setNavOpen(!navOpen()));
+$("phoneInboxAllTop")?.addEventListener("click", async () => {
+  await ackNotices({ all: true });
+});
+$("phoneBankSync")?.addEventListener("click", () => {
+  $("ownerFinSync")?.click();
+});
+$("phoneSearch")?.addEventListener("click", () => {
+  const open = !document.documentElement.classList.contains("phone-search-open");
+  document.documentElement.classList.toggle("phone-search-open", open);
+  if (open) {
+    state.searchFocus = true;
+    render();
+    $("toolbar")?.querySelector(".search")?.focus();
+  }
+});
 $("navScrim")?.addEventListener("click", () => setNavOpen(false));
 document.addEventListener("click", (e) => {
   if (!phoneSettingsOpen()) return;
