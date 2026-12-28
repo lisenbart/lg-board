@@ -11409,15 +11409,6 @@ html:not(.phone) button.btn.primary {
 }
 #toolbar .actions,
 #toolbar .btn.primary { margin-left: auto; }
-html:not(.phone) .cab-section-tabs .ios-seg.is-on,
-html:not(.phone) .money-page .cab-section-tabs .ios-seg.is-on,
-html:not(.phone) .settings-page .cab-section-tabs .ios-seg.is-on {
-  background: transparent !important;
-  color: var(--brand-plum) !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  border-bottom: 2px solid var(--brand-plum);
-}
 html:not(.phone) .money-clients .ios-seg.is-on,
 html:not(.phone) .hours-page .money-clients .ios-seg.is-on {
   background: var(--brand-plum-soft) !important;

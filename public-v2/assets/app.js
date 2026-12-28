@@ -5824,8 +5824,12 @@ function quoteCellHtml(t) {
         ? `Quote ${t.quoteNumber}`
         : "Quote sent"
     : "No quote file in Drive · SLOTOMANIA/quote yet";
-  // OFF/ON labels differ — color alone is not enough (To Quote vs Quoted).
-  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Quoted" : "To Quote"}</span>`;
+  // Quoted rows show the amount chip. Quote hours win; board hours fill in when the quote is on Drive but hours are not typed yet.
+  const rate = Number(state.db?.meta?.playableClientRateUsd) || 40;
+  const hours = Number(t.quoteHours) || (on ? Number(t.hours) || 0 : 0);
+  const amount = Number(t.quoteAmount) || (hours ? hours * rate : 0);
+  const label = on && amount ? `$${Math.round(amount)}` : on ? "Quoted" : "To Quote";
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
 }
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -7653,8 +7657,23 @@ function dueWords(t) {
   if (days === 1) return { cls: "soon", main: dateLbl, sub: "tomorrow", title: "Due tomorrow" };
   return { cls: days <= 7 ? "week" : "ok", main: dateLbl, sub: `in ${days} days`, title: d.title };
 }
+function dueShortBit(d) {
+  if (!d.sub) return "";
+  if (d.cls === "late") return d.sub.replace(/ days? late$/, "d");
+  if (d.sub === "today" || d.sub === "tomorrow" || d.sub === "closed") return d.sub;
+  return d.sub.replace(/^in /, "").replace(/ days?$/, "d");
+}
+function dueNarrow() {
+  if (isPhone()) return false;
+  const mainW = document.querySelector(".main")?.clientWidth || 0;
+  return (mainW || window.innerWidth) <= 1000;
+}
 function dueCell(t) {
   const d = dueWords(t);
+  const narrow = dueNarrow();
+  if (narrow && d.sub) {
+    return `<div class="due due-${d.cls}" title="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)} · ${escapeHtml(dueShortBit(d))}</span></div>`;
+  }
   return `<div class="due due-${d.cls}" title="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}</span>${d.sub ? `<small>${escapeHtml(d.sub)}</small>` : ""}</div>`;
 }
 function pipelineDueBucket(t) {
@@ -10309,14 +10328,13 @@ function placeWhoPop(anchor) {
   const w = pop.offsetWidth;
   const h = pop.offsetHeight;
   const gap = 6;
-  // Sit to the LEFT of Who (vertically centered). The pop is pointer-events:none
-  // so even if it overlaps cells it never steals clicks from other rows.
-  let left = r.left - w - gap;
-  let top = r.top + (r.height - h) / 2;
-  if (left < 8) left = Math.min(r.right + gap, window.innerWidth - w - 8);
+  // Under the avatars, right edge aligned with the avatars.
+  let left = r.right - w;
+  let top = r.bottom + gap;
+  if (left < 8) left = 8;
   if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - gap);
   if (top < 8) top = 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;
 }
@@ -10671,7 +10689,7 @@ function statusPhaseOfKey(key, label = "") {
   return map[key] || "work";
 }
 function statusPopForceCheck(label) {
-  return /^(Art · LP|HTML · LP|TL Check|Ready to send|Sent to LP|Send · HTML)$/.test(String(label || ""));
+  return /^(Art · LP|HTML · LP|TL Check|Ready to send|Sent to LP|Send to LP|Send · HTML)$/.test(String(label || ""));
 }
 
 function openStatusPop(t, anchor) {
@@ -10685,7 +10703,7 @@ function openStatusPop(t, anchor) {
   const title = $("statusPopTitle");
   if (!bg || !grid) return;
   const ops = canOps();
-  if (title) title.textContent = ops ? "Status" : "Next step";
+  if (title) title.textContent = "Status";
   bg.classList.toggle("is-next-step", !ops);
   bg.classList.toggle("is-sheet", ops && !isPhone());
   const keys = statusPopChoices(t);
@@ -10694,14 +10712,9 @@ function openStatusPop(t, anchor) {
     (keys.length ? "" : "No next step from this status for your role.");
   const currentLabel = statusMark(t).label;
   if (currentEl) {
-    if (ops) {
-      currentEl.hidden = false;
-      const shortName = pipeTaskParts(t).title || t.name || "";
-      currentEl.textContent = `${shortName} · now: ${currentLabel}`;
-    } else {
-      currentEl.hidden = true;
-      currentEl.textContent = "";
-    }
+    currentEl.hidden = false;
+    const shortName = pipeTaskParts(t).title || t.name || "";
+    currentEl.textContent = `${shortName} · now: ${currentLabel}`;
   }
   if (now) {
     if (wait) {
@@ -11712,11 +11725,12 @@ function moneyAllClientsBodyHtml() {
       </tr>`;
     })
     .join("");
-  const status = loading
-    ? `<div class="fin-empty">Loading ${readyCount}/${months.length || 1} months…</div>`
-    : !totals.clientIn
-      ? `<div class="fin-empty">No Client in for ${escapeHtml(period)}.</div>`
-      : "";
+  const tableBody = loading && !rows.length
+    ? `<tr><td colspan="6" class="muted">Loading ${readyCount}/${months.length || 1} months…</td></tr>`
+    : bodyRows || `<tr><td colspan="6" class="muted">No clients.</td></tr>`;
+  const status = !loading && !totals.clientIn
+    ? `<div class="fin-empty">No Client in for ${escapeHtml(period)}.</div>`
+    : "";
   return `${moneyKpiStripHtml(totals, period)}
     ${status}
     <section class="group fin-card overview-card">
@@ -11731,7 +11745,7 @@ function moneyAllClientsBodyHtml() {
             <th class="num hide-sm">Crew</th>
             <th class="num">Studio</th>
           </tr></thead>
-          <tbody>${bodyRows || `<tr><td colspan="6" class="muted">No clients.</td></tr>`}</tbody>
+          <tbody>${tableBody}</tbody>
           <tfoot><tr>
             <td>Total</td>
             <td></td>
@@ -11801,7 +11815,20 @@ function moneyOneClientBodyHtml(cid) {
   };
   if (loading) {
     return `${moneyKpiStripHtml(totals, period)}
-      <div class="fin-empty">Loading ${books.ready}/${books.months.length || 1} months…</div>`;
+      <section class="group fin-card overview-card">
+        <div class="fin-scroll">
+          <table class="fin-table overview-table">
+            <thead><tr>
+              <th>Month</th>
+              <th class="num">Client in</th>
+              <th class="num hide-sm">After tax</th>
+              <th class="num hide-sm">Crew</th>
+              <th class="num">Studio</th>
+            </tr></thead>
+            <tbody><tr><td colspan="5" class="muted">Loading ${books.ready}/${books.months.length || 1} months…</td></tr></tbody>
+          </table>
+        </div>
+      </section>`;
   }
   if (single) {
     syncMoneyPeriodToBoardMonth();
@@ -12832,10 +12859,19 @@ function renderSlotomaniaEmployees(fin) {
               ? `<label class="sl-play-pick"><input type="checkbox" class="sl-pack-pick" data-id="${escapeHtml(pack.id)}"${checked} /> Pack</label>`
               : `<span class="sl-play-pick sl-play-pick-off"></span>`;
           const quoteBits = [];
-          if (pack.quoteHours) quoteBits.push(`quote ${hoursLabel(pack.quoteHours)}`);
-          if (pack.quoteAmount) quoteBits.push(usd(pack.quoteAmount));
+          const boardH = Number(pack.hours) || 0;
+          const quoted = Boolean(pack.quoteHours || pack.quoteAmount || pack.moneyLabel);
+          const qh = Number(pack.quoteHours) || (quoted ? boardH : 0);
+          const rate = Number(state.db?.meta?.playableClientRateUsd) || 40;
+          const qa = Number(pack.quoteAmount) || (qh ? qh * rate : 0);
+          const hoursMeta = (n) => {
+            const v = Number(n) || 0;
+            return `${Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1)} h`;
+          };
+          if (qh) quoteBits.push(`quote ${hoursMeta(qh)}`);
+          if (qa) quoteBits.push(`$${Math.round(qa)}`);
           if (pack.moneyLabel) quoteBits.push(pack.moneyLabel);
-          quoteBits.push(`board ${hoursLabel(pack.hours || 0)}`);
+          quoteBits.push(`board ${hoursMeta(boardH)}`);
           // Waiting / To pay / Paid — “still need to pay” vs “already paid”.
           const payChip =
             status === "waiting"
@@ -12844,7 +12880,7 @@ function renderSlotomaniaEmployees(fin) {
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
-              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">To pay</button>`;
+              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark all paid</button>`;
           const meta = quoteBits.length
             ? `<span class="muted sl-play-meta">${escapeHtml(quoteBits.join(" · "))}</span>`
             : "";
@@ -14302,13 +14338,24 @@ function paintOwnerFinance(snap) {
     .join("") || `<tr><td colspan="4" class="muted">No client inflows in the store yet.</td></tr>`;
 
   const debtEmpty = `<tr><td colspan="4" class="muted">No open team debt across months.</td></tr>`;
-  const peopleRowsEn = (debt.people || []).length
-    ? (debt.people || [])
-        .map(
-          (r) => `<tr><td>${escapeHtml(r.name || r.personId)}</td><td>${escapeHtml(r.clientId || "")} · ${escapeHtml(r.kind || "")}</td>
-        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`,
-        )
-        .join("")
+  const debtPeople = debt.people || [];
+  const peopleRowsEn = debtPeople.length
+    ? `${debtPeople
+        .map((r) => {
+          const p = person(r.personId);
+          const name = r.name || (p ? displayName(p) : r.personId);
+          const client = r.clientId ? clientMeta(r.clientId).label || String(r.clientId) : "";
+          const forLbl = [client, r.kind].filter(Boolean).join(" · ");
+          return `<tr><td><span class="bank-who">${avatarHtml(p, name)}<span>${escapeHtml(name)}</span></span></td><td class="bank-for">${escapeHtml(forLbl)}</td>
+        <td class="num">${fmtOwnerMoney(r.usd, "USD")}</td><td class="num">${fmtOwnerMoney(r.uah, "UAH")}</td></tr>`;
+        })
+        .join("")}<tr class="bank-total"><td>Total</td><td></td><td class="num">${fmtOwnerMoney(
+        debtPeople.reduce((s, r) => s + (Number(r.usd) || 0), 0),
+        "USD",
+      )}</td><td class="num">${fmtOwnerMoney(
+        debtPeople.reduce((s, r) => s + (Number(r.uah) || 0), 0),
+        "UAH",
+      )}</td></tr>`
     : debtEmpty;
 
   const fxSrc = String(snap.fx?.source || "").toLowerCase().includes("mono")
@@ -14316,12 +14363,18 @@ function paintOwnerFinance(snap) {
     : String(snap.fx?.source || "").toLowerCase().includes("nbu")
       ? "NBU"
       : snap.fx?.source || "";
-  const bankNote = snap.sample || !snap.tokenConfigured ? "Bank not connected · sample data" : "";
+  const sampleBank = Boolean(snap.sample || !snap.tokenConfigured);
+  const maskIban = (raw) => {
+    const iban = String(raw || "").replace(/\s+/g, "");
+    if (!iban) return "—";
+    if (iban.length < 8) return iban;
+    return `${iban.slice(0, 4)} •••• ${iban.slice(-4)}`;
+  };
   const accountsTable = (snap.accounts || [])
     .map(
       (a) => `<tr>
         <td>${escapeHtml((a.label || "").replace(/ФОП/g, "FOP") || a.currency || "FOP")}</td>
-        <td class="mono">${escapeHtml(a.iban || "—")}</td>
+        <td class="mono">${escapeHtml(maskIban(a.iban))}</td>
         <td class="num">${fmtOwnerMoney(a.balanceMoney, a.currency)}</td>
         <td class="num">${a.currency === "UAH" ? "—" : fmtOwnerMoney(a.uahEquiv, "UAH")}</td>
       </tr>`,
@@ -14330,7 +14383,7 @@ function paintOwnerFinance(snap) {
 
   root.innerHTML = `<div class="owner-fin calm-bank">
     <div class="owner-fin-head">
-      <div class="owner-fin-meta">Updated ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}</div>
+      <div class="owner-fin-meta">${sampleBank ? `<span class="bank-example">Example figures</span>` : ""}Updated ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}</div>
       <div class="owner-fin-actions">
         <button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button>
       </div>
@@ -17126,7 +17179,7 @@ function openTask(id) {
     </div>
     <div class="drawer-actions">
       ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${[
-        canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
+        canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
         canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn ghost" id="closeOne">Mark Closed</button>` : "",
         canOps() && isDeletableTask(t) ? `<button type="button" class="btn ghost drawer-del" id="deleteTask">Delete</button>` : "",
       ].filter(Boolean).join("")}</div>`}
@@ -19472,11 +19525,18 @@ function renderInbox() {
   $("inboxAll").hidden = !unread.length;
   if (inboxOpen()) renderInboxList();
 }
+function inboxChipLabel(kind, notice) {
+  const mark = (window.LGNotices?.KINDS?.[kind] || {}).mark || "";
+  if (mark === "new" || kind === "task.landed") return "New";
+  if (mark === "fix" || kind === "task.revision" || kind === "task.wip") return "Fix";
+  if (mark === "preview" || kind === "task.preview" || kind === "task.sent" || /client/.test(String(kind || ""))) return "Client";
+  return "Check";
+}
 function inboxItemHtml(n, { read = false } = {}) {
   const N = window.LGNotices;
   const mark = (N.KINDS[n.kind] || {}).mark || "none";
   return `<button type="button" class="inbox-item${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
-              <span class="notice-chip notice-${mark}">${escapeHtml(N.labelOf(n.kind, n))}</span>
+              <span class="notice-chip notice-${mark}">${escapeHtml(inboxChipLabel(n.kind, n))}</span>
               <span class="inbox-item-text">
                 <strong>${escapeHtml(N.titleOf(n))}</strong>
                 <small>${escapeHtml(N.detailOf(n))}</small>
@@ -19622,6 +19682,12 @@ $("whoPop")?.addEventListener("mouseleave", () => {
 });
 window.addEventListener("scroll", closeWhoPop, true);
 window.addEventListener("resize", closeWhoPop);
+window.addEventListener("resize", () => {
+  if (!state.db || state.view !== "board" || isPhone()) return;
+  const short = Boolean(document.querySelector(".due span")?.textContent.includes("·"));
+  const long = Boolean(document.querySelector(".due small"));
+  if ((dueNarrow() && long) || (!dueNarrow() && short)) render();
+});
 paintSoundCtrl();
 async function signOutNow(fromBtn) {
   const desk = $("signOut");

@@ -695,3 +695,292 @@ html.phone-ui .drawer .link-paste {
   html:not(.phone-ui) .desk-hop-trigger-role { display: none; }
   html:not(.phone-ui) #load .load-bar { display: none; }
 }
+
+/* look-fix3.css — LG Board, canary 43191 (app v627, board v430, redesign v32, look v10)
+   Add at the END of assets/look.css (or as a separate file loaded after look.css).
+   Every block below was injected and checked live on the canary at 1440x900, 1100x800, 900x850, 840x850.
+   Visual only: no data, statuses, seat rights or money formulas are touched.
+   Replaces look-fix2.css (do not apply fix2 separately). */
+
+/* ============ 1. Month switch: arrows centred in their circle and in the pill ============ */
+html:not(.phone-ui) .month-switch { align-items: center !important; height: 36px; padding: 0 4px; gap: 2px; }
+html:not(.phone-ui) .month-switch .month-btn { width: 28px; height: 28px; border-radius: 50%; padding: 0 0 2px; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+html:not(.phone-ui) .month-switch .month-now { height: 28px; }
+
+/* ============ 2. Toolbar never wraps (900–1100px): tabs | search (shrinks first) | actions | Create task ============ */
+html:not(.phone-ui) #deskToolbar { flex-wrap: nowrap !important; gap: 12px; align-items: center; }
+html:not(.phone-ui) #deskToolbar #views { flex-wrap: nowrap !important; flex: none; }
+html:not(.phone-ui) #deskToolbar .view-tab { white-space: nowrap; }
+html:not(.phone-ui) #deskToolbar .toolbar { flex-wrap: nowrap !important; flex: 1 1 auto; min-width: 0; justify-content: flex-end; align-items: center; gap: 8px; }
+html:not(.phone-ui) #deskToolbar .toolbar > * { flex: none; }
+html:not(.phone-ui) #deskToolbar .toolbar > .search-wrap { flex: 0 1 220px; min-width: 120px; margin-right: auto; }
+html:not(.phone-ui) #deskToolbar .toolbar > #btnCreateTask { order: 99; }
+
+/* ============ 3. Pipeline tiles: text never wraps ============ */
+html:not(.phone-ui) .pipe-tile { min-width: 0; }
+html:not(.phone-ui) .pipe-tile > .lb, html:not(.phone-ui) .pipe-tile > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+html:not(.phone-ui) .pipe-tile > .lb i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 6px 1px 0; vertical-align: middle; }
+
+/* ============ 4. Slotomania tasks: header uses the same 8 columns as the rows (was 5 → 2-line header) ============ */
+html:not(.phone-ui) .pipe-cols.sl { grid-template-columns: minmax(0,1fr) 168px 120px 72px 88px 92px 96px 72px !important; }
+
+/* ============ 5. Narrow screens (≤1100px): collapsed rail
+   The current rules use .sidebar:not(:hover):not(:has(:focus-visible)). Safari dropped them → labels showed
+   inside a 64px rail. These rules use :hover only. The Pipeline|Cabinet switch and the Cabinet icons were
+   also hidden in the collapsed rail (empty dark column in Cabinet) — now shown as icons. ============ */
+@media (max-width: 1100px) {
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar { overflow: hidden; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .brand-word,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .rail-pin,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .name,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .count,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .dir-full,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .client-dot,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .nav-chev,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group:not(.is-current) .nav-item.nav-child,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-child .pip { display: none !important; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-switch { grid-template-columns: 1fr !important; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-switch button { display: flex !important; align-items: center; justify-content: center; font-size: 0 !important; height: 32px; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-switch button[data-side-mode="pipeline"]::before { content: "▦"; font-size: 14px; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-switch button[data-side-mode="cabinet"]::before { content: "$"; font-size: 14px; color: var(--rd-yellow); }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .client-sq,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-child .dir-short { display: inline-flex !important; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h { justify-content: center !important; padding: 0 !important; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-item.cab { justify-content: center !important; padding: 8px 0 !important; min-height: 40px; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-item.cab .cab-ico { display: block !important; }
+}
+
+/* ============ 6. Status popup (R06): ring of the current status not clipped, fits 900px without inner scroll ============ */
+html:not(.phone-ui) .status-pop .status-pop-grid { padding: 4px 6px !important; margin: 0 -6px !important; gap: 8px !important; overflow-y: auto; }
+html:not(.phone-ui) .status-pop .status-pop-group { padding-top: 4px !important; gap: 6px !important; }
+html:not(.phone-ui) .status-pop .status-pop-items { gap: 6px !important; }
+html:not(.phone-ui) .status-pop #statusPopGrid .status-btn { height: 34px !important; min-height: 34px !important; }
+html:not(.phone-ui) .status-pop .status-pop-phase { font-size: 12px; font-weight: 600; color: #8e8e93; line-height: 16px; }
+html:not(.phone-ui) .status-pop .btn.ghost { background: #fff !important; border: 1px solid #e5e5ea !important; border-radius: 999px !important; height: 32px; padding: 0 16px !important; font-weight: 600; color: #1c1c1e !important; }
+/* anchored "Next step" popup (performer seats): same capsules, 2 columns */
+html:not(.phone-ui) .status-pop-bg.is-anchored .modal.status-pop { width: 420px !important; }
+html:not(.phone-ui) .status-pop-bg.is-anchored #statusPopGrid:not(.is-phased) { display: grid !important; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px !important; }
+html:not(.phone-ui) .status-pop-bg.is-anchored #statusPopGrid .status-btn { width: 100%; }
+
+/* ============ 7. Task card / drawer (R05, S16–S18): iOS grouped sections — grey label above a white card ============ */
+html:not(.phone-ui) #drawer.drawer { padding: 0 !important; background: #f2f2f7; }
+html:not(.phone-ui) #drawer .drawer-nav { margin: 0 !important; border-radius: 0 !important; height: 56px; padding: 0 16px !important; border-bottom: 1px solid #e5e5ea; background: #fff; }
+html:not(.phone-ui) #drawer .drawer-head { padding: 16px 20px 0 !important; }
+html:not(.phone-ui) #drawer .drawer-meta-strip { padding: 10px 20px 0 !important; gap: 8px; align-items: center; }
+html:not(.phone-ui) #drawer .card-watch { margin: 12px 20px 0 !important; border-radius: 10px; }
+html:not(.phone-ui) #drawer .drawer-body { display: flex !important; flex-direction: column; padding: 0 16px 24px !important; background: transparent !important; scrollbar-gutter: stable; }
+html:not(.phone-ui) #drawer .drawer-body > .io-stack { display: contents !important; }
+/* order as in the mockup */
+html:not(.phone-ui) #drawer .drawer-body > .pin { order: 1; }
+html:not(.phone-ui) #drawer .drawer-body > .notes { order: 2; }
+html:not(.phone-ui) #drawer .drawer-body > .io-stack > .io { order: 3; }
+html:not(.phone-ui) #drawer .drawer-body > .sl-money { order: 4; }
+html:not(.phone-ui) #drawer .drawer-body > .play-crew { order: 5; }
+html:not(.phone-ui) #drawer .drawer-body > .play-finance { order: 6; }
+html:not(.phone-ui) #drawer .drawer-body > .card-ops { order: 7; }
+html:not(.phone-ui) #drawer .drawer-body > .status-history { order: 8; }
+/* every section: transparent box, white rounded card drawn under its content, label on grey above */
+html:not(.phone-ui) #drawer.drawer .drawer-body > .pin,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .notes,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .io-stack > .io,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .sl-money,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .help-split,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .card-ops,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .status-history {
+  position: relative !important; isolation: isolate; background: transparent !important; border: 0 !important; box-shadow: none !important;
+  border-radius: 0 !important; margin: 0 !important; padding: 34px 0 6px !important; overflow: visible !important; max-height: none !important;
+}
+html:not(.phone-ui) #drawer.drawer .drawer-body > :is(.pin,.notes,.sl-money,.help-split,.card-ops,.status-history)::before,
+html:not(.phone-ui) #drawer.drawer .drawer-body > .io-stack > .io::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 30px; bottom: 0; background: #fff; border-radius: 12px; z-index: -1;
+}
+html:not(.phone-ui) #drawer.drawer :is(.pin-head, .io > h3, .sl-money > h3, .help-split > label) {
+  position: absolute !important; top: 0; left: 0; right: 0; height: 30px; margin: 0 !important; padding: 10px 4px 0 !important;
+  background: transparent !important; border: 0 !important; display: flex !important; align-items: center; justify-content: space-between;
+  font-size: 13px !important; font-weight: 600 !important; color: #8e8e93 !important; line-height: 18px; text-transform: none; letter-spacing: 0;
+}
+html:not(.phone-ui) #drawer.drawer .card-ops::after { content: "Dead line · month · flag"; position: absolute; top: 10px; left: 4px; font-size: 13px; font-weight: 600; color: #8e8e93; line-height: 18px; }
+html:not(.phone-ui) #drawer.drawer .status-history::after { content: "History"; position: absolute; top: 10px; left: 4px; font-size: 13px; font-weight: 600; color: #8e8e93; line-height: 18px; }
+/* Brief + Client notes = one card, notes is its second row */
+html:not(.phone-ui) #drawer.drawer .drawer-body > .pin { padding-bottom: 0 !important; margin-bottom: 0 !important; }
+html:not(.phone-ui) #drawer.drawer .drawer-body > .pin::before { bottom: 0; border-radius: 12px 12px 0 0; }
+html:not(.phone-ui) #drawer.drawer .drawer-body > .notes { padding-top: 0 !important; margin-top: 0 !important; }
+html:not(.phone-ui) #drawer.drawer .drawer-body > .notes::before { top: 0; border-radius: 0 0 12px 12px; box-shadow: inset 0 1px 0 #e5e5ea; }
+html:not(.phone-ui) #drawer.drawer .notes .notes-head, html:not(.phone-ui) #drawer.drawer .notes .notes-fold-bar { background: transparent !important; border: 0 !important; padding: 12px 14px 4px !important; }
+html:not(.phone-ui) #drawer.drawer .notes .notes-fold-btn { padding: 0 !important; font-size: 14px !important; color: #1c1c1e !important; font-weight: 400 !important; background: transparent !important; }
+html:not(.phone-ui) #drawer.drawer .pin-fold-btn, html:not(.phone-ui) #drawer.drawer .pin-fold-cue { background: transparent !important; }
+html:not(.phone-ui) #drawer.drawer .pin-preview { padding: 10px 14px 12px !important; margin: 0 !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-height: 3.2em; line-height: 1.45; font-size: 14px; color: #1c1c1e; }
+html:not(.phone-ui) #drawer.drawer .notes .pin-preview { padding-top: 0 !important; color: #8e8e93; }
+/* rows inside the cards */
+html:not(.phone-ui) #drawer.drawer .io .link-row { padding: 4px 12px 6px !important; }
+html:not(.phone-ui) #drawer.drawer .sl-money > :not(h3) { margin: 0 !important; padding: 10px 14px !important; border-top: 1px solid #f0f0f3; }
+html:not(.phone-ui) #drawer.drawer .sl-money > h3 + * { border-top: 0; }
+html:not(.phone-ui) #drawer.drawer .sl-money a.linkish { color: #7a1e5e; font-weight: 600; text-decoration: none; }
+html:not(.phone-ui) #drawer.drawer .sl-money .field,
+html:not(.phone-ui) #drawer.drawer .card-ops .ops-item,
+html:not(.phone-ui) #drawer.drawer .play-finance .ops-item,
+html:not(.phone-ui) #drawer.drawer .play-finance .help-owner {
+  display: grid !important; grid-template-columns: 120px 1fr; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px !important; margin: 0 !important; border-top: 1px solid #f0f0f3;
+}
+html:not(.phone-ui) #drawer.drawer .card-ops > .ops-item:first-child, html:not(.phone-ui) #drawer.drawer .play-finance > label + .ops-item { border-top: 0; }
+html:not(.phone-ui) #drawer.drawer :is(.card-ops,.sl-money,.play-finance) label { padding: 0 !important; font-size: 13px; color: #8e8e93; font-weight: 500; }
+html:not(.phone-ui) #drawer.drawer :is(.sl-money .field, .card-ops .ops-item, .play-finance .ops-item) :is(input, select) { width: 180px; max-width: 100%; justify-self: start; height: 32px; }
+html:not(.phone-ui) #drawer.drawer .play-finance .help-owner b { justify-self: start; }
+/* "Approve hours" = iOS switch, label left */
+html:not(.phone-ui) #drawer.drawer .sl-money > .sl-approve { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; flex-direction: row-reverse; color: #1c1c1e !important; font-size: 14px !important; padding: 12px 14px !important; }
+html:not(.phone-ui) #drawer.drawer .sl-approve input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 13px; background: #e5e5ea; position: relative; cursor: pointer; flex: none; margin: 0; transition: background .15s; }
+html:not(.phone-ui) #drawer.drawer .sl-approve input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+html:not(.phone-ui) #drawer.drawer .sl-approve input[type=checkbox]:checked { background: #34c759; }
+html:not(.phone-ui) #drawer.drawer .sl-approve input[type=checkbox]:checked::after { transform: translateX(18px); }
+/* Who · hours: one row per seat — role | person | hours, "+ Add" under it */
+html:not(.phone-ui) #drawer.drawer .play-seat { display: grid !important; grid-template-columns: 48px minmax(0,1fr) 64px; align-items: center; column-gap: 10px; padding: 6px 14px !important; margin: 0 !important; border-top: 1px solid #f0f0f3; }
+html:not(.phone-ui) #drawer.drawer .play-seat > * { background: transparent !important; box-shadow: none !important; border: 0; }
+html:not(.phone-ui) #drawer.drawer .play-crew > label + .play-seat { border-top: 0; }
+html:not(.phone-ui) #drawer.drawer .play-seat-head { grid-column: 1; grid-row: 1; }
+html:not(.phone-ui) #drawer.drawer .play-seat-head .job-badge { font-size: 12px; color: #8e8e93; background: none; border: 0; padding: 0; font-weight: 600; }
+html:not(.phone-ui) #drawer.drawer .play-seat-row,
+html:not(.phone-ui) #drawer.drawer #adSplitRows > *,
+html:not(.phone-ui) #drawer.drawer #devSplitRows > * { grid-column: 2 / 4; display: grid !important; grid-template-columns: minmax(0,1fr) 64px; gap: 10px; padding: 0 !important; background: none !important; min-height: 36px; align-items: center; }
+html:not(.phone-ui) #drawer.drawer :is(#adSplitRows,#devSplitRows) { grid-column: 2 / 4; display: contents; }
+html:not(.phone-ui) #drawer.drawer .play-seat select { border: 0 !important; background-color: transparent !important; padding: 0 20px 0 0 !important; height: 32px; font-size: 14px; color: #1c1c1e; box-shadow: none !important; }
+html:not(.phone-ui) #drawer.drawer .play-seat input[type=number] { height: 30px; text-align: right; border: 1px solid #e5e5ea !important; border-radius: 8px !important; padding: 0 8px !important; background: #fff !important; }
+html:not(.phone-ui) #drawer.drawer .play-seat-add { grid-column: 2 / 4; justify-self: end; padding: 2px 0 !important; color: #7a1e5e !important; font-weight: 600; font-size: 13px; background: none !important; border: 0 !important; }
+html:not(.phone-ui) #drawer.drawer .play-seat-add::before { content: "+ "; }
+html:not(.phone-ui) #drawer.drawer .play-crew-foot { display: flex !important; justify-content: space-between; padding: 12px 14px !important; margin: 0 !important; background: none !important; border-top: 1px solid #f0f0f3; border-radius: 0 0 12px 12px; font-size: 14px; }
+html:not(.phone-ui) #drawer.drawer .status-history .status-log { padding: 8px 14px 4px !important; margin: 0; }
+html:not(.phone-ui) #drawer .drawer-actions { margin: 0 !important; border-radius: 0 !important; border-top: 1px solid #e5e5ea; padding: 12px 16px !important; background: #fff; }
+
+/* ============ 8. Cabinet segmented tabs: the active segment is a white pill everywhere
+   (board.css forces transparent on Settings; Bank had a square segment and a hairline under the row) ============ */
+html:not(.phone-ui) .ios-page.studio-page .cab-section-tabs .ios-seg.is-on { background: #fff !important; color: #1c1c1e !important; border-radius: 7px !important; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+html:not(.phone-ui) .ios-page .ios-page-header { border-bottom: 0 !important; position: relative; }
+html:not(.phone-ui) .money-page .ios-stack, html:not(.phone-ui) .settings-page .ios-stack { position: relative; }
+
+/* ============ 9. Money · Payouts (R13, S20–S22) ============ */
+/* each section = grey label + its own white card; no big outer card */
+html:not(.phone-ui) .money-page section.fin-card { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; margin-top: 4px !important; overflow: visible !important; }
+html:not(.phone-ui) .money-page .fin-dir-block { padding: 0 !important; margin: 0 !important; background: transparent !important; border: 0 !important; }
+html:not(.phone-ui) .money-page .fin-dir-title { margin: 14px 0 8px !important; padding: 0 4px !important; font-size: 13px !important; font-weight: 600 !important; color: #1c1c1e; line-height: 18px; }
+html:not(.phone-ui) .money-page .fin-dir-block > .io-empty { background: #fff; border-radius: 12px; padding: 14px 12px !important; margin: 0 !important; color: #8e8e93; font-size: 14px; border: 0; }
+html:not(.phone-ui) .money-page .fin-scroll { background: #fff; border-radius: 12px; overflow: hidden; margin: 0 !important; padding: 0 !important; }
+html:not(.phone-ui) .money-page .fin-table { width: 100%; border-collapse: collapse; margin: 0 !important; }
+html:not(.phone-ui) .money-page .fin-table td, html:not(.phone-ui) .money-page .fin-table th { white-space: nowrap; }
+html:not(.phone-ui) .money-page .fin-table thead th { background: #fff !important; height: 34px; padding: 0 12px !important; font-size: 12px; font-weight: 500; color: #8e8e93; border-bottom: 1px solid #f0f0f3; vertical-align: middle; }
+html:not(.phone-ui) .money-page .fin-table tbody td { height: 48px; padding: 0 12px !important; vertical-align: middle !important; border-top: 1px solid #f0f0f3; }
+html:not(.phone-ui) .money-page .fin-table tbody tr:first-child td { border-top: 0; }
+html:not(.phone-ui) .money-page .fin-table tfoot td { height: 44px; padding: 0 12px !important; background: #fafafa; font-weight: 700; vertical-align: middle; border-top: 1px solid #f0f0f3; }
+html:not(.phone-ui) .money-page .fin-acct-cell { display: flex !important; align-items: center; gap: 8px; flex-wrap: nowrap !important; }
+/* Person cell: avatar | name + tag on one line, sub-line under it (was a broken vertical stack, Анна shifted right) */
+html:not(.phone-ui) .money-page .fin-who { align-items: flex-start !important; justify-content: center; }
+html:not(.phone-ui) .money-page .fin-who-main { gap: 10px; }
+html:not(.phone-ui) .money-page .fin-who-copy { display: grid !important; grid-template-columns: auto 1fr; column-gap: 6px; row-gap: 1px; align-items: center; min-width: 0; }
+html:not(.phone-ui) .money-page .fin-who-name { grid-column: 1; font-weight: 600; line-height: 18px; }
+html:not(.phone-ui) .money-page .fin-who-tag  { grid-column: 2; justify-self: start; height: 18px; }
+html:not(.phone-ui) .money-page .fin-who-sub  { grid-column: 1 / -1; max-width: 260px; line-height: 16px; }
+/* Slotomania: one compact card per playable, header on one line, table full-bleed */
+html:not(.phone-ui) .money-page .sl-playable { padding: 0 !important; margin: 0 0 8px !important; border: 0 !important; border-radius: 12px !important; overflow: hidden; background: #fff; box-shadow: none !important; }
+html:not(.phone-ui) .money-page .sl-play-h { display: flex !important; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px !important; margin: 0 !important; border-bottom: 1px solid #f0f0f3; }
+html:not(.phone-ui) .money-page .sl-play-pick { font-size: 0 !important; display: inline-flex; align-items: center; margin: 0 !important; }
+html:not(.phone-ui) .money-page .sl-play-pick input { width: 18px; height: 18px; margin: 0; }
+html:not(.phone-ui) .money-page .sl-play-title { display: flex !important; align-items: baseline; gap: 10px; flex: 1 1 auto; min-width: 0; margin: 0 !important; }
+html:not(.phone-ui) .money-page .sl-play-title h3 { margin: 0 !important; font-size: 15px; font-weight: 700; white-space: nowrap; }
+html:not(.phone-ui) .money-page .sl-play-meta { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.phone-ui) .money-page .sl-play-empl { font-size: 15px; }
+html:not(.phone-ui) .money-page .sl-play-h .btn.primary.sl-mark-paid { height: 32px !important; border-radius: 999px !important; padding: 0 14px !important; background: #fff !important; color: #1c1c1e !important; border: 1px solid #e5e5ea !important; font-weight: 600; }
+html:not(.phone-ui) .money-page .sl-playable .fin-scroll { border-radius: 0 !important; }
+
+/* ============ 10. Money · Bank (R14) ============ */
+html:not(.phone-ui) #ownerFinRoot.owner-fin, html:not(.phone-ui) .owner-fin.calm-bank { padding: 0 !important; }
+/* "Updated …" + Sync Monobank move up to the tab row, right side */
+html:not(.phone-ui) .calm-bank .owner-fin-head { position: absolute; top: -50px; right: 0; left: auto !important; width: auto !important; display: flex; align-items: center; justify-content: flex-end; gap: 12px; height: 34px; margin: 0; padding: 0 !important; }
+html:not(.phone-ui) .calm-bank .owner-fin-meta { font-size: 13px; color: #8e8e93; }
+html:not(.phone-ui) .calm-bank .owner-fin-actions .btn { height: 32px; border-radius: 999px; }
+html:not(.phone-ui) .calm-bank .owner-fin-hero { margin: 0 0 12px !important; }
+html:not(.phone-ui) .calm-bank .bank-rate-row { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #8e8e93; }
+html:not(.phone-ui) .calm-bank .bank-rate-row label { display: flex; align-items: center; gap: 8px; }
+html:not(.phone-ui) .calm-bank .bank-rate-row input { width: 56px; height: 28px; padding: 0 8px; border-radius: 8px; }
+html:not(.phone-ui) .calm-bank .bank-rate-row .btn { height: 28px; padding: 0 12px; border-radius: 999px; }
+html:not(.phone-ui) .calm-bank .bank-block { margin: 0 0 8px !important; padding: 0 !important; }
+html:not(.phone-ui) .calm-bank .hours-group-h { margin: 0 !important; padding: 14px 4px 8px !important; font-size: 13px; font-weight: 600; color: #1c1c1e; }
+html:not(.phone-ui) .calm-bank .hours-group-h span { color: #8e8e93; font-weight: 400; margin-left: 4px; }
+html:not(.phone-ui) .calm-bank .fin-scroll { background: #fff; border-radius: 12px; overflow: hidden; margin: 0 !important; padding: 0 !important; }
+html:not(.phone-ui) .calm-bank .fin-table { width: 100%; border-collapse: collapse; margin: 0 !important; background: #fff; }
+html:not(.phone-ui) .calm-bank .fin-table thead th { background: #fff !important; height: 34px; padding: 0 12px !important; font-size: 12px; font-weight: 500; color: #8e8e93; border-bottom: 1px solid #f0f0f3; vertical-align: middle; }
+html:not(.phone-ui) .calm-bank .fin-table tbody td { height: 44px; padding: 0 12px !important; vertical-align: middle !important; border-top: 1px solid #f0f0f3; font-size: 14px; }
+html:not(.phone-ui) .calm-bank .fin-table tbody tr:first-child td { border-top: 0; }
+html:not(.phone-ui) .calm-bank .fin-table tbody td:first-child { font-weight: 600; }
+html:not(.phone-ui) .calm-bank .fin-table td.mono { color: #8e8e93; font-family: inherit; }
+
+/* ============ 11. Hours: "Total · N projects" on the left (was centred) ============ */
+html:not(.phone-ui) .sp-table tr.sp-dir-total > td:first-child { text-align: left; }
+
+/* ============ 12. Settings · Team (R16): add-person controls on the tab row, groups = separate white cards,
+   header columns = row columns (header had 5 columns, rows 4 → Seat/PIN/Payout titles stood over the wrong data) ============ */
+html:not(.phone-ui) .team-shell .team-add-row { position: absolute; top: -50px; right: 0; width: auto !important; height: 34px; gap: 8px; align-items: center; justify-content: flex-end; margin: 0 !important; }
+html:not(.phone-ui) .team-shell .team-add-row .btn.primary { border-radius: 999px; height: 32px; }
+html:not(.phone-ui) .team-board.team-table-wrap { background: transparent !important; border: 0 !important; box-shadow: none !important; gap: 0 !important; overflow: visible !important; }
+html:not(.phone-ui) .team-table-head { display: grid !important; grid-template-columns: minmax(0,1fr) 80px 80px 140px !important; column-gap: 8px; padding: 0 16px !important; height: 30px; align-items: end; font-size: 12px; color: #8e8e93; }
+html:not(.phone-ui) .team-table-head > :nth-child(n+5) { display: none; }
+html:not(.phone-ui) .team-section { background: transparent !important; border-radius: 0 !important; margin: 0 !important; }
+html:not(.phone-ui) .team-section .team-group-h { height: 34px; padding: 12px 4px 4px !important; font-size: 13px; font-weight: 600; color: #1c1c1e; background: transparent !important; border: 0 !important; }
+html:not(.phone-ui) .team-section .team-people { background: #fff; border-radius: 12px; overflow: hidden; }
+html:not(.phone-ui) .team-section .team-row { height: 44px !important; min-height: 44px; border-top: 1px solid #f0f0f3; background: #fff; }
+html:not(.phone-ui) .team-section .team-row:first-child { border-top: 0; }
+
+/* ============ 13. Seat menu sub-list (Art Director / Motion design seats): left-aligned like the main list ============ */
+html:not(.phone-ui) .desk-hop-menu .desk-hop-menu-item { justify-content: flex-start !important; gap: 10px; padding: 8px 12px !important; text-align: left; }
+html:not(.phone-ui) .desk-hop-menu .desk-hop-menu-check { margin: 0 !important; order: 0; }
+html:not(.phone-ui) .desk-hop-menu .desk-hop-menu-copy { flex: 1 1 auto !important; min-width: 0; margin: 0 !important; display: flex; flex-direction: column; align-items: flex-start !important; text-align: left !important; }
+html:not(.phone-ui) .desk-hop-menu .desk-hop-menu-back { border-bottom: 1px solid #f0f0f3; }
+
+/* ============ 14. For you (R08): tag 58px top-aligned, 2-line sub text, dividers between items ============ */
+html:not(.phone-ui) .inbox-panel .inbox-kind { padding: 10px 12px 4px !important; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8e8e93; }
+html:not(.phone-ui) .inbox-panel .inbox-item { display: grid !important; grid-template-columns: 58px minmax(0,1fr); align-items: start !important; gap: 10px; padding: 10px 12px !important; border-top: 1px solid #f0f0f3; text-align: left; }
+html:not(.phone-ui) .inbox-panel .inbox-kind + .inbox-item { border-top: 0; }
+html:not(.phone-ui) .inbox-panel .inbox-item .notice-chip { width: 58px; min-width: 58px; height: 20px; padding: 0 4px !important; border-radius: 5px !important; font-size: 11px; font-weight: 700; justify-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; display: inline-flex; align-items: center; }
+html:not(.phone-ui) .inbox-panel .inbox-item-text strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.phone-ui) .inbox-panel .inbox-item-text small { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal !important; font-size: 12px; color: #8e8e93; line-height: 16px; }
+
+/* ============ 15. Dialogs (Create task etc., R10): upper third, quiet focus ring, white pill Cancel ============ */
+html:not(.phone-ui) .modal-bg:not(.status-pop-bg) { align-items: flex-start !important; padding-top: 14vh !important; }
+html:not(.phone-ui) .modal input:focus, html:not(.phone-ui) .modal select:focus, html:not(.phone-ui) .modal textarea:focus { outline: none !important; border-color: #8e2a6e !important; box-shadow: 0 0 0 3px rgba(142,42,110,.15) !important; }
+html:not(.phone-ui) .modal .btn.ghost { background: #fff !important; border: 1px solid #e5e5ea !important; border-radius: 999px !important; color: #1c1c1e !important; font-weight: 600; }
+html:not(.phone-ui) .modal .btn.primary { border-radius: 999px !important; }
+
+/* fix3 item 8: performer tiles span the full width, a third each. */
+html:not(.phone-ui) #deskMeta:has(.performer-tiles) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html:not(.phone-ui) .performer-tiles {
+  display: grid !important;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+html:not(.phone-ui) .performer-tiles .pipe-tile { width: 100%; }
+html:not(.phone-ui) .performer-tiles .pipe-tile b { white-space: nowrap; }
+html:not(.phone-ui) .calm-bank .bank-who { display: inline-flex; align-items: center; gap: 8px; }
+html:not(.phone-ui) .calm-bank .bank-who .avatar { width: 22px; height: 22px; font-size: 10px; }
+html:not(.phone-ui) .calm-bank .bank-for { color: #8e8e93; font-weight: 400; }
+html:not(.phone-ui) .calm-bank tr.bank-total td { font-weight: 700; background: #fafafa; }
+html:not(.phone-ui) .calm-bank .bank-example {
+  display: inline-flex; align-items: center; height: 22px; margin-right: 8px; padding: 0 8px;
+  border-radius: 6px; background: #fff4c2; color: #8a6d00; font-size: 12px; font-weight: 600;
+}
+/* redesign.css sets drawer-body gap 14px, which splits Brief from Client notes. */
+html:not(.phone-ui) #drawer.drawer .drawer-body { gap: 0 !important; }
+html:not(.phone-ui) #drawer.drawer .drawer-body > .pin {
+  margin: 0 !important;
+  padding-bottom: 0 !important;
+}
+html:not(.phone-ui) #drawer.drawer .drawer-body > .notes {
+  margin: 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+html:not(.phone-ui) #drawer.drawer .drawer-body > .io-stack > .io,
+html:not(.phone-ui) #drawer.drawer .drawer-body > :is(.sl-money, .help-split, .card-ops, .status-history) {
+  margin-top: 10px !important;
+}
