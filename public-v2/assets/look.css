@@ -1,0 +1,320 @@
+/* Second canary · layout rebuilt from the 28 Dec mockups.
+   Loaded after board.css and redesign.css. Current /public is not used here.
+   Geometry follows reference/R01Tasks.html and DESIGN-SPEC §0. */
+
+html:not(.phone-ui) body {
+  min-width: 900px;
+  background: var(--rd-bg);
+  font-family: var(--rd-font);
+  color: var(--rd-ink);
+}
+
+html:not(.phone-ui) .app {
+  background: var(--rd-bg);
+}
+
+/* One frame on every desktop page. Header, toolbar, tiles and board share one left edge. */
+html:not(.phone-ui) .main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 22px 32px 0;
+  gap: 16px;
+  background: var(--rd-bg);
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: main;
+}
+
+html:not(.phone-ui) .main > * { flex-shrink: 0; }
+html:not(.phone-ui) .main > #board {
+  flex: 1 1 0;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+
+html:not(.phone-ui) .topbar,
+html:not(.phone-ui) .topbar .top-row,
+html:not(.phone-ui) .top-row {
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+html:not(.phone-ui) .title-stack { margin-right: auto; min-width: 0; }
+html:not(.phone-ui) .board-overline {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--rd-muted);
+}
+html:not(.phone-ui) .board-title,
+html:not(.phone-ui) .top-row > .board-title {
+  margin: 0;
+  max-width: none;
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--rd-ink);
+}
+html:not(.phone-ui) .top-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 3px;
+  margin-left: auto;
+}
+
+html:not(.phone-ui) .month-switch,
+html:not(.phone-ui) .inbox-btn,
+html:not(.phone-ui) .desk-hop-trigger {
+  height: 34px;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--rd-line);
+  border: 0;
+}
+html:not(.phone-ui) .month-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  color: var(--rd-accent);
+}
+
+html:not(.phone-ui) .desk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  flex-wrap: nowrap;
+}
+html:not(.phone-ui) .desk-toolbar .views {
+  display: inline-flex;
+  align-items: center;
+  background: #e4e4ea;
+  border-radius: 9px;
+  padding: 2px;
+  gap: 0;
+  height: 34px;
+}
+html:not(.phone-ui) .desk-toolbar .view-tab {
+  height: 30px;
+  min-width: 96px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--rd-ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+html:not(.phone-ui) .desk-toolbar .view-tab.active,
+html:not(.phone-ui) .desk-toolbar .view-tab[aria-selected="true"] {
+  background: #fff;
+  color: var(--rd-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+html:not(.phone-ui) .toolbar {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html:not(.phone-ui) .search {
+  width: 200px;
+  height: 34px;
+  border-radius: 17px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--rd-line);
+  padding: 0 12px 0 28px;
+  font-size: 13.5px;
+}
+html:not(.phone-ui) .toolbar .btn,
+html:not(.phone-ui) .toolbar a.btn {
+  height: 34px;
+  border-radius: 17px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--rd-line);
+  color: var(--rd-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 0 12px;
+}
+html:not(.phone-ui) .toolbar #btnCreateTask,
+html:not(.phone-ui) .toolbar .btn.primary {
+  background: var(--rd-accent);
+  color: #fff;
+  box-shadow: none;
+  padding: 0 16px;
+}
+
+html:not(.phone-ui) .desk-meta,
+html:not(.phone-ui) #deskMeta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.35fr);
+  gap: 12px;
+  align-items: stretch;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+html:not(.phone-ui) .desk-meta:has(.kpi-strip),
+html:not(.phone-ui) #deskMeta:has(.kpi-strip) {
+  display: flex;
+  grid-template-columns: none;
+}
+html:not(.phone-ui) .pipe-tile {
+  min-height: 92px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #fff;
+}
+html:not(.phone-ui) .pipe-tile .lb { font-size: 13px; }
+html:not(.phone-ui) .pipe-tile b { font-size: 30px; line-height: 36px; }
+
+html:not(.phone-ui) #board,
+html:not(.phone-ui) .board {
+  width: 100%;
+  max-width: none;
+  padding: 0 0 28px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  overflow: auto;
+  background: transparent;
+}
+html:not(.phone-ui) #board > * {
+  width: 100%;
+  max-width: none;
+}
+
+html:not(.phone-ui) .calm-pipe .row > .frozen,
+html:not(.phone-ui) .calm-pipe .row > .meta {
+  display: contents;
+}
+html:not(.phone-ui) .pipe-cols,
+html:not(.phone-ui) .group.sheet.calm-pipe .row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 168px 128px 72px 96px;
+  gap: 8px;
+  align-items: center;
+  padding: 0 16px;
+}
+html:not(.phone-ui) .pipe-cols > div:nth-child(n+2),
+html:not(.phone-ui) .calm-pipe .cell-status,
+html:not(.phone-ui) .calm-pipe .cell-who,
+html:not(.phone-ui) .calm-pipe .cell-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+}
+html:not(.phone-ui) .calm-pipe .cell-due { min-width: 0; }
+html:not(.phone-ui) .calm-pipe .cell.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+html:not(.phone-ui) .calm-pipe .name-text {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html:not(.phone-ui) .pipe-cols.mgx,
+html:not(.phone-ui) .group.sheet.calm-pipe.mgx .row {
+  grid-template-columns: minmax(180px, 1fr) 168px 128px 72px 88px 96px;
+}
+html:not(.phone-ui) .pipe-cols.pt,
+html:not(.phone-ui) .group.sheet.calm-pipe.pt .row {
+  grid-template-columns: minmax(180px, 1fr) 168px 128px 72px 72px 96px;
+}
+html:not(.phone-ui) .group.sheet.calm-pipe .row {
+  height: 48px;
+  min-height: 48px;
+  background: #fff;
+}
+html:not(.phone-ui) .group.sheet.calm-pipe {
+  width: 100%;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+}
+html:not(.phone-ui) .calm-pipe .pill {
+  width: 156px;
+  height: 26px;
+  border-radius: 13px;
+}
+
+/* Cabinet tabs sit on the same row height as the Pipeline toolbar. */
+html:not(.phone-ui) #board:has(> .ios-page) { padding-top: 0; }
+html:not(.phone-ui) #board > .ios-page {
+  width: 100%;
+  max-width: none;
+}
+html:not(.phone-ui) #board > .ios-page > .ios-page-header {
+  background: transparent;
+  padding: 0;
+  height: 34px;
+  min-height: 34px;
+  margin: 0 0 16px;
+}
+html:not(.phone-ui) #board > .ios-page > .ios-stack { padding: 0; }
+
+html:not(.phone-ui) .hours-page .sp-table,
+html:not(.phone-ui) .hours-page table {
+  width: 100%;
+  table-layout: fixed;
+}
+html:not(.phone-ui) .hours-page .sp-table th,
+html:not(.phone-ui) .hours-page .sp-table td {
+  height: 48px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+html:not(.phone-ui) .hours-page .sp-table th.sp-num,
+html:not(.phone-ui) .hours-page .sp-table td.sp-num,
+html:not(.phone-ui) .hours-page .sp-table th:nth-last-child(-n+2),
+html:not(.phone-ui) .hours-page .sp-table td:nth-last-child(-n+2) {
+  width: 72px;
+  text-align: right;
+}
+html:not(.phone-ui) .hours-page .sp-table th:nth-child(2),
+html:not(.phone-ui) .hours-page .sp-table td:nth-child(2) {
+  width: 168px;
+  text-align: center;
+}
+
+@container main (max-width: 1000px) {
+  html:not(.phone-ui) .pipe-cols,
+  html:not(.phone-ui) .group.sheet.calm-pipe .row {
+    grid-template-columns: minmax(170px, 1fr) 156px 118px 64px 88px;
+  }
+  html:not(.phone-ui) .calm-pipe .pill { width: 144px; }
+  html:not(.phone-ui) .desk-hop-trigger-role { display: none; }
+  html:not(.phone-ui) #load .load-bar { display: none; }
+}

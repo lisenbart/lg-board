@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import ipaddress
 import json
 import re
@@ -36,7 +37,10 @@ from system import finance as sys_finance
 from system import work as sys_work
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC = ROOT / "public"
+_PUBLIC_ENV = os.environ.get("LG_BOARD_PUBLIC", "").strip()
+PUBLIC = Path(_PUBLIC_ENV) if _PUBLIC_ENV else ROOT / "public"
+if not PUBLIC.is_absolute():
+    PUBLIC = ROOT / PUBLIC
 DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
