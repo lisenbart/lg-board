@@ -7463,11 +7463,7 @@ function reportSortTh(key, label, extraClass = "") {
   const on = sort.key === key;
   const aria = on ? (sort.dir === "desc" ? "descending" : "ascending") : "none";
   const mark = on ? (sort.dir === "desc" ? "↓" : "↑") : "";
-  const splitter =
-    key === "name"
-      ? `<span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span>`
-      : "";
-  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button>${splitter}</th>`;
+  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button></th>`;
 }
 
 function loadTone(hours, fair) {
@@ -8485,6 +8481,7 @@ function renderClientReport() {
             </tbody>
           </table>
         </div>
+        <span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span>
       </div>`;
   };
   const doorSectionHtml = (sec) => {
@@ -8694,7 +8691,7 @@ function renderExcelSheet() {
           <thead>
             <tr>
               <th class="xl-st-h"></th>
-              <th class="xl-proj-h">${state.month.slice(0, 4)} project<span class="xl-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span></th>
+              <th class="xl-proj-h">${state.month.slice(0, 4)} project</th>
               ${headPad}
               ${nameHeads}
             </tr>
@@ -8713,6 +8710,7 @@ function renderExcelSheet() {
           </tfoot>
         </table>
       </div>
+      <span class="xl-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>
     </section>`;
 
   bindXlSplitter($("board").querySelector(".xl-wrap"));
@@ -11042,6 +11040,41 @@ function applyXlNameWidth(wrap, px) {
   const w = Math.round(Math.min(Math.max(XL_NAME_WIDTH_MIN, px), max));
   wrap.style.setProperty("--xl-name-width", `${w}px`);
   localStorage.setItem(XL_NAME_WIDTH_KEY, String(w));
+  syncXlSplitter(wrap);
+}
+
+function syncColSplitter(host, handle, edgeEl, tableEl) {
+  if (!host || !handle || !edgeEl || !tableEl) return;
+  const hostBox = host.getBoundingClientRect();
+  const edge = edgeEl.getBoundingClientRect();
+  const table = tableEl.getBoundingClientRect();
+  handle.style.left = `${Math.round(edge.right - hostBox.left)}px`;
+  handle.style.top = `${Math.round(table.top - hostBox.top)}px`;
+  handle.style.height = `${Math.max(0, Math.round(table.height))}px`;
+}
+
+function syncXlSplitter(wrap) {
+  const host = wrap || $("board")?.querySelector(".xl-wrap");
+  if (!host) return;
+  syncColSplitter(
+    host,
+    host.querySelector(".xl-col-splitter"),
+    host.querySelector("th.xl-proj-h, td.xl-name"),
+    host.querySelector(".xl-table"),
+  );
+}
+
+function syncHoursSplitters(report) {
+  const host = report || $("board")?.querySelector(".sp-report");
+  if (!host) return;
+  host.querySelectorAll(".sp-sheet").forEach((sheet) => {
+    syncColSplitter(
+      sheet,
+      sheet.querySelector(".sp-col-splitter"),
+      sheet.querySelector("th.sp-name, td.sp-name"),
+      sheet.querySelector(".sp-table"),
+    );
+  });
 }
 
 function bindXlSplitter(wrap) {
@@ -11098,6 +11131,12 @@ function bindXlSplitter(wrap) {
     lastTapAt = 0;
     resetWidth();
   });
+  wrap.querySelector(".xl-scroll")?.addEventListener("scroll", () => syncXlSplitter(wrap), { passive: true });
+  syncXlSplitter(wrap);
+  if (!window._xlSplitResize) {
+    window._xlSplitResize = true;
+    window.addEventListener("resize", () => syncXlSplitter());
+  }
 }
 
 function savedHoursNameWidth() {
@@ -11119,6 +11158,7 @@ function applyHoursNameWidth(report, px) {
   const w = Math.round(Math.min(Math.max(HOURS_NAME_WIDTH_MIN, px), max));
   report.style.setProperty("--sp-name-width", `${w}px`);
   localStorage.setItem(HOURS_NAME_WIDTH_KEY, String(w));
+  syncHoursSplitters(report);
 }
 
 function fitHoursNameWidth(report) {
@@ -11154,6 +11194,16 @@ function fitHoursNameWidth(report) {
 
 function bindHoursNameSplitters(report) {
   if (!report) return;
+  syncHoursSplitters(report);
+  report.querySelectorAll(".sp-scroll").forEach((scroll) => {
+    if (scroll.dataset.splitScroll) return;
+    scroll.dataset.splitScroll = "1";
+    scroll.addEventListener("scroll", () => syncHoursSplitters(report), { passive: true });
+  });
+  if (!window._hoursSplitResize) {
+    window._hoursSplitResize = true;
+    window.addEventListener("resize", () => syncHoursSplitters());
+  }
   report.querySelectorAll(".sp-col-splitter").forEach((handle) => {
     if (handle.dataset.bound) return;
     handle.dataset.bound = "1";
