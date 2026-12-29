@@ -301,7 +301,8 @@ html:not(.phone-ui) .drawer-actions {
 html:not(.phone-ui) .desk-meta,
 html:not(.phone-ui) #deskMeta {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.35fr);
+  grid-template-columns: repeat(4, minmax(0, 200px)) minmax(0, 280px);
+  justify-content: start;
   gap: 12px;
   align-items: stretch;
   min-height: 0;
@@ -319,10 +320,22 @@ html:not(.phone-ui) #deskMeta:not(:has(.pipe-tile)):not(:has(.load-card)) {
   display: none;
 }
 html:not(.phone-ui) .pipe-tile {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 200px;
   min-height: 92px;
   padding: 12px 16px;
   border-radius: 14px;
   background: #fff;
+}
+html:not(.phone-ui) #load {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 280px;
+}
+html:not(.phone-ui) #kpis .pipe-chips,
+html:not(.phone-ui) .pipe-bank {
+  grid-column: 1 / -1;
 }
 html:not(.phone-ui) .pipe-tile .lb { font-size: 13px; }
 html:not(.phone-ui) .pipe-tile b { font-size: 30px; line-height: 36px; }
@@ -964,6 +977,7 @@ html:not(.phone-ui) .performer-tiles {
 }
 html:not(.phone-ui) .performer-tiles .pipe-tile {
   width: 200px;
+  max-width: 200px;
   flex: 0 0 200px;
 }
 html:not(.phone-ui) .performer-tiles .pipe-tile b { white-space: nowrap; }
@@ -1626,16 +1640,20 @@ html:not(.phone-ui) #kpis .pipe-chips { order: 4; }
 html:not(.phone-ui) .pipe-bank {
   order: 3; /* under the tiles and the load card, above the filters */
   display: flex;
-  justify-content: stretch;
+  justify-content: flex-start;
   gap: 1px;
   overflow: hidden;
+  width: max-content;
+  max-width: 100%;
   border-radius: 12px;
   background: #dcdae6;
   box-shadow: 0 0 0 1px #dcdae6;
 }
 html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 160px;
+  width: 160px;
+  max-width: 160px;
   flex-direction: column-reverse;
   align-items: flex-start;
   justify-content: center;
