@@ -320,6 +320,10 @@ function isPhone() {
 
 /** Desktop studio rail: slim strip + hover flyout + optional pin. Phone / client door untouched. */
 const RAIL_PIN_KEY = "lg-rail-pinned-v2";
+const RAIL_PIN_SVG_OFF =
+  '<svg class="rail-pin-glyph rail-pin-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/></svg>';
+const RAIL_PIN_SVG_ON =
+  '<svg class="rail-pin-glyph rail-pin-on" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 13v7"/></svg>';
 let railLeaveTimer = 0;
 function deskRailOn() {
   return (
@@ -377,6 +381,11 @@ function syncRailChrome() {
     pin.title = pressed ? "Unpin sidebar" : "Pin sidebar open";
     pin.setAttribute("aria-label", pressed ? "Unpin sidebar" : "Pin sidebar open");
     pin.classList.toggle("is-on", pressed);
+    const wantOn = pressed ? "1" : "0";
+    if (pin.dataset.pinGlyph !== wantOn) {
+      pin.dataset.pinGlyph = wantOn;
+      pin.innerHTML = pressed ? RAIL_PIN_SVG_ON : RAIL_PIN_SVG_OFF;
+    }
   }
   const side = $("sidebar");
   if (side) {

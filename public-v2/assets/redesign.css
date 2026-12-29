@@ -145,6 +145,25 @@ html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .app {
   background: var(--rd-yellow);
   color: var(--rd-side);
 }
+.rail-pin .rail-pin-glyph { display: none; }
+.rail-pin .rail-pin-off { display: block; }
+.rail-pin.is-on .rail-pin-off { display: none; }
+.rail-pin.is-on .rail-pin-on { display: block; }
+.rail-pin:not(.is-on) {
+  background: transparent;
+  color: var(--rd-side-sub);
+}
+.rail-pin:not(.is-on) .rail-pin-off { transform: rotate(-40deg); transform-origin: 50% 45%; }
+html.rail-slim.rail-open:not(.phone-ui):not(.hours-host) .rail-pin:not(.is-on),
+html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .rail-pin:not(.is-on) {
+  background: transparent;
+  color: var(--rd-side-sub);
+}
+html.rail-slim.rail-open:not(.phone-ui):not(.hours-host) .rail-pin.is-on,
+html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .rail-pin.is-on {
+  background: var(--rd-yellow);
+  color: var(--rd-side);
+}
 .side-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
