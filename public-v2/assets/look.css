@@ -1497,14 +1497,14 @@ html:not(.phone-ui) .pipe-page.is-table {
   background: #fff;
   border: 1px solid #cfd5e2;
 }
-/* a dragged Project width: the other columns share the rest, no empty tail on the right */
+/* A remembered Project width may grow. Status and the other columns stay fixed. */
 html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(180px, 2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
 html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(180px, 2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(72px, .6fr) minmax(76px, .6fr); }
 html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(150px, 1.9fr) minmax(150px, 1fr) minmax(120px, .8fr) minmax(76px, .6fr) minmax(66px, .5fr) minmax(88px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(150px, var(--name-width)) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(76px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(150px, var(--name-width)) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(150px, var(--name-width)) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(72px, .6fr) minmax(76px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(150px, var(--name-width)) minmax(150px, 1fr) minmax(120px, .8fr) minmax(76px, .6fr) minmax(66px, .5fr) minmax(88px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(var(--name-width), 1fr) 168px 168px 88px 88px; }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(var(--name-width), 1fr) 156px 160px 80px 92px 80px; }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(var(--name-width), 1fr) 156px 160px 80px 72px 80px; }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(var(--name-width), 1fr) 140px 148px 72px 68px 88px 92px 72px; }
 
 /* ---- grid shared by the heading and every row ---- */
 html.in-app:not(.phone-ui) .pipe-page.is-table .pipe-cols,
@@ -1636,10 +1636,10 @@ html.in-app:not(.phone-ui) .main > #board:has(> .pipe-page)::-webkit-scrollbar-t
   html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(130px, 1fr) 140px 146px 66px 92px 60px; }
   html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(130px, 1fr) 140px 146px 66px 60px 60px; }
   html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(110px, 1fr) 122px 130px 56px 54px 80px 86px 68px; }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(130px, var(--name-width)) minmax(150px, 1fr) minmax(150px, 1fr) minmax(72px, .5fr) minmax(64px, .4fr); }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(130px, var(--name-width)) minmax(140px, 1fr) minmax(146px, 1fr) minmax(66px, .5fr) minmax(92px, .5fr) minmax(60px, .4fr); }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(130px, var(--name-width)) minmax(140px, 1fr) minmax(146px, 1fr) minmax(66px, .5fr) minmax(60px, .4fr) minmax(60px, .4fr); }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(110px, var(--name-width)) minmax(122px, 1fr) minmax(130px, .8fr) minmax(58px, .5fr) minmax(56px, .4fr) minmax(80px, .6fr) minmax(88px, .6fr) minmax(70px, .5fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(var(--name-width), 1fr) 150px 132px 72px 72px; }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(var(--name-width), 1fr) 140px 128px 64px 84px 64px; }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(var(--name-width), 1fr) 140px 128px 64px 60px 64px; }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(var(--name-width), 1fr) 118px 118px 56px 52px 76px 80px 64px; }
   html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell:not(.name):not(.cell-status),
   html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:not(:first-child) { padding: 0 6px; }
   html.in-app:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status .pill { font-size: 12px; }
@@ -2684,7 +2684,7 @@ html:not(.phone-ui) .hours-page .sp-table .sp-st .pill {
   justify-content: center !important;
   width: 100% !important;
   min-width: 0 !important;
-  max-width: none !important;
+  max-width: 100% !important;
   height: 30px !important;
   border-radius: 6px !important;
   font-size: 13px !important;
