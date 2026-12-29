@@ -8,6 +8,9 @@ html:not(.phone-ui) body {
   font-family: var(--rd-font);
   color: var(--rd-ink);
 }
+@media (max-width: 900px) {
+  html:not(.in-app) body { min-width: 0; }
+}
 
 html:not(.phone-ui) .app {
   background: var(--rd-bg);
@@ -1733,4 +1736,42 @@ html:not(.phone-ui) #dirSwitch.is-single .ios-seg { background: transparent !imp
     justify-self: end;
   }
 }
+
+/* seat-mono.css — fix 6. Add at the END of assets/look.css. Tested live on canary 43191 (app v647). */
+.seat-mono { width: 26px; height: 26px; border-radius: 50%; background: var(--seat, #8e2a6e); color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .01em; display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; }
+.seat-mono.is-3 { font-size: 8.5px; letter-spacing: -.01em; }
+/* topbar button: (FN) Dmytro ▾ */
+html:not(.phone-ui) #deskHopTrigger { gap: 9px !important; padding: 0 12px 0 5px !important; height: 40px; }
+html:not(.phone-ui) #deskHopTrigger .desk-hop-avatar { width: 30px !important; height: 30px !important; border-radius: 50% !important; background: var(--seat, #8e2a6e) !important; color: #fff !important; font-size: 11px !important; font-weight: 800 !important; letter-spacing: .01em; display: inline-flex !important; align-items: center; justify-content: center; flex: none; }
+html:not(.phone-ui) #deskHopTrigger .desk-hop-avatar.is-3 { font-size: 9.5px !important; letter-spacing: -.01em; }
+html:not(.phone-ui) #deskHopTrigger .desk-hop-trigger-label { font-size: 14px !important; font-weight: 700 !important; color: #1c1c1e; white-space: nowrap; }
+html:not(.phone-ui) #deskHopTrigger .desk-hop-trigger-role { display: none !important; }
+/* menu head: (FN) Dmytro */
+.desk-hop-account-head { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; }
+.desk-hop-account-head .seat-mono { width: 30px; height: 30px; font-size: 11px; }
+.desk-hop-account-head .seat-mono.is-3 { font-size: 9.5px; }
+.desk-hop-account-head strong { font-size: 15px; font-weight: 700; }
+.desk-hop-account-head small { display: none !important; }
+/* rows: (code) Name ……… ✓ / › — one arrow only */
+.desk-hop-menu .desk-hop-menu-item { display: flex !important; align-items: center; gap: 10px; }
+.desk-hop-menu .desk-hop-menu-item .desk-hop-code { display: none !important; }
+.desk-hop-menu .desk-hop-menu-copy { flex: 1 1 auto; min-width: 0; }
+.desk-hop-menu .desk-hop-menu-copy strong { font-weight: 600; }
+.desk-hop-menu .desk-hop-menu-copy small { display: none !important; }
+.desk-hop-menu .desk-hop-menu-item .desk-hop-menu-check { margin-left: auto; order: 9; }
+.desk-hop-menu .desk-hop-menu-item.desk-hop-menu-back .desk-hop-menu-check { margin-left: 0; order: 0; }
+.desk-hop-menu .desk-hop-menu-item.is-multi strong::after, .desk-hop-menu .desk-hop-menu-item.is-multi .desk-hop-menu-copy::after { content: none !important; display: none !important; }
+/* login seat list uses the same monogram */
+.login-seat .seat-mono { width: 28px; height: 28px; font-size: 10px; }
+.login-seat .seat-mono.is-3 { font-size: 9px; }
+/* phone seat sheet: same circle + person name */
+html.phone-ui .phone-who,
+html.phone-ui .phone-who[data-desk-hide="1"] { display: flex !important; align-items: center; gap: 8px; }
+html.phone-ui .phone-who .seat-mono { width: 26px; height: 26px; font-size: 9.5px; }
+html.phone-ui .phone-seat-row { justify-content: flex-start; gap: 10px; }
+html.phone-ui .phone-seat-row .phone-seat-name { flex: 1 1 auto; min-width: 0; }
+html.phone-ui .phone-seat-row > span[aria-hidden] { margin-left: auto; }
+html.phone-ui .phone-seat-row.is-person { padding-left: 28px; }
+html.phone-ui.nav-open .phone-sheet-card { flex-shrink: 0; height: auto; }
+
 

@@ -41,6 +41,14 @@ const JOB_BADGE = {
   programmer: { code: "DEV", title: "Programmer" },
   client: { code: "SP", title: "Client" },
 };
+const SEAT_COLOR = { finance: "#8e2a6e", manager: "#f29d38", teamlead: "#2bb3a3", art_director: "#e2447c", designer: "#7b5cf0", programmer: "#2f86e8" };
+function seatCode(role) {
+  return JOB_BADGE[role]?.code || String(role || "?").slice(0, 3).toUpperCase();
+}
+function seatMonoHtml(role) {
+  const code = seatCode(role);
+  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${SEAT_COLOR[role] || "#8e8e93"}" aria-hidden="true">${escapeHtml(code)}</span>`;
+}
 // Studio crew only — client logins live in Studio · Clients (cabinets), not Team.
 const TEAM_JOBS = [
   { id: "designer", label: "Motion design" },
@@ -445,18 +453,16 @@ function phoneSeatSheetHtml() {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
       const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
-      const code = row.label || JOB_BADGE[row.role]?.code || "?";
-      const line = `${code} · ${who}`;
       const people =
         multi && phoneSeatPickRole === row.role
           ? row.people
               .map((p) => {
                 const picked = p.id === cur;
-                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}"><span>${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
+                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}">${seatMonoHtml(row.role)}<span class="phone-seat-name">${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
               })
               .join("")
           : "";
-      return `<button type="button" class="phone-seat-row${on ? " is-on" : ""}" data-phone-seat-role="${escapeHtml(row.role)}"><span>${escapeHtml(line)}</span><span aria-hidden="true">${on && !multi ? "✓" : multi ? "›" : ""}</span></button>${people}`;
+      return `<button type="button" class="phone-seat-row${on ? " is-on" : ""}" data-phone-seat-role="${escapeHtml(row.role)}">${seatMonoHtml(row.role)}<span class="phone-seat-name">${escapeHtml(who)}</span><span aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>${people}`;
     })
     .join("");
   return `<p class="phone-sheet-kicker">Seat · canary</p><div class="phone-sheet-card">${rows}</div>`;
@@ -475,14 +481,13 @@ function paintSideSettingsFoot() {
     return;
   }
   const p = me();
-  const badge = jobMeta(p);
   const soundOn = soundPrefs.on && soundPrefs.volume > 0;
   const pingsOn = pushIsOn();
-  const seatCode = badge.code === "FN" ? "DL" : badge.code;
+  const whoName = shortPersonName(whoLabel(p) || p?.name || "");
   foot.innerHTML = `
       <div class="phone-foot-bar">
         <div class="phone-sheet-grab" aria-hidden="true"></div>
-        <div class="phone-who" data-desk-hide="1">${escapeHtml(shortPersonName(whoLabel(p) || p?.name || ""))}${seatCode ? ` · ${escapeHtml(seatCode)}` : ""}</div>
+        <div class="phone-who" data-desk-hide="1">${seatMonoHtml(p?.role)}<span>${escapeHtml(whoName)}</span></div>
         <strong class="phone-boards-title">Boards</strong>
       </div>
       ${phoneSeatSheetHtml()}
@@ -1380,26 +1385,13 @@ function deskHopAccountFooterHtml() {
   const p = me();
   const clientDoor = isClient() || isHoursPage();
   const cid = clientDoor ? activeClientId() : "";
-  const door = STUDIO_ROLES.find((r) => r.role === p?.role);
-  const code = clientDoor
-    ? clientMark(cid)
-    : door?.label || jobMeta(p).code || "?";
-  const name = clientDoor
-    ? clientMeta(cid).label || "Client"
-    : displayName(p) || p?.name || "You";
-  const seatLine = clientDoor
-    ? "Client"
-    : [code, ROLE_LABEL[p?.role] || p?.role || ""].filter(Boolean).join(" · ");
+  const name = clientDoor ? clientMeta(cid).label || "Client" : shortPersonName(displayName(p) || p?.name || "") || "You";
+  const mono = clientDoor
+    ? `<span class="seat-mono" aria-hidden="true">${escapeHtml(clientMark(cid))}</span>`
+    : seatMonoHtml(p?.role);
   return `<div class="desk-hop-account">
-    <div class="desk-hop-account-head">
-      <strong>${escapeHtml(name)}</strong>
-      <small>${escapeHtml(seatLine)}</small>
-    </div>
-    ${
-      canDeskHop()
-        ? `<div class="desk-hop-section-label">Seat${isPinlessLogin() ? " · canary" : ""}</div>`
-        : ""
-    }
+    <div class="desk-hop-account-head">${mono}<strong>${escapeHtml(name)}</strong></div>
+    ${canDeskHop() ? `<div class="desk-hop-section-label">Switch seat${isPinlessLogin() ? " · canary" : ""}</div>` : ""}
   </div>`;
 }
 
@@ -1431,18 +1423,13 @@ function openDeskHopRolesMenu() {
   const curPerson = (state.db?.people || []).find((p) => p.id === cur);
   const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
   deskHopMenuRole = DESK_HOP_ROLES_MENU;
-  // Seat rows: "CODE · Name · Role" once (FIX2 §1 — blurb already embeds name; don't reuse it).
+  // Seat rows: round seat monogram + person name. Multi-seat roles show "N seats ›".
   const seats = roles
     .map((row) => {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
-      const code = row.label || JOB_BADGE[row.role]?.code || "?";
-      const who = multi
-        ? `${row.people.length} seats`
-        : shortPersonName(row.people[0]?.name || "");
-      const roleName = ROLE_LABEL[row.role] || row.role;
-      const line = multi ? `${roleName} · ${who}` : `${who} · ${roleName}`;
-      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}"><span class="desk-hop-code">${escapeHtml(code)}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(line)}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>`;
+      const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}">${seatMonoHtml(row.role)}<span class="desk-hop-menu-copy"><strong>${escapeHtml(who)}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>`;
     })
     .join("");
   const html = `${deskHopAccountFooterHtml()}${seats}${deskHopPrefsFooterHtml()}`;
@@ -1468,11 +1455,11 @@ function openDeskHopMenu(role) {
   const cur = state.session?.seatId || state.roleId || "";
   const marked = row.people.some((p) => p.id === cur) ? cur : "";
   deskHopMenuRole = role;
-  const back = `<button type="button" class="desk-hop-menu-item desk-hop-menu-back" role="menuitem" data-desk-hop-back="1"><span class="desk-hop-menu-check" aria-hidden="true">‹</span><span class="desk-hop-menu-copy"><strong>Roles</strong><small>${escapeHtml(row.blurb || row.label)}</small></span></button>`;
+  const back = `<button type="button" class="desk-hop-menu-item desk-hop-menu-back" role="menuitem" data-desk-hop-back="1"><span class="desk-hop-menu-check" aria-hidden="true">‹</span><span class="desk-hop-menu-copy"><strong>Back</strong></span></button>`;
   const seats = row.people
     .map((p) => {
       const on = p.id === marked;
-      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}"><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span><span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong><small>${escapeHtml(row.blurb || row.label)}</small></span></button>`;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}">${seatMonoHtml(role)}<span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span></button>`;
     })
     .join("");
   const html = back + seats;
@@ -1577,10 +1564,11 @@ function paintDeskHop() {
   const curRole = curPerson && DESK_HOP_ROLES.includes(curPerson.role) ? curPerson.role : "";
   const curRow = canDeskHop() ? roles.find((row) => row.role === curRole) || roles[0] : null;
   const clientDoor = isClient() || isHoursPage();
-  const label =
-    curRow?.label ||
-    (clientDoor ? clientMark(activeClientId()) : jobMeta(me()).code) ||
-    "You";
+  const myRole = me()?.role || "";
+  const code = clientDoor ? clientMark(activeClientId()) : seatCode(myRole);
+  const label = clientDoor
+    ? clientMeta(activeClientId()).label || "Client"
+    : shortPersonName(me()?.name || "") || "You";
   const title = "Account · Sound · Sign out";
   hop.hidden = false;
   ensureDeskHopRootBound(hop);
@@ -1600,10 +1588,13 @@ function paintDeskHop() {
   const lab = trigger.querySelector(".desk-hop-trigger-label");
   if (lab && lab.textContent !== label) lab.textContent = label;
   const av = trigger.querySelector(".desk-hop-avatar");
-  if (av && av.textContent !== label) av.textContent = String(label || "?").slice(0, 2);
+  if (av) {
+    if (av.textContent !== code) av.textContent = code;
+    av.classList.toggle("is-3", code.length > 2);
+    av.style.setProperty("--seat", clientDoor ? "" : SEAT_COLOR[myRole] || "");
+  }
   const roleEl = trigger.querySelector(".desk-hop-trigger-role");
-  const roleText = clientDoor ? "Client" : ROLE_LABEL[me()?.role] || "";
-  if (roleEl && roleEl.textContent !== roleText) roleEl.textContent = roleText;
+  if (roleEl && roleEl.textContent) roleEl.textContent = "";
   if (trigger.getAttribute("title") !== title) trigger.title = title;
   syncDeskHopTrigger();
   // Keep an open menu in sync, but fingerprints skip no-op innerHTML churn.
@@ -1790,10 +1781,10 @@ function paintStudioSeats(roles, error) {
     `<div class="login-seat-list">` +
     list
       .map((r) => {
-        const tag = r.label || JOB_BADGE[r.role]?.code || r.role;
+        const tag = seatCode(r.role);
         const title = r.blurb || ROLE_LABEL[r.role] || tag;
         return `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
-            <span class="login-seat-tag">${escapeHtml(tag)}</span>
+            ${seatMonoHtml(r.role)}
             <span class="login-seat-copy"><strong>${escapeHtml(title)}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
@@ -1934,12 +1925,9 @@ function showSeatPicker(seats) {
       `<div class="login-seat-list">` +
       seats
         .map((p) => {
-          const badge = JOB_BADGE[p.role] || { code: p.label || "", title: ROLE_LABEL[p.role] || "" };
-          const sub = badge.title || ROLE_LABEL[p.role] || "";
-          const line = sub ? `${p.name} · ${sub}` : p.name;
           return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
-            <span class="login-seat-tag">${escapeHtml(badge.code || "?")}</span>
-            <span class="login-seat-copy"><strong>${escapeHtml(line)}</strong></span>
+            ${seatMonoHtml(p.role)}
+            <span class="login-seat-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
         })
