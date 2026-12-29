@@ -26,8 +26,38 @@ def canary_on() -> bool:
 
 
 def published_on() -> bool:
-    """Cursor Apps / hosted canary — never pinless; Cursor identity opens seats."""
-    return os.environ.get("LG_BOARD_PUBLISHED", "").strip().lower() in _ON
+    """Cursor Apps / hosted canary — never pinless; Cursor identity opens seats.
+
+    The Apps host sets CURSOR_APP_ID (and VERCEL) for every published app.
+    It may start server.py directly, without deploy/canary/run-published.sh,
+    so those platform vars also mean published mode.
+    """
+    if os.environ.get("LG_BOARD_PUBLISHED", "").strip().lower() in _ON:
+        return True
+    if (os.environ.get("CURSOR_APP_ID") or "").strip():
+        return True
+    if (os.environ.get("VERCEL") or "").strip():
+        return True
+    return False
+
+
+def apply_hosted_defaults() -> None:
+    """Fill published-host paths when the platform starts server.py itself."""
+    if not published_on():
+        return
+    os.environ.setdefault("LG_BOARD_PUBLISHED", "1")
+    os.environ.setdefault("LG_BOARD_CANARY", "1")
+    os.environ.setdefault("LG_BOARD_PINLESS", "0")
+    os.environ.setdefault("LG_BOARD_CONSTRUCTOR_WRITES", "1")
+    if not (os.environ.get("LG_BOARD_BIND") or "").strip():
+        os.environ["LG_BOARD_BIND"] = "0.0.0.0"
+    if not (os.environ.get("LG_BOARD_PUBLIC") or "").strip():
+        os.environ["LG_BOARD_PUBLIC"] = str(ROOT / "public-v2")
+    if not (os.environ.get("LG_BOARD_DB") or "").strip():
+        os.environ["LG_BOARD_DB"] = str(ROOT / "data" / "canary-desk-v2" / "db.json")
+    port = (os.environ.get("PORT") or "").strip()
+    if port and not (os.environ.get("LG_BOARD_PORT") or "").strip():
+        os.environ["LG_BOARD_PORT"] = port
 
 
 def pinless_on() -> bool:

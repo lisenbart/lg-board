@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def main() -> int:
@@ -63,13 +65,15 @@ def main() -> int:
         print("refusing: source and dest are the same file", file=sys.stderr)
         return 1
     dest.write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"canary desk ready: {dest.relative_to(ROOT)} ({len(db.get('tasks') or [])} tasks)")
+    try:
+        shown = dest.relative_to(ROOT)
+    except ValueError:
+        shown = dest
+    print(f"canary desk ready: {shown} ({len(db.get('tasks') or [])} tasks)")
     # Published Cursor Apps: no PIN file bootstrap — seats open via Cursor identity.
-    if (__import__("os").environ.get("LG_BOARD_PUBLISHED") or "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-    }:
+    import board_env
+
+    if board_env.published_on():
         return 0
     pins = ROOT / "data" / "secrets" / "pins.json"
     env_pins = bool((__import__("os").environ.get("BOARD_PINS_JSON") or "").strip())

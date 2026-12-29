@@ -2094,12 +2094,13 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             self.send_error(404, "index missing")
             return
-        if board_env.canary_on() or board_env.pinless_on() or board_env.published_on():
+        published = self._published_request()
+        if board_env.canary_on() or board_env.pinless_on() or published:
             boot_obj = {
-                "canary": bool(board_env.canary_on()),
-                "pinless": bool(board_env.pinless_on()),
-                "published": bool(board_env.published_on()),
-                "cursorOpen": bool(board_env.published_on()),
+                "canary": bool(board_env.canary_on() or published),
+                "pinless": bool(board_env.pinless_on()) and not published,
+                "published": published,
+                "cursorOpen": published,
                 "build": BUILD,
             }
             boot = (
@@ -2142,6 +2143,18 @@ class Handler(SimpleHTTPRequestHandler):
             proto = "https" if self._cookie_secure() else "http"
         host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "127.0.0.1:43141")
         return f"{proto}://{host.split(',')[0].strip()}"
+
+    def _published_request(self) -> bool:
+        """Published Apps host, including a process started without the start script."""
+        if board_env.published_on():
+            return True
+        if cursor_identity_io.token_from_headers(self.headers):
+            return True
+        host = (
+            self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
+        )
+        host = host.split(",")[0].strip().split(":")[0].lower()
+        return host.endswith(".apps.grok.bot") or host.endswith(".grok.bot")
 
     def _cookie_secure(self) -> bool:
         proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
@@ -2334,6 +2347,10 @@ class Handler(SimpleHTTPRequestHandler):
                 pack.pop("boardDriveBackup", None)
                 backup = pack.get("backup") if isinstance(pack.get("backup"), dict) else {}
                 pack["backup"] = {"ok": bool(backup.get("ok"))}
+            if self._published_request():
+                pack["published"] = True
+                pack["cursorOpen"] = True
+                pack["pinless"] = False
             self._json(200, pack)
             return
         if path == "/api/tasks/video/progress":
@@ -3022,11 +3039,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(429, {"error": blocked})
                 return
             owner_ok = False
-            pinless = bool(board_env.pinless_on())
+            published = self._published_request()
+            pinless = bool(board_env.pinless_on()) and not published
             # Published private/team app: Cursor gate already signed the viewer in.
             # Verify identity JWT, then allow seat pick without board PIN (not pinless).
             cursor_person = None
-            if board_env.published_on():
+            if published:
                 cursor_person = cursor_identity_io.person_from_headers(self.headers)
             cursor_open = bool(cursor_person)
             open_seat = bool(pinless or cursor_open)
@@ -3044,7 +3062,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json(403, {"error": "wrong login or PIN"})
                     return
             elif door == "client":
-                if board_env.published_on() and not cursor_open:
+                if published and not cursor_open:
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "sign in with Cursor first"})
                     return
@@ -3061,7 +3079,7 @@ class Handler(SimpleHTTPRequestHandler):
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "wrong login or PIN"})
                     return
-                if board_env.published_on() and not cursor_open:
+                if published and not cursor_open:
                     auth_io.note_login_fail(peer)
                     self._json(403, {"error": "sign in with Cursor first"})
                     return
@@ -3096,10 +3114,7 @@ class Handler(SimpleHTTPRequestHandler):
                         auth_io.note_login_fail(peer)
                         self._json(403, {"error": "DL is the owner seat"})
                         return
-                if (
-                    board_env.published_on()
-                    and cursor_identity_io.is_owner(cursor_person)
-                ):
+                if published and cursor_identity_io.is_owner(cursor_person):
                     # Owner may start on LP / crew and hop back to DL.
                     owner_ok = True
             else:
@@ -3177,7 +3192,7 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                     # Belt: never land a finance seat via crew PIN when owner gate is on.
                     if str(person.get("role") or "") == "finance" and not owner_ok:
-                        if board_env.published_on() or (
+                        if published or (
                             owner_auth_io.owner_gate_on() and not open_seat
                         ):
                             auth_io.note_login_fail(peer)
@@ -5987,11 +6002,36 @@ def _repair_playtika_sgh_bg() -> None:
         print(f"[drive] playtika SGH repair: {e}", flush=True)
 
 
+def _refresh_runtime_paths() -> None:
+    """Re-read public/db/port after hosted defaults are applied."""
+    global PUBLIC, PORT, DB_PATH
+    raw = os.environ.get("LG_BOARD_PUBLIC", "").strip()
+    PUBLIC = Path(raw) if raw else ROOT / "public"
+    if not PUBLIC.is_absolute():
+        PUBLIC = ROOT / PUBLIC
+    PORT = board_env.port()
+    DB_PATH = board_env.db_path()
+
+
+def _seed_published_db() -> None:
+    """Published pack has no gitignored db. Copy the seed once if the file is missing."""
+    if not board_env.published_on() or DB_PATH.exists():
+        return
+    import subprocess
+    import sys
+
+    subprocess.check_call(
+        [sys.executable, str(ROOT / "tools" / "prep_canary_desk.py")],
+        cwd=str(ROOT),
+    )
+
+
 def main() -> None:
     global PORT, DB_PATH
     board_env.assert_mirror_isolated()
-    PORT = board_env.port()
-    DB_PATH = board_env.db_path()
+    board_env.apply_hosted_defaults()
+    _refresh_runtime_paths()
+    _seed_published_db()
     db = load_db()
     play_stats = _refresh_playables(db)
     ym = str((db.get("meta") or {}).get("month") or "2026-10")

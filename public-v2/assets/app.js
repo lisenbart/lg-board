@@ -407,6 +407,8 @@ function adoptVersionFeatures(pack) {
 }
 function isPinlessLogin() {
   // UI: skip board PIN form for local pinless OR published Cursor-open.
+  // The published phone host is already behind Grok Build sign-in.
+  if (isCursorAppHost()) return true;
   const boot = bootFlags();
   if (boot?.pinless || boot?.cursorOpen) return true;
   if (state.features?.pinless || state.features?.cursorOpen) return true;
@@ -1848,7 +1850,7 @@ function paintStudioSeats(roles, error) {
     el.addEventListener("click", () => {
       const role = list.find((r) => r.role === el.dataset.role);
       if (!role) return;
-      if (pinless) {
+      if (pinless || isPinlessLogin()) {
         state.loginRole = role;
         state.loginPin = "";
         submitDoorLogin();

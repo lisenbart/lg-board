@@ -99,9 +99,14 @@ def is_owner(person: dict[str, Any] | None) -> bool:
     return bool(email) and email in OWNER_EMAILS
 
 
+def token_from_headers(headers) -> str:
+    """Raw identity JWT from the gate, or empty. Never log the return value."""
+    return _header_get(headers, _HEADER_V2) or _header_get(headers, _HEADER_V1)
+
+
 def person_from_headers(headers) -> dict[str, Any] | None:
     """Verified Cursor person from request headers, or None."""
-    token = _header_get(headers, _HEADER_V2) or _header_get(headers, _HEADER_V1)
+    token = token_from_headers(headers)
     got = verify_token(token)
     if not got.get("verified"):
         return None
