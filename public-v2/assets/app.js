@@ -4296,7 +4296,7 @@ function searchQuery() {
 }
 function searchHtml() {
   const on = Boolean(String(state.search || "").trim());
-  return `<label class="search-wrap">
+  return `<label class="search-wrap${on ? " is-filled" : ""}">
     <input class="search" placeholder="Search project" />
     <button type="button" class="search-clear" ${on ? "" : "hidden"} aria-label="Clear search">×</button>
   </label>`;
@@ -4306,6 +4306,9 @@ function bindSearch() {
   const clear = $("toolbar")?.querySelector(".search-clear");
   if (!box) return;
   box.value = state.search || "";
+  box.closest(".search-wrap")?.addEventListener("click", () => {
+    box.focus();
+  });
   box.addEventListener("input", () => {
     state.search = box.value;
     state.searchFocus = true;
@@ -5348,7 +5351,11 @@ function paintClientHeader() {
   }
   sw.hidden = false;
   sw.classList.toggle("is-single", dirs.length < 2);
-  sw.innerHTML = dirs
+  const shown = [...dirs].sort((a, b) => {
+    const rank = (id) => (id === "playables" ? 0 : id === "mgx" ? 1 : 2);
+    return rank(a.id) - rank(b.id);
+  });
+  sw.innerHTML = shown
     .map(
       (d) =>
         `<button type="button" class="ios-seg${d.id === state.direction ? " is-on" : ""}" data-dir="${escapeHtml(d.id)}"${dirs.length < 2 ? " disabled" : ""}>${escapeHtml(d.label)}</button>`,

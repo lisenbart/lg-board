@@ -2324,3 +2324,27 @@ html:not(.phone-ui) #deskToolbar .toolbar > #btnEmail { order: 3; }
 html:not(.phone-ui) #deskToolbar .toolbar > #btnDrivePull,
 html:not(.phone-ui) #deskToolbar .toolbar > a.btn { order: 4; }
 html:not(.phone-ui) #deskToolbar .toolbar > #btnClientLink { order: 5; }
+
+/* Narrow desk: the loupe opens the search field. */
+@container main (max-width: 1000px) {
+  html:not(.phone-ui) #deskToolbar .search-wrap:focus-within,
+  html:not(.phone-ui) #deskToolbar .search-wrap.is-filled {
+    flex: 0 0 200px;
+    width: 200px;
+    min-width: 200px;
+    max-width: 200px;
+  }
+  html:not(.phone-ui) #deskToolbar .search-wrap:focus-within .search,
+  html:not(.phone-ui) #deskToolbar .search-wrap.is-filled .search {
+    width: 100%;
+    min-width: 0;
+    padding: 0 28px 0 28px;
+    color: var(--rd-ink);
+    font-size: 13.5px;
+    background-image: none;
+  }
+  html:not(.phone-ui) #deskToolbar .search-wrap:focus-within .search::placeholder,
+  html:not(.phone-ui) #deskToolbar .search-wrap.is-filled .search::placeholder {
+    color: var(--rd-muted);
+  }
+}
