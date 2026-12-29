@@ -237,7 +237,6 @@ html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host)
   display: inline-flex !important;
 }
 @media (max-width: 1100px) {
-  html:not(.phone-ui) #railPin { display: none !important; }
   html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .app {
     grid-template-columns: var(--rd-rail-w) minmax(0, 1fr);
   }
