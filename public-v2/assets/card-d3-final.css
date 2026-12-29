@@ -123,8 +123,8 @@ html body #drawer#drawer#drawer.drawer.d3 .notes-loop-btn{flex:1!important;heigh
 html body #drawer#drawer#drawer.drawer.d3 .notes-loop-btn.is-on{background:#fff!important;color:var(--f-ink)!important;box-shadow:0 1px 2px rgba(0,0,0,.12)!important}
 html body #drawer#drawer#drawer.drawer.d3 .d3-notes textarea#stComment{min-height:72px!important}
 html body #drawer#drawer#drawer.drawer.d3 .notes-draft:empty{display:none!important}
-html body #drawer#drawer#drawer.drawer.d3 .d3-note-ov{position:absolute;inset:0;z-index:60;background:rgba(28,28,30,.45);display:flex;align-items:flex-start;justify-content:center;padding:96px 24px 24px;overflow:auto}
-html body #drawer#drawer#drawer.drawer.d3 .d3-note-pp{width:100%;max-width:432px;background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);overflow:hidden}
+html body #drawer#drawer#drawer.drawer.d3 .d3-note-ov{position:absolute;inset:0;z-index:60;background:rgba(28,28,30,.45);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+html body #drawer#drawer#drawer.drawer.d3 .d3-note-pp{width:100%;max-width:432px;margin:auto;max-height:100%;background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);overflow:hidden}
 html body #drawer#drawer#drawer.drawer.d3 .d3-note-ph{display:flex;align-items:center;gap:8px;height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--f-line);font-size:12px;font-weight:500;color:var(--f-meta)}
 html body #drawer#drawer#drawer.drawer.d3 .d3-note-ph strong{font-size:14px;font-weight:600;color:var(--f-ink)}
 html body #drawer#drawer#drawer.drawer.d3 .d3-note-ph .d3-new{margin-left:0}
