@@ -1161,3 +1161,242 @@ html.phone-ui .status-pop .status-pop-head.is-now { display: flex; flex-directio
 html.phone-ui .status-pop .status-pop-head.is-now #statusPopCurrent { order: -1; margin: 0; font-size: 13px; color: inherit !important; opacity: .85; }
 html.phone-ui .status-pop .status-pop-head.is-now #statusPopTitle { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: inherit !important; }
 html.phone-ui .status-pop .status-pop-head.is-now::after { content: attr(data-hint); margin-top: 6px; font-size: 12px; font-weight: 500; opacity: .8; }
+
+/* ==========================================================================
+   CLIENT PAGE (/superplay, /playtika, /slotomania)
+   Paste at the very END of look.css (the last stylesheet that loads).
+   Active only with html.client-page, which app.js sets when isClient().
+   The studio board and DL Hours never get this class.
+   ========================================================================== */
+html.client-page.hours-host body { min-width: 0; }
+
+/* One scroller for the whole page, so header and table always share edges */
+html.client-page.hours-host .main {
+  display: block;
+  padding: 40px 32px 56px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+html.client-page.hours-host .main > .topbar,
+html.client-page.hours-host .main > #board {
+  width: max(62%, 720px);
+  max-width: min(100%, 980px);
+  margin: 0 auto;
+}
+html.client-page.hours-host .main > #board {
+  display: block;
+  padding: 0;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
+/* ---- header ---- */
+html.client-page.hours-host .main > .topbar {
+  height: auto;
+  min-height: 0;
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--rd-side) !important;
+}
+html.client-page.hours-host .topbar .top-row {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  gap: 16px;
+  align-items: center;
+  background: transparent !important;
+}
+html.client-page.hours-host .door-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: #fff;
+  object-fit: contain;
+}
+html.client-page.hours-host .title-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  margin-right: auto;
+  min-width: 0;
+}
+html.client-page.hours-host .board-overline {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  color: #fff;
+}
+html.client-page.hours-host .board-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--rd-side-sub);
+}
+html.client-page.hours-host .month-switch {
+  height: 44px;
+  padding: 0;
+  border-radius: 22px;
+  background: #2a2148;
+  box-shadow: none;
+}
+html.client-page.hours-host .month-switch .month-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 18px;
+  color: #fff;
+}
+html.client-page.hours-host .month-switch .month-now { min-width: 116px; padding: 0; }
+html.client-page.hours-host .month-switch .month-now strong { font-size: 14px; font-weight: 600; color: #fff; }
+html.client-page.hours-host .month-switch .month-short { display: none; }
+html.client-page.hours-host .top-end { flex: 0 0 auto; margin: 0; padding: 0; }
+html.client-page.hours-host #signOut {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: #2a2148;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+html.client-page.hours-host #signOut .sign-out-icon { display: none; }
+
+/* ---- blocks under the header ---- */
+html.client-page.hours-host .door.client-door { min-height: 0; overflow: visible; }
+html.client-page.hours-host .door .door-in { display: flex; flex-direction: column; gap: 24px; }
+html.client-page.hours-host .client-door-toolbar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
+html.client-page.hours-host .client-door-spacer { flex: 1; }
+html.client-page.hours-host .sp-kpis .kpi,
+html.client-page.hours-host .sp-download .btn {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+html.client-page.hours-host .sp-kpis .kpi span { font-size: 13.5px; font-weight: 600; color: var(--rd-ink); }
+html.client-page.hours-host .sp-kpis .kpi.on span { color: #fff; }
+
+/* ---- Playtika hour bank: own class, NOT .hours-kpis/.fin-kpis/.kpi
+        (those carry display:grid !important for the studio screens) ---- */
+html.client-page.hours-host .door-bank {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--rd-line);
+  box-shadow: 0 0 0 1px var(--rd-line);
+}
+html.client-page.hours-host .door-bank > div {
+  display: block;
+  flex: 1 1 112px;
+  min-width: 0;
+  height: auto;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--rd-card);
+}
+html.client-page.hours-host .door-bank > div.is-hero { background: var(--rd-hero); }
+html.client-page.hours-host .door-bank > div > * { display: block; }
+html.client-page.hours-host .door-bank > div span { font-size: 12px; font-weight: 600; color: #58585d; }
+html.client-page.hours-host .door-bank > div b { margin: 2px 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+html.client-page.hours-host .door-bank > div small { font-size: 12px; color: #58585d; }
+
+/* ---- list: status first, project name right next to it ---- */
+html.client-page.hours-host .door-list {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--rd-card);
+  box-shadow: 0 0 0 1px var(--rd-line);
+}
+html.client-page.hours-host .door-grp,
+html.client-page.hours-host .door-row,
+html.client-page.hours-host .door-tot {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 48px;
+  min-height: 58px;
+  padding: 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--rd-line-row);
+}
+html.client-page.hours-host .door-list.has-hours > div { grid-template-columns: 156px minmax(0, 1fr) 72px; }
+html.client-page.hours-host .door-list > div:last-child { border-bottom: 0; }
+html.client-page.hours-host .door-grp {
+  min-height: 46px;
+  background: var(--rd-card-soft);
+  color: #6b6b70;
+  font-size: 13px;
+  font-weight: 600;
+}
+html.client-page.hours-host .door-row b {
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.client-page.hours-host .door-row .pill { justify-self: start; width: 156px; min-width: 0; max-width: none; height: 30px; margin: 0; font-size: 13px; }
+html.client-page.hours-host .door-num { font-size: 15.5px; text-align: right; font-variant-numeric: tabular-nums; }
+html.client-page.hours-host .door-grp .door-num { font-size: 13px; }
+html.client-page.hours-host .door-tot { background: var(--rd-card-soft); font-size: 15.5px; font-weight: 700; }
+html.client-page.hours-host .door-grp [data-report-sort] { cursor: pointer; }
+
+/* ---- phone: same order, one project = one line ---- */
+@media (max-width: 640px) {
+  html.client-page.hours-host .main { padding: 0 16px 32px; }
+  html.client-page.hours-host .main > .topbar,
+  html.client-page.hours-host .main > #board { width: 100%; max-width: none; }
+  html.client-page.hours-host .main > .topbar {
+    width: auto;
+    margin: 0 -16px 20px;
+    padding: 20px 16px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    border-radius: 0;
+  }
+  html.client-page.hours-host .topbar .top-row { gap: 8px; }
+  html.client-page.hours-host .door-mark { width: 40px; height: 40px; border-radius: 10px; }
+  html.client-page.hours-host .board-title { display: none; }
+  html.client-page.hours-host .board-overline { font-size: 19px; line-height: 24px; }
+  html.client-page.hours-host .month-switch { margin: 0; }
+  html.client-page.hours-host .month-switch .month-btn { width: 36px; }
+  html.client-page.hours-host .month-switch .month-now { min-width: 0; }
+  html.client-page.hours-host .month-switch .month-now strong { font-size: 13.5px; white-space: nowrap; }
+  html.client-page.hours-host .month-switch .month-long { display: none; }
+  html.client-page.hours-host .month-switch .month-short { display: inline; }
+  html.client-page.hours-host #signOut { width: 44px; padding: 0; }
+  html.client-page.hours-host #signOut .sign-out-text { display: none; }
+  html.client-page.hours-host #signOut .sign-out-icon { display: block; }
+
+  html.client-page.hours-host .door .door-in { gap: 20px; }
+  html.client-page.hours-host .door-bank > div { flex: 1 1 auto; padding: 14px 10px; }
+  html.client-page.hours-host .door-bank > div span { font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+  html.client-page.hours-host .door-bank > div b { margin: 4px 0 0; font-size: 17px; line-height: 22px; }
+  html.client-page.hours-host .door-bank > div small { display: none; }
+
+  html.client-page.hours-host .door-grp,
+  html.client-page.hours-host .door-row,
+  html.client-page.hours-host .door-tot { grid-template-columns: 98px minmax(0, 1fr); column-gap: 12px; padding: 0 14px; }
+  html.client-page.hours-host .door-list.has-hours > div { grid-template-columns: 98px minmax(0, 1fr) auto; }
+  html.client-page.hours-host .door-row .pill { width: 98px; height: 28px; padding: 0 4px; font-size: 12px; }
+  html.client-page.hours-host .door-row b,
+  html.client-page.hours-host .door-num,
+  html.client-page.hours-host .door-tot { font-size: 13px; }
+
+  /* heading row on phone: group name on the left, Hours (Playtika) on the right */
+  html.client-page.hours-host .door-list > div.door-grp { grid-template-columns: minmax(0, 1fr) auto; }
+  html.client-page.hours-host .door-list > div.door-grp > :first-child { display: none; }
+  html.client-page.hours-host .door-list > div.door-tot { display: none; }
+  html.client-page.hours-host .door-list > div:nth-last-child(2):has(+ .door-tot) { border-bottom: 0; }
+}
+
+/* Client month arrows stay visible: board.css hover paints a light circle under the white glyph. */
+html.client-page.hours-host .month-switch .month-btn:hover,
+html.client-page.hours-host .month-switch .month-btn:focus-visible {
+  background: #3a315c;
+  color: #fff;
+}

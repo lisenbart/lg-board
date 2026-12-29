@@ -2464,6 +2464,11 @@ function isFinance() {
 function isClient() {
   return me()?.role === "client" || state.session?.role === "client" || isHoursPage();
 }
+function isClientDoor() {
+  // /hours is DL Hours. isClient() is also true there, so the client page skin must not follow it.
+  if (/^\/hours\/?$/.test(location.pathname)) return false;
+  return me()?.role === "client" || state.session?.role === "client";
+}
 function isDesigner() {
   return me().role === "designer";
 }
@@ -4409,7 +4414,13 @@ function renderWho() {
   const door = isClient() || isHoursPage();
   if (out) {
     out.hidden = !door;
-    out.textContent = "Sign out";
+    if (document.documentElement.classList.contains("client-page")) {
+      out.setAttribute("aria-label", "Sign out");
+      out.innerHTML = `<span class="sign-out-text">Sign out</span><svg class="sign-out-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 7V5.5A1.5 1.5 0 0 1 11.5 4H19v16h-7.5A1.5 1.5 0 0 1 10 18.5V17"/><path d="M14 12H4"/><path d="M7 9l-3 3 3 3"/></svg>`;
+    } else {
+      out.removeAttribute("aria-label");
+      out.textContent = "Sign out";
+    }
   }
   const tools = out?.closest(".who-tools") || sel?.closest(".who-tools");
   if (tools) tools.hidden = !door;
@@ -4430,7 +4441,11 @@ function renderMonth() {
   const short = isPhone()
     ? new Date(`${state.month || "2026-12"}-01T12:00:00`).toLocaleString("en-US", { month: "short" })
     : monthLabel(state.month);
-  $("monthLabel").textContent = short;
+  if (document.documentElement.classList.contains("client-page")) {
+    $("monthLabel").innerHTML = `<span class="month-long">${escapeHtml(monthLabel(state.month))}</span><span class="month-short">${escapeHtml(monthLabelShort(state.month))}</span>`;
+  } else {
+    $("monthLabel").textContent = short;
+  }
   if ($("monthMeta")) $("monthMeta").textContent = "";
   $("monthLabel").parentElement.classList.toggle("this-month", here);
 }
@@ -5077,6 +5092,7 @@ function renderChrome() {
   const clientHours = isClient() || isHoursPage();
   const doorMark = $("doorMark");
   if (doorMark) doorMark.hidden = !clientHours;
+  document.documentElement.classList.toggle("client-page", isClientDoor());
   if (title) {
     title.hidden = false;
     if (clientHours) {
@@ -5084,7 +5100,8 @@ function renderChrome() {
       const kind = cid === "playtika" ? "Hours" : "Projects";
       const mon = String(monthLabel(state.month) || "").split(" ")[0] || "";
       if (overline) overline.textContent = label;
-      title.textContent = mon ? `${kind} · ${mon}` : kind;
+      title.textContent =
+        document.documentElement.classList.contains("client-page") ? kind : mon ? `${kind} · ${mon}` : kind;
       title.removeAttribute("data-door-by");
     } else if (
       state.view === "board" ||
@@ -8296,6 +8313,23 @@ function bindPlaytikaBankInputs(box) {
   });
 }
 
+function clientBankHtml(bank) {
+  if (!bank) return "";
+  const num = (v) => fmtReportNum(Number(v) || 0, 1);
+  const left = Number(bank.left) || 0;
+  const warn = Number(bank.warnBelow) || 40;
+  const mon = monthLabel(state.month).split(" ")[0] || "";
+  const cell = (label, value, note, cls = "") =>
+    `<div${cls ? ` class="${cls}"` : ""}><span>${escapeHtml(label)}</span><b>${value}</b><small>${escapeHtml(note)}</small></div>`;
+  return `<div class="door-bank">
+    ${cell(`Left${left <= warn ? " · order more" : ""}`, `${num(left)} h`, `order more below ${warn} h`, "is-hero")}
+    ${cell("Carry", num(bank.carry), "from previous order")}
+    ${cell("Orders", num(bank.orderHours), "new credits")}
+    ${cell("Used", num(bank.used), "all months")}
+    ${cell("This month", num(bank.usedMonth), mon)}
+  </div>`;
+}
+
 function renderClientReport() {
   if (isFinance() && !isClient() && state.hoursClient === "all") {
     $("board").innerHTML = hoursPageChrome({
@@ -8329,10 +8363,13 @@ function renderClientReport() {
     });
   };
   if (!all.length) {
-    $("board").innerHTML = wrapDlHours(
+    const emptyMonth = emptyStateHtml(`No projects in ${monthLabel(state.month)}.`, "");
+    $("board").innerHTML = isClientDoor()
+      ? `<section class="door client-door"><div class="door-in">${clientBankHtml(bank)}${emptyMonth}</div></section>`
+      : wrapDlHours(
       `
       ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : isClient() ? playtikaHoursStripHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
-      ${emptyStateHtml(`No projects in ${monthLabel(state.month)}.`, "")}`,
+      ${emptyMonth}`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
@@ -8343,10 +8380,13 @@ function renderClientReport() {
     return;
   }
   if (!tasks.length) {
-    $("board").innerHTML = wrapDlHours(
+    const emptyList = emptyStateHtml(state.hoursDone ? "No Done or Closed projects." : "No projects match.", "");
+    $("board").innerHTML = isClientDoor()
+      ? `<section class="door client-door"><div class="door-in">${clientBankHtml(bank)}${emptyList}</div></section>`
+      : wrapDlHours(
       `
       ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : isClient() ? playtikaHoursStripHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
-      ${emptyStateHtml(state.hoursDone ? "No Done or Closed projects." : "No projects match.", "")}`,
+      ${emptyList}`,
       { actions: hoursDownload }
     );
     if (isFinance() && !isClient()) {
@@ -8493,7 +8533,7 @@ function renderClientReport() {
       .join("");
     return `<div class="door-grp"><span>${escapeHtml(sec.label)}</span><span>${sec.rows.length}</span></div>${rows}`;
   };
-  // Client door: table look (name · status). Finance Hours keeps the hours table.
+  // DL Hours SuperPlay / Slotomania keep the previous name · status list.
   const doorListHtml = () => {
     const parts = [`<div class="door-head"><span>${escapeHtml(year)} project name</span><span>Status</span></div>`];
     let totN = 0;
@@ -8508,9 +8548,50 @@ function renderClientReport() {
     parts.push(`<div class="door-tot"><span>${escapeHtml(totLabel)}</span><span>${totN}</span></div>`);
     return `<div class="door-list" role="list">${parts.join("")}</div>`;
   };
-  const sheets = hideHours && isClient()
-    ? doorListHtml()
-    : [
+  const clientDoor = isClientDoor();
+  const doorHours = ptClient && clientDoor;
+  const plural = (n) => `${n} project${n === 1 ? "" : "s"}`;
+  const doorSort = reportSortState();
+  const doorSortAttr = (key) =>
+    doorHours
+      ? ` data-report-sort="${key}" role="columnheader" aria-sort="${
+          doorSort.key === key ? (doorSort.dir === "desc" ? "descending" : "ascending") : "none"
+        }"`
+      : ` role="columnheader"`;
+  const doorSortMark = (key) =>
+    doorHours && doorSort.key === key ? (doorSort.dir === "desc" ? " ↓" : " ↑") : "";
+  const clientDoorSectionHtml = (sec) => {
+    const rows = sec.rows
+      .map((t) => {
+        const hint = doorHours ? lengthHoursHint(t) : "";
+        return `<div class="door-row" role="row">${statusChip(t)}<b title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</b>${
+          doorHours ? `<span class="door-num" title="${escapeHtml(hint)}">${fmtReportNum(hoursOf(t), 1)}</span>` : ""
+        }</div>`;
+      })
+      .join("");
+    return `<div class="door-grp" role="row">
+      <span${doorSortAttr("status")}>Status${doorSortMark("status")}</span>
+      <span${doorSortAttr("name")}>${escapeHtml(sec.label)} · ${plural(sec.rows.length)}${doorSortMark("name")}</span>
+      ${doorHours ? `<span class="door-num"${doorSortAttr("hours")}>Hours${doorSortMark("hours")}</span>` : ""}
+    </div>${rows}`;
+  };
+  const clientDoorListHtml = () => {
+    const shown = sections.filter((sec) => {
+      const dir = String(sec.dir || sec.direction || "").toLowerCase();
+      return !state.hoursDir || !dir || dir === state.hoursDir;
+    });
+    const n = shown.reduce((s, sec) => s + sec.rows.length, 0);
+    const h = shown.reduce((s, sec) => s + (Number(sec.hours) || 0), 0);
+    const total = doorHours
+      ? `<div class="door-tot" role="row"><span>Total</span><span>${plural(n)}</span><span class="door-num">${fmtReportNum(h, 1)}</span></div>`
+      : "";
+    return `<div class="door-list${doorHours ? " has-hours" : ""}" role="table">${shown.map(clientDoorSectionHtml).join("")}${total}</div>`;
+  };
+  const sheets = clientDoor
+    ? clientDoorListHtml()
+    : hideHours && isClient()
+      ? doorListHtml()
+      : [
         showMgx ? sheetHtml("mgx", "MGX total", mgx) : "",
         showPlay ? sheetHtml("play", "Playable total", play) : "",
       ]
@@ -8555,6 +8636,19 @@ function renderClientReport() {
   $("board").innerHTML =
     isFinance() && !isClient()
       ? wrapDlHours(reportBody, { actions: hoursDownload })
+      : clientDoor
+        ? `<section class="door client-door">
+      <div class="door-in">
+        ${clientBankHtml(bank)}
+        <div class="door-bar client-door-toolbar">
+          <div class="sp-kpis">${topKpis}</div>
+          <div class="client-door-spacer" aria-hidden="true"></div>
+          <div class="sp-download">${hoursDownload}</div>
+        </div>
+        ${sheets}
+        ${clientStatusNote.replace("client-status-note", "door-legend client-status-note")}
+      </div>
+    </section>`
       : hideHours && isClient()
         ? `<section class="door client-door">
       <div class="door-in">
@@ -8565,7 +8659,7 @@ function renderClientReport() {
         </div>
         ${bankBlock}
         ${sheets}
-        ${clientStatusNote.replace('client-status-note', 'door-legend client-status-note')}
+        ${clientStatusNote.replace("client-status-note", "door-legend client-status-note")}
       </div>
     </section>`
       : `<section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
@@ -19720,6 +19814,7 @@ function render() {
   syncDirection();
   if (isClient() && state.view !== "report") state.view = "report";
   pinchPhoneView();
+  document.documentElement.classList.toggle("client-page", isClientDoor());
   renderWho();
   renderChrome();
   renderPhoneBar();
