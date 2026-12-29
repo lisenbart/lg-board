@@ -7719,6 +7719,25 @@ function stampParts(d) {
   }).format(at);
   return { date, time, city: viewerCity(zone), zone };
 }
+let hoursStampTimer = 0;
+function paintHoursStamp() {
+  const el = $("spStamp");
+  if (!el) return false;
+  const { date, time, city } = stampParts();
+  el.innerHTML = `<b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span>`;
+  return true;
+}
+function startHoursStamp() {
+  paintHoursStamp();
+  clearInterval(hoursStampTimer);
+  hoursStampTimer = setInterval(() => {
+    if (!paintHoursStamp()) clearInterval(hoursStampTimer);
+  }, 1000);
+}
+function hoursStampKpi() {
+  const { date, time, city } = stampParts();
+  return `<div class="kpi sp-stamp door-stamp" id="spStamp"><b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span></div>`;
+}
 function hoursXlsxName(res) {
   const raw = res.headers.get("Content-Disposition") || "";
   const m = raw.match(/filename="([^"]+)"/i);
@@ -8325,6 +8344,7 @@ function clientBankHtml(bank) {
     ${cell(`Left${left <= warn ? " · order more" : ""}`, `${num(left)} h`, `order more below ${warn} h`, "is-hero")}
     ${cell("Carry", num(bank.carry), "from previous order")}
     ${cell("Orders", num(bank.orderHours), "new credits")}
+    ${cell("Paid", num(bank.paidHours), "paid hours")}
     ${cell("Used", num(bank.used), "all months")}
     ${cell("This month", num(bank.usedMonth), mon)}
   </div>`;
@@ -8349,8 +8369,11 @@ function renderClientReport() {
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
   if (isClient() && state.hoursDone && !doneCount) state.hoursDone = false;
   const scoped = isClient() && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
-  // Full month list — no Search strip on Hours.
-  const tasks = reportSortedTasks(scoped);
+  const q = isClientDoor() ? searchQuery() : "";
+  // Client doors keep the LIVE search. DL Hours stays the full month list.
+  const tasks = reportSortedTasks(
+    q ? scoped.filter((t) => String(t.name || "").toLowerCase().includes(q)) : scoped,
+  );
   const year = String(state.month || "").slice(0, 4) || "2026";
   const hoursDownload = `<button type="button" class="btn" id="btnHoursXlsx">Download Excel</button>`;
   const wrapDlHours = (inner, chrome = {}) => {
@@ -8362,10 +8385,34 @@ function renderClientReport() {
       actions: chrome.actions || "",
     });
   };
+  const clientDoorChrome = (body) => {
+    const mgxN = all.filter((t) => directionOf(t) === "mgx").length;
+    const playN = all.filter((t) => directionOf(t) === "playables").length;
+    const dirBtn = (count, label, dir) =>
+      count
+        ? `<button type="button" class="kpi${state.hoursDir === dir ? " on" : ""}" data-hours-dir="${dir}" aria-pressed="${state.hoursDir === dir ? "true" : "false"}"><span>${label} · ${count}</span></button>`
+        : "";
+    const kpis = `${hoursStampKpi()}${dirBtn(mgxN, "MGX", "mgx")}${dirBtn(playN, "Playable", "playables")}<button type="button" class="kpi${!state.hoursDone && !state.hoursDir ? " on" : ""}" data-hours-all="1" aria-pressed="${!state.hoursDone && !state.hoursDir ? "true" : "false"}"><span>All · ${all.length}</span></button><button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><span>Done · ${doneCount}</span></button>`;
+    return `<section class="door client-door">
+      <div class="door-in">
+        ${clientBankHtml(bank)}
+        <div class="door-bar client-door-toolbar">
+          <div class="sp-kpis">${kpis}</div>
+          <div class="client-door-spacer" aria-hidden="true"></div>
+          <label class="search-wrap door-search">
+            <input class="search" placeholder="Search project" />
+            <button type="button" class="search-clear" ${searchQuery() ? "" : "hidden"} aria-label="Clear search">×</button>
+          </label>
+          <div class="sp-download">${hoursDownload}</div>
+        </div>
+        ${body}
+      </div>
+    </section>`;
+  };
   if (!all.length) {
     const emptyMonth = emptyStateHtml(`No projects in ${monthLabel(state.month)}.`, "");
     $("board").innerHTML = isClientDoor()
-      ? `<section class="door client-door"><div class="door-in">${clientBankHtml(bank)}${emptyMonth}</div></section>`
+      ? clientDoorChrome(emptyMonth)
       : wrapDlHours(
       `
       ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : isClient() ? playtikaHoursStripHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
@@ -8376,13 +8423,17 @@ function renderClientReport() {
       bindHoursClientSwitch();
     }
     bindHoursDownload();
+    if (isClientDoor()) {
+      bindClientDoorChrome();
+      startHoursStamp();
+    }
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
   if (!tasks.length) {
     const emptyList = emptyStateHtml(state.hoursDone ? "No Done or Closed projects." : "No projects match.", "");
     $("board").innerHTML = isClientDoor()
-      ? `<section class="door client-door"><div class="door-in">${clientBankHtml(bank)}${emptyList}</div></section>`
+      ? clientDoorChrome(emptyList)
       : wrapDlHours(
       `
       ${bank ? (isFinance() && !isClient() ? playtikaBankEditHtml(bank) : isClient() ? playtikaHoursStripHtml(bank) : playtikaBankBlockHtml(bank)) : ""}
@@ -8393,6 +8444,10 @@ function renderClientReport() {
       bindHoursClientSwitch();
     }
     bindHoursDownload();
+    if (isClientDoor()) {
+      bindClientDoorChrome();
+      startHoursStamp();
+    }
     if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
     return;
   }
@@ -8582,9 +8637,11 @@ function renderClientReport() {
     });
     const n = shown.reduce((s, sec) => s + sec.rows.length, 0);
     const h = shown.reduce((s, sec) => s + (Number(sec.hours) || 0), 0);
+    const totLabel =
+      state.hoursDir === "mgx" ? "MGX total" : state.hoursDir === "playables" ? "Playable total" : "Total";
     const total = doorHours
-      ? `<div class="door-tot" role="row"><span>Total</span><span>${plural(n)}</span><span class="door-num">${fmtReportNum(h, 1)}</span></div>`
-      : "";
+      ? `<div class="door-tot" role="row"><span>${escapeHtml(totLabel)}</span><span>${plural(n)}</span><span class="door-num">${fmtReportNum(h, 1)}</span></div>`
+      : `<div class="door-tot" role="row"><span>${escapeHtml(totLabel)}</span><span>${plural(n)}</span></div>`;
     return `<div class="door-list${doorHours ? " has-hours" : ""}" role="table">${shown.map(clientDoorSectionHtml).join("")}${total}</div>`;
   };
   const sheets = clientDoor
@@ -8637,18 +8694,7 @@ function renderClientReport() {
     isFinance() && !isClient()
       ? wrapDlHours(reportBody, { actions: hoursDownload })
       : clientDoor
-        ? `<section class="door client-door">
-      <div class="door-in">
-        ${clientBankHtml(bank)}
-        <div class="door-bar client-door-toolbar">
-          <div class="sp-kpis">${topKpis}</div>
-          <div class="client-door-spacer" aria-hidden="true"></div>
-          <div class="sp-download">${hoursDownload}</div>
-        </div>
-        ${sheets}
-        ${clientStatusNote.replace("client-status-note", "door-legend client-status-note")}
-      </div>
-    </section>`
+        ? clientDoorChrome(`${sheets}${clientStatusNote.replace("client-status-note", "door-legend client-status-note")}`)
       : hideHours && isClient()
         ? `<section class="door client-door">
       <div class="door-in">
@@ -8705,7 +8751,42 @@ function renderClientReport() {
   });
   bindHoursNameSplitters($("board")?.querySelector(".sp-report"));
   bindHoursDownload();
+  if (clientDoor) {
+    bindClientDoorChrome();
+    startHoursStamp();
+  }
   if (canEditPlaytikaBank() && bank) bindPlaytikaBankEdit();
+}
+
+function bindClientDoorChrome() {
+  const root = $("board");
+  const box = root?.querySelector(".door-search .search");
+  const clear = root?.querySelector(".door-search .search-clear");
+  if (box) {
+    box.value = state.search || "";
+    box.addEventListener("input", () => {
+      state.search = box.value;
+      state.searchFocus = true;
+      state.searchCaret = box.selectionStart;
+      render();
+    });
+    if (state.searchFocus) {
+      const pos = typeof state.searchCaret === "number" ? state.searchCaret : box.value.length;
+      box.focus();
+      try {
+        box.setSelectionRange(pos, pos);
+      } catch {
+        /* ignore */
+      }
+      state.searchFocus = false;
+    }
+  }
+  clear?.addEventListener("click", () => {
+    state.search = "";
+    state.searchFocus = false;
+    state.searchCaret = 0;
+    render();
+  });
 }
 
 function renderExcelSheet() {
@@ -9560,7 +9641,8 @@ function clientDoorMark(t) {
   return { cls: hit.cls, label: hit.label, title: hit.label };
 }
 function statusMark(t) {
-  if (isClient()) return clientDoorMark(t);
+  // Client doors show the same status names as LIVE. DL Hours keeps the short door labels.
+  if (isClient() && !isClientDoor()) return clientDoorMark(t);
   const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
   const html = isPlayables(t) && playableInHtml(t);
   const title = statusText(key, t);
