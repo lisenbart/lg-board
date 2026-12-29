@@ -802,24 +802,61 @@ function monthClientOpenCount(cid) {
 function clientHasMyWork(cid) {
   return monthClientTaskCount(cid) > 0;
 }
-function firstWorkBoard() {
-  const performer = isPerformer() && !isFinance() && me().role !== "manager";
-  for (const c of liveClients().filter(canSeeClient)) {
-    if (performer && !clientHasMyWork(c.id)) continue;
-    const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
-    for (const d of dirs) {
-      const n = monthTasks().filter((t) => {
-        if (clientOf(t) !== c.id) return false;
-        const td = String(t.direction || t.lineType || "");
-        return !td || td === d.id || td.toLowerCase() === String(d.id).toLowerCase();
-      }).length;
-      if (n > 0) return { clientId: c.id, direction: d.id };
+function taskInMyLane(t) {
+  const mine = isPerformer() && !isFinance() && me().role !== "manager";
+  if (!mine) return true;
+  if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
+  if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+  if (isTeamLead() && !leadCanSeeTask(t)) return false;
+  return true;
+}
+function directionOpenCount(cid, dirId) {
+  const want = String(dirId || "").toLowerCase();
+  return (state.db?.tasks || []).filter((t) => {
+    if (taskMonth(t) !== state.month || clientOf(t) !== cid) return false;
+    if (directionOf(t) !== want) return false;
+    if (!isBoardActive(t)) return false;
+    return taskInMyLane(t);
+  }).length;
+}
+function busierDirection(cid, dirs) {
+  const list = Array.isArray(dirs) ? dirs.filter((d) => d && d.id) : [];
+  if (!list.length) return "";
+  let saved = "";
+  try {
+    saved = localStorage.getItem(`lg-last-dir:${cid}`) || state.direction || "";
+  } catch (e) {
+    saved = state.direction || "";
+  }
+  let bestId = list[0].id;
+  let bestN = -1;
+  for (const d of list) {
+    const n = directionOpenCount(cid, d.id);
+    if (n > bestN) {
+      bestN = n;
+      bestId = d.id;
+    } else if (n === bestN && n > 0 && d.id === saved) {
+      bestId = d.id;
     }
-    if (dirs.length) return { clientId: c.id, direction: dirs[0].id };
+  }
+  return bestId;
+}
+function firstWorkBoard() {
+  const clients = liveClients().filter(canSeeClient);
+  for (const c of clients) {
+    const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
+    if (!dirs.length) continue;
+    const open = dirs.reduce((sum, d) => sum + directionOpenCount(c.id, d.id), 0);
+    if (open > 0) return { clientId: c.id, direction: busierDirection(c.id, dirs) };
+  }
+  for (const c of clients) {
+    const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
+    if (!dirs.length) continue;
+    return { clientId: c.id, direction: busierDirection(c.id, dirs) || dirs[0].id };
   }
   return null;
 }
-/** After login /me: land on the first client+line with work this month (performers: own work). */
+/** After login /me: land on the first client+line with work this month, on the busier direction. */
 function adoptWorkBoard() {
   try {
     const hit = firstWorkBoard();
@@ -828,9 +865,10 @@ function adoptWorkBoard() {
       return;
     }
     setBoardClient(hit.clientId);
-    if (hit.direction && hit.direction !== state.direction) {
+    if (hit.direction) {
       state.direction = hit.direction;
       localStorage.setItem(DIR_KEY, hit.direction);
+      rememberDir(hit.clientId, hit.direction);
     }
   } catch (err) {
     console.warn("adoptWorkBoard", err);
