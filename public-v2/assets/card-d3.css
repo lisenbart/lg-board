@@ -1,0 +1,183 @@
+/* ============================================================
+   FIX 9 · Task card D3 — styles for #drawer.d3
+   Load LAST (after look.css / redesign.css / board.css / navy-a.css).
+   Selectors are strong on purpose: board.css / look.css set many drawer rules with !important.
+   Tested on canary app.js v657, 1440px, DL + AD performer, Playables + MGX.
+   ============================================================ */
+
+html #drawer.d3{--d3-bg:#f2f2f7;--d3-card:#fff;--d3-line:#efeff4;--d3-ink:#1c1c1e;--d3-sub:#6c6c70;--d3-mute:#8e8e93;--d3-faint:#aeaeb2;--d3-r:12px;--d3-navy:var(--rd-navy,#292f4c);background:var(--d3-bg)!important}
+
+/* ---------- nav: centred title, ⋯ menu, no second Save ---------- */
+html #drawer.d3 .drawer-nav{position:relative;display:flex;align-items:center;justify-content:space-between}
+html body #drawer.drawer.d3 .drawer-nav > strong{position:absolute!important;left:50%!important;transform:translateX(-50%)!important;color:var(--d3-mute)!important;font-size:13px!important;font-weight:600!important}
+html #drawer.d3 #saveTaskNav[hidden]{display:none!important}
+html #drawer.d3 .d3-more{position:relative;margin-left:auto}
+html #drawer.d3 .d3-more-btn{width:34px;height:30px;border-radius:8px;border:0;background:#eeeef2;color:#3c3c43;font-size:16px;font-weight:700;line-height:1;cursor:pointer}
+html #drawer.d3 .d3-more-pop{position:absolute;right:0;top:36px;z-index:30;width:200px;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:6px}
+html #drawer.d3 .d3-more-pop[hidden]{display:none!important}
+html #drawer.d3 .d3-more-item{display:block!important;width:100%!important;text-align:left!important;background:transparent!important;border:0!important;border-radius:8px!important;padding:9px 10px!important;font-size:13.5px!important;font-weight:500!important;color:var(--d3-ink)!important;height:auto!important;min-height:0!important;box-shadow:none!important}
+html #drawer.d3 .d3-more-item:hover{background:#f2f2f7!important}
+html #drawer.d3 .d3-more-item.danger{color:#d70015!important}
+
+/* ---------- head: kicker · title · status / dead line / flag ---------- */
+html #drawer.d3 .drawer-head{background:var(--d3-card)!important;padding:14px 20px 16px!important;border-bottom:1px solid #e5e5ea!important;margin:0!important}
+html #drawer.d3 .drawer-kicker{font-size:12px!important;color:var(--d3-mute)!important;margin:0!important}
+html #drawer.d3 .drawer-head h2{font-size:24px!important;font-weight:800!important;margin:4px 0 12px!important;letter-spacing:-.01em}
+html #drawer.d3 .drawer-meta-strip{display:flex!important;flex-wrap:wrap;gap:8px!important;align-items:center;padding:0!important;margin:0!important;border:0!important;background:transparent!important}
+html #drawer.d3 .drawer-meta-strip > *{height:30px!important;min-height:30px!important;border-radius:8px!important;font-size:13px!important;font-weight:600!important;display:inline-flex!important;align-items:center!important;gap:6px;padding:0 12px!important;margin:0!important;width:auto!important;min-width:0!important;box-shadow:none!important}
+html #drawer.d3 .drawer-meta-strip .meta-stat{background:#f2f2f7!important;color:var(--d3-ink)!important;border:0!important}
+html #drawer.d3 .drawer-meta-strip .meta-stat.is-late{background:#fdecea!important;color:#c4321c!important}
+html #drawer.d3 .drawer-meta-strip .urgent-flag{background:#fdecea!important;color:#c4321c!important;border:0!important}
+html body #drawer.drawer.d3 .drawer-meta-strip .urgent-flag.is-ghost,
+html body #drawer.drawer.d3 .drawer-meta-strip .meta-stat.is-ghost{background:transparent!important;color:var(--d3-mute)!important;border:1px dashed #c7c7cc!important;font-weight:500!important}
+html #drawer.d3 .d3-editable{cursor:pointer}
+html #drawer.d3 .d3-editable:after{content:"✎";font-size:10px;color:var(--d3-faint);margin-left:2px}
+html #drawer.d3 .d3-head-edit{margin-top:12px;background:#f7f7fa;border-radius:10px;padding:4px 12px}
+html #drawer.d3 .d3-head-edit[hidden]{display:none!important}
+html body #drawer.drawer.d3 .d3-head-edit .ops-item{display:flex!important;align-items:center;justify-content:flex-start!important;gap:10px;min-height:44px;border-top:1px solid var(--d3-line);padding:0!important;margin:0!important;background:transparent!important}
+html #drawer.d3 .d3-head-edit .ops-item:first-child{border-top:0}
+html #drawer.d3 .d3-head-edit .ops-item label{width:90px;flex:none;color:var(--d3-sub)!important;font-size:13.5px!important;font-weight:500!important;margin:0!important;text-transform:none!important;letter-spacing:0!important}
+html body #drawer.drawer.d3 .d3-head-edit .ops-item input,
+html body #drawer.drawer.d3 .d3-head-edit .ops-item button{margin:0!important}
+
+/* ---------- body: one column, fixed order, 18px between blocks ---------- */
+html body #drawer.drawer.d3 .drawer-body.drawer-body{display:flex!important;flex-direction:column!important;row-gap:18px!important;gap:18px!important;padding:16px!important;background:var(--d3-bg)!important}
+html body #drawer.drawer.d3 .drawer-body > *{margin-top:0!important;margin-bottom:0!important}
+html #drawer.d3 .drawer-body > .pin{order:1!important}
+html #drawer.d3 .drawer-body > .notes{order:2!important}
+html #drawer.d3 .drawer-body > .d3-files{order:3!important}
+html #drawer.d3 .drawer-body > .who-block{order:4!important}
+html #drawer.d3 .d3-hide{display:none!important}
+html #drawer.d3 .drawer-body > .card-job{display:none!important}
+
+/* section labels (outside the white cards) */
+html #drawer.d3 .d3-lbl,
+html body #drawer.drawer.d3 .drawer-body > .help-split > label{position:static!important;inset:auto!important;transform:none!important;display:block!important;font-size:12px!important;font-weight:600!important;color:var(--d3-mute)!important;text-transform:none!important;letter-spacing:0!important;margin:0 4px 6px!important;padding:0!important;background:transparent!important;border:0!important}
+
+/* ---------- brief + client notes: two separate blocks ---------- */
+html #drawer.d3 #pinFold, html #drawer.d3 #notesFold{background:transparent!important;padding:0!important;border-radius:0!important;border:0!important;box-shadow:none!important;overflow:visible!important;max-height:none!important}
+html body #drawer.drawer.d3 #pinFold::before, html body #drawer.drawer.d3 #notesFold::before{display:none!important;content:none!important}
+html #drawer.d3 #pinFold > .pin-head, html #drawer.d3 #notesFold > .notes-head{display:flex!important;justify-content:space-between;align-items:baseline;width:100%;background:transparent!important;border:0!important;padding:0 4px!important;margin:0 0 6px!important;height:auto!important;min-height:0!important;font-size:12px!important;font-weight:600!important;color:var(--d3-mute)!important;text-transform:none!important;letter-spacing:0!important;box-shadow:none!important}
+html body #drawer.drawer.d3 #pinFold > .pin-head{position:static!important;inset:auto!important;transform:none!important}
+html #drawer.d3 #pinFold > .pin-head *, html #drawer.d3 #notesFold > .notes-head *{font-size:12px!important;text-transform:none!important;letter-spacing:0!important}
+html #drawer.d3 .pin-fold-cue{color:#7a2e6a!important;font-weight:600!important}
+html body #drawer.drawer.d3 #pinFold > .pin-head .pin-fold-cue{display:inline!important}
+html #drawer.d3 #pinFold:not(.is-folded) > .pin-preview{display:none!important}
+html #drawer.d3 #pinFold > .pin-preview, html #drawer.d3 #pinFold > .pin-fold-body,
+html #drawer.d3 #notesFold > .pin-preview, html #drawer.d3 #notesFold > .notes-fold-body{background:var(--d3-card)!important;border-radius:var(--d3-r)!important;border:0!important;margin:0!important;padding:12px 14px!important;box-shadow:none!important}
+html body #drawer.drawer.d3 #pinFold .pin-fold-body{padding-top:10px!important}
+html #drawer.d3 #pinFold .pin-fold-body > *{background:transparent!important;border-left:0!important;border-right:0!important;padding-left:0!important;padding-right:0!important;margin-left:0!important;margin-right:0!important}
+html body #drawer.drawer.d3 #pinFold .pin-body{padding-top:0!important;margin-top:0!important;padding-bottom:10px!important;border-bottom:1px solid var(--d3-line)!important}
+html #drawer.d3 #pinFold .pin-fold-body textarea{border:0!important;background:transparent!important;padding:0!important;font-size:14px!important;line-height:1.5!important;min-height:0!important;resize:none!important;box-shadow:none!important}
+
+/* ---------- files: timeline + NOW / FIX / WAITS / DONE / NEXT / LATER ---------- */
+html body #drawer.drawer.d3 section.d3-files{background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important}
+html #drawer.d3 .d3-files .d3-tl{position:relative;background:var(--d3-card);border-radius:var(--d3-r);padding:4px 14px 4px 40px}
+html #drawer.d3 .d3-tl:before{content:"";position:absolute;left:19px;top:22px;bottom:22px;width:2px;background:#e5e5ea}
+html #drawer.d3 .d3-it{position:relative;padding:12px 0;border-top:1px solid var(--d3-line)}
+html #drawer.d3 .d3-it:first-child{border-top:0}
+html #drawer.d3 .d3-it:before{content:"";position:absolute;left:-26px;top:16px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #c7c7cc}
+html #drawer.d3 .d3-it.is-now:before{background:#0086c0;border-color:#0086c0;box-shadow:0 0 0 3px #d6ecf7}
+html #drawer.d3 .d3-it.is-fix:before{background:#e2445c;border-color:#e2445c;box-shadow:0 0 0 3px #fbdde2}
+html #drawer.d3 .d3-it.is-done:before{background:#00c875;border-color:#00c875}
+html #drawer.d3 .d3-it.is-waits:before{border-color:#00c875}
+html #drawer.d3 .d3-it-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--d3-ink)}
+html #drawer.d3 .d3-it.is-next .d3-it-head, html #drawer.d3 .d3-it.is-later .d3-it-head,
+html #drawer.d3 .d3-it.is-waits .d3-it-head, html #drawer.d3 .d3-it.is-done .d3-it-head{color:var(--d3-mute)}
+html #drawer.d3 .d3-it-sub{font-size:12.5px;color:var(--d3-faint);margin-top:2px}
+html #drawer.d3 .d3-tag{margin-left:auto;font-size:11px;font-weight:700;border-radius:5px;padding:2px 6px;background:#f2f2f7;color:var(--d3-mute);letter-spacing:.02em}
+html #drawer.d3 .d3-tag.is-now{background:#e3f2fb;color:#0077b3}
+html #drawer.d3 .d3-tag.is-fix{background:#fdecea;color:#c4321c}
+html #drawer.d3 .d3-tag.is-waits{background:#fff4d6;color:#8e6d00}
+html #drawer.d3 .d3-tag.is-done{background:#e3f8ee;color:#00854d}
+/* link row: field + Copy / Open in one line */
+html body #drawer.drawer.d3 .d3-it .link-row{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;grid-template-columns:none!important;gap:6px!important;width:100%!important;max-width:none!important;margin:8px 0 0!important;padding:0!important;background:transparent!important;border:0!important}
+html body #drawer.drawer.d3 .d3-it .link-row-field{order:0!important;flex:1 1 auto!important;width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
+html body #drawer.drawer.d3 .d3-it .link-row-actions{order:1!important;display:flex!important;flex:none!important;gap:6px!important;margin:0!important}
+html body #drawer.drawer.d3 .d3-it .link-row-actions .btn{flex:none!important;width:auto!important;padding:0 10px!important;height:34px!important;min-height:34px!important;margin:0!important;border-radius:8px!important;font-size:13px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;background:#fff!important;border:1px solid #d1d1d6!important;color:var(--d3-ink)!important}
+html body #drawer.drawer.d3 .d3-it .link-row-actions .btn[disabled],
+html body #drawer.drawer.d3 .d3-it .link-row-actions .btn[aria-disabled="true"]{display:none!important}
+html body #drawer.drawer.d3 .d3-it .link-host{order:2!important;flex-basis:100%!important;margin:0!important;text-align:left!important;font-size:11.5px!important;color:var(--d3-faint)!important;display:block}
+html body #drawer.drawer.d3 .d3-it small{font-size:11.5px!important;color:var(--d3-faint)!important}
+html body #drawer.drawer.d3 .d3-it:not(.is-now):not(.is-fix) .link-row-field input{color:var(--d3-sub)!important}
+html body #drawer.drawer.d3 .d3-it:not(.is-now):not(.is-fix) .link-paste,
+html body #drawer.drawer.d3 .d3-it:not(.is-now):not(.is-fix) .link-host{display:none!important}
+html #drawer.d3 .d3-it .file-row, html #drawer.d3 .d3-it .pack-brief{margin-top:8px!important}
+
+/* ---------- team · hours: role block = header (role + sum) + people rows + "+ Add" ---------- */
+html body #drawer.drawer.d3 .drawer-body > .help-split{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html body #drawer.drawer.d3 .play-seat{display:block!important;background:var(--d3-card)!important;border:0!important;border-radius:0!important;margin:0!important;padding:10px 14px 8px!important;border-top:1px solid var(--d3-line)!important;box-shadow:none!important}
+html #drawer.d3 .play-crew > label + .play-seat{border-radius:var(--d3-r) var(--d3-r) 0 0!important;border-top:0!important}
+html body #drawer.drawer.d3 .play-seat-head{display:flex!important;justify-content:space-between!important;align-items:center!important;width:100%!important;margin:0 0 8px!important}
+html body #drawer.drawer.d3 .play-seat-head .job-badge{font-size:12px!important;font-weight:700!important;color:var(--d3-sub)!important;background:transparent!important;padding:0!important;border:0!important;letter-spacing:.02em}
+html body #drawer.drawer.d3 .play-seat-sum{display:inline!important;font-size:13px!important;font-weight:700!important;color:var(--d3-ink)!important;margin-left:auto!important}
+html body #drawer.drawer.d3 .play-seat-row{display:grid!important;grid-template-columns:1fr 64px 24px!important;gap:8px!important;align-items:center!important;margin:0 0 6px!important}
+html body #drawer.drawer.d3 .play-seat-row.d3-ro{grid-template-columns:1fr auto!important}
+html body #drawer.drawer.d3 .play-seat-row select{background-color:#f2f2f7!important;height:34px!important;border-radius:8px!important;border:0!important;padding:0 10px!important;width:100%!important;font-size:14px!important}
+html body #drawer.drawer.d3 .play-seat-row input[type=number]{background:#f2f2f7!important;height:34px!important;border-radius:8px!important;border:0!important;text-align:right!important;padding:0 10px!important;width:64px!important}
+html body #drawer.drawer.d3 .play-seat-row .play-seat-who{min-height:34px;display:flex;align-items:center}
+html body #drawer.drawer.d3 .play-seat-row .play-seat-who .job-badge{display:none!important}
+html body #drawer.drawer.d3 .play-seat-row .help-h{background:transparent!important;border:0!important;padding:0!important;height:auto!important;min-height:0!important;font-weight:700!important;font-size:14px!important;text-align:right!important;display:block!important;color:var(--d3-ink)!important;box-shadow:none!important;justify-self:end!important;width:auto!important}
+html body #drawer.drawer.d3 .play-seat-add{display:inline-block!important;grid-area:auto!important;background:transparent!important;border:0!important;color:#7a2e6a!important;font-size:13px!important;font-weight:600!important;padding:2px 0 4px!important;margin:2px 0 4px!important;height:auto!important;min-height:0!important;box-shadow:none!important;width:auto!important}
+html #drawer.d3 .play-seat-add:before{content:"+ "}
+html #drawer.d3 .play-crew-foot{display:flex!important;justify-content:space-between;background:var(--d3-card)!important;border-top:1px solid var(--d3-line)!important;border-radius:0 0 var(--d3-r) var(--d3-r)!important;padding:12px 14px!important;margin:0!important;font-size:14px}
+
+/* ---------- studio · DL (month + buffer + billed) ---------- */
+html #drawer.d3 .play-finance > .ops-item, html #drawer.d3 .play-finance > .help-owner{display:flex!important;align-items:center;gap:10px;min-height:46px;background:var(--d3-card)!important;padding:0 14px!important;margin:0!important;border-top:1px solid var(--d3-line)!important;border-radius:0!important}
+html #drawer.d3 .play-finance > label + *{border-top:0!important;border-radius:var(--d3-r) var(--d3-r) 0 0!important}
+html #drawer.d3 .play-finance > *:last-child{border-radius:0 0 var(--d3-r) var(--d3-r)!important}
+html #drawer.d3 .play-finance > label + *:last-child{border-radius:var(--d3-r)!important}
+html #drawer.d3 .play-finance .ops-item label, html #drawer.d3 .play-finance .help-owner span{width:96px;flex:none;color:var(--d3-sub)!important;font-size:13.5px!important;font-weight:500!important;text-transform:none!important;margin:0!important}
+html #drawer.d3 .play-finance .help-owner b{margin-left:auto}
+html #drawer.d3 .play-finance select, html #drawer.d3 .play-finance input{height:32px!important;border-radius:8px!important;background-color:#f2f2f7!important;border:0!important;width:170px!important;flex:none!important}
+html body #drawer.drawer.d3 .play-finance input#stStudioBuffer{text-align:right!important;width:80px!important}
+
+/* ---------- history ---------- */
+html body #drawer.drawer.d3 .drawer-body > .status-history{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html body #drawer.drawer.d3 .status-history::after,
+html body #drawer.drawer.d3 .status-history .status-log::before{content:none!important;display:none!important}
+html #drawer.d3 .status-history .status-log{background:var(--d3-card);border-radius:var(--d3-r);padding:8px 14px 10px!important;margin:0!important;list-style:none}
+html #drawer.d3 .status-history .status-log li{font-size:12.5px;color:var(--d3-mute);padding:4px 0}
+html #drawer.d3 .status-history .status-log li:first-child{color:var(--d3-ink)}
+
+/* ---------- footer: Copy for client · Cancel · Save (or the performer's hand-off) ---------- */
+html #drawer.d3 .drawer-actions{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:8px;background:#fff!important;border-top:1px solid #e5e5ea!important;padding:12px 16px!important}
+html #drawer.d3 .drawer-actions-main{display:flex!important;gap:8px;flex-wrap:nowrap!important}
+html #drawer.d3 .drawer-actions-end{margin-left:auto!important;display:flex!important;gap:8px;align-items:center}
+html #drawer.d3 .drawer-actions-end.d3-hand-wrap{flex-direction:column;align-items:flex-end;gap:3px}
+html #drawer.d3 .d3-hand-hint{font-size:11.5px;color:var(--d3-mute)}
+html #drawer.d3 #saveTask:not([disabled]){background:var(--d3-navy)!important;color:#fff!important}
+
+/* ---------- Playtika MGX crew (person + hours + "+ length", "+ Add MD") ---------- */
+html body #drawer.drawer.d3 .playtika-crew #ptPeople{background:var(--d3-card)!important;border-radius:var(--d3-r) var(--d3-r) 0 0!important;padding:10px 14px 2px!important;margin:0!important}
+html body #drawer.drawer.d3 .playtika-crew .pt-person{padding:0 0 6px!important;margin:0!important;border:0!important;background:transparent!important}
+html body #drawer.drawer.d3 .playtika-crew .pt-person + .pt-person, html body #drawer.drawer.d3 .playtika-crew #helpRows > *{border-top:1px solid var(--d3-line)!important;padding-top:8px!important}
+html body #drawer.drawer.d3 .playtika-crew .play-seat-row{grid-template-columns:1fr 64px auto!important}
+html body #drawer.drawer.d3 .playtika-crew .pt-length-add{background:transparent!important;border:0!important;box-shadow:none!important;color:#7a2e6a!important;font-size:12.5px!important;font-weight:600!important;padding:0 2px!important;height:auto!important;min-height:0!important;white-space:nowrap!important}
+html body #drawer.drawer.d3 .playtika-crew #helpAdd{display:block!important;width:100%!important;text-align:left!important;background:var(--d3-card)!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#7a2e6a!important;font-size:13px!important;font-weight:600!important;padding:4px 14px 12px!important;margin:0!important;height:auto!important;min-height:0!important}
+html body #drawer.drawer.d3 .playtika-crew #helpAdd:before{content:"+ "}
+html body #drawer.drawer.d3 .playtika-crew .play-crew-foot span{color:var(--d3-sub)}
+html body #drawer.drawer.d3 .playtika-crew .play-crew-foot b{color:var(--d3-ink);margin-left:4px}
+
+/* ---------- block order (existing look.css gives some blocks order:0) ---------- */
+html body #drawer.drawer.d3 .drawer-body > .sl-money{order:5!important}
+html body #drawer.drawer.d3 .drawer-body > .help-split{order:6!important}
+html body #drawer.drawer.d3 .drawer-body > .help-split.play-finance{order:7!important}
+html body #drawer.drawer.d3 .drawer-body > .card-ops{order:8!important}
+html body #drawer.drawer.d3 .drawer-body > .status-history{order:9!important}
+
+/* ---------- SuperPlay MGX "Hours split" (owner row + help rows + "+ Add help hours") ---------- */
+html body #drawer.drawer.d3 .help-split:not(.play-crew):not(.play-finance) > .help-owner,
+html body #drawer.drawer.d3 .help-split:not(.play-crew):not(.play-finance) #helpRows > *{display:flex!important;align-items:center;gap:10px;min-height:46px;background:var(--d3-card)!important;padding:0 14px!important;margin:0!important;border:0!important;border-top:1px solid var(--d3-line)!important;border-radius:0!important}
+html body #drawer.drawer.d3 .help-split:not(.play-crew):not(.play-finance) > label + .help-owner{border-top:0!important;border-radius:var(--d3-r) var(--d3-r) 0 0!important}
+html body #drawer.drawer.d3 .help-split:not(.play-crew):not(.play-finance) > .help-owner b{margin-left:auto}
+html body #drawer.drawer.d3 .help-split:not(.play-crew):not(.play-finance) #helpAdd{display:block!important;width:100%!important;text-align:left!important;background:var(--d3-card)!important;border:0!important;border-top:1px solid var(--d3-line)!important;border-radius:0 0 var(--d3-r) var(--d3-r)!important;box-shadow:none!important;color:#7a2e6a!important;font-size:13px!important;font-weight:600!important;padding:12px 14px!important;margin:0!important;height:auto!important;min-height:0!important}
+html body #drawer.drawer.d3 .help-split:not(.play-crew):not(.play-finance) #helpAdd:before{content:"+ "}
+
+/* ---------- studio · DL rows: label 96px, field right after it, hint at the end ---------- */
+html body #drawer.drawer.d3 .play-finance > .ops-item{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;grid-template-columns:none!important}
+html body #drawer.drawer.d3 .play-finance > .ops-item > label{width:96px!important;flex:none!important}
+html body #drawer.drawer.d3 .play-finance > .ops-item > select,
+html body #drawer.drawer.d3 .play-finance > .ops-item > input{margin:0!important}
+html body #drawer.drawer.d3 .play-finance > .ops-item input#stShifts{width:80px!important;text-align:right!important}
+html body #drawer.drawer.d3 .play-finance .status-hint{display:block!important;margin:0 0 0 auto!important;font-size:12.5px!important;color:var(--d3-mute)!important}

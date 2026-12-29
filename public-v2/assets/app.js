@@ -17452,6 +17452,281 @@ function startCardPresence(id) {
   }
 }
 
+/* ============================================================
+   FIX 9 · Task card D3 — post-render layout for #drawer
+   Add to app.js and call paintCardD3(t) as the LAST line of openTask(id)
+   (after all binds; `t` is the task object openTask already has).
+   Pure layout: moves existing nodes and adds file tags.
+   No new data fields, no new saves, statuses / rights / money untouched.
+   ============================================================ */
+
+/* --- file tags (display only), derived from the existing status helpers --- */
+function cardFileTags(t) {
+  const tags = {};
+  if (!t) return tags;
+  if (!isPlayables(t)) {
+    // MGX: one Result file.
+    const st = t.studioStatus || "new";
+    if (["paused", "cancelled"].includes(st)) return tags;
+    tags.result = st === "closed" || st === "approve" ? "done" : st === "revision" ? "fix" : "now";
+    return tags;
+  }
+  const st = playableStatusKey(t);
+  if (["paused", "cancelled"].includes(st)) return tags;
+  const has = {
+    sb: Boolean(hrefOf(playableArtUrl(t) || t.storyboardUrl || "")),
+    seq: Boolean(hrefOf(t.sequenceUrl || "")),
+    html: Boolean(hrefOf(t.htmlUrl || playableHtmlUrl(t) || "")),
+  };
+  const withMd = Boolean(String(t.motionId || "").trim()) || has.seq;
+  if (st === "closed") {
+    tags.sb = "done";
+    if (withMd) tags.seq = "done";
+    tags.html = "done";
+    return tags;
+  }
+  const fix = st === "revision";
+  const both = playableBothFix(t);
+  if (!playableInHtml(t)) {
+    // Art phase — also an Art fix that came back from the HTML / DEV phase:
+    // files already made after Art keep their links and show WAITS.
+    tags.sb = fix || both ? "fix" : "now";
+    if (withMd) tags.seq = has.seq ? "waits" : "next";
+    tags.html = both ? "fix" : has.html ? "waits" : withMd ? "later" : "next";
+    return tags;
+  }
+  // HTML phase.
+  const md = playableMdPending(t);
+  tags.sb = both ? "fix" : "done";
+  if (withMd) tags.seq = md ? (fix ? "fix" : "now") : has.seq ? "done" : "next";
+  tags.html = md ? "next" : fix || both ? "fix" : "now";
+  return tags;
+}
+
+const CARD_TAG_TEXT = { now: "NOW", fix: "FIX", waits: "WAITS", done: "DONE", next: "NEXT", later: "LATER" };
+
+function cardTagHtml(tag) {
+  return tag ? `<span class="d3-tag is-${tag}">${CARD_TAG_TEXT[tag]}</span>` : "";
+}
+
+/* --- layout --- */
+function paintCardD3(t) {
+  const d = $("drawer");
+  if (!d || !t) return;
+  d.classList.add("d3");
+  const body = d.querySelector(".drawer-body");
+  const head = d.querySelector(".drawer-head");
+  const strip = d.querySelector(".drawer-meta-strip");
+  if (!body || !head) return;
+  const ops = canOps();
+
+  // 1. Head: status · dead line · flag sit in the head. Empty dead line = ghost chip.
+  if (strip) {
+    const statusBtn = strip.querySelector("#stMetaStatus");
+    const dueChip = strip.querySelector(".meta-stat");
+    const flagChip = strip.querySelector(".urgent-flag");
+    if (statusBtn) strip.appendChild(statusBtn);
+    if (dueChip) strip.appendChild(dueChip);
+    if (flagChip) strip.appendChild(flagChip);
+    head.appendChild(strip);
+  }
+  const due = strip?.querySelector(".meta-stat");
+  if (due && due.textContent.trim() === "—") {
+    due.classList.add("is-ghost");
+    due.textContent = "+ Dead line";
+  }
+  // DL / LP: the dead line and flag chips open a small edit panel with the existing inputs.
+  const cardOps = body.querySelector(".card-ops");
+  if (strip && cardOps && ops) {
+    const deadItem = $("stDeadline")?.closest(".ops-item");
+    const flagItem = $("stUrgentBtn")?.closest(".ops-item");
+    const panel = document.createElement("div");
+    panel.className = "d3-head-edit";
+    panel.hidden = true;
+    if (deadItem) panel.appendChild(deadItem);
+    if (flagItem) panel.appendChild(flagItem);
+    head.appendChild(panel);
+    let flag = strip.querySelector(".urgent-flag");
+    if (!flag) {
+      flag = document.createElement("span");
+      flag.className = "urgent-flag is-ghost";
+      flag.textContent = "+ Flag";
+      strip.appendChild(flag);
+    }
+    [due, flag].forEach((chip) => {
+      if (!chip) return;
+      chip.classList.add("d3-editable");
+      chip.setAttribute("role", "button");
+      chip.tabIndex = 0;
+      chip.addEventListener("click", () => {
+        panel.hidden = !panel.hidden;
+      });
+    });
+    $("stDeadline")?.addEventListener("change", (e) => {
+      if (!due) return;
+      const m = String(e.target.value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      due.classList.remove("is-late", "is-ghost");
+      due.querySelector(".late-dot")?.remove();
+      due.textContent = m ? `${Number(m[3])} ${mon[Number(m[2]) - 1]}` : "+ Dead line";
+      if (!m) due.classList.add("is-ghost");
+    });
+    $("stUrgentBtn")?.addEventListener("click", () => {
+      setTimeout(() => {
+        const on = $("stUrgent")?.value === "1";
+        flag.classList.toggle("is-ghost", !on);
+        flag.innerHTML = on ? `${urgentMark(t)} Urgent` : "+ Flag";
+      }, 0);
+    });
+  }
+
+  // 2. Nav: no second Save; Mark Closed / Delete move into ⋯.
+  $("saveTaskNav")?.setAttribute("hidden", "");
+  const navEl = d.querySelector(".drawer-nav");
+  const closeBtn = $("closeOne");
+  const delBtn = $("deleteTask");
+  if (navEl && (closeBtn || delBtn)) {
+    const wrap = document.createElement("div");
+    wrap.className = "d3-more";
+    wrap.innerHTML = `<button type="button" class="d3-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More">⋯</button><div class="d3-more-pop" hidden></div>`;
+    const pop = wrap.querySelector(".d3-more-pop");
+    [closeBtn, delBtn].filter(Boolean).forEach((b) => {
+      b.className = `d3-more-item${b === delBtn ? " danger" : ""}`;
+      pop.appendChild(b);
+    });
+    const btn = wrap.querySelector(".d3-more-btn");
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      pop.hidden = !pop.hidden;
+      btn.setAttribute("aria-expanded", pop.hidden ? "false" : "true");
+    });
+    d.addEventListener("click", (e) => {
+      if (!wrap.contains(e.target)) pop.hidden = true;
+    });
+    navEl.appendChild(wrap);
+  }
+
+  // 3. Status lives in the head only (the head pill opens the status popup) — hide the in-body status grid.
+  if (d.querySelector("#stMetaStatus[data-status-pop]")) {
+    body.querySelectorAll(".who-block").forEach((w) => {
+      const status = w.querySelector(".who-status");
+      if (w.querySelector(".who-assign") && status) status.classList.add("d3-hide");
+      else w.classList.add("d3-hide");
+    });
+  }
+
+  // 4. Brief opens by default (text + folders + attachments). Client notes keep their fold.
+  const pin = $("pinFold");
+  if (pin) {
+    pin.classList.remove("is-folded");
+    const pinBtn = $("pinFoldBtn");
+    pinBtn?.setAttribute("aria-expanded", "true");
+    const cue = pinBtn?.querySelector(".pin-fold-cue");
+    if (cue) cue.textContent = "Edit";
+  }
+
+  // 5. Files: one timeline with tags.
+  const io = body.querySelector(".io-stack");
+  if (io) {
+    const tags = cardFileTags(t);
+    const keyOf = (name) => {
+      const n = String(name || "").toLowerCase();
+      if (n.startsWith("storyboard")) return "sb";
+      if (n.startsWith("sequence")) return "seq";
+      if (n.startsWith("html")) return "html";
+      if (n.startsWith("result")) return "result";
+      return "";
+    };
+    const items = [];
+    const item = (name, nodes) => {
+      const key = keyOf(name);
+      const tag = tags[key] || "";
+      const it = document.createElement("div");
+      it.className = `d3-it${tag ? ` is-${tag}` : ""}`;
+      it.dataset.file = key || "source";
+      it.innerHTML = `<div class="d3-it-head"><span class="d3-it-name">${escapeHtml(name)}</span>${cardTagHtml(tag)}</div>`;
+      nodes.forEach((n) => it.appendChild(n));
+      items.push({ key, it });
+    };
+    io.querySelectorAll(":scope > section.io").forEach((sec) => {
+      const h3 = sec.querySelector(":scope > h3");
+      const own = [...sec.children].filter((c) => c !== h3 && !c.classList.contains("link-sub"));
+      item((h3?.textContent || "").replace(/\s*·.*$/, ""), own);
+      sec.querySelectorAll(":scope > .link-sub").forEach((sub) => {
+        const h4 = sub.querySelector("h4");
+        item((h4?.textContent || "").replace(/\s*·.*$/, ""), [...sub.children].filter((c) => c !== h4));
+      });
+    });
+    // Placeholder rows for Playables stages that have no field on the card yet (NEXT / LATER only).
+    if (isPlayables(t)) {
+      const have = new Set(items.map((x) => x.key));
+      [
+        ["seq", "Sequence", "after Art"],
+        ["html", "HTML", "DEV stage"],
+      ].forEach(([key, name, sub]) => {
+        if (have.has(key) || !tags[key]) return;
+        const it = document.createElement("div");
+        it.className = `d3-it is-${tags[key]} is-ghost`;
+        it.dataset.file = key;
+        it.innerHTML = `<div class="d3-it-head"><span class="d3-it-name">${name}</span>${cardTagHtml(tags[key])}</div><div class="d3-it-sub">${sub}</div>`;
+        items.push({ key, it });
+      });
+    }
+    const order = { source: 0, sb: 1, seq: 2, html: 3, result: 4 };
+    items.sort((a, b) => (order[a.key || "source"] ?? 9) - (order[b.key || "source"] ?? 9));
+    const files = document.createElement("section");
+    files.className = "d3-files";
+    files.innerHTML = `<div class="d3-lbl">Files</div><div class="d3-tl"></div>`;
+    items.forEach((x) => files.querySelector(".d3-tl").appendChild(x.it));
+    io.replaceWith(files);
+  }
+
+  // 6. Studio · DL: the billing month joins the studio block (created for MGX if missing).
+  const month = body.querySelector(".ops-fix-month");
+  if (month && ops) {
+    let fin = body.querySelector(".help-split.play-finance");
+    if (!fin) {
+      fin = document.createElement("section");
+      fin.className = "help-split play-finance d3-made";
+      fin.innerHTML = `<label>Studio · DL</label>`;
+      const h = body.querySelector(".status-history");
+      h ? body.insertBefore(fin, h) : body.appendChild(fin);
+    }
+    const lbl = fin.querySelector(":scope > label");
+    if (lbl) lbl.textContent = "Studio · DL";
+    lbl ? lbl.after(month) : fin.prepend(month);
+  }
+  // Whatever is left in card-ops (e.g. Shifts for SuperPlay MGX) is billing too — same block.
+  const finEl = body.querySelector(".help-split.play-finance");
+  if (cardOps && finEl && ops) cardOps.querySelectorAll(":scope > .ops-item").forEach((it) => finEl.appendChild(it));
+  if (cardOps && !cardOps.querySelector("input, select, button")) cardOps.classList.add("d3-hide");
+
+  // 7. Team · hours: role sums always visible; read-only rows get a 2-column grid.
+  body.querySelectorAll(".play-seat-sum").forEach((s) => s.removeAttribute("hidden"));
+  body.querySelectorAll(".play-seat-row").forEach((r) => {
+    if (!r.querySelector("select, input")) r.classList.add("d3-ro");
+  });
+
+  // 8. History heading.
+  const hist = body.querySelector(".status-history");
+  if (hist && !hist.querySelector(".d3-lbl")) hist.insertAdjacentHTML("afterbegin", `<div class="d3-lbl">History</div>`);
+
+  // 9. Performer: say what unlocks a disabled hand-off button.
+  const hand = $("handOff");
+  if (hand && hand.disabled) {
+    const need =
+      hand.textContent.trim() === "Send to DEV"
+        ? "Sequence first"
+        : !isPlayables(t)
+          ? "Result first"
+          : playableInHtml(t)
+            ? "HTML first"
+            : "Storyboard first";
+    hand.insertAdjacentHTML("afterend", `<small class="d3-hand-hint">${need}</small>`);
+    hand.parentElement?.classList.add("d3-hand-wrap");
+  }
+}
+
 function openTask(id) {
   if (isClient()) return;
   closeStatusPop();
@@ -19230,6 +19505,7 @@ function openTask(id) {
   refreshCardActions();
   paintCardWatch();
   startCardPresence(id);
+  paintCardD3(t);
 }
 
 let drawerKbdTimer = 0;
