@@ -4989,15 +4989,11 @@ function phoneFilterChipsHtml() {
   const scope = pipeScopeTasks();
   const chip = (id, label, late) =>
     `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}" data-pipe-filter="${id}">${late ? `<i class="phone-late-dot"></i>` : ""}${escapeHtml(label)}</button>`;
-  const openN = scope.filter((t) => isBoardActive(t)).length;
   return `<div class="pipe-chips phone-filters" role="group" aria-label="Quick filters">
-      ${chip("open", `All open · ${openN}`)}
       ${chip("late", "Late", true)}
       ${chip("lpCheck", "LP check")}
       ${chip("backClient", "Back from client")}
       ${chip("withClient", "With client")}
-      ${chip("who", "Who ▾")}
-      ${chip("done", "Closed")}
     </div>`;
 }
 function bindPhoneFilters() {
@@ -5712,6 +5708,7 @@ function renderKpis() {
   }
   // Drop stale To Client filter — chip is gone.
   if (state.designerFilter === "readySend") state.designerFilter = null;
+  if (state.designerFilter === "done") state.designerFilter = null;
   // FIX2 §3: quick-filter chips instead of stat pills.
   if (state.view === "board" || state.view === "excel" || state.view === "timeline") {
     const f = state.designerFilter || "open";
@@ -5729,19 +5726,11 @@ function renderKpis() {
         <b class="${count ? "" : "is-zero"}">${count}</b>
         <small>${escapeHtml(sub)}</small>
       </button>`;
-    const openN = scope.filter((t) => isBoardActive(t)).length;
-    const chip = (id, label) =>
-      `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}" data-pipe-filter="${id}">${escapeHtml(label)}</button>`;
     $("kpis").innerHTML = `<div class="pipe-filters" role="group" aria-label="Quick filters">
       ${tile("late", "Late", lateRows.length, oldest ? `oldest · ${oldest} days` : "none late", true)}
       ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "waiting for LP", false)}
       ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "needs fixing", false)}
       ${tile("withClient", "With client", scope.filter((t) => ["approve", "preview", "clientart"].includes(t.studioStatus)).length, "waiting for feedback", false)}
-    </div>
-    <div class="pipe-chips" role="group" aria-label="More filters">
-      ${chip("open", `All open · ${openN}`)}
-      ${chip("who", "Who ▾")}
-      ${chip("done", "Closed")}
     </div>${
       activeClientId() === "playtika" && playtikaBankSnap()
         ? `<div class="pipe-bank">${playtikaBankTopKpisHtml(playtikaBankSnap())}</div>`
@@ -5750,12 +5739,6 @@ function renderKpis() {
     $("kpis").querySelectorAll("[data-pipe-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.pipeFilter;
-        if (id === "who") {
-          // People load / who filter — reuse load strip toggle when present.
-          const load = $("load");
-          if (load) load.scrollIntoView({ block: "nearest" });
-          return;
-        }
         state.designerFilter = state.designerFilter === id ? null : id;
         if (state.view === "excel" || state.view === "guide") state.view = "board";
         render();
