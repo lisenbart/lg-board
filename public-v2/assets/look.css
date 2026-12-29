@@ -951,18 +951,21 @@ html:not(.phone-ui) .modal input:focus, html:not(.phone-ui) .modal select:focus,
 html:not(.phone-ui) .modal .btn.ghost { background: #fff !important; border: 1px solid #e5e5ea !important; border-radius: 999px !important; color: #1c1c1e !important; font-weight: 600; }
 html:not(.phone-ui) .modal .btn.primary { border-radius: 999px !important; }
 
-/* fix3 item 8: performer tiles span the full width, a third each. */
+/* Performer Mine / Active / Hours: fixed card width. They sit in a row and do not grow with the desk. */
 html:not(.phone-ui) #deskMeta:has(.performer-tiles) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: block;
+  grid-template-columns: none;
 }
 html:not(.phone-ui) .performer-tiles {
-  display: grid !important;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex !important;
+  grid-column: auto;
   gap: 12px;
-  width: 100%;
+  width: auto;
 }
-html:not(.phone-ui) .performer-tiles .pipe-tile { width: 100%; }
+html:not(.phone-ui) .performer-tiles .pipe-tile {
+  width: 200px;
+  flex: 0 0 200px;
+}
 html:not(.phone-ui) .performer-tiles .pipe-tile b { white-space: nowrap; }
 html:not(.phone-ui) .calm-bank .bank-who { display: inline-flex; align-items: center; gap: 8px; }
 html:not(.phone-ui) .calm-bank .bank-who .avatar { width: 22px; height: 22px; font-size: 10px; }
