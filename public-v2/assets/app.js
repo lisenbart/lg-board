@@ -2372,6 +2372,37 @@ function syncLinkRow(row) {
   return raw;
 }
 
+function applyPastedLink(input, text, onChange) {
+  const clipped = firstUrl(text) || String(text || "").trim();
+  if (!input || input.readOnly || !clipped) return false;
+  input.value = clipped;
+  onChange?.();
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+function liveLinkInput(row, fallback) {
+  const id = row?.getAttribute("data-link-row") || "";
+  const live = id ? document.getElementById(id) : null;
+  return live || fallback;
+}
+function pasteTextFromCommand(input) {
+  if (!input || input.readOnly) return "";
+  let text = "";
+  const grab = (e) => {
+    text = e.clipboardData?.getData("text/plain") || "";
+  };
+  input.addEventListener("paste", grab, true);
+  input.focus();
+  let ok = false;
+  try {
+    ok = document.execCommand("paste");
+  } catch {
+    ok = false;
+  }
+  input.removeEventListener("paste", grab, true);
+  return ok ? text : "";
+}
 function bindLinkRows(root, onMainInput) {
   (root || document).querySelectorAll(".link-row").forEach((row) => {
     const input = row.querySelector("input");
@@ -2396,21 +2427,19 @@ function bindLinkRows(root, onMainInput) {
     });
     row.querySelector(".link-paste")?.addEventListener("click", async () => {
       if (!input || input.readOnly) return;
+      input.focus();
+      // A script clipboard read makes Safari and Firefox open a second Paste menu.
+      // A native paste command inserts on this same click when the browser allows it.
+      const commanded = pasteTextFromCommand(input);
+      if (commanded && applyPastedLink(liveLinkInput(row, input), commanded, onChange)) return;
       let text = "";
       try {
         text = await navigator.clipboard.readText();
       } catch {
         text = "";
       }
-      const clipped = firstUrl(text) || String(text || "").trim();
-      if (!clipped) {
-        input.focus();
-        return;
-      }
-      input.value = clipped;
-      onChange();
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const target = liveLinkInput(row, input);
+      if (!applyPastedLink(target, text, onChange)) target?.focus();
     });
     input?.addEventListener("paste", (e) => {
       const clipped = firstUrl(e.clipboardData?.getData("text/plain") || "");
