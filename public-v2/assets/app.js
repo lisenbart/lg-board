@@ -7772,9 +7772,9 @@ function dueShortBit(d) {
   return d.sub.replace(/^in /, "").replace(/ days?$/, "d");
 }
 function dueNarrow() {
-  // Desktop keeps the full deadline line at every window width. The table
-  // scrolls sideways instead of rewriting "22 days late" into "22d".
-  return false;
+  if (isPhone()) return false;
+  const mainW = document.querySelector(".main")?.clientWidth || 0;
+  return (mainW || window.innerWidth) <= 1000;
 }
 function dueCell(t) {
   const d = dueWords(t);
