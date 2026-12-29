@@ -10681,7 +10681,6 @@ function openStatusPop(t, anchor) {
   const title = $("statusPopTitle");
   if (!bg || !grid) return;
   const ops = canOps();
-  if (title) title.textContent = "Status";
   bg.classList.toggle("is-next-step", !ops);
   bg.classList.toggle("is-sheet", ops && !isPhone());
   const keys = statusPopChoices(t);
@@ -10689,10 +10688,25 @@ function openStatusPop(t, anchor) {
     statusPopWaitReason(t) ||
     (keys.length ? "" : "No next step from this status for your role.");
   const currentLabel = statusMark(t).label;
+  // Current status is the HEADER of the popup, not one of the choices.
+  const head = bg.querySelector(".status-pop-head");
+  const shortName = pipeTaskParts(t).title || t.name || "";
+  if (title) title.textContent = currentLabel;
   if (currentEl) {
     currentEl.hidden = false;
-    const shortName = pipeTaskParts(t).title || t.name || "";
-    currentEl.textContent = `${shortName} · now: ${currentLabel}`;
+    currentEl.textContent = shortName;
+  }
+  if (head) {
+    head.classList.add("is-now");
+    head.dataset.hint = ops ? "Current status · tap a new one below" : "Current status · your next step below";
+    // take the exact capsule colour of the current status
+    const probe = document.createElement("span");
+    probe.className = `status-btn is-on st-${statusPopForceCheck(currentLabel) ? "check" : statusMark(t).cls}`;
+    probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
+    grid.appendChild(probe); // colour rules live under the grid
+    head.style.setProperty("--now-bg", getComputedStyle(probe).backgroundColor);
+    head.style.setProperty("--now-fg", getComputedStyle(probe).color);
+    probe.remove();
   }
   if (now) {
     if (wait) {
@@ -10782,9 +10796,10 @@ function openStatusPop(t, anchor) {
         .filter((k) => k !== SEND_CLIENT && k !== SEND_PREVIEW)
         .forEach((key) => items.push({ key, label: statusPopLabel(t, key), flags: {} }));
     }
+    const rest = items.filter((it) => it.label !== currentLabel);
     const popPhases = ["start", "work", "review", "client", "fix", "done", "hold"];
     popPhases.forEach((ph) => {
-      const groupItems = items.filter((it) => {
+      const groupItems = rest.filter((it) => {
         const phase = statusPhaseOfKey(it.key, it.label);
         return ph === "hold" ? phase === "paused" || phase === "cancelled" : phase === ph;
       });
@@ -10802,7 +10817,9 @@ function openStatusPop(t, anchor) {
       grid.appendChild(group);
     });
   } else {
-    keys.forEach((key) => paintFlat(key, statusPopLabel(t, key)));
+    keys
+      .filter((key) => statusPopLabel(t, key) !== currentLabel)
+      .forEach((key) => paintFlat(key, statusPopLabel(t, key)));
   }
   clearStatusPopAnchor();
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
