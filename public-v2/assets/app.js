@@ -6855,6 +6855,8 @@ function notesShotsHtml(row) {
 }
 function bindNoteShots(t) {
   $("drawer")?.querySelectorAll(".notes-shot").forEach((btn) => {
+    if (btn.dataset.bound === "1") return;
+    btn.dataset.bound = "1";
     const comment = clientComments(t).find((row) => row.id === btn.dataset.comment);
     const att = (comment?.attachments || [])[Number(btn.dataset.i)];
     const src = shotSrc(att) || att?.url || "";
@@ -19158,28 +19160,45 @@ function openTask(id) {
       }
     }
   }
-  async function saveNoteEdit(item, row, body, toIds) {
-    const out = await api("/api/tasks/comment", {
-      id: t.id,
-      editId: row.id,
-      body,
-      toIds: toIds || [],
-      actorId: me().id,
-      role: me().role,
-    });
+  async function saveNoteEdit(item, row, body, toIds, attachments) {
+    const files = attachments || [];
+    const rawBytes = files.reduce((n, s) => n + String(s.data || "").length, 0);
+    if (rawBytes > MAX_NOTE_BYTES) {
+      toast(noteError("payload too large"), 5000);
+      return false;
+    }
+    const out = await api(
+      "/api/tasks/comment",
+      {
+        id: t.id,
+        editId: row.id,
+        body,
+        toIds: toIds || [],
+        attachments: files.map((s) => ({ name: s.name, mime: s.mime, data: s.data })),
+        actorId: me().id,
+        role: me().role,
+      },
+      { timeout: files.length ? 90000 : 12000 },
+    );
     if (out.error || !out.state) {
       toast(out.error || "Could not update note", 5000);
-      return;
+      return false;
     }
     applyState(out.state, { render: false });
     const fresh = state.db?.tasks?.find((x) => x.id === t.id);
     if (fresh) Object.assign(t, fresh);
     const updated = clientComments(t).find((x) => x.id === row.id) || out.comment || { ...row, body };
     paintNoteBody(item, updated);
+    item.querySelector(".notes-shots")?.remove();
+    const shots = notesShotsHtml(updated);
+    if (shots) item.insertAdjacentHTML("beforeend", shots);
+    bindNoteShots(t);
     const when = [...item.querySelectorAll(".notes-meta > span")].find(
       (el) => !el.classList.contains("notes-num") && !el.classList.contains("notes-loop") && !el.classList.contains("notes-ping-to")
     );
     if (when) when.textContent = `${commentWhen(updated.editedAt || updated.at)}${updated.editedAt ? " · edited" : ""}`;
+    if (out.drive && out.drive.ok === false) toast(`Note on the card. Drive: ${out.drive.error}`, 6000);
+    return true;
   }
   $("drawer")?.querySelectorAll(".notes-edit").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -19193,19 +19212,68 @@ function openTask(id) {
       if (!bodyEl) return;
       const box = document.createElement("div");
       box.className = "notes-edit-box";
-      box.innerHTML = `<div class="notes-compose-editor">
+      const editFileId = `notesEditFiles-${row.id}`;
+      box.innerHTML = `<div class="notes-draft notes-edit-draft"></div>
+        <div class="notes-compose-editor">
           <textarea class="notes-edit-text" rows="3" placeholder="Edit note · @name to ping"></textarea>
           <div class="notes-at-menu notes-edit-mention" hidden role="listbox" aria-label="Mention"></div>
         </div>
         <div class="notes-compose-actions">
+          ${attachChipHtml(editFileId)}
           <button type="button" class="btn ghost notes-edit-cancel">Cancel</button>
           <button type="button" class="btn primary notes-edit-ok">OK</button>
         </div>`;
       const area = box.querySelector(".notes-edit-text");
       const menu = box.querySelector(".notes-edit-mention");
+      const draft = box.querySelector(".notes-edit-draft");
+      const fileInput = box.querySelector(`#${CSS.escape(editFileId)}`);
+      const editFiles = [];
+      const savedCount = (row.attachments || []).filter((a) => a?.url || a?.driveUrl || a?.name).length;
       area.value = row.body || "";
       bodyEl.replaceWith(box);
       item.classList.add("is-editing");
+      const paintEditFiles = () => {
+        if (!draft) return;
+        draft.innerHTML = editFiles
+          .map((s, i) => {
+            const face = s.kind === "image" && s.data
+              ? `<img src="${s.data}" alt="" />`
+              : `<span class="notes-pending-file">${escapeHtml(s.name || "file")}</span>`;
+            return `<button type="button" class="notes-pending" data-i="${i}" aria-label="Remove file">
+              ${face}
+              <span class="notes-pending-x" aria-hidden="true">×</span>
+            </button>`;
+          })
+          .join("");
+        draft.querySelectorAll(".notes-pending").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            editFiles.splice(Number(btn.dataset.i), 1);
+            paintEditFiles();
+          });
+        });
+      };
+      const addEditFiles = async (files) => {
+        for (const file of files || []) {
+          if (!(isImageFile(file) || isDocFile(file) || isVideoFile(file))) {
+            toast("Use an image, video, or a document");
+            continue;
+          }
+          if (file.size > MAX_COMMENT_FILE) {
+            toast(`${file.name} is over 8 MB for a client note`);
+            continue;
+          }
+          if (savedCount + editFiles.length >= 8) {
+            toast("Up to 8 files on one note");
+            break;
+          }
+          try {
+            editFiles.push(await readCommentFile(file));
+          } catch {
+            toast(`Could not read ${file.name}`);
+          }
+        }
+        paintEditFiles();
+      };
       const editMentions = bindAtMentions({
         input: area,
         menu,
@@ -19216,16 +19284,52 @@ function openTask(id) {
         editMentions.destroy();
         paintNoteBody(item, nextRow || row);
       };
-      const save = () => {
+      let editBusy = false;
+      const save = async () => {
+        if (editBusy) return;
         const body = area.value;
         const toIds = [...new Set([...parseNoteMentionIds(body, t), ...editMentions.picked])];
-        editMentions.destroy();
-        saveNoteEdit(item, row, body, toIds);
+        editBusy = true;
+        const ok = await saveNoteEdit(item, row, body, toIds, editFiles);
+        editBusy = false;
+        if (ok) editMentions.destroy();
       };
       area.focus();
       area.setSelectionRange(area.value.length, area.value.length);
       box.querySelector(".notes-edit-cancel")?.addEventListener("click", () => finish(row));
       box.querySelector(".notes-edit-ok")?.addEventListener("click", save);
+      fileInput?.addEventListener("change", async (ev) => {
+        await addEditFiles([...ev.target.files]);
+        ev.target.value = "";
+      });
+      area.addEventListener("paste", async (ev) => {
+        const files = [];
+        for (const clip of ev.clipboardData?.items || []) {
+          if (String(clip.type || "").startsWith("image/")) {
+            const file = clip.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+        if (!files.length) return;
+        ev.preventDefault();
+        const text = ev.clipboardData.getData("text/plain");
+        if (text) {
+          const start = area.selectionStart ?? area.value.length;
+          const end = area.selectionEnd ?? start;
+          area.value = area.value.slice(0, start) + text + area.value.slice(end);
+        }
+        await addEditFiles(files);
+      });
+      box.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        box.classList.add("is-drop");
+      });
+      box.addEventListener("dragleave", () => box.classList.remove("is-drop"));
+      box.addEventListener("drop", async (ev) => {
+        ev.preventDefault();
+        box.classList.remove("is-drop");
+        await addEditFiles([...(ev.dataTransfer?.files || [])]);
+      });
       area.addEventListener("keydown", (ev) => {
         if (!menu.hidden) return;
         if (ev.key === "Escape") {

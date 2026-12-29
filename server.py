@@ -1530,6 +1530,36 @@ def store_comment_images(task: dict, items: list | None, *, start: int, total: i
     return out
 
 
+def append_comment_files(task: dict, comment: dict, extra: list | None) -> str | None:
+    """Add files to a note that is already on the card. Returns an error, or None."""
+    incoming = [item for item in (extra or []) if isinstance(item, dict) and item.get("data")]
+    if not incoming:
+        return None
+    have = [att for att in (comment.get("attachments") or []) if isinstance(att, dict)]
+    if len(have) + len(incoming) > MAX_SHOTS:
+        return "up to 8 files on one note"
+    existing = count_shots(task)
+    total = existing + len(incoming)
+    root = project_root(task)
+    if existing == 1 and total > 1:
+        relabel_first_shot(task, root)
+        existing = count_shots(task)
+    stored = store_comment_images(task, incoming, start=existing, total=total)
+    added = list(stored)
+    for item in incoming:
+        if decode_data_image(item):
+            continue
+        blob = decode_data_blob(item)
+        if not blob:
+            continue
+        name, mime, _data = blob
+        added.append({"kind": "file", "name": name, "mime": mime, "data": item.get("data")})
+    if not added:
+        return "could not read those files"
+    comment["attachments"] = have + added
+    return None
+
+
 def make_comment(
     db: dict,
     *,
@@ -5311,8 +5341,18 @@ class Handler(SimpleHTTPRequestHandler):
                         self._json(400, {"error": "Monday notes stay until the Monday sync"})
                         return
                     text = str(data.get("body") or "").strip()
-                    if not text and not (found.get("attachments") or []):
+                    extra = data.get("attachments") or []
+                    incoming = [
+                        item
+                        for item in extra
+                        if isinstance(item, dict) and item.get("data")
+                    ]
+                    if not text and not (found.get("attachments") or []) and not incoming:
                         self._json(400, {"error": "paste client text"})
+                        return
+                    file_err = append_comment_files(task, found, extra)
+                    if file_err:
+                        self._json(400, {"error": file_err})
                         return
                     actor_id = str(data.get("actorId") or "").strip()
                     prev_mentions = {
