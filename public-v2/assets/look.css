@@ -1164,7 +1164,7 @@ html.phone-ui .status-pop .status-pop-head.is-now::after { content: attr(data-hi
 
 /* ==========================================================================
    CLIENT PAGE (/superplay, /playtika, /slotomania)
-   Paste at the very END of look.css (the last stylesheet that loads).
+   Replaces everything from the CLIENT PAGE comment to the end of look.css.
    Active only with html.client-page, which app.js sets when isClient().
    The studio board and DL Hours never get this class.
    ========================================================================== */
@@ -1194,7 +1194,7 @@ html.client-page.hours-host .main > #board {
 html.client-page.hours-host .main > .topbar {
   height: auto;
   min-height: 0;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   padding: 20px 24px;
   border-radius: 16px;
   background: var(--rd-side) !important;
@@ -1216,7 +1216,8 @@ html.client-page.hours-host .door-mark {
 }
 html.client-page.hours-host .title-stack {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
+  gap: 2px;
   margin-right: auto;
   min-width: 0;
 }
@@ -1261,12 +1262,19 @@ html.client-page.hours-host #signOut {
 }
 html.client-page.hours-host #signOut .sign-out-icon { display: none; }
 
+/* arrows stay visible on hover */
+html.client-page.hours-host .month-switch .month-btn:hover,
+html.client-page.hours-host .month-switch .month-btn:focus-visible { background: #3a315c; color: #fff; }
+
+/* date and time live in the header, under the client name */
+html.client-page.hours-host .board-title { white-space: nowrap; }
+html.client-page.hours-host .board-title .stamp-short { display: none; }
+
 /* ---- blocks under the header ---- */
 html.client-page.hours-host .door.client-door { min-height: 0; overflow: visible; }
-html.client-page.hours-host .door .door-in { display: flex; flex-direction: column; gap: 24px; }
-html.client-page.hours-host .client-door-toolbar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
+html.client-page.hours-host .door .door-in { display: flex; flex-direction: column; gap: 20px; }
+html.client-page.hours-host .client-door-toolbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin: 0; padding: 0; }
 html.client-page.hours-host .client-door-spacer { flex: 1; }
-html.client-page.hours-host .sp-kpis .kpi,
 html.client-page.hours-host .sp-download .btn {
   height: 44px;
   padding: 0 18px;
@@ -1274,96 +1282,145 @@ html.client-page.hours-host .sp-download .btn {
   font-size: 13.5px;
   font-weight: 600;
 }
-html.client-page.hours-host .sp-kpis .kpi span { font-size: 13.5px; font-weight: 600; color: var(--rd-ink); }
-html.client-page.hours-host .sp-kpis .kpi.on span { color: #fff; }
+
+/* one switch instead of separate pills */
+html.client-page.hours-host .door-seg { display: flex; flex: 0 0 auto; padding: 3px; border-radius: 22px; background: #e3e2ea; }
+html.client-page.hours-host .door-seg button {
+  height: 38px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 19px;
+  background: transparent;
+  color: #3a3a3c;
+  font: 600 13.5px/1 var(--rd-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+html.client-page.hours-host .door-seg button i { margin-left: 4px; font-style: normal; font-weight: 500; opacity: .85; }
+html.client-page.hours-host .door-seg button.on { background: var(--rd-side); color: #fff; }
+
+html.client-page.hours-host .door-search { position: relative; flex: 0 1 210px; min-width: 150px; margin: 0; }
+html.client-page.hours-host .door-search .search {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 36px 0 40px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e0dfe8;
+  color: var(--rd-ink);
+  font: 500 13.5px/1.2 var(--rd-font);
+}
+html.client-page.hours-host .door-search .door-search-ico { position: absolute; left: 15px; top: 14px; color: #6b6b70; pointer-events: none; }
+html.client-page.hours-host .door-search .search-clear {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #58585d;
+  cursor: pointer;
+}
 
 /* ---- Playtika hour bank: own class, NOT .hours-kpis/.fin-kpis/.kpi
         (those carry display:grid !important for the studio screens) ---- */
 html.client-page.hours-host .door-bank {
   display: flex;
-  flex-wrap: nowrap;
   gap: 1px;
   margin: 0;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--rd-line);
-  box-shadow: 0 0 0 1px var(--rd-line);
+  background: #dcdae6;
+  box-shadow: 0 0 0 1px #dcdae6;
 }
-html.client-page.hours-host .door-bank > div {
-  display: block;
-  flex: 1 1 112px;
-  min-width: 0;
-  height: auto;
-  padding: 16px 20px;
-  border: 0;
-  border-radius: 0;
-  background: var(--rd-card);
-}
-html.client-page.hours-host .door-bank > div.is-hero { background: var(--rd-hero); }
-html.client-page.hours-host .door-bank > div > * { display: block; }
+html.client-page.hours-host .door-bank > div { display: block; flex: 1 1 0; min-width: 0; padding: 14px; background: var(--rd-card); }
+html.client-page.hours-host .door-bank > div.is-hero { flex: 0 0 178px; background: #e6e3f1; }
+html.client-page.hours-host .door-bank > div > * { display: block; white-space: nowrap; }
+html.client-page.hours-host .door-bank > div.is-low b { color: #c4213a; }
 html.client-page.hours-host .door-bank > div span { font-size: 12px; font-weight: 600; color: #58585d; }
 html.client-page.hours-host .door-bank > div b { margin: 2px 0; font-size: 22px; line-height: 28px; font-weight: 700; }
-html.client-page.hours-host .door-bank > div small { font-size: 12px; color: #58585d; }
+html.client-page.hours-host .door-bank > div span em { font-style: normal; }
+html.client-page.hours-host .door-bank > div small { font-size: 12px; line-height: 16px; color: #58585d; }
 
-/* ---- list: status first, project name right next to it ---- */
-html.client-page.hours-host .door-list {
+/* ---- table: name on the left, status on the right, full grid as on LIVE ---- */
+html.client-page.hours-host .door-table {
+  width: 100%;
+  margin: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--rd-card);
-  box-shadow: 0 0 0 1px var(--rd-line);
+  background: #fff;
+  box-shadow: 0 0 0 1px #cfd5e2;
+  color: var(--rd-ink);
 }
-html.client-page.hours-host .door-grp,
-html.client-page.hours-host .door-row,
-html.client-page.hours-host .door-tot {
-  display: grid;
-  grid-template-columns: 156px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 48px;
-  min-height: 58px;
-  padding: 0 24px;
+html.client-page.hours-host .door-table .c-st { width: 23%; }
+html.client-page.hours-host .door-table .c-num { width: 13%; }
+html.client-page.hours-host .door-table th,
+html.client-page.hours-host .door-table td {
+  height: 40px;
+  padding: 0 16px;
   border: 0;
-  border-bottom: 1px solid var(--rd-line-row);
+  border-right: 1px solid #d9deea;
+  border-bottom: 1px solid #d9deea;
+  background: #fff;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  vertical-align: middle;
 }
-html.client-page.hours-host .door-list.has-hours > div { grid-template-columns: 156px minmax(0, 1fr) 72px; }
-html.client-page.hours-host .door-list > div:last-child { border-bottom: 0; }
-html.client-page.hours-host .door-grp {
-  min-height: 46px;
-  background: var(--rd-card-soft);
-  color: #6b6b70;
+html.client-page.hours-host .door-table tr > :first-child { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.client-page.hours-host .door-table tr > :last-child { border-right: 0; }
+html.client-page.hours-host .door-table thead th { height: 38px; background: #eef1f7; color: #3c4457; font-size: 13px; font-weight: 600; cursor: pointer; }
+html.client-page.hours-host .door-table .d-grp > * { background: #dee4ef; color: #1c2540; font-weight: 700; }
+html.client-page.hours-host .door-table .d-tot > * { height: 42px; border-bottom: 0; background: #bcc7db; color: var(--rd-side); font-weight: 700; }
+html.client-page.hours-host .door-table .cell-st { padding: 0 5px; }
+html.client-page.hours-host .door-table .pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 30px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 6px;
   font-size: 13px;
   font-weight: 600;
-}
-html.client-page.hours-host .door-row b {
-  overflow: hidden;
-  font-size: 15.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-html.client-page.hours-host .door-row .pill { justify-self: start; width: 156px; min-width: 0; max-width: none; height: 30px; margin: 0; font-size: 13px; }
-html.client-page.hours-host .door-num { font-size: 15.5px; text-align: right; font-variant-numeric: tabular-nums; }
-html.client-page.hours-host .door-grp .door-num { font-size: 13px; }
-html.client-page.hours-host .door-tot { background: var(--rd-card-soft); font-size: 15.5px; font-weight: 700; }
-html.client-page.hours-host .door-grp [data-report-sort] { cursor: pointer; }
+html.client-page.hours-host .door-table .cell-num { font-variant-numeric: tabular-nums; }
 
-/* ---- phone: same order, one project = one line ---- */
+/* ---- phone ---- */
 @media (max-width: 640px) {
   html.client-page.hours-host .main { padding: 0 16px 32px; }
   html.client-page.hours-host .main > .topbar,
   html.client-page.hours-host .main > #board { width: 100%; max-width: none; }
   html.client-page.hours-host .main > .topbar {
     width: auto;
-    margin: 0 -16px 20px;
+    margin: 0 -16px 18px;
     padding: 20px 16px;
     padding-top: max(20px, env(safe-area-inset-top));
     border-radius: 0;
   }
   html.client-page.hours-host .topbar .top-row { gap: 8px; }
   html.client-page.hours-host .door-mark { width: 40px; height: 40px; border-radius: 10px; }
-  html.client-page.hours-host .board-title { display: none; }
-  html.client-page.hours-host .board-overline { font-size: 19px; line-height: 24px; }
+  html.client-page.hours-host .title-stack { gap: 0; }
+  html.client-page.hours-host .board-overline { font-size: 19px; line-height: 22px; }
+  html.client-page.hours-host .board-title { font-size: 12px; line-height: 16px; }
+  html.client-page.hours-host .board-title .stamp-long { display: none; }
+  html.client-page.hours-host .board-title .stamp-short { display: inline; }
   html.client-page.hours-host .month-switch { margin: 0; }
-  html.client-page.hours-host .month-switch .month-btn { width: 36px; }
+  html.client-page.hours-host .month-switch .month-btn { width: 34px; }
   html.client-page.hours-host .month-switch .month-now { min-width: 0; }
   html.client-page.hours-host .month-switch .month-now strong { font-size: 13.5px; white-space: nowrap; }
   html.client-page.hours-host .month-switch .month-long { display: none; }
@@ -1372,100 +1429,25 @@ html.client-page.hours-host .door-grp [data-report-sort] { cursor: pointer; }
   html.client-page.hours-host #signOut .sign-out-text { display: none; }
   html.client-page.hours-host #signOut .sign-out-icon { display: block; }
 
-  html.client-page.hours-host .door .door-in { gap: 20px; }
-  html.client-page.hours-host .door-bank > div { flex: 1 1 auto; padding: 14px 10px; }
-  html.client-page.hours-host .door-bank > div span { font-size: 11.5px; font-weight: 500; white-space: nowrap; }
-  html.client-page.hours-host .door-bank > div b { margin: 4px 0 0; font-size: 17px; line-height: 22px; }
-  html.client-page.hours-host .door-bank > div small { display: none; }
+  html.client-page.hours-host .door .door-in { gap: 14px; }
+  html.client-page.hours-host .client-door-toolbar { flex-wrap: wrap; gap: 14px 8px; }
+  html.client-page.hours-host .door-search { order: 3; flex: 1 1 100%; }
+  html.client-page.hours-host .door-seg button { padding: 0 14px; }
+  html.client-page.hours-host .sp-download .btn { padding: 0 14px; }
 
-  html.client-page.hours-host .door-grp,
-  html.client-page.hours-host .door-row,
-  html.client-page.hours-host .door-tot { grid-template-columns: 98px minmax(0, 1fr); column-gap: 12px; padding: 0 14px; }
-  html.client-page.hours-host .door-list.has-hours > div { grid-template-columns: 98px minmax(0, 1fr) auto; }
-  html.client-page.hours-host .door-row .pill { width: 98px; height: 28px; padding: 0 4px; font-size: 12px; }
-  html.client-page.hours-host .door-row b,
-  html.client-page.hours-host .door-num,
-  html.client-page.hours-host .door-tot { font-size: 13px; }
+  html.client-page.hours-host .door-bank > div,
+  html.client-page.hours-host .door-bank > div.is-hero { flex: 1 1 auto; padding: 12px 8px; }
+  html.client-page.hours-host .door-bank > div span { font-size: 11px; font-weight: 500; }
+  html.client-page.hours-host .door-bank > div b { margin: 4px 0 0; font-size: 16px; line-height: 20px; }
+  html.client-page.hours-host .door-bank > div small,
+  html.client-page.hours-host .door-bank > div span em { display: none; }
 
-  /* heading row on phone: group name on the left, Hours (Playtika) on the right */
-  html.client-page.hours-host .door-list > div.door-grp { grid-template-columns: minmax(0, 1fr) auto; }
-  html.client-page.hours-host .door-list > div.door-grp > :first-child { display: none; }
-  html.client-page.hours-host .door-list > div.door-tot { display: none; }
-  html.client-page.hours-host .door-list > div:nth-last-child(2):has(+ .door-tot) { border-bottom: 0; }
-}
-
-/* Client month arrows stay visible: board.css hover paints a light circle under the white glyph. */
-html.client-page.hours-host .month-switch .month-btn:hover,
-html.client-page.hours-host .month-switch .month-btn:focus-visible {
-  background: #3a315c;
-  color: #fff;
-}
-
-/* LIVE client information, kept in the new door layout. */
-html.client-page.hours-host .client-door-toolbar { flex-wrap: wrap; row-gap: 12px; }
-html.client-page.hours-host .client-door-toolbar .sp-kpis { flex: 1 1 100%; }
-html.client-page.hours-host .client-door-toolbar .client-door-spacer { display: none; }
-html.client-page.hours-host .client-door-toolbar .door-search { margin-right: auto; }
-html.client-page.hours-host .door-stamp {
-  height: auto;
-  min-height: 44px;
-  padding: 6px 14px;
-  border-radius: 16px;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0;
-  background: #fff;
-  cursor: default;
-}
-html.client-page.hours-host .door-stamp b { font-size: 13.5px; font-weight: 700; line-height: 16px; color: var(--rd-ink); }
-html.client-page.hours-host .door-stamp span { font-size: 12px; font-weight: 600; line-height: 15px; color: #58585d; }
-html.client-page.hours-host .door-search {
-  position: relative;
-  flex: 0 1 220px;
-  min-width: 160px;
-}
-html.client-page.hours-host .door-search .search {
-  width: 100%;
-  height: 44px;
-  border: 0;
-  border-radius: 22px;
-  padding: 0 36px 0 16px;
-  background: #fff;
-  box-shadow: 0 0 0 1px var(--rd-line);
-  font: inherit;
-  font-size: 13.5px;
-  color: var(--rd-ink);
-}
-html.client-page.hours-host .door-search .search-clear {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
-  border: 0;
-  background: transparent;
-  color: #58585d;
-  cursor: pointer;
-}
-html.client-page.hours-host .door-grp,
-html.client-page.hours-host .door-row,
-html.client-page.hours-host .door-tot { grid-template-columns: 188px minmax(0, 1fr); column-gap: 24px; }
-html.client-page.hours-host .door-list.has-hours > div { grid-template-columns: 188px minmax(0, 1fr) 72px; }
-html.client-page.hours-host .door-row .pill { width: 188px; padding: 0 8px; }
-html.client-page.hours-host .door-tot { grid-template-columns: 188px minmax(0, 1fr); }
-html.client-page.hours-host .door-list.has-hours > div.door-tot { grid-template-columns: 188px minmax(0, 1fr) 72px; }
-
-@media (max-width: 640px) {
-  html.client-page.hours-host .client-door-toolbar { align-items: stretch; }
-  html.client-page.hours-host .door-search { flex: 1 1 auto; min-width: 0; margin-right: 8px; }
-  html.client-page.hours-host .sp-download { margin-left: 0; }
-  html.client-page.hours-host .door-grp,
-  html.client-page.hours-host .door-row,
-  html.client-page.hours-host .door-tot { grid-template-columns: 132px minmax(0, 1fr); }
-  html.client-page.hours-host .door-list.has-hours > div,
-  html.client-page.hours-host .door-list.has-hours > div.door-tot { grid-template-columns: 132px minmax(0, 1fr) auto; }
-  html.client-page.hours-host .door-row .pill { width: 132px; font-size: 11px; }
-  html.client-page.hours-host .door-list > div.door-tot { display: grid; }
+  html.client-page.hours-host .door-table .c-st { width: 32%; }
+  html.client-page.hours-host .door-table .c-num { width: 16%; }
+  html.client-page.hours-host .door-table th,
+  html.client-page.hours-host .door-table td { padding: 0 8px; }
+  html.client-page.hours-host .door-table tr > :first-child { padding: 0 0 0 12px; }
+  html.client-page.hours-host .door-table tbody .d-row > :first-child { font-size: 12.5px; }
+  html.client-page.hours-host .door-table .cell-st { padding: 0 5px; }
+  html.client-page.hours-host .door-table .pill { padding: 0 2px; font-size: 12px; }
 }

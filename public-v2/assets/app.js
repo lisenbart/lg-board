@@ -5100,8 +5100,12 @@ function renderChrome() {
       const kind = cid === "playtika" ? "Hours" : "Projects";
       const mon = String(monthLabel(state.month) || "").split(" ")[0] || "";
       if (overline) overline.textContent = label;
-      title.textContent =
-        document.documentElement.classList.contains("client-page") ? kind : mon ? `${kind} · ${mon}` : kind;
+      if (isClientDoor()) {
+        if (!$("spStamp")) title.innerHTML = `<span id="spStamp"></span>`;
+        paintHoursStamp();
+      } else {
+        title.textContent = mon ? `${kind} · ${mon}` : kind;
+      }
       title.removeAttribute("data-door-by");
     } else if (
       state.view === "board" ||
@@ -7465,6 +7469,8 @@ function reportSortedTasks(list, sort = reportSortState()) {
       cmp = (Number(hoursOf(a)) || 0) - (Number(hoursOf(b)) || 0);
     } else if (sort.key === "shifts") {
       cmp = (Number(a.shifts) || 0) - (Number(b.shifts) || 0);
+    } else if (isClientDoor()) {
+      cmp = clientPhaseRank(a) - clientPhaseRank(b);
     } else {
       const u = Number(isUrgent(b)) - Number(isUrgent(a));
       if (u) return u;
@@ -7724,7 +7730,9 @@ function paintHoursStamp() {
   const el = $("spStamp");
   if (!el) return false;
   const { date, time, city } = stampParts();
-  el.innerHTML = `<b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span>`;
+  el.innerHTML = isClientDoor()
+    ? `<span class="stamp-long">${escapeHtml(date)}, ${escapeHtml(time)} ${escapeHtml(city)}</span><span class="stamp-short">${escapeHtml(date.replace(/ \d{4}$/, ""))}, ${escapeHtml(time)}</span>`
+    : `<b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span>`;
   return true;
 }
 function startHoursStamp() {
@@ -7733,10 +7741,6 @@ function startHoursStamp() {
   hoursStampTimer = setInterval(() => {
     if (!paintHoursStamp()) clearInterval(hoursStampTimer);
   }, 1000);
-}
-function hoursStampKpi() {
-  const { date, time, city } = stampParts();
-  return `<div class="kpi sp-stamp door-stamp" id="spStamp"><b>${escapeHtml(date)}</b><span>${escapeHtml(time)} ${escapeHtml(city)}</span></div>`;
 }
 function hoursXlsxName(res) {
   const raw = res.headers.get("Content-Disposition") || "";
@@ -8340,9 +8344,10 @@ function clientBankHtml(bank) {
   const mon = monthLabel(state.month).split(" ")[0] || "";
   const cell = (label, value, note, cls = "") =>
     `<div${cls ? ` class="${cls}"` : ""}><span>${escapeHtml(label)}</span><b>${value}</b><small>${escapeHtml(note)}</small></div>`;
+  const low = left <= warn;
   return `<div class="door-bank">
-    ${cell(`Left${left <= warn ? " · order more" : ""}`, `${num(left)} h`, `order more below ${warn} h`, "is-hero")}
-    ${cell("Carry", num(bank.carry), "from previous order")}
+    <div class="is-hero${low ? " is-low" : ""}"><span>Left${low ? "<em> · order more</em>" : ""}</span><b>${num(left)} h</b><small>order more below ${warn} h</small></div>
+    ${cell("Carry", num(bank.carry), "previous order")}
     ${cell("Orders", num(bank.orderHours), "new credits")}
     ${cell("Paid", num(bank.paidHours), "paid hours")}
     ${cell("Used", num(bank.used), "all months")}
@@ -8367,7 +8372,8 @@ function renderClientReport() {
   const bank = activeClientId() === "playtika" ? playtikaBankSnap() : null;
   const all = monthTasks({ all: true });
   const doneCount = all.filter((t) => isDoneKpiStatus(t)).length;
-  if (isClient() && state.hoursDone && !doneCount) state.hoursDone = false;
+  // DL Hours still drops Done when the month has none. The client door keeps Done selected so an empty Done list can show.
+  if (isClient() && !isClientDoor() && state.hoursDone && !doneCount) state.hoursDone = false;
   const scoped = isClient() && state.hoursDone ? all.filter((t) => isDoneKpiStatus(t)) : all;
   const q = isClientDoor() ? searchQuery() : "";
   // Client doors keep the LIVE search. DL Hours stays the full month list.
@@ -8388,19 +8394,26 @@ function renderClientReport() {
   const clientDoorChrome = (body) => {
     const mgxN = all.filter((t) => directionOf(t) === "mgx").length;
     const playN = all.filter((t) => directionOf(t) === "playables").length;
-    const dirBtn = (count, label, dir) =>
-      count
-        ? `<button type="button" class="kpi${state.hoursDir === dir ? " on" : ""}" data-hours-dir="${dir}" aria-pressed="${state.hoursDir === dir ? "true" : "false"}"><span>${label} · ${count}</span></button>`
-        : "";
-    const kpis = `${hoursStampKpi()}${dirBtn(mgxN, "MGX", "mgx")}${dirBtn(playN, "Playable", "playables")}<button type="button" class="kpi${!state.hoursDone && !state.hoursDir ? " on" : ""}" data-hours-all="1" aria-pressed="${!state.hoursDone && !state.hoursDir ? "true" : "false"}"><span>All · ${all.length}</span></button><button type="button" class="kpi${state.hoursDone ? " on" : ""}" id="kpiClientDone" aria-pressed="${state.hoursDone ? "true" : "false"}"><span>Done · ${doneCount}</span></button>`;
+    const both = Boolean(mgxN && playN);
+    const segBtn = (label, count, on, attr) =>
+      `<button type="button" class="${on ? "on" : ""}" ${attr} aria-pressed="${on ? "true" : "false"}">${label}<i>${count}</i></button>`;
+    // One direction: its name stands for the whole list. "All" appears only when there are two.
+    const allLabel = both ? "All" : mgxN ? "MGX" : playN ? "Playable" : "All";
+    const seg = [
+      segBtn(allLabel, all.length, !state.hoursDone && !(both && state.hoursDir), `data-hours-all="1"`),
+      both ? segBtn("MGX", mgxN, !state.hoursDone && state.hoursDir === "mgx", `data-door-dir="mgx"`) : "",
+      both ? segBtn("Playable", playN, !state.hoursDone && state.hoursDir === "playables", `data-door-dir="playables"`) : "",
+      segBtn("Done", doneCount, Boolean(state.hoursDone), `data-door-done="1"`),
+    ].join("");
     return `<section class="door client-door">
       <div class="door-in">
         ${clientBankHtml(bank)}
-        <div class="door-bar client-door-toolbar">
-          <div class="sp-kpis">${kpis}</div>
+        <div class="client-door-toolbar">
+          <div class="door-seg" role="group" aria-label="Filter projects">${seg}</div>
           <div class="client-door-spacer" aria-hidden="true"></div>
-          <label class="search-wrap door-search">
-            <input class="search" placeholder="Search project" />
+          <label class="door-search">
+            <svg class="door-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
+            <input class="search" placeholder="Search project" aria-label="Search project" />
             <button type="button" class="search-clear" ${searchQuery() ? "" : "hidden"} aria-label="Clear search">×</button>
           </label>
           <div class="sp-download">${hoursDownload}</div>
@@ -8607,42 +8620,33 @@ function renderClientReport() {
   const doorHours = ptClient && clientDoor;
   const plural = (n) => `${n} project${n === 1 ? "" : "s"}`;
   const doorSort = reportSortState();
-  const doorSortAttr = (key) =>
-    doorHours
-      ? ` data-report-sort="${key}" role="columnheader" aria-sort="${
-          doorSort.key === key ? (doorSort.dir === "desc" ? "descending" : "ascending") : "none"
-        }"`
-      : ` role="columnheader"`;
-  const doorSortMark = (key) =>
-    doorHours && doorSort.key === key ? (doorSort.dir === "desc" ? " ↓" : " ↑") : "";
-  const clientDoorSectionHtml = (sec) => {
-    const rows = sec.rows
-      .map((t) => {
-        const hint = doorHours ? lengthHoursHint(t) : "";
-        return `<div class="door-row" role="row">${statusChip(t)}<b title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</b>${
-          doorHours ? `<span class="door-num" title="${escapeHtml(hint)}">${fmtReportNum(hoursOf(t), 1)}</span>` : ""
-        }</div>`;
-      })
-      .join("");
-    return `<div class="door-grp" role="row">
-      <span${doorSortAttr("status")}>Status${doorSortMark("status")}</span>
-      <span${doorSortAttr("name")}>${escapeHtml(sec.label)} · ${plural(sec.rows.length)}${doorSortMark("name")}</span>
-      ${doorHours ? `<span class="door-num"${doorSortAttr("hours")}>Hours${doorSortMark("hours")}</span>` : ""}
-    </div>${rows}`;
+  const doorTh = (key, label, cls) => {
+    const on = doorSort.key === key;
+    const aria = on ? (doorSort.dir === "desc" ? "descending" : "ascending") : "none";
+    const mark = on ? (doorSort.dir === "desc" ? " ↓" : " ↑") : "";
+    return `<th scope="col" class="${cls}" data-report-sort="${key}" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}">${escapeHtml(label)}${mark}</th>`;
   };
+  const doorNumTd = (value, hint = "") =>
+    doorHours ? `<td class="cell-num"${hint ? ` title="${escapeHtml(hint)}"` : ""}>${fmtReportNum(value, 1)}</td>` : "";
+  const clientDoorSectionHtml = (sec) =>
+    `<tr class="d-grp"><th scope="row">${escapeHtml(sec.label)}</th><td>${sec.rows.length}</td>${doorNumTd(sec.hours)}</tr>` +
+    sec.rows
+      .map(
+        (t) =>
+          `<tr class="d-row"><th scope="row" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</th><td class="cell-st">${statusChip(t)}</td>${doorNumTd(hoursOf(t), lengthHoursHint(t))}</tr>`,
+      )
+      .join("");
   const clientDoorListHtml = () => {
-    const shown = sections.filter((sec) => {
-      const dir = String(sec.dir || sec.direction || "").toLowerCase();
-      return !state.hoursDir || !dir || dir === state.hoursDir;
-    });
+    const shown = sections.filter((sec) => !state.hoursDir || !sec.dir || sec.dir === state.hoursDir);
     const n = shown.reduce((s, sec) => s + sec.rows.length, 0);
     const h = shown.reduce((s, sec) => s + (Number(sec.hours) || 0), 0);
-    const totLabel =
-      state.hoursDir === "mgx" ? "MGX total" : state.hoursDir === "playables" ? "Playable total" : "Total";
-    const total = doorHours
-      ? `<div class="door-tot" role="row"><span>${escapeHtml(totLabel)}</span><span>${plural(n)}</span><span class="door-num">${fmtReportNum(h, 1)}</span></div>`
-      : `<div class="door-tot" role="row"><span>${escapeHtml(totLabel)}</span><span>${plural(n)}</span></div>`;
-    return `<div class="door-list${doorHours ? " has-hours" : ""}" role="table">${shown.map(clientDoorSectionHtml).join("")}${total}</div>`;
+    const dirs = new Set(shown.map((sec) => sec.dir));
+    const totLabel = dirs.size > 1 ? "Total" : dirs.has("mgx") ? "MGX total" : "Playable total";
+    return `<table class="door-table">
+    <thead><tr>${doorTh("name", `${year} project name`, "c-name")}${doorTh("status", "Status", "c-st")}${doorHours ? doorTh("hours", "Hours", "c-num") : ""}</tr></thead>
+    <tbody>${shown.map(clientDoorSectionHtml).join("")}</tbody>
+    <tfoot><tr class="d-tot"><td>${totLabel}</td><td>${n}</td>${doorNumTd(h)}</tr></tfoot>
+  </table>`;
   };
   const sheets = clientDoor
     ? clientDoorListHtml()
@@ -8744,11 +8748,13 @@ function renderClientReport() {
     state.hoursDone = !state.hoursDone;
     render();
   });
-  $("board").querySelector("[data-hours-all]")?.addEventListener("click", () => {
-    state.hoursDone = false;
-    state.hoursDir = null;
-    render();
-  });
+  if (!clientDoor) {
+    $("board").querySelector("[data-hours-all]")?.addEventListener("click", () => {
+      state.hoursDone = false;
+      state.hoursDir = null;
+      render();
+    });
+  }
   bindHoursNameSplitters($("board")?.querySelector(".sp-report"));
   bindHoursDownload();
   if (clientDoor) {
@@ -8785,6 +8791,23 @@ function bindClientDoorChrome() {
     state.search = "";
     state.searchFocus = false;
     state.searchCaret = 0;
+    render();
+  });
+  root?.querySelector("[data-hours-all]")?.addEventListener("click", () => {
+    state.hoursDone = false;
+    state.hoursDir = null;
+    render();
+  });
+  root?.querySelectorAll("[data-door-dir]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.hoursDone = false;
+      state.hoursDir = btn.dataset.doorDir;
+      render();
+    }),
+  );
+  root?.querySelector("[data-door-done]")?.addEventListener("click", () => {
+    state.hoursDone = true;
+    state.hoursDir = null;
     render();
   });
 }
@@ -9640,9 +9663,13 @@ function clientDoorMark(t) {
   const hit = map[ph] || map.work;
   return { cls: hit.cls, label: hit.label, title: hit.label };
 }
+const CLIENT_PHASE_ORDER = ["start", "work", "client", "done", "paused", "cancelled"];
+function clientPhaseRank(t) {
+  return CLIENT_PHASE_ORDER.indexOf(clientDoorPhase(t));
+}
 function statusMark(t) {
-  // Client doors show the same status names as LIVE. DL Hours keeps the short door labels.
-  if (isClient() && !isClientDoor()) return clientDoorMark(t);
+  // Clients and DL Hours see the six door labels. The studio board keeps the exact statuses.
+  if (isClient()) return clientDoorMark(t);
   const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
   const html = isPlayables(t) && playableInHtml(t);
   const title = statusText(key, t);
