@@ -2302,3 +2302,25 @@ html:not(.phone-ui) .tl-head .tl-days {
   overflow: visible;
   margin-right: 124px;
 }
+
+/* Board toolbar: actions on the left, view tabs on the right. */
+html:not(.phone-ui) #deskToolbar #toolbar {
+  order: 1;
+  flex: 0 1 auto;
+  margin-left: 0;
+  margin-right: 0;
+  justify-content: flex-start;
+}
+html:not(.phone-ui) #deskToolbar #views {
+  order: 2;
+  margin-left: auto;
+}
+html:not(.phone-ui) #deskToolbar .toolbar > #btnCreateTask { order: 1; }
+html:not(.phone-ui) #deskToolbar .toolbar > .search-wrap {
+  order: 2;
+  margin-right: 0;
+}
+html:not(.phone-ui) #deskToolbar .toolbar > #btnEmail { order: 3; }
+html:not(.phone-ui) #deskToolbar .toolbar > #btnDrivePull,
+html:not(.phone-ui) #deskToolbar .toolbar > a.btn { order: 4; }
+html:not(.phone-ui) #deskToolbar .toolbar > #btnClientLink { order: 5; }
