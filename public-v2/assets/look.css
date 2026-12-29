@@ -1497,14 +1497,14 @@ html:not(.phone-ui) .pipe-page.is-table {
   background: #fff;
   border: 1px solid #cfd5e2;
 }
-/* A remembered Project width may grow. Status and the other columns stay fixed. */
+/* Dragged Project width is exact. Status stays fixed; the columns after it share leftover space. */
 html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(180px, 2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
 html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(180px, 2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(72px, .6fr) minmax(76px, .6fr); }
 html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(150px, 1.9fr) minmax(150px, 1fr) minmax(120px, .8fr) minmax(76px, .6fr) minmax(66px, .5fr) minmax(88px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(var(--name-width), 1fr) 168px 168px 88px 88px; }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(var(--name-width), 1fr) 156px 160px 80px 92px 80px; }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(var(--name-width), 1fr) 156px 160px 80px 72px 80px; }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(var(--name-width), 1fr) 140px 148px 72px 68px 88px 92px 72px; }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: var(--name-width) 168px minmax(168px, 1.1fr) minmax(88px, .7fr) minmax(88px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: var(--name-width) 156px minmax(160px, 1.1fr) minmax(80px, .7fr) minmax(92px, .7fr) minmax(80px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: var(--name-width) 156px minmax(160px, 1.1fr) minmax(80px, .7fr) minmax(72px, .6fr) minmax(80px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: var(--name-width) 140px minmax(148px, 1fr) minmax(72px, .6fr) minmax(68px, .5fr) minmax(88px, .7fr) minmax(92px, .7fr) minmax(72px, .6fr); }
 
 /* ---- grid shared by the heading and every row ---- */
 html.in-app:not(.phone-ui) .pipe-page.is-table .pipe-cols,
@@ -1636,10 +1636,10 @@ html.in-app:not(.phone-ui) .main > #board:has(> .pipe-page)::-webkit-scrollbar-t
   html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(130px, 1fr) 140px 146px 66px 92px 60px; }
   html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(130px, 1fr) 140px 146px 66px 60px 60px; }
   html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(110px, 1fr) 122px 130px 56px 54px 80px 86px 68px; }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(var(--name-width), 1fr) 150px 132px 72px 72px; }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(var(--name-width), 1fr) 140px 128px 64px 84px 64px; }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(var(--name-width), 1fr) 140px 128px 64px 60px 64px; }
-  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(var(--name-width), 1fr) 118px 118px 56px 52px 76px 80px 64px; }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: var(--name-width) 150px minmax(132px, 1fr) minmax(72px, .6fr) minmax(72px, .5fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: var(--name-width) 140px minmax(128px, 1fr) minmax(64px, .6fr) minmax(84px, .6fr) minmax(64px, .5fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: var(--name-width) 140px minmax(128px, 1fr) minmax(64px, .6fr) minmax(60px, .5fr) minmax(64px, .5fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: var(--name-width) 118px minmax(118px, 1fr) minmax(56px, .5fr) minmax(52px, .5fr) minmax(76px, .6fr) minmax(80px, .6fr) minmax(64px, .5fr); }
   html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell:not(.name):not(.cell-status),
   html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:not(:first-child) { padding: 0 6px; }
   html.in-app:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status .pill { font-size: 12px; }
@@ -2270,6 +2270,14 @@ html:not(.phone-ui) .xl-table tfoot td.xl-name-f {
   min-width: 0 !important;
   max-width: none !important;
 }
+html:not(.phone-ui) .xl-wrap.has-name-width .xl-proj-h,
+html:not(.phone-ui) .xl-wrap.has-name-width .xl-sec th.xl-name-h,
+html:not(.phone-ui) .xl-wrap.has-name-width .xl-table td.xl-name,
+html:not(.phone-ui) .xl-wrap.has-name-width .xl-table tfoot td.xl-name-f {
+  width: var(--xl-name-width) !important;
+  min-width: var(--xl-name-width) !important;
+  max-width: var(--xl-name-width) !important;
+}
 html:not(.phone-ui) .xl-person {
   min-width: 0 !important;
   width: 3.6em;
@@ -2637,12 +2645,30 @@ html:not(.phone-ui) .hours-page .sp-table {
   min-width: 0 !important;
   max-width: 100% !important;
 }
+html:not(.phone-ui) .hours-page.has-name-width .sp-table,
+html:not(.phone-ui) .hours-page .sp-report.has-name-width .sp-table {
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
 html:not(.phone-ui) .hours-page .sp-table col.sp-col-name,
 html:not(.phone-ui) .hours-page .sp-table th.sp-name,
 html:not(.phone-ui) .hours-page .sp-table td.sp-name {
   width: auto !important;
   min-width: 0 !important;
   max-width: none !important;
+}
+html:not(.phone-ui) .hours-page.has-name-width .sp-table col.sp-col-name,
+html:not(.phone-ui) .hours-page.has-name-width .sp-table th.sp-name,
+html:not(.phone-ui) .hours-page.has-name-width .sp-table td.sp-name,
+html:not(.phone-ui) .hours-page .sp-report.has-name-width .sp-table col.sp-col-name,
+html:not(.phone-ui) .hours-page .sp-report.has-name-width .sp-table th.sp-name,
+html:not(.phone-ui) .hours-page .sp-report.has-name-width .sp-table td.sp-name,
+html:not(.phone-ui) .hours-page .sp-report.has-name-width .sp-table th:first-child,
+html:not(.phone-ui) .hours-page .sp-report.has-name-width .sp-table td:first-child {
+  width: var(--sp-name-width) !important;
+  min-width: var(--sp-name-width) !important;
+  max-width: var(--sp-name-width) !important;
 }
 html:not(.phone-ui) .hours-page .sp-table col.sp-col-st,
 html:not(.phone-ui) .hours-page .sp-table th.sp-st,

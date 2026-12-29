@@ -8512,6 +8512,13 @@ function renderClientReport() {
     });
     bindHoursClientSwitch();
     bindHoursDownload();
+    const hoursPage = $("board")?.querySelector(".hours-page");
+    const savedHoursW = savedHoursNameWidthOrZero();
+    if (hoursPage && savedHoursW) {
+      hoursPage.classList.add("has-name-width");
+      hoursPage.style.setProperty("--sp-name-width", `${savedHoursW}px`);
+    }
+    bindHoursNameSplitters(hoursPage);
     return;
   }
   // Hours = projects + hours for client invoice / bank check. Not a second Money calculator.
@@ -8834,10 +8841,11 @@ function renderClientReport() {
       ? `${dirKpis}${clientDoneKpi}`
       : `${hoursKpiHtml(totalProjects, totalProjects === 1 ? "project" : "projects")}${dirKpis}`;
   const nameW = savedHoursNameWidth();
+  const hoursSized = savedHoursNameWidthOrZero() ? " has-name-width" : "";
   const hoursModeClass = hideHours ? "is-projects" : hideShifts ? "is-no-shifts" : "is-with-shifts";
   const clientStatusNote = "";
   const reportBody = `
-    <section class="sp-report ${hoursModeClass}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
+    <section class="sp-report ${hoursModeClass}${hoursSized}${bank ? " has-pt-bank" : ""}" style="--sp-name-width:${nameW}px">
       ${isFinance() && !isClient() ? "" : bankBlock}
       <div class="sp-blocks">${sheets}</div>
       ${isFinance() && !isClient() ? bankBlock : ""}
@@ -9030,9 +9038,10 @@ function renderExcelSheet() {
               <td></td>`;
   const headPad = play ? `<th></th>` : `<th></th><th></th><th></th>`;
   const nameW = savedXlNameWidth();
+  const xlSized = savedXlNameWidthOrZero() ? " has-name-width" : "";
 
   $("board").innerHTML = `
-    <section class="xl-wrap" style="--xl-name-width:${nameW}px">
+    <section class="xl-wrap${xlSized}" style="--xl-name-width:${nameW}px">
       <div class="xl-scroll">
         <table class="xl-table">
           <thead>
@@ -11397,10 +11406,14 @@ function bindSplitter(group) {
   handle.addEventListener("dblclick", () => applyNameWidth(group, NAME_WIDTH_DEFAULT));
 }
 
-function savedXlNameWidth() {
+function savedXlNameWidthOrZero() {
   const n = Number(localStorage.getItem(XL_NAME_WIDTH_KEY));
-  if (!Number.isFinite(n)) return XL_NAME_WIDTH_DEFAULT;
-  return n >= XL_NAME_WIDTH_MIN ? n : XL_NAME_WIDTH_DEFAULT;
+  if (!Number.isFinite(n) || n < XL_NAME_WIDTH_MIN) return 0;
+  return Math.round(n);
+}
+
+function savedXlNameWidth() {
+  return savedXlNameWidthOrZero() || XL_NAME_WIDTH_DEFAULT;
 }
 
 function xlNameWidthMax(wrap) {
@@ -11414,6 +11427,7 @@ function applyXlNameWidth(wrap, px) {
   const max = xlNameWidthMax(wrap);
   const w = Math.round(Math.min(Math.max(XL_NAME_WIDTH_MIN, px), max));
   wrap.style.setProperty("--xl-name-width", `${w}px`);
+  wrap.classList.add("has-name-width");
   localStorage.setItem(XL_NAME_WIDTH_KEY, String(w));
   syncXlSplitter(wrap);
 }
@@ -11514,10 +11528,14 @@ function bindXlSplitter(wrap) {
   }
 }
 
-function savedHoursNameWidth() {
+function savedHoursNameWidthOrZero() {
   const n = Number(localStorage.getItem(HOURS_NAME_WIDTH_KEY));
-  if (!Number.isFinite(n)) return HOURS_NAME_WIDTH_DEFAULT;
-  return n >= HOURS_NAME_WIDTH_MIN ? n : HOURS_NAME_WIDTH_DEFAULT;
+  if (!Number.isFinite(n) || n < HOURS_NAME_WIDTH_MIN) return 0;
+  return Math.round(n);
+}
+
+function savedHoursNameWidth() {
+  return savedHoursNameWidthOrZero() || HOURS_NAME_WIDTH_DEFAULT;
 }
 
 function hoursNameWidthMax(report) {
@@ -11532,6 +11550,7 @@ function applyHoursNameWidth(report, px) {
   const max = hoursNameWidthMax(report);
   const w = Math.round(Math.min(Math.max(HOURS_NAME_WIDTH_MIN, px), max));
   report.style.setProperty("--sp-name-width", `${w}px`);
+  report.classList.add("has-name-width");
   localStorage.setItem(HOURS_NAME_WIDTH_KEY, String(w));
   syncHoursSplitters(report);
 }
@@ -15127,7 +15146,7 @@ function hoursAllBodyHtml() {
           .join("");
         return `<div class="hours-group">
           <div class="hours-group-h">${escapeHtml(c.label)} · ${escapeHtml(sec.label)} <span>${sec.rows.length} project${sec.rows.length === 1 ? "" : "s"} · ${fmtReportNum(totalH, 1)} h</span></div>
-          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th>Project</th><th>Status</th><th class="sp-num">Shifts</th><th class="sp-num">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td>Total · ${sec.rows.length} projects</td><td></td><td class="sp-num">${fmtReportNum(totalS, 1)}</td><td class="sp-num">${fmtReportNum(totalH, 1)}</td></tr></tbody></table></div></div>
+          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th class="sp-name">Project</th><th class="sp-st">Status</th><th class="sp-num">Shifts</th><th class="sp-num">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td class="sp-name">Total · ${sec.rows.length} projects</td><td></td><td class="sp-num">${fmtReportNum(totalS, 1)}</td><td class="sp-num">${fmtReportNum(totalH, 1)}</td></tr></tbody></table></div><span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span></div>
         </div>`;
       });
     })
