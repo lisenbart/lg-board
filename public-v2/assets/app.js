@@ -9344,6 +9344,9 @@ function renderBoard() {
   const grouped = Object.fromEntries(buckets.map((b) => [b.id, []]));
   for (const t of tasks) grouped[pipelineDueBucket(t)].push(t);
 
+  const groupHead = (b, n) =>
+    `<div class="pipe-group-head"><span class="pipe-group-title">${escapeHtml(b.label)} · ${n}</span></div>`;
+
   const htmlBody = tasks.length
     ? buckets
         .map((b) => {
@@ -9355,6 +9358,7 @@ function renderBoard() {
             const closedOnly = state.designerFilter === "done" || tasks.every((t) => pipelineDueBucket(t) === "closed");
             if (closedOnly) {
               return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
+                ${groupHead(b, rows.length)}
                 <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
                   ${body}
                 </div>
@@ -9372,6 +9376,7 @@ function renderBoard() {
             </section>`;
           }
           return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
+            ${groupHead(b, rows.length)}
             <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
               ${body}
             </div>
@@ -9392,7 +9397,8 @@ function renderBoard() {
   const pipeSplit = tasks.length
     ? `<span class="pipe-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
     : "";
-  $("board").innerHTML = `<div class="pipe-page${pipeSized}"${pipeStyle}>${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
+  const tableCls = tasks.length ? ` is-table${colKind ? ` k-${colKind}` : ""}` : "";
+  $("board").innerHTML = `<div class="pipe-page${tableCls}${pipeSized}"${pipeStyle}>${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
 
   $("board").querySelectorAll("[data-pipe-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {

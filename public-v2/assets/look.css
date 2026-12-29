@@ -1451,3 +1451,210 @@ html.client-page.hours-host .door-table .cell-num { font-variant-numeric: tabula
   html.client-page.hours-host .door-table .cell-st { padding: 0 5px; }
   html.client-page.hours-host .door-table .pill { padding: 0 2px; font-size: 12px; }
 }
+
+/* ==========================================================================
+   STUDIO TASKS: one table, same look as the client pages.
+   Put at the very END of look.css, after the CLIENT PAGE block.
+   Desktop only (:not(.phone-ui)); .is-table is set by renderBoard().
+   ========================================================================== */
+html:not(.phone-ui) .pipe-page.is-table {
+  --cols: minmax(180px, 2.2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(76px, .6fr);
+  flex: 0 0 auto; /* long lists scroll in #board, the card is never squeezed */
+  gap: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #cfd5e2;
+}
+/* a dragged Project width: the other columns share the rest, no empty tail on the right */
+html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(180px, 2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(180px, 2fr) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(72px, .6fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(150px, 1.9fr) minmax(150px, 1fr) minmax(120px, .8fr) minmax(76px, .6fr) minmax(66px, .5fr) minmax(88px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(150px, var(--name-width)) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(150px, var(--name-width)) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(150px, var(--name-width)) minmax(168px, 1fr) minmax(170px, 1.1fr) minmax(84px, .7fr) minmax(72px, .6fr) minmax(76px, .6fr); }
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(150px, var(--name-width)) minmax(150px, 1fr) minmax(120px, .8fr) minmax(76px, .6fr) minmax(66px, .5fr) minmax(88px, .7fr) minmax(96px, .7fr) minmax(76px, .6fr); }
+
+/* ---- grid shared by the heading and every row ---- */
+html.in-app:not(.phone-ui) .pipe-page.is-table .pipe-cols,
+html.in-app:not(.phone-ui) .pipe-page.is-table .group.sheet.calm-pipe .row {
+  display: grid;
+  grid-template-columns: var(--cols) !important;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  align-items: stretch;
+}
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols { background: #eef1f7; color: #3c4457; font-size: 13px; font-weight: 600; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div,
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-right: 1px solid #d9deea;
+  border-bottom: 1px solid #d9deea;
+}
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div { min-height: 38px; box-sizing: border-box; white-space: nowrap; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:first-child,
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell.name { justify-content: flex-start; padding: 0 12px 0 16px; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:nth-child(3),
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-due { justify-content: flex-start; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:last-child,
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .meta > .cell:last-child { border-right: 0; }
+
+/* ---- group rows: Late, Due this week, Later, Closed ---- */
+html:not(.phone-ui) .pipe-page.is-table .pipe-group { gap: 0; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid #d9deea;
+  border-radius: 0;
+  background: #dee4ef;
+  text-align: left;
+}
+html:not(.phone-ui) .pipe-page.is-table .pipe-group-title { color: #1c2540; font-size: 14px; font-weight: 700; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-group-title::before { display: none; }
+html:not(.phone-ui) .pipe-page.is-table button.pipe-group-head { cursor: pointer; }
+html:not(.phone-ui) .pipe-page.is-table button.pipe-group-head::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-right: 2px solid #1c2540;
+  border-bottom: 2px solid #1c2540;
+  transform: rotate(-45deg);
+}
+html:not(.phone-ui) .pipe-page.is-table button.pipe-group-head[aria-expanded="true"]::before { transform: translateY(-2px) rotate(45deg); }
+html:not(.phone-ui) .pipe-page.is-table button.pipe-group-head:hover { background: #d3dbe9; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-group.is-collapsed .pipe-group-head { border-bottom: 0; }
+
+/* ---- rows ---- */
+html:not(.phone-ui) .pipe-page.is-table .group.sheet.calm-pipe { margin: 0; border-radius: 0; background: transparent; overflow: visible; }
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row { height: 40px; min-height: 40px; cursor: pointer; }
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row::before { display: none !important; }
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row:hover { background: #f6f8fc; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-group:last-child .calm-pipe .row:last-child .cell { border-bottom: 0; }
+
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .cell.name { gap: 8px; font-size: 14.5px; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-code { min-width: 54px; color: #6b6b70; font-size: 13px; font-variant-numeric: tabular-nums; }
+html:not(.phone-ui) .pipe-page.is-table .name-text { flex: 0 1 auto; }
+html:not(.phone-ui) .pipe-page.is-table .urgent-mark { order: 3; } /* after the name: rows stay in line */
+
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status { gap: 5px; padding: 0 5px; }
+/* !important: board.css fixes the pill width and radius with !important */
+html.in-app:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status .pill {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 30px !important;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 6px !important;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html:not(.phone-ui) .pipe-page.is-table .due { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; }
+html:not(.phone-ui) .pipe-page.is-table .due span { font-size: 14px; }
+html:not(.phone-ui) .pipe-page.is-table .due span::before { display: none; }
+html:not(.phone-ui) .pipe-page.is-table .due small { font-size: 12.5px; color: #6b6b70; }
+html:not(.phone-ui) .pipe-page.is-table .due-late small { color: #b42318; font-weight: 600; }
+
+html:not(.phone-ui) .pipe-page.is-table .cell-hours:empty::after { content: "—"; color: #6b6b70; }
+html:not(.phone-ui) .pipe-page.is-table .who-faces { gap: 4px; }
+html:not(.phone-ui) .pipe-page.is-table .who-faces .who-face,
+html:not(.phone-ui) .pipe-page.is-table .who-faces .avatar { margin: 0; box-shadow: none; }
+
+/* the handle is a short mark in the heading, not a line through the page */
+html:not(.phone-ui) .pipe-page.is-table .pipe-col-splitter { top: 0; bottom: auto; height: 38px; }
+html:not(.phone-ui) .pipe-page.is-table .pipe-col-splitter::after { top: 10px; bottom: 10px; width: 3px; left: 5px; background: #b4bccd; }
+
+/* right edge of the table = right edge of the tiles above, with or without a scrollbar:
+   a 10px bar lives in the page margin */
+html.in-app:not(.phone-ui) .main > #board:has(> .pipe-page) {
+  width: calc(100% + 10px);
+  max-width: none;
+  margin-right: -10px;
+  scrollbar-gutter: stable;
+}
+html.in-app:not(.phone-ui) .main > #board:has(> .pipe-page)::-webkit-scrollbar { width: 10px; }
+html.in-app:not(.phone-ui) .main > #board:has(> .pipe-page)::-webkit-scrollbar-thumb {
+  border: 2px solid var(--rd-bg);
+  border-radius: 6px;
+  background: #c3c2cc;
+}
+
+/* narrow window: shorter columns, nothing cut off on the right */
+@container main (max-width: 1000px) {
+  html:not(.phone-ui) .pipe-page.is-table { --cols: minmax(150px, 1fr) 150px 150px 72px 64px; }
+  html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(130px, 1fr) 140px 146px 66px 92px 60px; }
+  html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(130px, 1fr) 140px 146px 66px 60px 60px; }
+  html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(110px, 1fr) 122px 130px 56px 54px 80px 86px 68px; }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: minmax(130px, var(--name-width)) minmax(150px, 1fr) minmax(150px, 1fr) minmax(72px, .5fr) minmax(64px, .4fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: minmax(130px, var(--name-width)) minmax(140px, 1fr) minmax(146px, 1fr) minmax(66px, .5fr) minmax(92px, .5fr) minmax(60px, .4fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: minmax(130px, var(--name-width)) minmax(140px, 1fr) minmax(146px, 1fr) minmax(66px, .5fr) minmax(60px, .4fr) minmax(60px, .4fr); }
+  html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: minmax(110px, var(--name-width)) minmax(122px, 1fr) minmax(130px, .8fr) minmax(58px, .5fr) minmax(56px, .4fr) minmax(80px, .6fr) minmax(88px, .6fr) minmax(70px, .5fr); }
+  html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell:not(.name):not(.cell-status),
+  html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:not(:first-child) { padding: 0 6px; }
+  html.in-app:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status .pill { font-size: 12px; }
+  html:not(.phone-ui) .pipe-page.is-table .due-late span { color: #b42318; }
+}
+
+/* ---- Playtika hour bank: one strip instead of loose pills ---- */
+html:not(.phone-ui) #kpis .pipe-chips { order: 4; }
+html:not(.phone-ui) .pipe-bank {
+  order: 3; /* under the tiles and the load card, above the filters */
+  display: flex;
+  justify-content: stretch;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #dcdae6;
+  box-shadow: 0 0 0 1px #dcdae6;
+}
+html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
+  height: 58px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  text-align: left;
+}
+html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank.pt-bank-left { background: #e6e3f1; }
+html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank:hover { background: #f6f5fa; }
+html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank span { color: #58585d; font-size: 12px; line-height: 16px; font-weight: 600; }
+html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank b { color: var(--rd-ink); font-size: 20px; line-height: 26px; font-weight: 700; }
+
+/* toolbar: Open Drive, Copy link and Create task stand together on the right */
+html:not(.phone-ui) #toolbar #btnCreateTask { margin-left: 0; }
+
+/* Live cards can carry three faces. At the narrow grid Who is 72px
+   (56px on Slotomania), so overlap the faces instead of clipping the last one. */
+@container main (max-width: 1000px) {
+  html:not(.phone-ui) .pipe-page.is-table .who-faces { gap: 0; }
+  html:not(.phone-ui) .pipe-page.is-table .who-faces .who-face + .who-face { margin-left: -7px; }
+}
