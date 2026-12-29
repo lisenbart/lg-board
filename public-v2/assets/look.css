@@ -3,7 +3,7 @@
    Geometry follows reference/R01Tasks.html and DESIGN-SPEC §0. */
 
 html:not(.phone-ui) body {
-  min-width: 900px;
+  min-width: 0;
   background: var(--rd-bg);
   font-family: var(--rd-font);
   color: var(--rd-ink);
@@ -140,6 +140,9 @@ html:not(.phone-ui) .toolbar {
 }
 html:not(.phone-ui) .search {
   width: 200px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   height: 34px;
   border-radius: 17px;
   border: 0;
@@ -147,6 +150,13 @@ html:not(.phone-ui) .search {
   box-shadow: 0 0 0 1px var(--rd-line);
   padding: 0 12px 0 28px;
   font-size: 13.5px;
+}
+html:not(.phone-ui) #deskToolbar .search-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+html:not(.phone-ui) #deskToolbar .search-wrap .search {
+  width: 100%;
 }
 html:not(.phone-ui) .toolbar .btn,
 html:not(.phone-ui) .toolbar a.btn {
@@ -426,7 +436,7 @@ html:not(.phone-ui) #board > .ios-page {
 html:not(.phone-ui) #board > .ios-page > .ios-page-header {
   background: transparent;
   padding: 0;
-  height: 34px;
+  height: auto;
   min-height: 34px;
   margin: 0 0 16px;
 }
@@ -1810,5 +1820,187 @@ html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host)
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .sidebar #studioNav .nav-item.cab { justify-content: center !important; padding: 0 !important; width: 100%; gap: 0 !important; }
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .sidebar #studioNav .cab-copy { display: none !important; }
 html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host) .sidebar .side-foot { display: none !important; }
+
+/* Resize: desktop chrome follows the window. Phone-only stretch rules stay off the desk.
+   A narrow desktop window used to keep a 900px page, stretch segmented controls to 100%,
+   and park Active/Archived on top of + Add client. */
+html:not(.phone-ui) .settings-toolbar {
+  height: auto;
+  min-height: 34px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+html:not(.phone-ui) .settings-toolbar .cab-section-tabs {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+}
+html:not(.phone-ui) .settings-toolbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+html:not(.phone-ui) .settings-toolbar-actions .cab-status-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html:not(.phone-ui) .settings-toolbar-actions .team-chip {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+html:not(.phone-ui) .cab-table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+html:not(.phone-ui) .cab-table-head,
+html:not(.phone-ui) .cab-table-row {
+  min-width: 780px;
+}
+
+@media (max-width: 720px) {
+  html:not(.phone-ui) .ios-page-header,
+  html:not(.phone-ui) .settings-toolbar,
+  html:not(.phone-ui) .money-toolbar,
+  html:not(.phone-ui) .hours-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  html:not(.phone-ui) .ios-segment,
+  html:not(.phone-ui) .cab-section-tabs,
+  html:not(.phone-ui) #dirSwitch,
+  html:not(.phone-ui) .money-clients,
+  html:not(.phone-ui) .hours-clients {
+    width: auto;
+    max-width: 100%;
+  }
+  html:not(.phone-ui) .ios-segment .ios-seg,
+  html:not(.phone-ui) .cab-section-tabs .ios-seg,
+  html:not(.phone-ui) #dirSwitch .ios-seg {
+    flex: 0 0 auto;
+  }
+}
+
+/* Client header: centred month collides with MGX | Playables once the desk column is tight.
+   Keep the month beside the seat, and wrap the row before controls cover each other. */
+@container main (max-width: 1040px) {
+  html:not(.phone-ui):not(.hours-host) .topbar,
+  html:not(.phone-ui):not(.hours-host) .topbar .top-row,
+  html:not(.phone-ui):not(.hours-host) .top-row {
+    height: auto;
+    min-height: 56px;
+  }
+  html:not(.phone-ui):not(.hours-host) .top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  html:not(.phone-ui):not(.hours-host) .top-row > .month-switch {
+    grid-column: auto;
+    justify-self: auto;
+    margin-left: 0;
+  }
+  html:not(.phone-ui) .title-stack,
+  html:not(.phone-ui) .title-stack.is-client-head {
+    margin-right: 0;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  html:not(.phone-ui) .title-stack.is-client-head {
+    flex-wrap: wrap;
+  }
+  html:not(.phone-ui) .title-stack.is-client-head .board-title {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html:not(.phone-ui) .title-stack.is-client-head .hdr-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html:not(.phone-ui) .top-end {
+    margin-left: auto;
+  }
+}
+
+@container main (max-width: 860px) {
+  html:not(.phone-ui) .main {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  html:not(.phone-ui) #deskToolbar {
+    flex-wrap: wrap !important;
+    height: auto;
+    min-height: 34px;
+    row-gap: 8px;
+  }
+  html:not(.phone-ui) #deskToolbar .view-tab {
+    min-width: 0;
+    padding: 0 10px;
+  }
+  html:not(.phone-ui) #deskToolbar #views {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+  html:not(.phone-ui) #deskToolbar .toolbar {
+    flex: 1 1 100%;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  html:not(.phone-ui) .desk-meta,
+  html:not(.phone-ui) #deskMeta {
+    display: flex;
+    flex-wrap: wrap;
+    grid-template-columns: none;
+  }
+  html:not(.phone-ui) #deskMeta .pipe-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    flex: 1 1 100%;
+    width: 100%;
+    order: 1;
+  }
+  html:not(.phone-ui) .pipe-tile {
+    width: 200px;
+    max-width: min(200px, 100%);
+    flex: 0 0 200px;
+  }
+  html:not(.phone-ui) #load {
+    width: 280px;
+    max-width: min(280px, 100%);
+    flex: 0 1 280px;
+    order: 2;
+  }
+  html:not(.phone-ui) #deskMeta .pipe-bank { order: 3; }
+  html:not(.phone-ui) #deskMeta .pipe-chips {
+    order: 4;
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  html:not(.phone-ui) .performer-tiles .pipe-tile {
+    width: 200px;
+    max-width: min(200px, 100%);
+    flex: 0 1 200px;
+  }
+}
+
+/* Narrow desk: keep columns readable and scroll the card, not the whole page. */
+html:not(.phone-ui) .pipe-page.is-table {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+html:not(.phone-ui) .money-page .fin-scroll,
+html:not(.phone-ui) .calm-bank .fin-scroll {
+  overflow-x: auto;
+}
 
 

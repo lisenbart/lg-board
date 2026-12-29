@@ -85,7 +85,7 @@ html, body {
   color: var(--rd-ink);
   font-family: var(--rd-font);
 }
-html.in-app:not(.phone-ui) body { min-width: 900px; }
+html.in-app:not(.phone-ui) body { min-width: 0; }
 h1, h2, h3, h4, strong, b { font-weight: 600; }
 a { color: var(--rd-ink-2); }
 

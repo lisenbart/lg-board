@@ -15557,20 +15557,18 @@ function paintCabinetsView() {
         ${visible.map((row) => cabinetTableRowHtml(row, { selected: row.id === openId })).join("")}
       </div>`
     : `<div class="ios-empty">${state.cabinetsLoading ? "Loading…" : status === "archived" ? "No archived cabinets." : "No cabinets yet."}</div>`;
-  // FIX2 §6 S7: table + right drawer (not expanded cards). Status chips left, + Add right.
+  // Status chips and Add sit on the Settings tab row, in normal flow, so they stay beside the tabs when the window resizes.
   const body = `<div class="team-shell cab-shell settings-reading calm-clients">
-      <div class="team-add-row cab-add-row">
-        <div class="cab-status-chips" role="group" aria-label="Client status">
-          <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active</button>
-          <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived</button>
-        </div>
-      </div>
       ${status !== "archived" ? cabinetAddCardHtml() : ""}
       ${list}
     </div>`;
   $("board").innerHTML = settingsPageChrome({
     body,
-    actions: `<button type="button" class="btn primary" id="cabAdd">+ Add client</button>`,
+    actions: `<div class="cab-status-chips" role="group" aria-label="Client status">
+          <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active</button>
+          <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived</button>
+        </div>
+        <button type="button" class="btn primary" id="cabAdd">+ Add client</button>`,
   });
   bindCabinetSectionTabs();
   $("board")?.querySelectorAll("[data-cab-status]").forEach((btn) => {
