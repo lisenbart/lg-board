@@ -1002,16 +1002,7 @@ html:not(.phone-ui) .pipe-result.is-on:hover {
 }
 html:not(.phone-ui) .pipe-result svg { display: block; }
 
-/* Project column drag strip, and Late sitting on the filter row. */
-html:not(.phone-ui) .pipe-late-label {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  margin-left: 4px;
-}
-html:not(.phone-ui) .pipe-page > .pipe-late-label {
-  margin: 0 0 2px;
-}
+/* Project column drag strip. */
 html:not(.phone-ui) .pipe-page {
   position: relative;
 }

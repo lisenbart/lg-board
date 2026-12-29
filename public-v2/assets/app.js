@@ -5593,7 +5593,6 @@ function renderKpis() {
       ${chip("open", `All open · ${openN}`)}
       ${chip("who", "Who ▾")}
       ${chip("done", "Closed")}
-      ${pipeLateChipHtml()}
     </div>${
       activeClientId() === "playtika" && playtikaBankSnap()
         ? `<div class="pipe-bank">${playtikaBankTopKpisHtml(playtikaBankSnap())}</div>`
@@ -9149,15 +9148,22 @@ function renderBoard() {
   const grouped = Object.fromEntries(buckets.map((b) => [b.id, []]));
   for (const t of tasks) grouped[pipelineDueBucket(t)].push(t);
 
-  const firstOpen = buckets.find((b) => b.id !== "closed" && grouped[b.id].length);
   const htmlBody = tasks.length
     ? buckets
         .map((b) => {
           const rows = grouped[b.id];
           if (!rows.length) return "";
-          const showHead = firstOpen && b.id === firstOpen.id;
           const body = rows.map((t) => rowHtml(t, mode, false)).join("");
           if (b.id === "closed") {
+            // Closed chip means these rows are the list. Collapse only when they sit under open work.
+            const closedOnly = state.designerFilter === "done" || tasks.every((t) => pipelineDueBucket(t) === "closed");
+            if (closedOnly) {
+              return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
+                <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
+                  ${body}
+                </div>
+              </section>`;
+            }
             return `<section class="pipe-group pipe-${b.tone} is-collapsed" data-pipe-group="${b.id}">
               <button type="button" class="pipe-group-head" data-pipe-toggle="${b.id}" aria-expanded="false">
                 <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
@@ -9169,14 +9175,7 @@ function renderBoard() {
               </div>
             </section>`;
           }
-          const groupHead =
-            b.id === "late"
-              ? ""
-              : `<div class="pipe-group-head static">
-              <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
-            </div>`;
           return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
-            ${groupHead}
             <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
               ${body}
             </div>
@@ -9197,12 +9196,7 @@ function renderBoard() {
   const pipeSplit = tasks.length
     ? `<span class="pipe-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
     : "";
-  const lateN = grouped.late.length;
-  const performerLate =
-    isPerformer() && lateN
-      ? `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${lateN}</span></span>`
-      : "";
-  $("board").innerHTML = `<div class="pipe-page${pipeSized}"${pipeStyle}>${performerLate}${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
+  $("board").innerHTML = `<div class="pipe-page${pipeSized}"${pipeStyle}>${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
 
   $("board").querySelectorAll("[data-pipe-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -9316,16 +9310,11 @@ function renderTimeline() {
           </div>`;
         })
         .join("");
-      if (b.id === "late") return html;
-      return `<div class="tl-group">${escapeHtml(b.label)} · ${rows.length}</div>${html}`;
+      if (b.id === "closed") return `<div class="tl-group">${escapeHtml(b.label)} · ${rows.length}</div>${html}`;
+      return html;
     })
     .join("");
-  const lateN = grouped.late.length;
-  const performerLate =
-    isPerformer() && lateN
-      ? `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${lateN}</span></span>`
-      : "";
-  $("board").innerHTML = `${performerLate}<div class="tl-card">
+  $("board").innerHTML = `<div class="tl-card">
       <div class="tl-head"><div class="tl-name">Project</div><div class="tl-days tl-daynums">${monthChrome}${dayHead}<i class="tl-today" style="left:${todayPct}%"></i></div></div>
       ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
     </div>`;
@@ -10912,13 +10901,6 @@ function savedPipeNameWidth() {
   const n = Number(localStorage.getItem(PIPE_NAME_WIDTH_KEY));
   if (!Number.isFinite(n) || n < PIPE_NAME_WIDTH_MIN) return 0;
   return Math.round(n);
-}
-
-function pipeLateChipHtml() {
-  if ((state.view !== "board" && state.view !== "timeline") || isPhone() || isPerformer()) return "";
-  const n = visibleTasks().filter((t) => pipelineDueBucket(t) === "late").length;
-  if (!n) return "";
-  return `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${n}</span></span>`;
 }
 
 function pipeNameWidthMax(page) {
