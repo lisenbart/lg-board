@@ -9316,10 +9316,16 @@ function renderTimeline() {
           </div>`;
         })
         .join("");
+      if (b.id === "late") return html;
       return `<div class="tl-group">${escapeHtml(b.label)} · ${rows.length}</div>${html}`;
     })
     .join("");
-  $("board").innerHTML = `<div class="tl-card">
+  const lateN = grouped.late.length;
+  const performerLate =
+    isPerformer() && lateN
+      ? `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${lateN}</span></span>`
+      : "";
+  $("board").innerHTML = `${performerLate}<div class="tl-card">
       <div class="tl-head"><div class="tl-name">Project</div><div class="tl-days tl-daynums">${monthChrome}${dayHead}<i class="tl-today" style="left:${todayPct}%"></i></div></div>
       ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
     </div>`;
@@ -10909,7 +10915,7 @@ function savedPipeNameWidth() {
 }
 
 function pipeLateChipHtml() {
-  if (state.view !== "board" || isPhone() || isPerformer()) return "";
+  if ((state.view !== "board" && state.view !== "timeline") || isPhone() || isPerformer()) return "";
   const n = visibleTasks().filter((t) => pipelineDueBucket(t) === "late").length;
   if (!n) return "";
   return `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${n}</span></span>`;
