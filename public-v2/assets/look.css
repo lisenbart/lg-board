@@ -2535,6 +2535,20 @@ html:not(.phone-ui) .owner-fin-hero .kpi small {
   white-space: normal;
   overflow: visible;
 }
+/* Bank amounts are wider than the board tile, so each card grows with its sum. */
+html:not(.phone-ui) .money-page .owner-fin-hero .kpi,
+html:not(.phone-ui) .money-page .owner-fin-hero .kpi.is-hero,
+html:not(.phone-ui) .owner-fin .owner-fin-hero .kpi,
+html:not(.phone-ui) .owner-fin .owner-fin-hero .kpi.is-hero {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: 200px !important;
+  max-width: none !important;
+}
+html:not(.phone-ui) .money-page .owner-fin-hero .kpi b,
+html:not(.phone-ui) .owner-fin .owner-fin-hero .kpi b {
+  white-space: nowrap !important;
+}
 
 /* Hours task table uses the same sheet, header, group band, and status cell as the board.
    board.css paints .sp-table with !important, so these rules match that weight. */
