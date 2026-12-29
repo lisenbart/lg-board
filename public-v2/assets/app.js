@@ -5267,6 +5267,7 @@ function renderToolbar() {
     state.view === "overview" ||
     state.view === "close" ||
     state.view === "ownerFinance" ||
+    state.view === "guide" ||
     state.view === "inbox" ||
     state.view === "report"
   ) {
@@ -5305,7 +5306,7 @@ function renderToolbar() {
       ${searchHtml()}
     `
     : `
-      ${canOps() && (state.view === "board" || state.view === "timeline" || state.view === "guide") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${canOps() && (state.view === "board" || state.view === "timeline") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn" id="btnEmail">Shift email</button>`}
       ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
       ${searchHtml()}
@@ -5824,12 +5825,9 @@ function quoteCellHtml(t) {
         ? `Quote ${t.quoteNumber}`
         : "Quote sent"
     : "No quote file in Drive · SLOTOMANIA/quote yet";
-  // Quoted rows show the amount chip. Quote hours win; board hours fill in when the quote is on Drive but hours are not typed yet.
-  const rate = Number(state.db?.meta?.playableClientRateUsd) || 40;
-  const hours = Number(t.quoteHours) || (on ? Number(t.hours) || 0 : 0);
-  const amount = Number(t.quoteAmount) || (hours ? hours * rate : 0);
-  const label = on && amount ? `$${Math.round(amount)}` : on ? "Quoted" : "To Quote";
-  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
+  // OFF/ON labels differ — color alone is not enough (To Quote vs Quoted).
+  // Pipeline shows quote status only. Client $ stays on the DL card and DL payouts.
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Quoted" : "To Quote"}</span>`;
 }
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -12859,19 +12857,10 @@ function renderSlotomaniaEmployees(fin) {
               ? `<label class="sl-play-pick"><input type="checkbox" class="sl-pack-pick" data-id="${escapeHtml(pack.id)}"${checked} /> Pack</label>`
               : `<span class="sl-play-pick sl-play-pick-off"></span>`;
           const quoteBits = [];
-          const boardH = Number(pack.hours) || 0;
-          const quoted = Boolean(pack.quoteHours || pack.quoteAmount || pack.moneyLabel);
-          const qh = Number(pack.quoteHours) || (quoted ? boardH : 0);
-          const rate = Number(state.db?.meta?.playableClientRateUsd) || 40;
-          const qa = Number(pack.quoteAmount) || (qh ? qh * rate : 0);
-          const hoursMeta = (n) => {
-            const v = Number(n) || 0;
-            return `${Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1)} h`;
-          };
-          if (qh) quoteBits.push(`quote ${hoursMeta(qh)}`);
-          if (qa) quoteBits.push(`$${Math.round(qa)}`);
+          if (pack.quoteHours) quoteBits.push(`quote ${hoursLabel(pack.quoteHours)}`);
+          if (pack.quoteAmount) quoteBits.push(usd(pack.quoteAmount));
           if (pack.moneyLabel) quoteBits.push(pack.moneyLabel);
-          quoteBits.push(`board ${hoursMeta(boardH)}`);
+          quoteBits.push(`board ${hoursLabel(pack.hours || 0)}`);
           // Waiting / To pay / Paid — “still need to pay” vs “already paid”.
           const payChip =
             status === "waiting"
@@ -12880,7 +12869,7 @@ function renderSlotomaniaEmployees(fin) {
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
-              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark all paid</button>`;
+              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">To pay</button>`;
           const meta = quoteBits.length
             ? `<span class="muted sl-play-meta">${escapeHtml(quoteBits.join(" · "))}</span>`
             : "";
@@ -17179,7 +17168,7 @@ function openTask(id) {
     </div>
     <div class="drawer-actions">
       ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${[
-        canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
+        canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
         canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn ghost" id="closeOne">Mark Closed</button>` : "",
         canOps() && isDeletableTask(t) ? `<button type="button" class="btn ghost drawer-del" id="deleteTask">Delete</button>` : "",
       ].filter(Boolean).join("")}</div>`}
