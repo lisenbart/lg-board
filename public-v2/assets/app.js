@@ -17728,6 +17728,405 @@ function paintCardD3(t) {
   }
 }
 
+/* ============================================================
+   FIX 10 · Task card — approved design (29 Dec), 1:1 with the mockup
+   Replaces the earlier unsent fix10 polish. Load AFTER the fix9 code.
+   Call paintCardD3Final(t) right AFTER paintCardD3(t) at the end of openTask(id).
+   DISPLAY ONLY: no values, saves, statuses, rights or money logic change.
+   Every original control stays in the DOM with its id and listeners;
+   we only move nodes, add classes, add read-only labels and a note popup.
+   ============================================================ */
+
+const D3F_ROLE_SUFFIX = /\s*·\s*(AD|DEV|MD|TL|LP|FN|DL)\s*$/;
+
+function d3fAvatarHtml(id) {
+  const p = id ? person(id) : null;
+  if (!p) return `<span class="d3-av is-empty" aria-hidden="true">+</span>`;
+  const ch = String(p.name || "?").trim().charAt(0).toUpperCase();
+  return `<span class="d3-av" style="background:${escapeHtml(p.color || "#8e8e93")}" aria-hidden="true">${escapeHtml(ch)}</span>`;
+}
+
+/* header counter (read-only text) */
+function d3fCount(head, text) {
+  if (!head) return;
+  let c = head.querySelector(":scope > .d3-cnt");
+  if (!text) {
+    c?.remove();
+    return;
+  }
+  if (!c) {
+    c = document.createElement("span");
+    c.className = "d3-cnt";
+    const anchor = head.querySelector(":scope > .notes-drive");
+    anchor ? head.insertBefore(c, anchor) : head.appendChild(c);
+  }
+  if (c.textContent !== text) c.textContent = text;
+}
+
+/* the client-notes block: #notesFold on desktop, a plain .notes block in the phone card */
+function d3fNotesBox(body) {
+  return body.querySelector("#notesFold") || body.querySelector(":scope > .notes");
+}
+
+/* ---------- blocks: one card each, tinted CAPS header ---------- */
+function d3fBlocks(body) {
+  const mark = (el, tone, headSel) => {
+    if (!el) return;
+    el.classList.add("d3-blk", `d3-t-${tone}`);
+    const h = headSel ? el.querySelector(headSel) : null;
+    h?.classList.add("d3-bh");
+  };
+  mark(body.querySelector("#pinFold"), "brief", ":scope > .pin-head");
+  const notes = d3fNotesBox(body);
+  notes?.classList.add("d3-notes");
+  mark(notes, "notes", ":scope > .notes-head");
+  mark(body.querySelector(".d3-files"), "flow", ":scope > .d3-lbl");
+  body.querySelectorAll(":scope > section.help-split").forEach((s) => {
+    const tone = s.classList.contains("play-finance") ? "plain" : "who";
+    mark(s, tone, ":scope > label:first-child");
+  });
+  mark(body.querySelector(".status-history"), "plain", ":scope > .d3-lbl");
+}
+
+/* ---------- Brief ---------- */
+function d3fBrief(body) {
+  const pin = body.querySelector("#pinFold");
+  if (!pin) return;
+  pin.classList.remove("is-folded"); // always open, like live
+  const files = [...pin.querySelectorAll(".notes-files .notes-file")];
+  if (!files.length) return d3fCount(pin.querySelector(".d3-bh"), "");
+  const exts = [...new Set(files.map((f) => (f.querySelector(".notes-file-ext")?.textContent || "").trim().toUpperCase()).filter(Boolean))];
+  d3fCount(pin.querySelector(".d3-bh"), exts.length === 1 ? `${exts[0]} · ${files.length}` : `${files.length} files`);
+}
+
+/* ---------- Client notes: numbered top→down, latest = NEW, popup on click ---------- */
+function d3fNotes(body) {
+  const box = d3fNotesBox(body);
+  if (!box) return;
+  if (box.classList.contains("is-folded")) {
+    box.classList.remove("is-folded");
+    box.querySelector("#notesFoldBtn")?.setAttribute("aria-expanded", "true");
+  }
+  const items = [...box.querySelectorAll(".notes-item")];
+  const real = items.filter((it) => !it.classList.contains("is-ping"));
+  const latest = real[real.length - 1] || null;
+  items.forEach((it) => {
+    const isNew = it === latest;
+    it.classList.toggle("d3-latest", isNew);
+    it.classList.toggle("d3-old", !isNew);
+    const meta = it.querySelector(".notes-meta");
+    if (!meta) return;
+    let tag = meta.querySelector(".d3-new");
+    if (isNew && !tag) {
+      tag = document.createElement("span");
+      tag.className = "d3-new";
+      tag.textContent = "NEW";
+      meta.appendChild(tag);
+    } else if (!isNew && tag) tag.remove();
+    if (!meta.querySelector(".d3-chev")) {
+      const ch = document.createElement("span");
+      ch.className = "d3-chev";
+      ch.setAttribute("aria-hidden", "true");
+      ch.textContent = "›";
+      meta.appendChild(ch);
+    } else if (meta.lastElementChild !== meta.querySelector(".d3-chev")) meta.appendChild(meta.querySelector(".d3-chev")); // keep it last
+    it.tabIndex = 0;
+    it.setAttribute("role", "button");
+    it.setAttribute("aria-label", "Open note");
+  });
+  d3fCount(box.querySelector(".d3-bh"), real.length ? `${real.length} · 1 new` : "");
+
+  if (box.dataset.d3fBound === "1") return;
+  box.dataset.d3fBound = "1";
+  const openFrom = (e) => {
+    const it = e.target.closest(".notes-item");
+    if (!it || !box.contains(it) || it.classList.contains("is-editing")) return;
+    if (e.target.closest("a, button, input, textarea, select, .notes-edit-box")) return;
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    d3fOpenNote(it);
+  };
+  box.addEventListener("click", openFrom);
+  box.addEventListener("keydown", openFrom);
+}
+
+function d3fCloseNote() {
+  document.querySelector("#drawer .d3-note-ov")?.remove();
+  document.removeEventListener("keydown", d3fNoteKeys, true);
+}
+function d3fNoteKeys(e) {
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    d3fCloseNote();
+  }
+}
+
+function d3fOpenNote(item) {
+  const d = document.getElementById("drawer");
+  if (!d || !item) return;
+  d3fCloseNote();
+  const all = [...d.querySelectorAll(".d3-notes .notes-item")];
+  const i = all.indexOf(item);
+  const meta = item.querySelector(".notes-meta");
+  const ov = document.createElement("div");
+  ov.className = "d3-note-ov";
+  ov.innerHTML = `<div class="d3-note-pp" role="dialog" aria-modal="true" aria-label="Client note">
+      <div class="d3-note-ph"></div>
+      <div class="d3-note-pb"><div class="d3-note-tx"></div></div>
+      <div class="d3-note-pf">
+        <button type="button" class="btn d3-note-prev"></button>
+        <span class="d3-note-pos">${i + 1} of ${all.length}</span>
+        <button type="button" class="btn d3-note-next" aria-label="Next note">→</button>
+        <span class="d3-sp"></span>
+        <button type="button" class="btn d3-note-edit">Edit</button>
+        <button type="button" class="btn d3-note-del">Delete</button>
+      </div></div>`;
+  const ph = ov.querySelector(".d3-note-ph");
+  // header: number · loop · author · date · NEW · close (clones, read-only)
+  meta?.querySelectorAll(":scope > .notes-num, :scope > .notes-loop, :scope > strong, :scope > .notes-ping-to, :scope > span:not([class])").forEach((n) => ph.appendChild(n.cloneNode(true)));
+  ph.insertAdjacentHTML("beforeend", `<span class="d3-sp"></span>${item.classList.contains("d3-latest") ? '<span class="d3-new">NEW</span>' : ""}<button type="button" class="d3-note-x" aria-label="Close note">✕</button>`);
+  // body: full text
+  const tx = ov.querySelector(".d3-note-tx");
+  tx.innerHTML = item.querySelector(".notes-body")?.innerHTML || "";
+  // attachments: big previews; a click on a shot runs the original button (same viewer / save)
+  const pb = ov.querySelector(".d3-note-pb");
+  const shots = item.querySelector(".notes-shots");
+  const open = item.querySelector(".notes-open");
+  const nFiles = shots ? shots.children.length : 0;
+  if (nFiles || open) {
+    const att = document.createElement("div");
+    att.className = "d3-note-att";
+    att.innerHTML = `<div class="d3-note-lb">Attachments${nFiles ? ` · ${nFiles}` : ""}</div>`;
+    [...(shots?.children || [])].forEach((orig) => {
+      const c = orig.cloneNode(true);
+      if (orig.matches(".notes-shot")) {
+        const src = orig.querySelector("img")?.src;
+        if (src && c.querySelector("img")) c.querySelector("img").src = src;
+        c.addEventListener("click", (e) => {
+          e.preventDefault();
+          orig.click();
+        });
+      }
+      att.appendChild(c);
+    });
+    if (open) {
+      const a = open.cloneNode(true);
+      a.className = "btn d3-note-folder";
+      a.textContent = "Open folder";
+      att.appendChild(a);
+    }
+    pb.appendChild(att);
+  }
+  // footer: ← prev · i of n · next → · Edit · Delete (original buttons do the work)
+  const prev = ov.querySelector(".d3-note-prev");
+  const next = ov.querySelector(".d3-note-next");
+  const pNum = all[i - 1]?.querySelector(".notes-num")?.textContent || "";
+  prev.textContent = pNum ? `← ${pNum}` : "←";
+  prev.setAttribute("aria-label", "Previous note");
+  prev.disabled = i <= 0;
+  next.disabled = i >= all.length - 1;
+  prev.addEventListener("click", () => all[i - 1] && d3fOpenNote(all[i - 1]));
+  next.addEventListener("click", () => all[i + 1] && d3fOpenNote(all[i + 1]));
+  const origEdit = item.querySelector(".notes-edit");
+  const origDel = item.querySelector(".notes-del");
+  const edit = ov.querySelector(".d3-note-edit");
+  const del = ov.querySelector(".d3-note-del");
+  if (origEdit) {
+    edit.addEventListener("click", () => {
+      d3fCloseNote();
+      item.scrollIntoView({ block: "center" });
+      origEdit.click();
+    });
+  } else edit.remove();
+  if (origDel) {
+    del.addEventListener("click", () => {
+      d3fCloseNote();
+      origDel.click();
+    });
+  } else del.remove();
+  ov.querySelector(".d3-note-x").addEventListener("click", d3fCloseNote);
+  ov.addEventListener("click", (e) => {
+    if (e.target === ov) d3fCloseNote();
+  });
+  d.appendChild(ov);
+  document.addEventListener("keydown", d3fNoteKeys, true);
+  ov.querySelector(".d3-note-x").focus();
+}
+
+/* ---------- Workflow: "ART Storyboard" side by side; no "DEV stage" sub ---------- */
+function d3fWorkflow(body, t) {
+  const files = body.querySelector(".d3-files");
+  if (!files) return;
+  const lbl = files.querySelector(":scope > .d3-lbl");
+  // the counter lives inside the label, so rename only its own text node
+  if (lbl && lbl.firstChild && lbl.firstChild.nodeType === 3 && lbl.firstChild.textContent !== "Workflow") lbl.firstChild.textContent = "Workflow";
+  const stage = { sb: "ART", seq: "ART", html: "HTML" };
+  files.querySelectorAll(".d3-it").forEach((it) => {
+    it.querySelector(".d3-it-sub")?.classList.add("d3-hide");
+    const name = it.querySelector(".d3-it-name");
+    if (!name || name.dataset.d3f === "1" || !isPlayables(t)) return;
+    name.dataset.d3f = "1";
+    const st = stage[it.dataset.file];
+    const what = name.textContent.trim();
+    if (!st || st.toLowerCase() === what.toLowerCase()) return;
+    name.innerHTML = `${escapeHtml(st)}<span class="d3-it-what">${escapeHtml(what)}</span>`;
+  });
+  const now = files.querySelector(".d3-it.is-now, .d3-it.is-fix");
+  const nowName = now?.querySelector(".d3-it-name")?.firstChild?.textContent?.trim() || "";
+  const nowTag = now?.querySelector(".d3-tag")?.textContent?.trim().toLowerCase() || "";
+  d3fCount(lbl, nowName && nowTag ? `${nowName} · ${nowTag}` : "");
+}
+
+/* ---------- Who · hours: role | avatar | name | hours (| ×), one add row, Total ---------- */
+function d3fDecorateSelect(sel) {
+  if (!sel || sel.dataset.d3 === "1") return;
+  sel.dataset.d3 = "1";
+  [...sel.options].forEach((o) => {
+    if (o.value) o.textContent = o.textContent.replace(D3F_ROLE_SUFFIX, "");
+  });
+  const row = sel.closest(".play-seat-row");
+  if (!row) return;
+  row.classList.add("d3-has-av");
+  const holder = document.createElement("span");
+  holder.className = "d3-av-wrap";
+  holder.innerHTML = d3fAvatarHtml(sel.value);
+  sel.before(holder);
+  sel.addEventListener("change", () => {
+    holder.innerHTML = d3fAvatarHtml(sel.value);
+  });
+}
+
+function d3fCrew(body) {
+  const crew = body.querySelector(".help-split.play-crew, .help-split.playtika-crew");
+  if (!crew) return;
+  const pass = () => {
+    crew.querySelectorAll(".play-seat-row select").forEach(d3fDecorateSelect);
+    // Playables: role badge moves into the owner row; split rows get an empty role cell
+    crew.querySelectorAll(".play-seat").forEach((seat) => {
+      const badge = seat.querySelector(":scope > .play-seat-head .job-badge");
+      const owner = seat.querySelector(":scope > .play-seat-row.is-owner");
+      if (badge && owner && !owner.querySelector(".d3-role")) {
+        const cell = document.createElement("span");
+        cell.className = "d3-role";
+        cell.appendChild(badge);
+        owner.insertBefore(cell, owner.firstChild);
+      }
+      // every non-owner row (edit split rows and read-only performer rows) gets an empty role cell
+      seat.querySelectorAll(".play-seat-row:not(.is-owner)").forEach((r) => {
+        if (!r.querySelector(".d3-role")) {
+          const cell = document.createElement("span");
+          cell.className = "d3-role";
+          r.insertBefore(cell, r.firstChild);
+        }
+      });
+    });
+    // all "+ Add …" buttons in one row above the total
+    const foot = crew.querySelector(":scope > .play-crew-foot");
+    let addRow = crew.querySelector(":scope > .d3-add-row");
+    const adds = [...crew.querySelectorAll(".play-seat-add, .pt-length-add, #helpAdd")].filter((b) => !b.closest(".d3-add-row") && !b.closest(".play-seat-row"));
+    if (adds.length) {
+      if (!addRow) {
+        addRow = document.createElement("div");
+        addRow.className = "d3-add-row";
+        foot ? crew.insertBefore(addRow, foot) : crew.appendChild(addRow);
+      }
+      // the "+ " comes from the text, not from a ::before (hidden in CSS for this row)
+      adds.forEach((b) => {
+        if (!/^\+/.test(b.textContent.trim())) b.textContent = `+ ${b.textContent.trim()}`;
+        addRow.appendChild(b);
+      });
+    }
+    // read-only header counter: people · hours
+    const sel = [...crew.querySelectorAll(".play-seat-row select")].map((s) => s.value).filter(Boolean);
+    const names = [...crew.querySelectorAll(".play-seat-row .person")].map((p) => p.textContent.trim()); // read-only view
+    const ids = new Set(sel.length ? sel : names);
+    const total = (crew.querySelector("#playCrew")?.textContent || crew.querySelector(".play-crew-foot b")?.textContent || "").trim().replace(/h$/, " h");
+    d3fCount(crew.querySelector(".d3-bh"), ids.size ? `${ids.size} ${ids.size === 1 ? "person" : "people"}${total ? ` · ${total}` : ""}` : "");
+  };
+  pass();
+  if (crew.dataset.d3fObs !== "1") {
+    crew.dataset.d3fObs = "1";
+    let busy = false;
+    new MutationObserver(() => {
+      if (busy) return;
+      busy = true;
+      requestAnimationFrame(() => {
+        pass();
+        busy = false;
+      });
+    }).observe(crew, { childList: true, subtree: true, characterData: true });
+  }
+  // empty MD seat: hidden row + "+ Add MD" in the add row
+  const md = document.getElementById("stMotion");
+  const mdRow = md?.closest(".play-seat-row");
+  if (md && mdRow && !md.value && !md.disabled && !crew.querySelector(".d3-add-md")) {
+    mdRow.closest(".play-seat")?.classList.add("d3-hide");
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "play-seat-add d3-add-md";
+    add.textContent = "+ Add MD";
+    add.addEventListener("click", () => {
+      mdRow.closest(".play-seat")?.classList.remove("d3-hide");
+      add.remove();
+      md.focus();
+      try {
+        md.showPicker?.();
+      } catch (_) {
+        /* focus is enough */
+      }
+    });
+    let addRow = crew.querySelector(":scope > .d3-add-row");
+    if (!addRow) {
+      addRow = document.createElement("div");
+      addRow.className = "d3-add-row";
+      const foot = crew.querySelector(":scope > .play-crew-foot");
+      foot ? crew.insertBefore(addRow, foot) : crew.appendChild(addRow);
+    }
+    addRow.appendChild(add);
+  }
+  // footer label "Crew" → "Total" (text node only; "you 7h" and the numbers stay)
+  const footLbl = crew.querySelector(":scope > .play-crew-foot > span:first-child");
+  const tn = footLbl && [...footLbl.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+  if (tn && tn.textContent.trim() === "Crew") tn.textContent = "Total ";
+}
+
+function paintCardD3Final(t) {
+  const d = document.getElementById("drawer");
+  if (!d || !t || !d.classList.contains("d3")) return;
+  const body = d.querySelector(".drawer-body");
+  if (!body) return;
+  d3fCloseNote();
+  const run = () => {
+    d3fBlocks(body);
+    d3fBrief(body);
+    d3fNotes(body);
+    d3fWorkflow(body, t);
+  };
+  run();
+  d3fCrew(body);
+  // notes / brief / workflow can re-render without openTask (new note, attach, edit) — re-apply
+  if (body.dataset.d3fObs !== "1") {
+    body.dataset.d3fObs = "1";
+    let busy = false;
+    new MutationObserver(() => {
+      if (busy) return;
+      busy = true;
+      requestAnimationFrame(() => {
+        const cur = window.__d3fTask;
+        if (cur) {
+          d3fBlocks(body);
+          d3fBrief(body);
+          d3fNotes(body);
+          d3fWorkflow(body, cur);
+        }
+        busy = false;
+      });
+    }).observe(body, { childList: true, subtree: true });
+  }
+  window.__d3fTask = t;
+}
+window.paintCardD3Final = paintCardD3Final;
+
 function openTask(id) {
   if (isClient()) return;
   closeStatusPop();
@@ -19507,6 +19906,7 @@ function openTask(id) {
   paintCardWatch();
   startCardPresence(id);
   paintCardD3(t);
+  paintCardD3Final(t);
 }
 
 let drawerKbdTimer = 0;
