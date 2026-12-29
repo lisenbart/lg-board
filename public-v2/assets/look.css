@@ -2333,6 +2333,55 @@ html:not(.phone-ui) #deskToolbar .toolbar > #btnDrivePull,
 html:not(.phone-ui) #deskToolbar .toolbar > a.btn { order: 4; }
 html:not(.phone-ui) #deskToolbar .toolbar > #btnClientLink { order: 5; }
 
+/* Phone hid the desk toolbar, so Excel, How it works, and Create had no size. */
+html.phone-ui .desk-toolbar {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px 2px;
+}
+html.phone-ui .desk-toolbar .views {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  order: 1;
+}
+html.phone-ui .desk-toolbar .view-tab {
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rd-muted, #6e6e73);
+}
+html.phone-ui .desk-toolbar .view-tab.active,
+html.phone-ui .desk-toolbar .view-tab[aria-selected="true"] {
+  color: var(--rd-ink, #1c1c1e);
+  box-shadow: inset 0 -2px 0 var(--rd-accent, #7a2e6a);
+}
+html.phone-ui .desk-toolbar .toolbar {
+  order: 2;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+html.phone-ui .desk-toolbar .toolbar > :not(#btnCreateTask) { display: none !important; }
+html.phone-ui .desk-toolbar #btnCreateTask {
+  display: inline-flex !important;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+html.phone-ui.phone-search-open .desk-toolbar .views,
+html.phone-ui.phone-search-open .desk-toolbar #btnCreateTask { display: none !important; }
+html.phone-ui.phone-search-open .desk-toolbar .toolbar > .search-wrap { display: flex !important; width: 100%; }
+
 /* Narrow desk: the loupe opens the search field. */
 @container main (max-width: 1000px) {
   html:not(.phone-ui) #deskToolbar .search-wrap:focus-within,

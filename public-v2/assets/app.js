@@ -259,14 +259,19 @@ function hitFromPointer(ev, root, selector) {
   return el;
 }
 let chromePointerLockUntil = 0;
-function claimChromePointer() {
+let chromePointerLockKey = "";
+function claimChromePointer(key) {
   const now = Date.now();
-  if (now < chromePointerLockUntil) return false;
+  const id = String(key || "");
+  // A second event on the same control is the live-sync double fire. A different control is a new tap.
+  if (id && id === chromePointerLockKey && now < chromePointerLockUntil) return false;
+  chromePointerLockKey = id;
   chromePointerLockUntil = now + 350;
   return true;
 }
 function releaseChromePointer() {
   chromePointerLockUntil = 0;
+  chromePointerLockKey = "";
 }
 
 function isLocalHost() {
@@ -4877,9 +4882,7 @@ function openClientNav(btn) {
 function pinchPhoneView() {
   if (!isPhone()) {
     if (state.view === "inbox") state.view = "board";
-    return;
   }
-  if (["excel", "guide"].includes(state.view)) state.view = "board";
 }
 
 function phoneDirSwitchHtml() {
@@ -18427,7 +18430,8 @@ function openTask(id) {
     if (!d) return "";
     const vals = [...d.querySelectorAll("input, textarea, select")]
       .filter((el) => el.type !== "file" && el.id !== "stComment" && el.id !== "stMonth")
-      .map((el) => `${el.id || el.className}=${el.value}`);
+      .map((el) => `${el.id || el.className}=${el.value}`)
+      .sort();
     return JSON.stringify({
       vals,
       splits: d.querySelectorAll(".help-row, .play-split-row").length,
@@ -21037,7 +21041,7 @@ $("signOut").addEventListener("click", () => signOutNow($("signOut")));
 $("boardsNav")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
   const btn = hitFromPointer(e, $("boardsNav"), "button[data-nav]");
-  if (!btn || !claimChromePointer()) return;
+  if (!btn || !claimChromePointer(`nav:${btn.dataset.nav || ""}:${btn.dataset.client || ""}:${btn.dataset.dir || ""}`)) return;
   openClientNav(btn);
 });
 $("sideSwitch")?.addEventListener("click", (e) => {
@@ -21060,7 +21064,7 @@ $("sideSwitch")?.addEventListener("click", (e) => {
 $("views")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
   const tab = hitFromPointer(e, $("views"), ".view-tab[data-view]");
-  if (!tab || !claimChromePointer()) return;
+  if (!tab || !claimChromePointer(`view:${tab.dataset.view || ""}`)) return;
   const next = tab.dataset.view;
   if (!next || state.view === next) return;
   state.view = next;
@@ -21069,7 +21073,7 @@ $("views")?.addEventListener("pointerup", (e) => {
 $("phoneBar")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
   const btn = hitFromPointer(e, $("phoneBar"), "[data-phone-view]");
-  if (!btn || !claimChromePointer()) return;
+  if (!btn || !claimChromePointer(`phone:${btn.dataset.phoneView || ""}`)) return;
   const view = btn.dataset.phoneView;
   setNavOpen(false);
   if (view === "inbox") {
@@ -21103,7 +21107,7 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
 });
 $("navCabMoney")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
-  if (!isFinance() || !claimChromePointer()) return;
+  if (!isFinance() || !claimChromePointer("cab:money")) return;
   setNavOpen(false);
   if (openCabinetMoney()) render();
   collapseRailFlyout();
@@ -21111,7 +21115,7 @@ $("navCabMoney")?.addEventListener("pointerup", (e) => {
 function onNavOwnerFinance(e) {
   if (e?.type === "pointerup" && !primaryPointerUp(e)) return;
   if (!canOwnerFinance()) return;
-  if (e?.type === "pointerup" && !claimChromePointer()) return;
+  if (e?.type === "pointerup" && !claimChromePointer("cab:bank")) return;
   setNavOpen(false);
   if (openOwnerFinance()) render();
   collapseRailFlyout();
@@ -21123,14 +21127,14 @@ $("navCabOwnerFinance")?.addEventListener("click", (e) => {
 });
 $("navCabHours")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
-  if (!isFinance() || !claimChromePointer()) return;
+  if (!isFinance() || !claimChromePointer("cab:hours")) return;
   setNavOpen(false);
   if (openCabinetHours()) render();
   collapseRailFlyout();
 });
 $("navCabSettings")?.addEventListener("pointerup", (e) => {
   if (!primaryPointerUp(e)) return;
-  if (!canOps() || !claimChromePointer()) return;
+  if (!canOps() || !claimChromePointer("cab:settings")) return;
   setNavOpen(false);
   if (openCabinetSettings()) render();
   collapseRailFlyout();
