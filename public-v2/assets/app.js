@@ -779,6 +779,21 @@ function monthClientTaskCount(cid) {
     return true;
   }).length;
 }
+function monthClientOpenCount(cid) {
+  const mine = isPerformer() && !isFinance() && me().role !== "manager";
+  const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
+  const dirs = new Set(clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id)).map((d) => d.id));
+  return (state.db.tasks || []).filter((t) => {
+    if (taskMonth(t) !== state.month || clientOf(t) !== cid) return false;
+    if (t.studioStatus === "closed") return false;
+    if (dirs.size && !dirs.has(directionOf(t))) return false;
+    if (!mine) return true;
+    if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
+    if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
+    if (isTeamLead() && !leadCanSeeTask(t)) return false;
+    return true;
+  }).length;
+}
 function clientHasMyWork(cid) {
   return monthClientTaskCount(cid) > 0;
 }
@@ -2613,10 +2628,23 @@ function leadCanSeeTask(t) {
   if (!ids.length) return true;
   return ids.some((id) => team.includes(String(id)));
 }
+function lastDirFor(cid, dirs) {
+  let saved = "";
+  try {
+    saved = localStorage.getItem(`lg-last-dir:${cid}`) || "";
+  } catch (e) {}
+  return (dirs.find((d) => d.id === saved) || dirs[0] || {}).id;
+}
+function rememberDir(cid, dir) {
+  try {
+    if (cid && dir) localStorage.setItem(`lg-last-dir:${cid}`, dir);
+  } catch (e) {}
+}
 function setDirection(dir) {
   const next = dir === "playables" ? "playables" : "mgx";
   if (!canSeeDirection(next)) return;
   state.direction = next;
+  rememberDir(activeClientId(), next);
   localStorage.setItem(DIR_KEY, next);
   state.selected.clear();
   state.designerFilter = null;
@@ -4604,13 +4632,64 @@ function renderBoardsNav() {
     if (studio) studio.hidden = true;
     return;
   }
+  // Phone sheet still uses client groups and direction rows.
+  if (isPhone()) {
+    renderBoardsNavPhone();
+    return;
+  }
   syncBoardClient();
   const cid = activeClientId();
-  const phone = isPhone();
+  const onBoard =
+    state.view !== "overview" &&
+    state.view !== "close" &&
+    state.view !== "team" &&
+    state.view !== "crew" &&
+    state.view !== "payouts" &&
+    state.view !== "report" &&
+    state.view !== "cabinets" &&
+    !cabinetViewOn();
+  const performer = isPerformer() && !isFinance() && me().role !== "manager";
+  const html = liveClients()
+    .filter(canSeeClient)
+    .filter((c) => !performer || clientHasMyWork(c.id) || c.id === cid)
+    .map((c) => {
+      const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
+      const count = monthClientOpenCount(c.id);
+      const active = onBoard && c.id === cid;
+      return `<button type="button" class="client-card${active ? " active" : ""}" data-nav="client" data-client="${escapeHtml(c.id)}" title="${escapeHtml(c.label)}"${active ? ' aria-current="page"' : ""}>
+        <span class="client-sq${clientDotClass(c.id)}" aria-hidden="true">${escapeHtml(clientMark(c.id))}</span>
+        <span class="client-copy"><span class="client-name">${escapeHtml(c.label)}</span><span class="client-dirs">${dirs.map((d) => escapeHtml(d.label)).join(" · ")}</span></span>
+        <span class="client-cnt${count > 0 ? "" : " is-zero"}">${count}</span>
+      </button>`;
+    })
+    .join("");
+  setHtmlIfChanged(root, html);
+  syncSideSwitch();
+  if (studio) {
+    // Cabinet is DL-only and always visible as its own block at the bottom.
+    const dl = isFinance();
+    studio.hidden = !dl;
+    if ($("navCabHours")) $("navCabHours").hidden = !dl;
+    if ($("navCabMoney")) $("navCabMoney").hidden = !dl;
+    if ($("navCabSettings")) $("navCabSettings").hidden = !dl;
+    if ($("navCabOwnerFinance")) $("navCabOwnerFinance").hidden = true;
+    const sec = cabinetSection();
+    $("navCabHours")?.classList.toggle("active", sec === "hours");
+    $("navCabMoney")?.classList.toggle("active", sec === "money");
+    $("navCabSettings")?.classList.toggle("active", sec === "settings");
+  }
+  syncPhoneSheetOrder();
+}
+
+function renderBoardsNavPhone() {
+  const root = $("boardsNav");
+  const studio = $("studioNav");
+  if (!root) return;
+  syncBoardClient();
+  const cid = activeClientId();
   if (!state.railOpenClients || typeof state.railOpenClients !== "object") {
     state.railOpenClients = { [cid]: true };
   }
-  // Brand Arcade S2: only the current client starts open; user can open/close any.
   if (state.railOpenClients[cid] == null) state.railOpenClients[cid] = true;
   const onBoard =
     state.view !== "overview" &&
@@ -4620,17 +4699,15 @@ function renderBoardsNav() {
     state.view !== "payouts" &&
     state.view !== "report" &&
     state.view !== "cabinets";
-  // Pipeline = Work only (dirs). DL Money/Client/People live in studioNav blocks.
   const performer = isPerformer() && !isFinance() && me().role !== "manager";
   const html = liveClients()
     .filter(canSeeClient)
     .filter((c) => !performer || clientHasMyWork(c.id) || c.id === cid)
     .map((c) => {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
-      const open = phone ? c.id === cid : Boolean(state.railOpenClients[c.id]);
+      const open = c.id === cid;
       const count = monthClientTaskCount(c.id);
       const current = c.id === cid;
-      // Always emit line buttons so slim rail can show MGX/PLAY under the current client.
       const dirBtns = dirs
         .map((d) => {
           const active = onBoard && cid === c.id && state.direction === d.id;
@@ -4656,13 +4733,11 @@ function renderBoardsNav() {
   setHtmlIfChanged(root, html);
   syncSideSwitch();
   if (studio) {
-    // Calm · Brand S1: Cabinet is DL-only (not LP / TL / crew).
     const dl = isFinance();
     studio.hidden = !dl;
     if ($("navCabHours")) $("navCabHours").hidden = !dl;
     if ($("navCabMoney")) $("navCabMoney").hidden = !dl;
     if ($("navCabSettings")) $("navCabSettings").hidden = !dl;
-    // Bank is a Money tab — never a separate sidebar item (S2 / S9).
     if ($("navCabOwnerFinance")) $("navCabOwnerFinance").hidden = true;
     const sec = cabinetSection();
     $("navCabHours")?.classList.toggle("active", sec === "hours");
@@ -4679,6 +4754,18 @@ function openClientNav(btn) {
   const cid = btn.dataset.client;
   const nav = btn.dataset.nav;
   const dir = btn.dataset.dir;
+  if (nav === "client") {
+    const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
+    const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
+    if (state.view !== "board" && state.view !== "timeline" && state.view !== "excel" && state.view !== "guide") state.view = "board";
+    setNavOpen(false);
+    setBoardClient(cid);
+    const next = lastDirFor(cid, dirs);
+    if (next) setDirection(next);
+    else render();
+    collapseRailFlyout();
+    return;
+  }
   if (nav === "expand") {
     // S2 rail: click active+open client to collapse; otherwise open + focus that client.
     if (!state.railOpenClients || typeof state.railOpenClients !== "object") state.railOpenClients = {};
@@ -5233,6 +5320,52 @@ function renderChrome() {
         .join("")
     );
   }
+  paintClientHeader();
+}
+
+function paintClientHeader() {
+  const stack = document.querySelector(".title-stack");
+  const title = document.querySelector(".board-title");
+  const overline = $("boardOverline");
+  let sw = $("dirSwitch");
+  if (!stack || !title || isPhone() || isClient() || isHoursPage()) {
+    stack?.classList.remove("is-client-head");
+    if (sw) sw.hidden = true;
+    return;
+  }
+  const boardView =
+    state.view === "board" || state.view === "excel" || state.view === "guide" || state.view === "timeline";
+  if (!boardView) {
+    stack.classList.remove("is-client-head");
+    if (overline) overline.hidden = false;
+    if (sw) sw.hidden = true;
+    return;
+  }
+  const cid = activeClientId();
+  const client = clientMeta(cid);
+  const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
+  stack.classList.add("is-client-head");
+  if (overline) overline.hidden = true;
+  title.innerHTML = `<span class="client-sq hdr-sq${clientDotClass(cid)}" aria-hidden="true">${escapeHtml(clientMark(cid))}</span><span class="hdr-name">${escapeHtml(client.label)}</span>`;
+  if (!sw) {
+    sw = document.createElement("div");
+    sw.id = "dirSwitch";
+    sw.className = "ios-segment dir-switch";
+    sw.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dir]");
+      if (!b || b.classList.contains("is-on")) return;
+      setDirection(b.dataset.dir);
+    });
+    stack.appendChild(sw);
+  }
+  sw.hidden = false;
+  sw.classList.toggle("is-single", dirs.length < 2);
+  sw.innerHTML = dirs
+    .map(
+      (d) =>
+        `<button type="button" class="ios-seg${d.id === state.direction ? " is-on" : ""}" data-dir="${escapeHtml(d.id)}"${dirs.length < 2 ? " disabled" : ""}>${escapeHtml(d.label)}</button>`,
+    )
+    .join("");
 }
 
 function bindToolbarActions() {
