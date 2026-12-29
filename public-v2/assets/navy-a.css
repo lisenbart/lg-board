@@ -1,0 +1,63 @@
+/* ============================================================
+   FIX 8 · Navy A — темно-синій live-борду замість чорного
+   Підключити ОСТАННІМ (після look.css / redesign.css / nav-v1.css / rail-collapsed.css)
+   або перенести токени в redesign-tokens.css, а решту — в look.css.
+   ============================================================ */
+
+/* 1. Токени: --rd-side* -> live-синій #292f4c.
+      Шапка клієнтської сторінки (/playtika тощо) бере var(--rd-side),
+      тому вона стає синьою автоматично. */
+:root{
+  --rd-navy:#292f4c;
+  --rd-side:#292f4c;
+  --rd-side-2:#333a5c;        /* switch track */
+  --rd-side-on:#3a4266;       /* selected item */
+  --rd-side-on-2:#454e76;     /* selected switch segment / line chip */
+  --rd-side-text:#eef0f7;
+  --rd-side-sub:#b9bed4;
+  --rd-side-muted:#8a90ad;
+}
+html .sidebar{background:var(--rd-navy)!important}
+
+/* 2. Картки клієнтів: легкий тон кольору клієнта (варіант A).
+      Звичайна 14%, hover 20%, активна 28% + рамка. */
+html .sidebar .client-card{
+  --cc:#ffffff;                                   /* fallback для нового клієнта */
+  background:color-mix(in srgb,var(--cc) 14%,transparent)!important;
+  border:1px solid color-mix(in srgb,var(--cc) 26%,transparent)!important;
+}
+html .sidebar .client-card:hover:not(.active){background:color-mix(in srgb,var(--cc) 20%,transparent)!important}
+html .sidebar .client-card.active{
+  background:color-mix(in srgb,var(--cc) 28%,transparent)!important;
+  border-color:color-mix(in srgb,var(--cc) 53%,transparent)!important;
+}
+html .sidebar .client-card[data-client="superplay"]{--cc:#579bfc}
+html .sidebar .client-card[data-client="playtika"]{--cc:#a25ddc}
+html .sidebar .client-card[data-client="slotomania"]{--cc:#fdab3d}
+html .sidebar .client-cnt{background:rgba(255,255,255,.16)!important}
+html .sidebar .nav-label{color:rgba(255,255,255,.5)!important}
+
+/* 3. Кабінет: нейтральний білий шар, БЕЗ жовтого
+      (рамка, заголовок CABINET · DL, крапка, іконки, активний пункт). */
+html .sidebar #studioNav.nav-studio{
+  background:rgba(255,255,255,.06)!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+}
+html:not(.phone-ui) body .sidebar #studioNav > .nav-label.nav-label,
+html .sidebar .nav-label.gap{color:rgba(255,255,255,.55)!important}
+html .sidebar .cab-dot{background:rgba(255,255,255,.45)!important;color:rgba(255,255,255,.45)!important}
+html .sidebar #studioNav .cab-ico,
+html .sidebar #studioNav .cab-ico *{color:rgba(255,255,255,.7)!important;stroke:currentColor!important}
+html:not(.phone-ui) body .sidebar #studioNav .nav-item.cab.active{background:rgba(255,255,255,.14)!important;color:#fff!important}
+html:not(.phone-ui) body .sidebar #studioNav .nav-item.cab.active .cab-ico{color:#fff!important}
+
+/* 4. Чорні акценти в контенті -> синій
+      (активний чіп "All open", "All clients" у Money/Hours, чіп "All" і Sign out на клієнтській сторінці).
+      Статусні кольори (On Pause / Cancelled) НЕ чіпаємо. */
+html body button.pipe-filter.is-on.is-on{background:var(--rd-navy)!important;border-color:var(--rd-navy)!important;color:#fff!important}
+html:not(.phone-ui) body .money-clients .ios-seg[data-money-client="all"].is-on,
+html:not(.phone-ui) body .hours-clients .ios-seg[data-hours-client="all"].is-on{background:var(--rd-navy)!important;color:#fff!important}
+html.hours-host .kpi.on,
+html.hours-host .kpi.is-on,
+html.hours-host button.kpi.on{background:var(--rd-navy)!important;color:#fff!important}
+html.hours-host #signOut{background:rgba(255,255,255,.12)!important;color:#fff!important}
