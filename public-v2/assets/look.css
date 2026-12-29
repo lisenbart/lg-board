@@ -311,7 +311,8 @@ html:not(.phone-ui) .drawer-actions {
 html:not(.phone-ui) .desk-meta,
 html:not(.phone-ui) #deskMeta {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 200px)) minmax(0, 280px);
+  grid-template-columns: repeat(4, 200px) 280px;
+  overflow-x: auto;
   justify-content: start;
   gap: 12px;
   align-items: stretch;
@@ -1771,16 +1772,7 @@ html:not(.phone-ui) .top-row:has(.title-stack.is-client-head) > .top-end {
   padding-bottom: 0;
 }
 
-/* The client header is wider than the old direction title. Below 1040px the
-   centred month sits on the direction switch, so the month moves beside the seat. */
-@media (max-width: 1040px) {
-  html:not(.phone-ui):not(.hours-host) .top-row:has(.title-stack.is-client-head) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  html:not(.phone-ui):not(.hours-host) .top-row:has(.title-stack.is-client-head) > .month-switch {
-    justify-self: end;
-  }
-}
+/* The month stays in the centre column at every desktop width. */
 
 /* seat-mono.css — fix 6. Add at the END of assets/look.css. Tested live on canary 43191 (app v647). */
 .seat-mono { width: 26px; height: 26px; border-radius: 50%; background: var(--seat, #8e2a6e); color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .01em; display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; }
@@ -1841,7 +1833,7 @@ html.rail-slim:not(.rail-open):not(.rail-pinned):not(.phone-ui):not(.hours-host)
 html:not(.phone-ui) .settings-toolbar {
   height: auto;
   min-height: 34px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   row-gap: 8px;
 }
 html:not(.phone-ui) .settings-toolbar .cab-section-tabs {
@@ -1886,7 +1878,7 @@ html:not(.phone-ui) .cab-table-row {
   html:not(.phone-ui) .money-toolbar,
   html:not(.phone-ui) .hours-toolbar {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
   html:not(.phone-ui) .ios-segment,
   html:not(.phone-ui) .cab-section-tabs,
@@ -1903,107 +1895,10 @@ html:not(.phone-ui) .cab-table-row {
   }
 }
 
-/* Client header: centred month collides with MGX | Playables once the desk column is tight.
-   Keep the month beside the seat, and wrap the row before controls cover each other. */
-@container main (max-width: 1040px) {
-  html:not(.phone-ui):not(.hours-host) .topbar,
-  html:not(.phone-ui):not(.hours-host) .topbar .top-row,
-  html:not(.phone-ui):not(.hours-host) .top-row {
-    height: auto;
-    min-height: 56px;
-  }
-  html:not(.phone-ui):not(.hours-host) .top-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-  }
-  html:not(.phone-ui):not(.hours-host) .top-row > .month-switch {
-    grid-column: auto;
-    justify-self: auto;
-    margin-left: 0;
-  }
-  html:not(.phone-ui) .title-stack,
-  html:not(.phone-ui) .title-stack.is-client-head {
-    margin-right: 0;
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-  html:not(.phone-ui) .title-stack.is-client-head {
-    flex-wrap: wrap;
-  }
-  html:not(.phone-ui) .title-stack.is-client-head .board-title {
-    min-width: 0;
-    max-width: 100%;
-  }
-  html:not(.phone-ui) .title-stack.is-client-head .hdr-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  html:not(.phone-ui) .top-end {
-    margin-left: auto;
-  }
-}
-
 @container main (max-width: 860px) {
   html:not(.phone-ui) .main {
     padding-left: 16px;
     padding-right: 16px;
-  }
-  html:not(.phone-ui) #deskToolbar {
-    flex-wrap: wrap !important;
-    height: auto;
-    min-height: 34px;
-    row-gap: 8px;
-  }
-  html:not(.phone-ui) #deskToolbar .view-tab {
-    min-width: 0;
-    padding: 0 10px;
-  }
-  html:not(.phone-ui) #deskToolbar #views {
-    flex: 1 1 auto;
-    max-width: 100%;
-  }
-  html:not(.phone-ui) #deskToolbar .toolbar {
-    flex: 1 1 100%;
-    min-width: 0;
-    justify-content: flex-end;
-  }
-  html:not(.phone-ui) .desk-meta,
-  html:not(.phone-ui) #deskMeta {
-    display: flex;
-    flex-wrap: wrap;
-    grid-template-columns: none;
-  }
-  html:not(.phone-ui) #deskMeta .pipe-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    flex: 1 1 100%;
-    width: 100%;
-    order: 1;
-  }
-  html:not(.phone-ui) .pipe-tile {
-    width: 200px;
-    max-width: min(200px, 100%);
-    flex: 0 0 200px;
-  }
-  html:not(.phone-ui) #load {
-    width: 280px;
-    max-width: min(280px, 100%);
-    flex: 0 1 280px;
-    order: 2;
-  }
-  html:not(.phone-ui) #deskMeta .pipe-bank { order: 3; }
-  html:not(.phone-ui) #deskMeta .pipe-chips {
-    order: 4;
-    flex: 1 1 100%;
-    width: 100%;
-  }
-  html:not(.phone-ui) .performer-tiles .pipe-tile {
-    width: 200px;
-    max-width: min(200px, 100%);
-    flex: 0 1 200px;
   }
 }
 
@@ -2015,6 +1910,481 @@ html:not(.phone-ui) .pipe-page.is-table {
 html:not(.phone-ui) .money-page .fin-scroll,
 html:not(.phone-ui) .calm-bank .fin-scroll {
   overflow-x: auto;
+}
+
+/* Resize lock. Shrinking the window must not drop, crush, or restyle a control.
+   Rows stay one line. Anything wider than the desk scrolls sideways. */
+html:not(.phone-ui):not(.hours-host) .topbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+html:not(.phone-ui):not(.hours-host) .topbar .top-row,
+html:not(.phone-ui):not(.hours-host) .top-row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  width: max-content;
+  min-width: 100%;
+  height: 56px;
+  min-height: 56px;
+  gap: 12px;
+}
+html:not(.phone-ui) .title-stack,
+html:not(.phone-ui) .title-stack.is-client-head,
+html:not(.phone-ui) .top-row > .month-switch,
+html:not(.phone-ui) .top-end {
+  flex: 0 0 auto !important;
+  min-width: max-content;
+  max-width: none;
+}
+html:not(.phone-ui):not(.hours-host) .top-row > .month-switch {
+  margin-left: auto;
+  margin-right: auto;
+}
+html:not(.phone-ui) .top-end { margin-left: 0; }
+html:not(.phone-ui) .title-stack.is-client-head .hdr-name,
+html:not(.phone-ui) #deskHopTrigger .desk-hop-trigger-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+html:not(.phone-ui) #deskToolbar {
+  flex-wrap: nowrap !important;
+  align-items: center;
+  height: 34px;
+  min-height: 34px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+html:not(.phone-ui) #deskToolbar #views {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+}
+html:not(.phone-ui) #deskToolbar .toolbar {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  margin-left: auto;
+  flex-wrap: nowrap !important;
+  justify-content: flex-end;
+  overflow: visible !important;
+  border-top: 0 !important;
+}
+html:not(.phone-ui) #deskToolbar .toolbar > .search-wrap {
+  flex: 0 0 200px !important;
+  width: 200px !important;
+  min-width: 200px !important;
+  max-width: 200px !important;
+}
+html:not(.phone-ui) #deskToolbar #views {
+  position: relative;
+  z-index: 1;
+}
+html:not(.phone-ui) #deskToolbar .toolbar .btn,
+html:not(.phone-ui) #deskToolbar .toolbar a.btn,
+html:not(.phone-ui) #deskToolbar .toolbar .btn.ghost {
+  display: inline-flex !important;
+  width: auto !important;
+  min-width: 0;
+  padding: 0 12px !important;
+  font-size: 13.5px !important;
+}
+html:not(.phone-ui) #deskToolbar .toolbar #btnCreateTask {
+  padding: 0 16px !important;
+}
+html:not(.phone-ui) #deskToolbar .toolbar .btn::before,
+html:not(.phone-ui) #deskToolbar .toolbar a.btn::before {
+  content: none !important;
+}
+
+html:not(.phone-ui) .desk-meta,
+html:not(.phone-ui) #deskMeta {
+  display: grid;
+  grid-template-columns: repeat(4, 200px) 280px;
+  justify-content: start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+html:not(.phone-ui) #deskMeta:has(.performer-tiles),
+html:not(.phone-ui) #deskMeta:has(.kpi-strip) {
+  display: flex;
+  flex-wrap: nowrap;
+  grid-template-columns: none;
+}
+html:not(.phone-ui) .pipe-tile,
+html:not(.phone-ui) .performer-tiles .pipe-tile {
+  width: 200px;
+  max-width: 200px;
+  flex: 0 0 200px;
+}
+html:not(.phone-ui) #load {
+  width: 280px;
+  max-width: 280px;
+  flex: 0 0 280px;
+}
+html:not(.phone-ui) .pipe-bank {
+  overflow-x: auto;
+  max-width: 100%;
+}
+html:not(.phone-ui) .pipe-bank .kpi-chip.is-bank {
+  flex: 0 0 160px;
+  width: 160px;
+  max-width: 160px;
+}
+
+html:not(.phone-ui) .settings-toolbar,
+html:not(.phone-ui) .money-toolbar,
+html:not(.phone-ui) .hours-toolbar,
+html:not(.phone-ui) .ios-page-header {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+html:not(.phone-ui) .settings-toolbar > *,
+html:not(.phone-ui) .money-toolbar > *,
+html:not(.phone-ui) .hours-toolbar > * {
+  flex: 0 0 auto;
+}
+
+html:not(.phone-ui) .hours-kpis,
+html:not(.phone-ui) .money-page .fin-kpis,
+html:not(.phone-ui) .owner-fin .fin-kpis {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+html:not(.phone-ui) .hours-kpis .kpi {
+  flex: 0 0 340px !important;
+  width: 340px !important;
+  min-width: 340px !important;
+  max-width: 340px !important;
+}
+/* Money notes sit beside the figure. 260px keeps the longest note whole
+   and does not stretch when the window changes. The strip scrolls. */
+html:not(.phone-ui) .money-page .fin-kpis .kpi,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi {
+  flex: 0 0 260px !important;
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: 260px !important;
+}
+
+/* #board > * is width 100%, which crushed columns. These cards keep their
+   column widths and the board scrolls sideways. */
+html:not(.phone-ui) #board > .pipe-page.is-table,
+html:not(.phone-ui) #board > .xl-wrap,
+html:not(.phone-ui) #board > .tl-card {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+}
+html:not(.phone-ui) #board > .pipe-page.is-table { min-width: max(100%, 860px); }
+html:not(.phone-ui) #board > .pipe-page.is-table.k-mgx,
+html:not(.phone-ui) #board > .pipe-page.is-table.k-pt { min-width: max(100%, 980px); }
+html:not(.phone-ui) #board > .pipe-page.is-table.k-sl { min-width: max(100%, 1120px); }
+html:not(.phone-ui) #board > .tl-card { min-width: max(100%, 1560px); }
+/* Fixed tracks. Only Project grows when the desk is wider. Status, deadline,
+   Who and the rest keep the same width, so shrinking the window cannot wrap
+   "Dead line" or slide those columns. */
+html:not(.phone-ui) .pipe-page.is-table {
+  --cols: minmax(220px, 1fr) 168px 188px 96px 96px;
+  min-width: 860px;
+  overflow: hidden;
+}
+html:not(.phone-ui) .pipe-page.is-table.k-mgx {
+  --cols: minmax(220px, 1fr) 168px 188px 96px 100px 96px;
+  min-width: 980px;
+}
+html:not(.phone-ui) .pipe-page.is-table.k-pt {
+  --cols: minmax(220px, 1fr) 168px 188px 96px 80px 96px;
+  min-width: 960px;
+}
+html:not(.phone-ui) .pipe-page.is-table.k-sl {
+  --cols: minmax(200px, 1fr) 156px 168px 88px 80px 100px 108px 84px;
+  min-width: 1120px;
+}
+html:not(.phone-ui) .pipe-page.is-table.has-name-width {
+  --cols: minmax(220px, var(--name-width)) 168px 188px 96px 96px;
+}
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx {
+  --cols: minmax(220px, var(--name-width)) 168px 188px 96px 100px 96px;
+}
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt {
+  --cols: minmax(220px, var(--name-width)) 168px 188px 96px 80px 96px;
+}
+html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl {
+  --cols: minmax(200px, var(--name-width)) 156px 168px 88px 80px 100px 108px 84px;
+}
+
+html:not(.phone-ui) .xl-wrap { overflow: hidden; }
+html:not(.phone-ui) .xl-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+}
+html:not(.phone-ui) .xl-table {
+  width: max-content;
+  min-width: 100%;
+}
+html:not(.phone-ui) .xl-table .xl-person,
+html:not(.phone-ui) .xl-table td.xl-num {
+  min-width: 72px;
+}
+html:not(.phone-ui) .xl-table .xl-proj-h,
+html:not(.phone-ui) .xl-table .xl-name-h,
+html:not(.phone-ui) .xl-table td.xl-name,
+html:not(.phone-ui) .xl-table .xl-name-f {
+  min-width: var(--xl-name-width, 220px);
+}
+
+html:not(.phone-ui) .tl-card {
+  min-width: 1560px;
+}
+html:not(.phone-ui) .tl-days,
+html:not(.phone-ui) .tl-daynums {
+  overflow: visible;
+  min-width: 1240px;
+}
+html:not(.phone-ui) #board:has(.tl-card),
+html:not(.phone-ui) #board:has(.xl-wrap),
+html:not(.phone-ui) #board:has(.pipe-page.is-table) {
+  overflow-x: auto;
+}
+
+/* Second pass: shrinking must not restyle, wrap, or crush what the first
+   lock still let move. Fixed sizes stay. The desk scrolls sideways. */
+html:not(.phone-ui) .main {
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+html:not(.phone-ui):not(.hours-host) .topbar .top-row,
+html:not(.phone-ui):not(.hours-host) .top-row {
+  width: max-content !important;
+  min-width: 100% !important;
+}
+html:not(.phone-ui) #load .load-bar { display: block !important; }
+html:not(.phone-ui) .desk-hop-trigger-role { display: inline !important; }
+html:not(.phone-ui) #load,
+html:not(.phone-ui) #load .load-card,
+html:not(.phone-ui) #load .load-role,
+html:not(.phone-ui) #load .load-nums {
+  white-space: nowrap;
+}
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div,
+html:not(.phone-ui) .pipe-page.is-table .due,
+html:not(.phone-ui) .pipe-page.is-table .due span {
+  white-space: nowrap !important;
+}
+
+html:not(.phone-ui) .hours-kpis,
+html:not(.phone-ui) .money-page .fin-kpis,
+html:not(.phone-ui) .owner-fin .fin-kpis {
+  width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+html:not(.phone-ui) .hours-kpis .kpi small,
+html:not(.phone-ui) .money-page .fin-kpis .kpi small,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi small,
+html:not(.phone-ui) .hours-kpis .kpi em,
+html:not(.phone-ui) .money-page .fin-kpis .kpi em {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+html:not(.phone-ui) .cab-table {
+  overflow-x: auto !important;
+}
+html:not(.phone-ui) .cab-table-head,
+html:not(.phone-ui) .cab-table-row {
+  grid-template-columns: 200px 188px 160px 150px 100px !important;
+  min-width: 830px !important;
+  width: max(100%, 830px) !important;
+}
+html:not(.phone-ui) .cab-table-head > *,
+html:not(.phone-ui) .cab-table-row > * {
+  white-space: nowrap !important;
+}
+html:not(.phone-ui) #board:has(.cab-table),
+html:not(.phone-ui) #board:has(.money-page),
+html:not(.phone-ui) #board:has(.hours-page) {
+  overflow-x: auto;
+}
+html:not(.phone-ui) .money-page .fin-scroll,
+html:not(.phone-ui) .calm-bank .fin-scroll {
+  overflow-x: auto !important;
+  overflow-y: hidden;
+}
+html:not(.phone-ui) .money-page .fin-table {
+  width: max-content !important;
+  min-width: 100%;
+}
+html:not(.phone-ui) .money-page .fin-table th,
+html:not(.phone-ui) .money-page .fin-table td {
+  white-space: nowrap !important;
+}
+
+html:not(.phone-ui) .xl-table .xl-person,
+html:not(.phone-ui) .xl-table td.xl-num,
+html:not(.phone-ui) .xl-table th.xl-person {
+  min-width: 96px !important;
+  width: 96px;
+}
+html:not(.phone-ui) .team-table-head,
+html:not(.phone-ui) .team-row {
+  grid-template-columns: minmax(220px, 1fr) 80px 80px 140px !important;
+  min-width: 560px;
+}
+/* The white group card was only as wide as the window, and overflow:hidden
+   cut Payout ("Missing" → "Missi") even after the wrap scrolled. The card,
+   the header and the rows share one 560px track; the wrap scrolls. */
+html:not(.phone-ui) .team-board .team-table-head,
+html:not(.phone-ui) .team-board .team-section,
+html:not(.phone-ui) .team-board .team-people {
+  width: max(100%, 560px) !important;
+  min-width: 560px !important;
+  box-sizing: border-box;
+}
+html:not(.phone-ui) .team-board,
+html:not(.phone-ui) .team-table-wrap,
+html:not(.phone-ui) .team-board.team-table-wrap {
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+}
+html:not(.phone-ui) .team-shell .team-add-row {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+/* Third pass. The header row is a flex item, so width:max-content still
+   shrank to the bar and the seat slid off the right edge. min-width keeps
+   the row as wide as its controls; the bar scrolls. The pinned rail also
+   stayed full: crossing 1100px used to collapse it to icons and shove the desk. */
+html:not(.phone-ui) .topbar {
+  display: flex !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+html:not(.phone-ui) .topbar > .top-row,
+html:not(.phone-ui) .top-row {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  width: max-content !important;
+  min-width: max(100%, max-content) !important;
+  max-width: none !important;
+}
+html:not(.phone-ui) .top-row > * {
+  flex-shrink: 0 !important;
+}
+
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div,
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:first-child,
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell.name {
+  padding-left: 16px;
+  padding-right: 12px;
+}
+html.in-app:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status .pill {
+  font-size: 13px !important;
+}
+html:not(.phone-ui) .calm-pipe .pill {
+  width: 156px;
+}
+
+@media (max-width: 1100px) {
+  html:not(.phone-ui) #railPin { display: inline-flex !important; }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .app {
+    grid-template-columns: var(--rd-side-w) minmax(0, 1fr) !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:hover,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) {
+    position: relative !important;
+    z-index: auto !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .brand-word,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .brand-word,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .rail-pin,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .rail-pin,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .name,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .count,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .dir-full,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .client-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .client-cnt,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .client-dot,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h .nav-chev,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-child .pip,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-scroll > .nav-label,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #studioNav > .nav-label,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #boardsNav :is(.client-copy, .client-cnt),
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h .name,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .nav-group-h .count,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .dir-full,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .client-dot {
+    display: revert !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) .cab-copy {
+    display: flex !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .client-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #studioNav .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover):not(:has(:focus-visible)) #studioNav .cab-copy,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #boardsNav .client-copy {
+    display: flex !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .client-cnt,
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #boardsNav .client-cnt {
+    display: inline-flex !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-scroll {
+    padding: 0 12px 12px !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #boardsNav .client-card {
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 0 8px !important;
+    padding: 10px !important;
+    background: rgba(255,255,255,.05) !important;
+    border-color: rgba(255,255,255,.06) !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #boardsNav .client-card.active {
+    background: rgba(255,255,255,.14) !important;
+    border-color: rgba(255,255,255,.28) !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #boardsNav .client-card .client-sq {
+    outline: none !important;
+    opacity: 1 !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .nav-group-h {
+    justify-content: flex-start !important;
+    padding: 0 !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #studioNav {
+    width: auto !important;
+    padding: 10px 8px 6px !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) #studioNav .nav-item.cab {
+    justify-content: flex-start !important;
+    padding: 0 6px !important;
+    min-height: 34px !important;
+  }
+  html.rail-slim.rail-pinned:not(.phone-ui):not(.hours-host) .sidebar:not(:hover) .side-switch button {
+    font-size: inherit !important;
+  }
 }
 
 

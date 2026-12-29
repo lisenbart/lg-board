@@ -7772,9 +7772,9 @@ function dueShortBit(d) {
   return d.sub.replace(/^in /, "").replace(/ days?$/, "d");
 }
 function dueNarrow() {
-  if (isPhone()) return false;
-  const mainW = document.querySelector(".main")?.clientWidth || 0;
-  return (mainW || window.innerWidth) <= 1000;
+  // Desktop keeps the full deadline line at every window width. The table
+  // scrolls sideways instead of rewriting "22 days late" into "22d".
+  return false;
 }
 function dueCell(t) {
   const d = dueWords(t);
@@ -16355,15 +16355,14 @@ function renderTeam() {
   state.teamGroupFilter = "all";
   const body = `
       <div class="team-shell settings-reading">
-        <div class="team-add-row">
-          <div class="team-add-spacer" aria-hidden="true"></div>
-          <select class="settings-select team-add-seat" id="addJob" aria-label="Seat for new person">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
-          <button class="btn primary" type="button" id="addPerson">+ Add person</button>
-        </div>
         ${teamListHtml(people)}
       </div>
       `;
-  $("board").innerHTML = settingsPageChrome({ body });
+  $("board").innerHTML = settingsPageChrome({
+    body,
+    actions: `<select class="settings-select team-add-seat" id="addJob" aria-label="Seat for new person">${TEAM_JOBS.map((j) => `<option value="${j.id}">${j.label}</option>`).join("")}</select>
+        <button class="btn primary" type="button" id="addPerson">+ Add person</button>`,
+  });
   bindCabinetSectionTabs();
   $("board").querySelectorAll("[data-open-person]").forEach((btn) => {
     btn.addEventListener("click", () => openPersonCard(btn.dataset.openPerson));
