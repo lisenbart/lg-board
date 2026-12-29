@@ -1001,3 +1001,96 @@ html:not(.phone-ui) .pipe-result.is-on:hover {
   color: #1c1c1e;
 }
 html:not(.phone-ui) .pipe-result svg { display: block; }
+
+/* Project column drag strip, and Late sitting on the filter row. */
+html:not(.phone-ui) .pipe-late-label {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin-left: 4px;
+}
+html:not(.phone-ui) .pipe-page > .pipe-late-label {
+  margin: 0 0 2px;
+}
+html:not(.phone-ui) .pipe-page {
+  position: relative;
+}
+html:not(.phone-ui) .pipe-col-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  margin-left: -7px;
+  cursor: col-resize;
+  z-index: 7;
+  touch-action: none;
+}
+html:not(.phone-ui) .pipe-col-splitter::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 6px;
+  width: 2px;
+  border-radius: 2px;
+  background: #c5c7d0;
+}
+html:not(.phone-ui) .pipe-col-splitter:hover::after,
+html:not(.phone-ui) .pipe-page.is-resizing .pipe-col-splitter::after {
+  background: #0073ea;
+  width: 3px;
+  left: 5px;
+}
+html:not(.phone-ui) .pipe-page.has-name-width .pipe-cols,
+html:not(.phone-ui) .pipe-page.has-name-width .group.sheet.calm-pipe .row {
+  grid-template-columns: var(--name-width) 168px 128px 72px 96px !important;
+}
+html:not(.phone-ui) .pipe-page.has-name-width .pipe-cols.mgx,
+html:not(.phone-ui) .pipe-page.has-name-width .group.sheet.calm-pipe.mgx .row {
+  grid-template-columns: var(--name-width) 168px 128px 72px 88px 96px !important;
+}
+html:not(.phone-ui) .pipe-page.has-name-width .pipe-cols.pt,
+html:not(.phone-ui) .pipe-page.has-name-width .group.sheet.calm-pipe.pt .row {
+  grid-template-columns: var(--name-width) 168px 128px 72px 72px 96px !important;
+}
+html:not(.phone-ui) .pipe-page.has-name-width .pipe-cols.sl,
+html:not(.phone-ui) .pipe-page.has-name-width .group.sheet.calm-pipe.sl-money-cols .row {
+  grid-template-columns: var(--name-width) 168px 120px 72px 88px 92px 96px 72px !important;
+}
+@container main (max-width: 1000px) {
+  html:not(.phone-ui) .pipe-page.has-name-width .pipe-cols,
+  html:not(.phone-ui) .pipe-page.has-name-width .group.sheet.calm-pipe .row {
+    grid-template-columns: var(--name-width) 156px 118px 64px 88px !important;
+  }
+}
+
+/* Hours and Excel still draw the name-column strip; clipped overflow hid it. */
+html:not(.phone-ui) .hours-page .sp-table thead th.sp-name,
+html:not(.phone-ui) .hours-page .sp-table thead th.sp-sort-th.sp-name {
+  overflow: visible !important;
+}
+html:not(.phone-ui) .hours-page .sp-sheet,
+html:not(.phone-ui) .hours-page .sp-scroll {
+  overflow: visible;
+}
+html:not(.phone-ui) .hours-page .sp-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+}
+html:not(.phone-ui) .hours-page .sp-col-splitter {
+  z-index: 8;
+}
+html:not(.phone-ui) .xl-wrap,
+html:not(.phone-ui) .xl-scroll {
+  overflow: visible;
+}
+html:not(.phone-ui) .xl-scroll {
+  overflow-x: auto;
+  overflow-y: auto;
+}
+html:not(.phone-ui) .xl-table thead th.xl-proj-h {
+  overflow: visible !important;
+}
+html:not(.phone-ui) .xl-col-splitter {
+  z-index: 8;
+}

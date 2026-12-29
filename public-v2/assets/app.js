@@ -5593,6 +5593,7 @@ function renderKpis() {
       ${chip("open", `All open · ${openN}`)}
       ${chip("who", "Who ▾")}
       ${chip("done", "Closed")}
+      ${pipeLateChipHtml()}
     </div>${
       activeClientId() === "playtika" && playtikaBankSnap()
         ? `<div class="pipe-bank">${playtikaBankTopKpisHtml(playtikaBankSnap())}</div>`
@@ -9136,7 +9137,7 @@ function renderBoard() {
   const head = `<div class="pipe-cols ${colKind}">
         <div>Project</div><div>Status</div><div>Dead line</div><div>Who</div>${hoursHead}<div>Result</div>${moneyHead}
       </div>`;
-  const nameW = 330;
+  const nameW = savedPipeNameWidth();
   const sheetKind = `${moneyCls}${colKind ? ` ${colKind}` : ""}`;
 
   const buckets = [
@@ -9162,17 +9163,21 @@ function renderBoard() {
                 <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
               </button>
               <div class="pipe-group-body" hidden>
-                <div class="group sheet calm-pipe${sheetKind}${hoursCls}" style="--name-width:${nameW}px">
+                <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
                   ${body}
                 </div>
               </div>
             </section>`;
           }
-          return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
-            <div class="pipe-group-head static">
+          const groupHead =
+            b.id === "late"
+              ? ""
+              : `<div class="pipe-group-head static">
               <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
-            </div>
-            <div class="group sheet calm-pipe${sheetKind}${hoursCls}" style="--name-width:${nameW}px">
+            </div>`;
+          return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
+            ${groupHead}
+            <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
               ${body}
             </div>
           </section>`;
@@ -9187,7 +9192,17 @@ function renderBoard() {
         "",
       );
 
-  $("board").innerHTML = `<div class="pipe-page">${tasks.length ? head : ""}${htmlBody}</div>`;
+  const pipeStyle = nameW ? ` style="--name-width:${nameW}px"` : "";
+  const pipeSized = nameW ? " has-name-width" : "";
+  const pipeSplit = tasks.length
+    ? `<span class="pipe-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
+    : "";
+  const lateN = grouped.late.length;
+  const performerLate =
+    isPerformer() && lateN
+      ? `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${lateN}</span></span>`
+      : "";
+  $("board").innerHTML = `<div class="pipe-page${pipeSized}"${pipeStyle}>${performerLate}${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
 
   $("board").querySelectorAll("[data-pipe-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -9209,6 +9224,9 @@ function renderBoard() {
   bindStatusPop($("board"));
   bindWhoPop($("board"));
   $("board").querySelectorAll(".group.sheet").forEach((g) => bindSplitter(g));
+  const pipePage = $("board").querySelector(".pipe-page");
+  bindPipeSplitter(pipePage);
+  syncPipeSplitter(pipePage);
   bindTimeEdits();
 }
 
@@ -10881,6 +10899,98 @@ function savedNameWidth() {
   return w >= NAME_WIDTH_MIN ? w : NAME_WIDTH_DEFAULT;
 }
 
+const PIPE_NAME_WIDTH_KEY = "lg-pipe-name-width";
+const PIPE_NAME_WIDTH_MIN = 180;
+
+function savedPipeNameWidth() {
+  const n = Number(localStorage.getItem(PIPE_NAME_WIDTH_KEY));
+  if (!Number.isFinite(n) || n < PIPE_NAME_WIDTH_MIN) return 0;
+  return Math.round(n);
+}
+
+function pipeLateChipHtml() {
+  if (state.view !== "board" || isPhone() || isPerformer()) return "";
+  const n = visibleTasks().filter((t) => pipelineDueBucket(t) === "late").length;
+  if (!n) return "";
+  return `<span class="pipe-late-label pipe-late"><span class="pipe-group-title">Late · ${n}</span></span>`;
+}
+
+function pipeNameWidthMax(page) {
+  const board = page?.closest(".board");
+  const visible = board?.clientWidth || page?.clientWidth || 0;
+  return Math.max(PIPE_NAME_WIDTH_MIN, visible - 280);
+}
+
+function applyPipeNameWidth(page, px) {
+  if (!page) return;
+  const max = pipeNameWidthMax(page);
+  const w = Math.round(Math.min(Math.max(PIPE_NAME_WIDTH_MIN, px), max));
+  page.classList.add("has-name-width");
+  page.style.setProperty("--name-width", `${w}px`);
+  page.querySelectorAll(".group.sheet").forEach((sheet) => sheet.style.setProperty("--name-width", `${w}px`));
+  localStorage.setItem(PIPE_NAME_WIDTH_KEY, String(w));
+  syncPipeSplitter(page);
+}
+
+function syncPipeSplitter(page) {
+  const host = page || $("board")?.querySelector(".pipe-page");
+  const handle = host?.querySelector(".pipe-col-splitter");
+  const col = host?.querySelector(".pipe-cols > div:first-child");
+  if (!host || !handle || !col) return;
+  const left = col.getBoundingClientRect().right - host.getBoundingClientRect().left;
+  handle.style.left = `${Math.round(left)}px`;
+}
+
+function bindPipeSplitter(page) {
+  const handle = page?.querySelector(".pipe-col-splitter");
+  if (!handle || handle.dataset.bound) return;
+  handle.dataset.bound = "1";
+  const resetWidth = () => {
+    localStorage.removeItem(PIPE_NAME_WIDTH_KEY);
+    page.classList.remove("has-name-width");
+    page.style.removeProperty("--name-width");
+    page.querySelectorAll(".group.sheet").forEach((sheet) => sheet.style.removeProperty("--name-width"));
+    syncPipeSplitter(page);
+  };
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const col = page.querySelector(".pipe-cols > div:first-child");
+    const startW = col?.getBoundingClientRect().width || savedPipeNameWidth() || 330;
+    let dragging = false;
+    const onMove = (ev) => {
+      if (!dragging) {
+        if (Math.abs(ev.clientX - startX) < 3) return;
+        dragging = true;
+        page.classList.add("is-resizing");
+        document.body.classList.add("col-resizing");
+      }
+      applyPipeNameWidth(page, startW + (ev.clientX - startX));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      page.classList.remove("is-resizing");
+      document.body.classList.remove("col-resizing");
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  });
+  handle.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resetWidth();
+  });
+  if (!window._pipeSplitResize) {
+    window._pipeSplitResize = true;
+    window.addEventListener("resize", () => syncPipeSplitter());
+  }
+}
+
 function nameWidthMax(group) {
   const board = group?.closest(".board");
   const visible = board?.clientWidth || group?.clientWidth || 0;
@@ -10973,9 +11083,9 @@ function bindXlSplitter(wrap) {
       applyXlNameWidth(wrap, startW + (ev.clientX - startX));
     };
     const onUp = () => {
-      handle.removeEventListener("pointermove", onMove);
-      handle.removeEventListener("pointerup", onUp);
-      handle.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       if (dragging) {
         wrap.classList.remove("is-resizing");
         document.body.classList.remove("col-resizing");
@@ -10990,9 +11100,9 @@ function bindXlSplitter(wrap) {
         lastTapAt = now;
       }
     };
-    handle.addEventListener("pointermove", onMove);
-    handle.addEventListener("pointerup", onUp);
-    handle.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   });
   handle.addEventListener("dblclick", (e) => {
     e.preventDefault();
@@ -11085,9 +11195,9 @@ function bindHoursNameSplitters(report) {
         applyHoursNameWidth(report, startW + (ev.clientX - startX));
       };
       const onUp = () => {
-        handle.removeEventListener("pointermove", onMove);
-        handle.removeEventListener("pointerup", onUp);
-        handle.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
         if (dragging) {
           report.classList.remove("is-resizing");
           document.body.classList.remove("col-resizing");
@@ -11105,9 +11215,9 @@ function bindHoursNameSplitters(report) {
           lastTapAt = now;
         }
       };
-      handle.addEventListener("pointermove", onMove);
-      handle.addEventListener("pointerup", onUp);
-      handle.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
     });
     handle.addEventListener("dblclick", (e) => {
       e.preventDefault();
