@@ -1757,6 +1757,20 @@ html:not(.phone-ui) #dirSwitch .ios-seg { height: 30px; padding: 0 12px; font-si
 html:not(.phone-ui) #dirSwitch.is-single { background: #e4e4ea; }
 html:not(.phone-ui) #dirSwitch.is-single .ios-seg { background: transparent !important; box-shadow: none !important; color: #3a3a3c !important; cursor: default; }
 
+/* The client head is one row, so the logo, direction, month, and seat share a
+   centre line. Cabinet pages keep flex-end: their title sits on two lines. */
+html:not(.phone-ui) .topbar .top-row:has(.title-stack.is-client-head),
+html:not(.phone-ui) .top-row:has(.title-stack.is-client-head) {
+  align-items: center;
+}
+html:not(.phone-ui) .top-row:has(.title-stack.is-client-head) > .month-switch,
+html:not(.phone-ui) .top-row:has(.title-stack.is-client-head) > .top-end {
+  align-self: center;
+}
+html:not(.phone-ui) .top-row:has(.title-stack.is-client-head) > .top-end {
+  padding-bottom: 0;
+}
+
 /* The client header is wider than the old direction title. Below 1040px the
    centred month sits on the direction switch, so the month moves beside the seat. */
 @media (max-width: 1040px) {
