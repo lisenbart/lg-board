@@ -2448,8 +2448,8 @@ html:not(.phone-ui) .money-page .fin-scroll {
   }
   html:not(.phone-ui) .money-page .fin-table th:last-child,
   html:not(.phone-ui) .money-page .fin-table td:last-child {
-    width: 132px;
-    min-width: 124px !important;
+    width: 220px !important;
+    min-width: 208px !important;
   }
   html:not(.phone-ui) .money-page .fin-table th,
   html:not(.phone-ui) .money-page .fin-table td {
@@ -2461,5 +2461,388 @@ html:not(.phone-ui) .money-page .fin-scroll {
     font-size: 12.5px;
     padding-left: 4px !important;
     padding-right: 4px !important;
+  }
+}
+
+/* Cabinet summary cards match the board tiles: separate, fixed width, no fused strip. */
+html:not(.phone-ui) .hours-kpis,
+html:not(.phone-ui) .money-page .fin-kpis,
+html:not(.phone-ui) .owner-fin .fin-kpis,
+html:not(.phone-ui) .owner-fin-hero {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: stretch;
+  gap: 12px !important;
+  width: auto !important;
+  max-width: 100%;
+  min-height: 0;
+  background: transparent !important;
+  border-radius: 0;
+  overflow: visible !important;
+}
+html:not(.phone-ui) .hours-kpis .kpi,
+html:not(.phone-ui) .money-page .fin-kpis .kpi,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi,
+html:not(.phone-ui) .owner-fin-hero .kpi {
+  flex: 0 0 200px !important;
+  width: 200px !important;
+  max-width: 200px !important;
+  min-width: 200px !important;
+  min-height: 92px;
+  margin: 0 !important;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+html:not(.phone-ui) .hours-kpis .kpi.is-hero,
+html:not(.phone-ui) .money-page .fin-kpis .kpi.is-hero,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi.is-hero,
+html:not(.phone-ui) .owner-fin-hero .kpi.is-hero {
+  background: #fff !important;
+}
+html:not(.phone-ui) .hours-kpis .kpi span,
+html:not(.phone-ui) .money-page .fin-kpis .kpi span,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi span,
+html:not(.phone-ui) .owner-fin-hero .kpi span {
+  font-size: 13px !important;
+  line-height: 18px;
+  font-weight: 600 !important;
+  color: var(--rd-muted) !important;
+  white-space: normal;
+}
+html:not(.phone-ui) .hours-kpis .kpi b,
+html:not(.phone-ui) .money-page .fin-kpis .kpi b,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi b,
+html:not(.phone-ui) .owner-fin-hero .kpi b {
+  font-size: 30px !important;
+  line-height: 36px;
+  font-weight: 700 !important;
+}
+html:not(.phone-ui) .hours-kpis .kpi small,
+html:not(.phone-ui) .money-page .fin-kpis .kpi small,
+html:not(.phone-ui) .owner-fin .fin-kpis .kpi small,
+html:not(.phone-ui) .owner-fin-hero .kpi small {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--rd-muted);
+  white-space: normal;
+  overflow: visible;
+}
+
+/* Hours task table uses the same sheet, header, group band, and status cell as the board.
+   board.css paints .sp-table with !important, so these rules match that weight. */
+html:not(.phone-ui) .hours-page .hours-group { margin: 0 0 12px; }
+html:not(.phone-ui) .hours-page .sp-sheet,
+html:not(.phone-ui) .hours-page .sp-scroll {
+  overflow: hidden !important;
+  background: #fff !important;
+  border: 1px solid #cfd5e2 !important;
+  border-radius: 12px !important;
+}
+html:not(.phone-ui) .hours-page .sp-scroll {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+html:not(.phone-ui) .hours-page .hours-group-h {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  background: #dee4ef !important;
+  border: 1px solid #cfd5e2 !important;
+  border-bottom: 0 !important;
+  border-radius: 12px 12px 0 0 !important;
+  color: #1c2540 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+html:not(.phone-ui) .hours-page .hours-group-h span {
+  color: #3c4457 !important;
+  font-weight: 600 !important;
+}
+html:not(.phone-ui) .hours-page .sp-sheet {
+  border-top: 0 !important;
+  border-radius: 0 0 12px 12px !important;
+}
+html:not(.phone-ui) .hours-page .sp-table {
+  display: table !important;
+  width: 100% !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+html:not(.phone-ui) .hours-page .sp-table th,
+html:not(.phone-ui) .hours-page .sp-table td {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  height: 40px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-right: 1px solid #d9deea !important;
+  border-bottom: 1px solid #d9deea !important;
+  background: #fff !important;
+  color: #1c2540 !important;
+  text-align: center !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+html:not(.phone-ui) .hours-page .sp-table th:nth-child(2),
+html:not(.phone-ui) .hours-page .sp-table td:nth-child(2) { width: 168px !important; }
+html:not(.phone-ui) .hours-page .sp-table th:nth-child(3),
+html:not(.phone-ui) .hours-page .sp-table td:nth-child(3),
+html:not(.phone-ui) .hours-page .sp-table th:nth-child(4),
+html:not(.phone-ui) .hours-page .sp-table td:nth-child(4) { width: 88px !important; }
+html:not(.phone-ui) .hours-page .sp-table th,
+html:not(.phone-ui) .hours-page .sp-table thead th {
+  height: 38px !important;
+  background: #eef1f7 !important;
+  color: #3c4457 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html:not(.phone-ui) .hours-page .sp-report {
+  --sp-st-width: 168px;
+  --sp-num-width: 88px;
+}
+html:not(.phone-ui) .hours-page .sp-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html:not(.phone-ui) .hours-page .sp-table col.sp-col-name,
+html:not(.phone-ui) .hours-page .sp-table th.sp-name,
+html:not(.phone-ui) .hours-page .sp-table td.sp-name {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+html:not(.phone-ui) .hours-page .sp-table col.sp-col-st,
+html:not(.phone-ui) .hours-page .sp-table th.sp-st,
+html:not(.phone-ui) .hours-page .sp-table td.sp-st {
+  width: 168px !important;
+  min-width: 168px !important;
+  max-width: 168px !important;
+}
+html:not(.phone-ui) .hours-page .sp-table col.sp-col-num,
+html:not(.phone-ui) .hours-page .sp-table th.sp-num,
+html:not(.phone-ui) .hours-page .sp-table td.sp-num {
+  width: 88px !important;
+  min-width: 88px !important;
+  max-width: 88px !important;
+}
+html:not(.phone-ui) .hours-page .sp-report .sp-table col.sp-col-num:last-child,
+html:not(.phone-ui) .hours-page .sp-report .sp-table .sp-sum-h,
+html:not(.phone-ui) .hours-page .sp-report .sp-table td.sp-num:last-child:empty {
+  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+html:not(.phone-ui) .hours-page .sp-table th:first-child,
+html:not(.phone-ui) .hours-page .sp-table td:first-child {
+  text-align: left !important;
+  padding-left: 16px !important;
+  font-weight: 600 !important;
+}
+html:not(.phone-ui) .hours-page .sp-table th:last-child,
+html:not(.phone-ui) .hours-page .sp-table td:last-child { border-right: 0 !important; }
+html:not(.phone-ui) .hours-page .sp-table td.sp-st { padding: 0 5px !important; }
+html:not(.phone-ui) .hours-page .sp-table td.sp-st .pill,
+html:not(.phone-ui) .hours-page .sp-table .sp-st .pill {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 30px !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+}
+html:not(.phone-ui) .hours-page .sp-table tr.sp-dir-total td {
+  background: #f6f8fc !important;
+  font-weight: 700 !important;
+  border-bottom: 0 !important;
+}
+html:not(.phone-ui) .hours-page .sp-table td.sp-num,
+html:not(.phone-ui) .hours-page .sp-table th.sp-num {
+  text-align: center !important;
+  width: 88px !important;
+}
+html:not(.phone-ui) .main > #board:has(> .hours-page),
+html:not(.phone-ui) .main > #board:has(> .money-page),
+html:not(.phone-ui) .main > #board:has(> .settings-page) {
+  scrollbar-gutter: auto;
+}
+
+/* Money · Month cards use a stronger overview rule, so they need the same tile shape. */
+html:not(.phone-ui) .money-page .fin-kpis.overview-kpis,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  width: auto !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+html:not(.phone-ui) .money-page .fin-kpis.overview-kpis .kpi,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi {
+  flex: 0 0 200px !important;
+  width: 200px !important;
+  max-width: 200px !important;
+  min-width: 200px !important;
+  min-height: 92px;
+  margin: 0 !important;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-right: 0 !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+html:not(.phone-ui) .money-page .fin-kpis.overview-kpis .kpi.is-hero,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi.is-hero {
+  background: #fff !important;
+  color: var(--rd-ink) !important;
+}
+html:not(.phone-ui) .money-page .fin-kpis.overview-kpis .kpi.is-hero b,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi.is-hero b {
+  color: var(--rd-ink) !important;
+}
+html:not(.phone-ui) .money-page .fin-kpis.overview-kpis .kpi b,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi b {
+  font-size: 30px !important;
+  line-height: 36px;
+}
+
+/* Cabinet money and settings tables use the same sheet as the board. */
+html:not(.phone-ui) .money-page .fin-scroll,
+html:not(.phone-ui) .calm-bank .fin-scroll,
+html:not(.phone-ui) .settings-page .cab-table {
+  border: 1px solid #cfd5e2 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  overflow: hidden !important;
+}
+html:not(.phone-ui) .money-page .fin-table th,
+html:not(.phone-ui) .money-page .fin-table td,
+html:not(.phone-ui) .calm-bank .fin-table th,
+html:not(.phone-ui) .calm-bank .fin-table td,
+html:not(.phone-ui) .settings-page .cab-table-head,
+html:not(.phone-ui) .settings-page .cab-table-row {
+  border-right: 1px solid #d9deea !important;
+  border-bottom: 1px solid #d9deea !important;
+  border-top: 0 !important;
+}
+html:not(.phone-ui) .money-page .fin-table th:last-child,
+html:not(.phone-ui) .money-page .fin-table td:last-child,
+html:not(.phone-ui) .calm-bank .fin-table th:last-child,
+html:not(.phone-ui) .calm-bank .fin-table td:last-child,
+html:not(.phone-ui) .settings-page .cab-table-head > :last-child,
+html:not(.phone-ui) .settings-page .cab-table-row > :last-child {
+  border-right: 0 !important;
+}
+html:not(.phone-ui) .money-page .fin-table thead th,
+html:not(.phone-ui) .calm-bank .fin-table thead th,
+html:not(.phone-ui) .settings-page .cab-table-head {
+  background: #eef1f7 !important;
+  color: #3c4457 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  height: 38px !important;
+}
+html:not(.phone-ui) .settings-page .cab-table-head,
+html:not(.phone-ui) .settings-page .cab-table-row {
+  align-items: center;
+  min-height: 40px;
+}
+html:not(.phone-ui) .money-page .fin-dir-title { margin: 8px 0 4px !important; }
+html:not(.phone-ui) .money-page .fin-dir-block > .io-empty { padding: 8px 12px !important; }
+html:not(.phone-ui) .money-page .hours-group-h,
+html:not(.phone-ui) .calm-bank .hours-group-h {
+  margin: 14px 0 8px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #1c2540 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+/* Payout rows stay one line on the wide desk, so the cabinet does not grow a scrollbar. */
+html:not(.phone-ui) .money-page .fin-table tbody td {
+  height: 48px;
+  min-height: 48px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+html:not(.phone-ui) .money-page .fin-table .fin-who-sub {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:not(.phone-ui) .money-page .fin-table tbody tr td {
+  box-sizing: border-box !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+html:not(.phone-ui) .money-page .fin-table td:last-child,
+html:not(.phone-ui) .money-page .fin-acct,
+html:not(.phone-ui) .money-page .fin-acct-mask {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:not(.phone-ui) .money-page .fin-acct-cell,
+html:not(.phone-ui) .money-page .fin-acct {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  min-width: 0;
+}
+html:not(.phone-ui) .money-page .fin-acct { flex: 0 0 auto; }
+html:not(.phone-ui) .money-page .fin-table th:last-child,
+html:not(.phone-ui) .money-page .fin-table td:last-child {
+  width: 220px !important;
+  min-width: 208px !important;
+}
+html:not(.phone-ui) .hours-page .hours-group { margin-bottom: 8px !important; }
+html:not(.phone-ui) #board:has(> .hours-page),
+html:not(.phone-ui) #board:has(> .money-page) {
+  padding-bottom: 8px;
+}
+@container main (max-width: 860px) {
+  html:not(.phone-ui) .money-page .fin-who-sub {
+    white-space: normal !important;
+    overflow: hidden;
+  }
+  html:not(.phone-ui) .money-page .fin-table tbody td {
+    height: auto !important;
+    min-height: 48px !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+  html:not(.phone-ui) .money-page .fin-table td:last-child,
+  html:not(.phone-ui) .money-page .fin-acct,
+  html:not(.phone-ui) .money-page .fin-acct-mask {
+    white-space: normal !important;
   }
 }
