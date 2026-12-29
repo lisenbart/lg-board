@@ -4555,46 +4555,16 @@ function pipeTaskParts(t) {
   const title = cut > 0 ? name.slice(cut + 1) : name;
   return { code: /\d/.test(code) ? code : "", title: title || name };
 }
+function pipeResultIcon() {
+  return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l1.41-1.41a5 5 0 0 0-7.07-7.07L10 5.93"/><path d="M14 11a5 5 0 0 0-7.07 0L5.5 12.43a5 5 0 0 0 7.07 7.07L14 18.07"/></svg>`;
+}
 function pipeResultHtml(t) {
   const href = taskLinkUrl(t);
+  const icon = pipeResultIcon();
   if (href) {
-    return `<a class="pipe-result" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">Link ↗</a>`;
+    return `<a class="pipe-result is-on" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="Open result" aria-label="Open result">${icon}</a>`;
   }
-  if (!canPasteResult(t)) return "";
-  return `<input class="pipe-paste" data-pipe-paste="${escapeHtml(t.id)}" placeholder="paste" aria-label="Paste result link" />`;
-}
-async function savePipeResult(id, raw) {
-  const t = state.db?.tasks?.find((row) => row.id === id);
-  const url = String(raw || "").trim();
-  if (!t || !url || !canPasteResult(t)) return;
-  const patch = { role: me().role };
-  if (isPlayables(t) && playableInHtml(t)) {
-    patch.htmlUrl = url;
-    patch.resultUrl = url;
-  } else {
-    patch.resultUrl = url;
-  }
-  const ok = await updateTask(id, patch, { quiet: true, stay: true, toast: "" });
-  if (ok === false) return;
-  if (patch.htmlUrl != null) t.htmlUrl = patch.htmlUrl;
-  if (patch.resultUrl != null) t.resultUrl = patch.resultUrl;
-}
-function bindPipePaste(root) {
-  (root || document).querySelectorAll("[data-pipe-paste]").forEach((el) => {
-    if (el.dataset.pasteBound === "1") return;
-    el.dataset.pasteBound = "1";
-    const commit = () => savePipeResult(el.dataset.pipePaste, el.value);
-    el.addEventListener("click", (e) => e.stopPropagation());
-    el.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter") {
-        e.preventDefault();
-        commit();
-      }
-    });
-    el.addEventListener("paste", () => setTimeout(commit, 0));
-    el.addEventListener("change", commit);
-  });
+  return `<span class="pipe-result is-off" title="No result link" aria-hidden="true">${icon}</span>`;
 }
 function statusBarColor(t) {
   const cls = statusPillClass(t);
@@ -9238,7 +9208,6 @@ function renderBoard() {
   });
   bindStatusPop($("board"));
   bindWhoPop($("board"));
-  bindPipePaste($("board"));
   $("board").querySelectorAll(".group.sheet").forEach((g) => bindSplitter(g));
   bindTimeEdits();
 }

@@ -984,3 +984,20 @@ html:not(.phone-ui) #drawer.drawer .drawer-body > .io-stack > .io,
 html:not(.phone-ui) #drawer.drawer .drawer-body > :is(.sl-money, .help-split, .card-ops, .status-history) {
   margin-top: 10px !important;
 }
+/* Result column: one link mark. On when the finished-work URL is on the card. */
+html:not(.phone-ui) .pipe-result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #c7c7cc;
+  text-decoration: none;
+}
+html:not(.phone-ui) .pipe-result.is-on { color: #3a3a3c; }
+html:not(.phone-ui) .pipe-result.is-on:hover {
+  background: #f2f2f7;
+  color: #1c1c1e;
+}
+html:not(.phone-ui) .pipe-result svg { display: block; }
