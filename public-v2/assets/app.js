@@ -5433,7 +5433,7 @@ function renderToolbar() {
   }
   if (isPhone()) {
     const html = `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${canOps() && (state.view === "board" || state.view === "excel") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${searchHtml()}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
@@ -5446,6 +5446,7 @@ function renderToolbar() {
       ${searchHtml()}
       ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
       ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
+      ${canOps() ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
