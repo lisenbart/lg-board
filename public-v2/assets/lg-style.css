@@ -191,81 +191,6 @@
   --lg-dir-dd: #7C3AED;
   --lg-dir-sgh: #EA580C;
   --lg-dir-pl: #7C3AED;
-  --lg-data-0059b3: #0059B3;
-  --lg-data-0073ea: #0073EA;
-  --lg-data-0077b3: #0077B3;
-  --lg-data-00854d: #00854D;
-  --lg-data-0a84ff: #0A84FF;
-  --lg-data-0b4f8a: #0B4F8A;
-  --lg-data-0b7a3b: #0B7A3B;
-  --lg-data-0f4d7a: #0F4D7A;
-  --lg-data-0f6b3a: #0F6B3A;
-  --lg-data-0f6b3c: #0F6B3C;
-  --lg-data-0f766e: #0F766E;
-  --lg-data-1a2330: #1A2330;
-  --lg-data-1a4f9c: #1A4F9C;
-  --lg-data-1e7a3a: #1E7A3A;
-  --lg-data-1f2430: #1F2430;
-  --lg-data-248a3d: #248A3D;
-  --lg-data-251b45: #251B45;
-  --lg-data-2563eb: #2563EB;
-  --lg-data-2a2148: #2A2148;
-  --lg-data-2a2e3d: #2A2E3D;
-  --lg-data-2a314f: #2A314F;
-  --lg-data-2a6248: #2A6248;
-  --lg-data-2b2f45: #2B2F45;
-  --lg-data-2b579a: #2B579A;
-  --lg-data-2c3144: #2C3144;
-  --lg-data-2e2350: #2E2350;
-  --lg-data-2f3a6b: #2F3A6B;
-  --lg-data-334155: #334155;
-  --lg-data-3a2a00: #3A2A00;
-  --lg-data-3a315c: #3A315C;
-  --lg-data-3a4055: #3A4055;
-  --lg-data-3b5bfd: #3B5BFD;
-  --lg-data-3b6ef5: #3B6EF5;
-  --lg-data-3b82f6: #3B82F6;
-  --lg-data-3d4a5c: #3D4A5C;
-  --lg-data-5ac8fa: #5AC8FA;
-  --lg-data-5b3d9a: #5B3D9A;
-  --lg-data-5b4b8a: #5B4B8A;
-  --lg-data-5c6180: #5C6180;
-  --lg-data-5f8f6f: #5F8F6F;
-  --lg-data-6b3fa0: #6B3FA0;
-  --lg-data-6b5521: #6B5521;
-  --lg-data-7a1e5e: #7A1E5E;
-  --lg-data-7aa7ff: #7AA7FF;
-  --lg-data-7c5cbf: #7C5CBF;
-  --lg-data-880e4f: #880E4F;
-  --lg-data-8a4420: #8A4420;
-  --lg-data-8a4b00: #8A4B00;
-  --lg-data-8a5a12: #8A5A12;
-  --lg-data-8a6d00: #8A6D00;
-  --lg-data-8bb8f0: #8BB8F0;
-  --lg-data-8e6d00: #8E6D00;
-  --lg-data-93c5fd: #93C5FD;
-  --lg-data-9a3412: #9A3412;
-  --lg-data-9a6700: #9A6700;
-  --lg-data-9b2245: #9B2245;
-  --lg-data-9cc7f5: #9CC7F5;
-  --lg-data-ad1457: #AD1457;
-  --lg-data-b45309: #B45309;
-  --lg-data-b54708: #B54708;
-  --lg-data-c0392b: #C0392B;
-  --lg-data-c2185b: #C2185B;
-  --lg-data-c4213a: #C4213A;
-  --lg-data-c43e1c: #C43E1C;
-  --lg-data-c4561a: #C4561A;
-  --lg-data-c9372c: #C9372C;
-  --lg-data-d24726: #D24726;
-  --lg-data-db2777: #DB2777;
-  --lg-data-e0b34a: #E0B34A;
-  --lg-data-e39aab: #E39AAB;
-  --lg-data-e8a0a0: #E8A0A0;
-  --lg-data-f0c48a: #F0C48A;
-  --lg-data-fdd835: #FDD835;
-  --lg-data-ff8a80: #FF8A80;
-  --lg-data-ffd54a: #FFD54A;
   --lg-wash-1: rgba(20, 24, 40, 0.120);
   --lg-wash-2: rgba(0, 0, 0, 0.040);
   --lg-wash-3: rgba(15, 23, 42, 0.140);
@@ -450,16 +375,32 @@ button.lg-sel.lg-date { justify-content: flex-start; }
 .lg-btn-quiet { background: transparent; color: var(--lg-ink-2); padding: 0 8px; }
 .lg-btn:focus-visible { outline: 2px solid var(--lg-focus); outline-offset: 2px; }
 
-/* ---------- number: no browser spinners ---------- */
+/* ---------- number: no browser spinners; inner input never draws its own frame ---------- */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.lg-num { display: inline-flex; align-items: center; height: var(--lg-h-input); border-radius: var(--lg-r-md); background: var(--lg-card); box-shadow: inset 0 0 0 1px var(--lg-line-input); overflow: hidden; box-sizing: border-box; }
-.lg-num:focus-within { box-shadow: inset 0 0 0 1px var(--lg-focus), 0 0 0 3px var(--lg-focus-halo); }
-.lg-num > input[type="number"] { border: 0 !important; box-shadow: none !important; background: transparent !important; height: 100% !important; min-width: 0; width: 56px; text-align: right; padding: 0 4px 0 10px !important; outline: 0; }
-.lg-num-u { font-size: 13px; color: var(--lg-ink-3); padding-right: 8px; }
-.lg-num-stp { width: 30px; height: 100%; border: 0; border-left: 1px solid var(--lg-line-row); background: transparent; color: var(--lg-ink-2); font: inherit; font-size: 16px; cursor: pointer; padding: 0; }
-.lg-num-stp:hover { background: var(--lg-hover); }
+.lg-num {
+  display: inline-flex !important; align-items: center !important;
+  height: var(--lg-h-input) !important; min-width: 72px; max-width: 100%;
+  border-radius: var(--lg-r-md) !important; background: var(--lg-card) !important;
+  box-shadow: inset 0 0 0 1px var(--lg-line-input) !important; overflow: hidden; box-sizing: border-box;
+}
+.lg-num.has-stepper { min-width: 128px; }
+.lg-num:focus-within { box-shadow: inset 0 0 0 1px var(--lg-focus), 0 0 0 3px var(--lg-focus-halo) !important; }
+.lg-num > input,
+.lg-num > input[type="number"] {
+  flex: 1 1 auto !important; width: 4em !important; min-width: 28px !important; height: 100% !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 4px 0 10px !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: 0 !important;
+  background: transparent !important; text-align: right !important; font-size: 13.5px !important;
+}
+.lg-num .lg-num-u { flex: none; padding: 0 8px 0 0; font-size: 13px; color: var(--lg-ink-3); }
+.lg-num .lg-num-stp {
+  flex: none; width: 30px; height: 100%; padding: 0; margin: 0; border: 0; border-left: 1px solid var(--lg-line-row);
+  border-radius: 0; background: transparent; color: var(--lg-ink-2); font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.lg-num .lg-num-stp:hover { background: var(--lg-hover); }
+.lg-num .lg-num-stp:focus-visible { outline: 2px solid var(--lg-focus); outline-offset: -2px; }
 
 /* ---------- checkbox + switch (native input, our look) ---------- */
 input[type="checkbox"]:not(.lg-native-keep) {

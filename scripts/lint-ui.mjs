@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// LG UI guard: the board has ONE visual source (assets/lg-style.css) and only its own controls.
+// LG UI guard: the board has ONE visual source (public-v2/assets/lg-style.css) and only its own controls.
 // Fails (exit 1) on anything that bypasses them. Run: node scripts/lint-ui.mjs   (add to npm "lint:ui")
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +17,18 @@ for (const f of readdirSync(A).filter((n) => n.endsWith(".css") && n !== "lg-sty
   lines(txt).forEach((l, i) => {
     if (/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(l)) errors.push(`${rel(p)}:${i + 1}  raw colour → use a --lg-* token`);
   });
+}
+
+// 1b) no value-named tokens: every colour must have a role (fix17). Allowed data families: --lg-person-*, --lg-client-*, --lg-seat-*
+{
+  const st = readFileSync(join(A, "lg-style.css"), "utf8");
+  const bad = [...st.matchAll(/(--lg-[\w-]*?[0-9a-fA-F]{6}\b)\s*:/g)].map((m) => m[1]);
+  bad.forEach((t) => errors.push(`public-v2/assets/lg-style.css  ${t}: token named after a hex value → give it a role or map it (scripts/map-data-tokens.mjs)`));
+  for (const f of readdirSync(A).filter((n) => /\.(css|js)$/.test(n))) {
+    const t = readFileSync(join(A, f), "utf8");
+    const m = t.match(/var\(--lg-data-[\w-]+/g);
+    if (m) errors.push(`public-v2/assets/${f}  uses ${m.length} --lg-data-* token(s) → map to role tokens`);
+  }
 }
 
 // 2) JS: no native dialogs, no title tooltips, no raw colours

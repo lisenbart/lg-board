@@ -45,14 +45,16 @@ const SEAT_COLOR = { finance: "var(--lg-seat-finance)", manager: "var(--lg-seat-
 function seatCode(role) {
   return JOB_BADGE[role]?.code || String(role || "?").slice(0, 3).toUpperCase();
 }
+function isLightColor(c){const m=/^#?([0-9a-f]{6})$/i.exec(String(c||"").trim());if(!m)return false;const n=parseInt(m[1],16),r=n>>16,g=(n>>8)&255,b=n&255;return (0.299*r+0.587*g+0.114*b)>170;}
 function seatMonoHtml(role) {
   const code = seatCode(role);
-  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${SEAT_COLOR[role] || "var(--lg-ink-3)"}" aria-hidden="true">${escapeHtml(code)}</span>`;
+  const color = SEAT_COLOR[role] || "var(--lg-ink-3)";
+  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}${isLightColor(color) ? " is-light" : ""}" style="--seat:${color}" aria-hidden="true">${escapeHtml(code)}</span>`;
 }
 function personMonoHtml(p, glyph) {
   const code = glyph != null ? String(glyph) : seatCode(p?.role);
   const color = p?.color || "var(--lg-avatar-fallback)";
-  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(code)}</span>`;
+  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}${isLightColor(color) ? " is-light" : ""}" style="--seat:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(code)}</span>`;
 }
 function personOptionAttrs(p) {
   const av = initials(displayName(p) || p?.name || "?");
@@ -841,8 +843,11 @@ function clientMark(id) {
 }
 function monthClientTaskCount(cid) {
   const mine = isPerformer() && !isFinance() && me().role !== "manager";
-  return monthTasks().filter((t) => {
-    if (clientOf(t) !== cid) return false;
+  // Count that client's month, not the board currently open. monthTasks() is scoped
+  // to activeClientId(), so a performer on SuperPlay would otherwise see 0 for Slotomania
+  // and the sidebar would hide a board they still work.
+  return (state.db.tasks || []).filter((t) => {
+    if (taskMonth(t) !== state.month || clientOf(t) !== cid) return false;
     if (!mine) return true;
     if (isDesigner() && t.assigneeId !== me().id && t.motionId !== me().id && !helpedOn(t, me().id)) return false;
     if ((isArtDirector() || isProgrammer()) && !onMyPlayable(t)) return false;
@@ -1697,7 +1702,9 @@ function paintDeskHop() {
   if (av) {
     if (av.textContent !== code) av.textContent = code;
     av.classList.toggle("is-3", code.length > 2);
-    av.style.setProperty("--seat", clientDoor ? "" : me()?.color || SEAT_COLOR[myRole] || "");
+    const hopColor = clientDoor ? "" : me()?.color || SEAT_COLOR[myRole] || "";
+    av.style.setProperty("--seat", hopColor);
+    av.classList.toggle("is-light", isLightColor(hopColor));
   }
   const roleEl = trigger.querySelector(".desk-hop-trigger-role");
   if (roleEl && roleEl.textContent) roleEl.textContent = "";
@@ -4199,6 +4206,7 @@ function toast(msg, msOrOpts) {
       ? "err"
       : "ok");
   el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-x" aria-label="Close">×</button>`;
+  el.classList.toggle("is-err", feelKind === "err");
   if (window.Feel) {
     Feel.notify(feelKind);
     Feel.open(el, false);
@@ -5958,7 +5966,8 @@ function initials(name) {
 }
 function avatarHtml(p, name) {
   const inner = p?.avatarStar ? "🌟" : escapeHtml(initials(name || displayName(p)));
-  return `<span class="avatar${p?.avatarStar ? " is-star" : ""}" style="background:${p?.color || "var(--lg-avatar-fallback)"}">${inner}</span>`;
+  const bg = p?.color || "var(--lg-avatar-fallback)";
+  return `<span class="avatar${p?.avatarStar ? " is-star" : ""}${isLightColor(bg) ? " is-light" : ""}" style="background:${bg}">${inner}</span>`;
 }
 function jobMeta(p) {
   return JOB_BADGE[p?.role] || { code: "?", title: ROLE_LABEL[p?.role] || p?.role || "" };
@@ -9154,10 +9163,13 @@ function renderExcelSheet() {
   };
   const allHours = tasks.reduce((s, t) => s + projectHours(t), 0);
   const allShifts = tasks.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
-  const nameHeads = people.map((p) => `<th class="xl-person">${escapeHtml(p.name)}</th>`).join("");
+  const nameHeads = people.map((p) => `<th class="xl-person" data-tip="${escapeHtml(p.name)}">${escapeHtml(p.name)}</th>`).join("");
   const usedSeats = {};
   const emplHeads = people
-    .map((p) => `<th>${escapeHtml(excelSeatLabel(p, usedSeats))}</th>`)
+    .map((p) => {
+      const seat = excelSeatLabel(p, usedSeats);
+      return `<th data-tip="${escapeHtml(p.name)} · ${escapeHtml(seat)}">${escapeHtml(seat)}</th>`;
+    })
     .join("");
 
   const rowHtml = (t) => {
@@ -9826,7 +9838,7 @@ function renderTimeline() {
           const after = late
             ? `${statusText(t.studioStatus || "new", t)} · ${over} days over`
             : statusText(t.studioStatus || "new", t);
-          const labelAt = late ? right : duePct;
+          const barEnd = left + width;
           return `<div class="tl-row" data-id="${escapeHtml(t.id)}">
             <div class="tl-name">${urgentMark(t)}${whoCell(t)}<span>${escapeHtml(parts.title)}</span></div>
             <div class="tl-days">
@@ -9834,7 +9846,7 @@ function renderTimeline() {
               <i class="tl-today" style="left:${todayPct}%"></i>
               <span class="tl-bar" style="left:${left}%;width:${width}%;background:${statusBarColor(t)}"></span>
               <i class="tl-diamond${late ? " is-late" : ""}" style="left:calc(${duePct}% - 6px)"></i>
-              <span class="tl-after" style="left:calc(${labelAt}% + 10px)">${escapeHtml(after)}</span>
+              <span class="tl-after" style="left:calc(max(${barEnd}%, ${duePct}% + 6px))">${escapeHtml(after)}</span>
             </div>
           </div>`;
         })
@@ -16813,6 +16825,7 @@ function moneyLabelOf(t) {
   }[key] || "";
 }
 function moneyChipHtml(t) {
+  if (!canOps()) return "";
   if (!isSlotomania(t) || isClient() || isHoursPage()) return "";
   const key = moneyStatusOf(t);
   const label = moneyLabelOf(t);
@@ -18021,7 +18034,8 @@ function d3fAvatarHtml(id) {
   const p = id ? person(id) : null;
   if (!p) return `<span class="d3-av is-empty" aria-hidden="true">+</span>`;
   const ch = String(p.name || "?").trim().charAt(0).toUpperCase();
-  return `<span class="d3-av" style="background:${escapeHtml(p.color || "var(--lg-ink-3)")}" aria-hidden="true">${escapeHtml(ch)}</span>`;
+  const bg = p.color || "var(--lg-ink-3)";
+  return `<span class="d3-av${isLightColor(bg) ? " is-light" : ""}" style="background:${escapeHtml(bg)}" aria-hidden="true">${escapeHtml(ch)}</span>`;
 }
 
 /* header counter (read-only text) */
@@ -18738,7 +18752,11 @@ function openTask(id) {
       if (patch.sequenceUrl != null) t.sequenceUrl = patch.sequenceUrl;
       cardBaseline = cardFingerprint();
       refreshCardSave();
+      toast("Link saved");
       return true;
+    }).catch(() => {
+      toast("Could not save link", { feel: "err" });
+      return false;
     });
   };
   state.flushPerformerLink = savePerformerLink;
@@ -20423,7 +20441,7 @@ async function updateTask(id, patch, opts = {}) {
       const fresh = await api("/api/me");
       if (fresh?.state) applyState(fresh.state);
     }
-    toast(out.error || "Could not save");
+    toast(out.error || "Could not save", { feel: "err" });
     if (
       (out.state || state.db) &&
       state.openId === id &&

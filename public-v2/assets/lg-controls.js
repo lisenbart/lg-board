@@ -1,5 +1,5 @@
 /* =====================================================================
-   LG CONTROLS · the board's own controls (one module)
+   LG CONTROLS · the board's own controls (one module) · v2 (fix17)
    ---------------------------------------------------------------------
    Replaces every browser-native control with the board's own, styled
    only by lg-style.css tokens:
@@ -74,10 +74,11 @@
     if (openPop && !openPop.el.contains(e.target) && !(openPop.owner && openPop.owner.contains(e.target))) closePop();
   }, true);
   addEventListener("resize", () => closePop());
-  doc.addEventListener("keydown", (e) => {
-    if (!openPop || e.defaultPrevented) return; // the select trigger handles its own keys first
-    if (e.key === "Escape") { e.preventDefault(); closePop(true); }
-  });
+  // Esc closes ONLY the open list / calendar. Window capture runs before any app.js listener,
+  // so the task card (or a modal) under the popover stays open.
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && openPop) { e.preventDefault(); e.stopImmediatePropagation(); closePop(true); }
+  }, true);
   doc.addEventListener("scroll", (e) => { if (openPop && !openPop.el.contains(e.target)) closePop(); }, true);
 
   /* ============================ SELECT ============================== */
@@ -85,10 +86,16 @@
     const o = sel.options[sel.selectedIndex];
     return o ? o.textContent.trim() : (sel.getAttribute("placeholder") || "—");
   }
+  function isLightColor(c) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim());
+    if (!m) return false;
+    const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 170;
+  }
   function avatarOf(opt) {
     // options may carry data-av="Ю" data-color="#7ED4C2" (person pickers)
     if (!opt || !opt.dataset.av) return null;
-    const a = h("span", "lg-av", opt.dataset.av);
+    const a = h("span", "lg-av" + (isLightColor(opt.dataset.color) ? " is-light" : ""), opt.dataset.av);
     if (opt.dataset.color) a.style.background = opt.dataset.color;
     return a;
   }
@@ -100,8 +107,7 @@
     if (lab.__txt !== txt) {
       lab.__txt = txt;
       lab.replaceChildren();
-      const av = avatarOf(sel.options[sel.selectedIndex]);
-      if (av) lab.appendChild(av);
+      if (sel.hasAttribute("data-av-trigger")) { const av = avatarOf(sel.options[sel.selectedIndex]); if (av) lab.appendChild(av); }
       lab.appendChild(doc.createTextNode(txt));
     }
     btn.disabled = sel.disabled;
@@ -303,8 +309,9 @@
     inp.__lgNum = true;
     const unit = inp.dataset.unit, stepper = inp.hasAttribute("data-stepper");
     if (!unit && !stepper) return;
-    const wrap = h("span", "lg-num");
-    inp.classList.forEach((c) => /width|w-/.test(c) && wrap.classList.add(c));
+    const wrap = h("span", "lg-num" + (stepper ? " has-stepper" : ""));
+    carrySize(inp, wrap);
+    ["width", "display", "margin", "flex"].forEach((p) => inp.style.removeProperty(p)); // the wrapper owns the footprint now
     inp.before(wrap); wrap.appendChild(inp);
     if (unit) wrap.appendChild(h("span", "lg-num-u", unit));
     if (stepper) {
@@ -345,13 +352,13 @@
       const bc = h("button", "lg-btn lg-btn-secondary", cancel); bc.type = "button";
       const bo = h("button", "lg-btn " + (danger ? "lg-btn-danger" : "lg-btn-primary"), ok); bo.type = "button";
       acts.append(bc, bo); dlg.appendChild(acts); bg.appendChild(dlg); doc.body.appendChild(bg);
-      const done = (v) => { doc.removeEventListener("keydown", onKey, true); bg.remove(); prevFocus && prevFocus.focus && prevFocus.focus({ preventScroll: true }); resolve(v); };
+      const done = (v) => { window.removeEventListener("keydown", onKey, true); bg.remove(); prevFocus && prevFocus.focus && prevFocus.focus({ preventScroll: true }); resolve(v); };
       const onKey = (e) => {
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
-        else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); done(true); }
+        if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); done(false); }
+        else if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); done(true); }
         else if (e.key === "Tab") { e.preventDefault(); (doc.activeElement === bo ? bc : bo).focus(); }
       };
-      doc.addEventListener("keydown", onKey, true);
+      window.addEventListener("keydown", onKey, true);
       bc.onclick = () => done(false); bo.onclick = () => done(true);
       bg.addEventListener("mousedown", (e) => { if (e.target === bg) done(false); });
       requestAnimationFrame(() => bo.focus());
