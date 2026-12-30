@@ -1,0 +1,972 @@
+/* FIX 13 · page header, Safari-style view tabs, filter selectors, Team popover.
+   Desktop canary only. Phone (`html.phone-ui`) keeps the current layout.
+   Loaded last so these rules win over look.css / redesign.css. */
+
+html:not(.phone-ui) .main {
+  padding: 0 !important;
+  gap: 12px !important;
+}
+
+html:not(.phone-ui) .topbar.fix13-head {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible;
+  background: #fff;
+  box-shadow: 0 1px 0 #e3e3e8;
+  padding: 18px 32px 0;
+  margin: 0;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .top-row,
+html:not(.phone-ui) .topbar.fix13-head .topbar .top-row {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 0 14px;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .title-stack {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-right: 0;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .title-stack:not(.is-client-head) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .board-overline {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: #8e8e93;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .title-stack.is-client-head .board-overline,
+html:not(.phone-ui) .topbar.fix13-head .title-stack.is-client-head .hdr-sq {
+  display: none !important;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .board-title,
+html:not(.phone-ui) .topbar.fix13-head .title-stack.is-client-head .board-title {
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+html:not(.phone-ui) .topbar.fix13-head #dirSwitch {
+  background: #e4e4ea;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+html:not(.phone-ui) .topbar.fix13-head #dirSwitch .ios-seg {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #48484a;
+  background: transparent;
+  box-shadow: none;
+}
+
+html:not(.phone-ui) .topbar.fix13-head #dirSwitch .ios-seg.is-on {
+  background: #fff;
+  color: #1c1c1e;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+html:not(.phone-ui) .topbar.fix13-head .month-switch {
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e3e3e8;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .month-btn {
+  color: #7a2e6a;
+  border-radius: 8px;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .top-end {
+  padding-bottom: 0;
+  align-self: center;
+}
+
+html:not(.phone-ui) .topbar.fix13-head .inbox-btn,
+html:not(.phone-ui) .topbar.fix13-head .desk-hop-trigger {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #e3e3e8;
+}
+
+/* Safari-style tabs on the panel edge */
+html:not(.phone-ui) .topbar.fix13-head > #views,
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs {
+  display: flex !important;
+  align-items: stretch;
+  gap: 0;
+  width: auto;
+  height: auto;
+  margin: 0 -32px;
+  padding: 4px 0 0;
+  background: #e4e4ea;
+  border-radius: 0;
+  box-shadow: none;
+  align-self: stretch;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views[hidden],
+html:not(.phone-ui) .topbar.fix13-head > #views:empty {
+  display: none !important;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab,
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs .ios-seg {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: #55555a;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+  position: relative;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab::after,
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs .ios-seg::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: #c9c9d1;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab:last-child::after,
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs .ios-seg:last-child::after,
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab.active::after,
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab[aria-selected="true"]::after,
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs .ios-seg.is-on::after {
+  display: none;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab:hover,
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs .ios-seg:hover {
+  background: #d8d8df;
+  color: #1c1c1e;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab.active,
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab[aria-selected="true"],
+html:not(.phone-ui) .topbar.fix13-head > .cab-section-tabs .ios-seg.is-on {
+  background: #f2f2f7;
+  color: #1c1c1e;
+  font-weight: 600;
+  box-shadow: 0 -1px 0 #d9d9e0;
+}
+
+html:not(.phone-ui) .view-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #d2d2da;
+  color: #48484a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+html:not(.phone-ui) .view-tab.active .view-count,
+html:not(.phone-ui) .view-tab[aria-selected="true"] .view-count {
+  background: #292f4c;
+  color: #fff;
+}
+
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab.active,
+html:not(.phone-ui) .topbar.fix13-head > #views .view-tab[aria-selected="true"] {
+  box-shadow: none !important;
+  border: 0 !important;
+}
+
+html:not(.phone-ui) .topbar.fix13-head:not(:has(#views:not([hidden]):not(:empty))):not(:has(.cab-section-tabs)) {
+  padding-bottom: 16px;
+}
+
+/* Action row under the panel */
+html:not(.phone-ui) .desk-toolbar.fix13-actions {
+  display: flex !important;
+  align-items: center;
+  height: auto;
+  min-height: 36px;
+  padding: 4px 32px 0;
+  margin: 0;
+  background: transparent;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions:not(:has(.toolbar:not(:empty))) {
+  display: none !important;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions .search-wrap {
+  width: 240px;
+  max-width: 240px;
+  flex: none;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions .search {
+  width: 240px;
+  height: 36px;
+  border-radius: 8px;
+  padding: 0 12px;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions #btnCreateTask,
+html:not(.phone-ui) .desk-toolbar.fix13-actions .btn.primary {
+  height: 36px;
+  border-radius: 8px;
+  padding: 0 14px;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions .btn.quiet,
+html:not(.phone-ui) .desk-toolbar.fix13-actions a.btn.quiet,
+html:not(.phone-ui) .desk-toolbar.fix13-actions #btnClientLink,
+html:not(.phone-ui) .desk-toolbar.fix13-actions #btnDrivePull,
+html:not(.phone-ui) .desk-toolbar.fix13-actions #btnEmail {
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: #48484a;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions .quiet-ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions #btnDrivePull,
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar > a.btn {
+  margin-left: auto;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:not(:has(a.btn)):not(:has(#btnDrivePull)) > #btnClientLink {
+  margin-left: auto;
+}
+
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(a.btn) > #btnClientLink,
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(#btnDrivePull) > a.btn {
+  margin-left: 0;
+}
+
+/* Filter row */
+html:not(.phone-ui) #deskMeta.fix13-meta {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 32px;
+  overflow: visible;
+}
+
+html:not(.phone-ui) #deskMeta.fix13-meta > #kpis {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+html:not(.phone-ui) #deskMeta.fix13-meta > #load {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+html:not(.phone-ui) #deskMeta.fix13-meta > .pipe-bank {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+html:not(.phone-ui) #deskMeta.fix13-meta:not(:has(.fix13-filters)):not(:has(.team-load)):not(:has(.performer-sum)):not(:has(.pipe-bank)) {
+  display: none !important;
+}
+
+html:not(.phone-ui) #kpis {
+  display: flex !important;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+html:not(.phone-ui) .fix13-filters {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+html:not(.phone-ui) .fix13-sum {
+  font-size: 13px;
+  color: #636366;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+html:not(.phone-ui) .fix13-sum b {
+  color: #1c1c1e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile,
+html:not(.phone-ui) .performer-sum .pipe-tile {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  width: auto !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  height: 32px;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e3e3e8;
+  font-size: 13px;
+  font-weight: 500;
+  color: #3a3a3c;
+  order: 0;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile .lb {
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile .lb i {
+  width: 7px;
+  height: 7px;
+  margin: 0;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile b {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1c1c1e;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile small {
+  display: none;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile.is-zero,
+html:not(.phone-ui) .fix13-filters .pipe-tile.is-zero .lb,
+html:not(.phone-ui) .fix13-filters .pipe-tile.is-zero b,
+html:not(.phone-ui) .fix13-filters .pipe-tile b.is-zero {
+  color: #aeaeb2;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile:hover {
+  background: #f7f7fa;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile.is-on,
+html body .fix13-filters .pipe-tile.is-on:not(#z) {
+  background: #eef0f8 !important;
+  box-shadow: 0 0 0 1px #c9cde3 !important;
+  color: #292f4c !important;
+}
+
+html:not(.phone-ui) .fix13-filters .pipe-tile.is-on .lb,
+html:not(.phone-ui) .fix13-filters .pipe-tile.is-on b {
+  color: #292f4c !important;
+}
+
+html:not(.phone-ui) .fix13-spacer {
+  flex: 1 1 auto;
+}
+
+/* Team button + popover. #load still holds the .load-card filters. */
+html:not(.phone-ui) #load {
+  max-width: none !important;
+  width: auto !important;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html:not(.phone-ui) .team-load {
+  position: relative;
+}
+
+html:not(.phone-ui) .team-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e3e3e8;
+  color: #1c1c1e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html:not(.phone-ui) .team-btn:hover {
+  background: #f7f7fa;
+}
+
+html:not(.phone-ui) .team-load.is-open .team-btn,
+html:not(.phone-ui) .team-load.is-filtered .team-btn {
+  background: #eef0f8;
+  box-shadow: 0 0 0 1px #c9cde3;
+  color: #292f4c;
+}
+
+html:not(.phone-ui) .team-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+html:not(.phone-ui) .team-stack .avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+html:not(.phone-ui) .team-stack .avatar:first-child {
+  margin-left: 0;
+}
+
+html:not(.phone-ui) .team-chev {
+  color: #8e8e93;
+  font-size: 11px;
+}
+
+html:not(.phone-ui) .team-pop {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  z-index: 20;
+  width: 340px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(23, 17, 43, 0.18);
+  padding: 8px 0;
+}
+
+html:not(.phone-ui) .team-pop[hidden] {
+  display: none !important;
+}
+
+html:not(.phone-ui) .team-pop-h {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8e8e93;
+  border-bottom: 1px solid #efeff4;
+}
+
+html:not(.phone-ui) .team-pop-h b {
+  margin-left: auto;
+  color: #1c1c1e;
+  font-size: 13px;
+}
+
+html:not(.phone-ui) #load .load-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+html:not(.phone-ui) #load .load-card {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-areas: "who nums" "bar bar";
+  column-gap: 10px;
+  row-gap: 6px;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #fff;
+  box-shadow: none !important;
+  text-align: left;
+}
+
+html:not(.phone-ui) #load .load-card + .load-card {
+  border-top: 1px solid #efeff4 !important;
+}
+
+html:not(.phone-ui) #load .load-card .person {
+  grid-area: who;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1c1c1e;
+}
+
+html:not(.phone-ui) #load .load-card .avatar {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 11px;
+}
+
+html:not(.phone-ui) #load .load-card .job-badge {
+  display: inline-flex !important;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #f2f2f4;
+  color: #636366;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+html:not(.phone-ui) #load .load-card .load-role,
+html:not(.phone-ui) #load .load-card .load-tag {
+  display: none !important;
+}
+
+html:not(.phone-ui) #load .load-card .load-nums {
+  grid-area: nums;
+  font-size: 13px;
+  color: #636366;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+html:not(.phone-ui) #load .load-card .load-bar {
+  grid-area: bar;
+  display: block !important;
+  width: auto;
+  height: 4px !important;
+  margin-left: 32px;
+  border-radius: 2px;
+  background: #e5e5ea;
+  overflow: hidden;
+}
+
+html:not(.phone-ui) #load .load-card .load-bar u {
+  display: block;
+  height: 100%;
+  background: #292f4c;
+  border-radius: 2px;
+  text-decoration: none;
+}
+
+html:not(.phone-ui) #load .load-card.on {
+  background: #eef0f8;
+}
+
+html:not(.phone-ui) #load .load-empty {
+  padding: 12px 16px;
+  color: #8e8e93;
+  font-size: 13px;
+}
+
+/* Playtika hour bank strip */
+html:not(.phone-ui) .pipe-bank.fix13-strip,
+html:not(.phone-ui) .fix13-strip {
+  display: flex !important;
+  width: 100%;
+  max-width: none;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #e3e3e8;
+  overflow: hidden;
+  gap: 0;
+}
+
+html:not(.phone-ui) .pipe-bank.fix13-strip .fix13-cap,
+html:not(.phone-ui) .fix13-strip .fix13-cap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #636366;
+  background: #fafafc;
+  text-transform: uppercase;
+}
+
+html:not(.phone-ui) .pipe-bank.fix13-strip .kpi-chip,
+html:not(.phone-ui) .pipe-bank.fix13-strip .kpi-chip.is-bank {
+  flex: 1 1 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  padding: 10px 16px;
+  border-left: 1px solid #ececf0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+}
+
+html:not(.phone-ui) .pipe-bank.fix13-strip .kpi-chip span {
+  font-size: 12px;
+  color: #8e8e93;
+  font-weight: 500;
+}
+
+html:not(.phone-ui) .pipe-bank.fix13-strip .kpi-chip b {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1c1c1e;
+}
+
+html:not(.phone-ui) .pipe-bank.fix13-strip #kpiPtLeft {
+  order: -1;
+  background: #fff;
+  cursor: pointer;
+}
+
+html:not(.phone-ui) .pipe-bank.fix13-strip .fix13-cap {
+  order: -2;
+}
+
+html:not(.phone-ui) .performer-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+html:not(.phone-ui) .performer-sum .fix13-strip {
+  display: flex;
+}
+
+html:not(.phone-ui) .performer-sum .fix13-strip > div {
+  flex: 1;
+  padding: 10px 16px;
+  border-left: 1px solid #ececf0;
+}
+
+html:not(.phone-ui) .performer-sum .fix13-strip > div:first-child {
+  border-left: 0;
+}
+
+html:not(.phone-ui) .performer-sum .fix13-strip small {
+  display: block;
+  font-size: 12px;
+  color: #8e8e93;
+}
+
+html:not(.phone-ui) .performer-sum .fix13-strip b {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+html:not(.phone-ui) #board {
+  padding: 0 32px 28px !important;
+}
+
+html:not(.phone-ui) #ptBankPanel {
+  margin: 0 32px;
+}
+
+/* Cabinet filter row + summary strip */
+html:not(.phone-ui) .hours-page .hours-toolbar,
+html:not(.phone-ui) .money-page .money-toolbar,
+html:not(.phone-ui) .settings-page .settings-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 32px;
+}
+
+html:not(.phone-ui) .hours-page .money-clients,
+html:not(.phone-ui) .money-page .money-clients,
+html:not(.phone-ui) .settings-page .crew-shell .money-clients {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+html:not(.phone-ui) .hours-page .money-clients .ios-seg,
+html:not(.phone-ui) .money-page .money-clients .ios-seg,
+html:not(.phone-ui) .settings-page .team-chip,
+html:not(.phone-ui) .settings-page .crew-shell .money-clients .ios-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px !important;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e3e3e8;
+  color: #3a3a3c;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html:not(.phone-ui) .hours-page .money-clients .ios-seg:hover,
+html:not(.phone-ui) .money-page .money-clients .ios-seg:hover,
+html:not(.phone-ui) .settings-page .team-chip:hover {
+  background: #f7f7fa;
+}
+
+html:not(.phone-ui) body .hours-page .money-clients .ios-seg.is-on,
+html:not(.phone-ui) body .money-page .money-clients .ios-seg.is-on,
+html:not(.phone-ui) body .hours-clients .ios-seg[data-hours-client="all"].is-on,
+html:not(.phone-ui) body .money-clients .ios-seg[data-money-client="all"].is-on,
+html:not(.phone-ui) body .settings-page .team-chip.is-on,
+html:not(.phone-ui) body .settings-page .crew-shell .money-clients .ios-seg.is-on {
+  background: #eef0f8 !important;
+  box-shadow: 0 0 0 1px #c9cde3 !important;
+  color: #292f4c !important;
+}
+
+html:not(.phone-ui) .money-page .money-toolbar {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+html:not(.phone-ui) .money-page .money-toolbar .money-clients {
+  order: -1;
+  margin-right: auto !important;
+  margin-left: 0 !important;
+}
+
+html:not(.phone-ui) .settings-page #cabAdd,
+html:not(.phone-ui) .settings-page #addPerson {
+  margin-left: auto;
+}
+
+html:not(.phone-ui) .hours-page .hours-toolbar-actions,
+html:not(.phone-ui) .money-page .money-toolbar-actions {
+  margin-left: auto;
+}
+
+html:not(.phone-ui) .settings-page .settings-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-left: 0;
+}
+
+html:not(.phone-ui) .hours-kpis.fin-kpis,
+html:not(.phone-ui) .fin-kpis.overview-kpis.calm-money-kpis,
+html:not(.phone-ui) .fin-kpis.payouts-kpis {
+  display: flex !important;
+  grid-template-columns: none !important;
+  width: 100% !important;
+  max-width: none !important;
+  background: #fff !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 1px #e3e3e8 !important;
+  overflow: hidden;
+  gap: 0 !important;
+}
+
+html:not(.phone-ui) .hours-kpis .kpi,
+html:not(.phone-ui) .calm-money-kpis .kpi,
+html:not(.phone-ui) .calm-money-kpis .kpi.is-hero {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-left: 1px solid #ececf0 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: #1c1c1e !important;
+}
+
+html:not(.phone-ui) .hours-kpis .kpi:first-child,
+html:not(.phone-ui) .calm-money-kpis .kpi:first-child {
+  border-left: 0 !important;
+}
+
+html:not(.phone-ui) .hours-kpis .kpi span,
+html:not(.phone-ui) .calm-money-kpis .kpi span,
+html:not(.phone-ui) .calm-money-kpis .kpi.is-hero span {
+  display: block;
+  font-size: 12px;
+  color: #8e8e93 !important;
+  font-weight: 500;
+}
+
+html:not(.phone-ui) .hours-kpis .kpi b,
+html:not(.phone-ui) .calm-money-kpis .kpi b,
+html:not(.phone-ui) .calm-money-kpis .kpi.is-hero b {
+  display: block;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1c1c1e !important;
+}
+
+html:not(.phone-ui) .hours-kpis .kpi small,
+html:not(.phone-ui) .hours-kpis small,
+html:not(.phone-ui) .calm-money-kpis .kpi small,
+html:not(.phone-ui) .money-page .calm-money-kpis small {
+  display: none !important;
+}
+
+html:not(.phone-ui) .hours-page .hours-kpis,
+html:not(.phone-ui) .money-page .calm-money-kpis {
+  width: 100% !important;
+}
+
+html:not(.phone-ui) .settings-toolbar-actions .cab-status-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+html:not(.phone-ui) .settings-page .settings-toolbar {
+  justify-content: flex-start;
+}
+
+html:not(.phone-ui) .settings-page .settings-toolbar-spacer,
+html:not(.phone-ui) .money-page .money-toolbar-spacer,
+html:not(.phone-ui) .hours-page .hours-toolbar-spacer {
+  display: none;
+}
+
+/* Beat look.css cabinet cards (fixed 200px, 30px numbers, subtitles). */
+html:not(.phone-ui) .hours-page .hours-kpis,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  background: #fff !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 1px #e3e3e8 !important;
+  overflow: hidden !important;
+}
+
+html:not(.phone-ui) .hours-page .hours-kpis .kpi,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi.is-hero {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-left: 1px solid #ececf0 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: #1c1c1e !important;
+}
+
+html:not(.phone-ui) .hours-page .hours-kpis .kpi:first-child,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi:first-child {
+  border-left: 0 !important;
+}
+
+html:not(.phone-ui) .hours-page .hours-kpis .kpi span,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi span {
+  font-size: 12px !important;
+  line-height: 16px !important;
+  font-weight: 500 !important;
+  color: #8e8e93 !important;
+}
+
+html:not(.phone-ui) .hours-page .hours-kpis .kpi b,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi b,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi.is-hero b {
+  font-size: 18px !important;
+  line-height: 24px !important;
+  font-weight: 700 !important;
+  color: #1c1c1e !important;
+}
+
+html:not(.phone-ui) .hours-page .hours-kpis .kpi small,
+html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi small {
+  display: none !important;
+}
+
+html:not(.phone-ui) body .settings-page .team-chip.is-on {
+  background: #eef0f8 !important;
+  border-color: #c9cde3 !important;
+  box-shadow: 0 0 0 1px #c9cde3 !important;
+  color: #292f4c !important;
+}

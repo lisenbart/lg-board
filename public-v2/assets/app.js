@@ -325,6 +325,7 @@ const RAIL_PIN_SVG_OFF =
 const RAIL_PIN_SVG_ON =
   '<svg class="rail-pin-glyph rail-pin-on" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 13v7"/></svg>';
 let railLeaveTimer = 0;
+let teamPopOpen = false;
 function deskRailOn() {
   return (
     document.documentElement.classList.contains("in-app") &&
@@ -5311,13 +5312,15 @@ function renderChrome() {
   }
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
-    // Topbar month next to Money / Hours / Pipeline. Settings/Guide/Owner Finance are not month-scoped.
-    monthSwitch.hidden =
-      state.view === "cabinets" ||
-      state.view === "team" ||
-      state.view === "crew" ||
-      state.view === "guide" ||
-      (isPhone() && (state.view === "inbox" || state.view === "ownerFinance"));
+    // Phone keeps the old month hide rules. Desktop FIX 13 shows the month on every studio page.
+    monthSwitch.hidden = isPhone()
+      ? state.view === "cabinets" ||
+        state.view === "team" ||
+        state.view === "crew" ||
+        state.view === "guide" ||
+        state.view === "inbox" ||
+        state.view === "ownerFinance"
+      : false;
   }
   renderBoardsNav();
   renderMonth();
@@ -5378,13 +5381,17 @@ function renderChrome() {
     }
   } else if (views) {
     views.hidden = false;
+    const taskCount = !isPhone() && deskView ? pipeScopeTasks().length : 0;
     setHtmlIfChanged(
       views,
       tabs
-        .map(
-          (t) =>
-            `<button type="button" class="view-tab ${state.view === t.id ? "active" : ""}" data-view="${t.id}" role="tab" aria-selected="${state.view === t.id ? "true" : "false"}">${t.label}</button>`
-        )
+        .map((t) => {
+          const count =
+            t.id === "board" && !isPhone()
+              ? `<span class="view-count">${taskCount}</span>`
+              : "";
+          return `<button type="button" class="view-tab ${state.view === t.id ? "active" : ""}" data-view="${t.id}" role="tab" aria-selected="${state.view === t.id ? "true" : "false"}">${t.label}${count}</button>`;
+        })
         .join("")
     );
   }
@@ -5482,14 +5489,15 @@ function renderToolbar() {
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
   }
+  const driveIco = `<svg class="quiet-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg>`;
+  const linkIco = `<svg class="quiet-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>`;
   if (state.view === "excel") {
     const sl = activeClientId() === "slotomania";
     const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
     const html = `
-      ${searchHtml()}
-      ${isFinance() && !sl ? `<button type="button" class="btn" id="btnDrivePull">Read Drive</button>` : ""}
-      ${hoursDrive ? `<a class="btn" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open on Drive</a>` : ""}
       ${canOps() ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${isFinance() && !sl ? `<button type="button" class="btn quiet" id="btnDrivePull">${driveIco}Read Drive</button>` : ""}
+      ${hoursDrive ? `<a class="btn quiet" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">${driveIco}Open on Drive</a>` : ""}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
@@ -5499,15 +5507,15 @@ function renderToolbar() {
   const drive = liveMonthDriveUrl();
   const html = isExecView()
     ? `
-      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      ${drive ? `<a class="btn quiet" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">${driveIco}Open Drive</a>` : ""}
       ${searchHtml()}
     `
     : `
       ${canOps() && (state.view === "board" || state.view === "timeline") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
-      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn" id="btnEmail">Shift email</button>`}
-      ${drive ? `<a class="btn" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
       ${searchHtml()}
-      ${canOps() ? `<button class="btn ghost" id="btnClientLink">Copy ${clientMeta(activeClientId()).label} link</button>` : ""}
+      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn quiet" id="btnEmail">Shift email</button>`}
+      ${drive ? `<a class="btn quiet" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">${driveIco}Open Drive</a>` : ""}
+      ${canOps() ? `<button class="btn ghost quiet" id="btnClientLink">${linkIco}Copy ${clientMeta(activeClientId()).label} link</button>` : ""}
     `;
   if (setHtmlIfChanged(bar, html)) bindToolbarActions();
 }
@@ -5779,18 +5787,34 @@ function renderKpis() {
   if (isPerformer() && state.view !== "excel") {
     const hours = tasks.reduce((s, t) => s + hoursForPerson(t, me().id), 0);
     const active = tasks.filter((t) => isBoardActive(t)).length;
-    // One summary line — work list stays the first read, not a KPI dashboard.
-    $("kpis").innerHTML = `<div class="pipe-filters performer-tiles" role="group" aria-label="My month">
+    if (isPhone()) {
+      $("kpis").innerHTML = `<div class="pipe-filters performer-tiles" role="group" aria-label="My month">
       <div class="pipe-tile"><span class="lb">Mine</span><b>${tasks.length}</b><small>this month</small></div>
       <div class="pipe-tile"><span class="lb">Active</span><b class="${active ? "" : "is-zero"}">${active}</b><small>not closed</small></div>
       <div class="pipe-tile"><span class="lb">Hours</span><b>${hours.toFixed(1)} h</b><small>my hours</small></div>
     </div>`;
+    } else {
+      $("kpis").innerHTML = `<div class="performer-sum" role="group" aria-label="My month">
+        <span class="fix13-sum"><b>${tasks.length}</b> tasks · <b>${fmtReportNum(hours, 1)} h</b></span>
+        <div class="fix13-strip">
+          <div><small>Mine</small><b>${tasks.length}</b></div>
+          <div><small>Active</small><b>${active}</b></div>
+          <div><small>Hours</small><b>${fmtReportNum(hours, 1)} h</b></div>
+        </div>
+      </div>`;
+    }
     renderPlaytikaBankPanel();
     return;
   }
   // Drop stale To Client filter — chip is gone.
   if (state.designerFilter === "readySend") state.designerFilter = null;
   if (state.designerFilter === "done") state.designerFilter = null;
+  // Excel has nothing to filter. Phone keeps the previous tile row.
+  if (!isPhone() && state.view === "excel") {
+    $("kpis").innerHTML = "";
+    renderPlaytikaBankPanel();
+    return;
+  }
   // FIX2 §3: quick-filter chips instead of stat pills.
   if (state.view === "board" || state.view === "excel" || state.view === "timeline") {
     const f = state.designerFilter || "open";
@@ -5802,22 +5826,34 @@ function renderKpis() {
       const days = Math.round((new Date(`${d.iso}T12:00:00`) - new Date().setHours(12, 0, 0, 0)) / -86400000);
       return Math.max(n, days);
     }, 0);
+    const hours = scope.reduce((s, t) => s + deskHours(t), 0);
     const tile = (id, label, count, sub, late) =>
-      `<button type="button" class="pipe-tile${f === id ? " is-on" : ""}" data-pipe-filter="${id}">
+      `<button type="button" class="pipe-tile${f === id ? " is-on" : ""}${count ? "" : " is-zero"}" data-pipe-filter="${id}">
         <span class="lb">${late ? "<i></i>" : ""}${escapeHtml(label)}</span>
         <b class="${count ? "" : "is-zero"}">${count}</b>
-        <small>${escapeHtml(sub)}</small>
+        ${isPhone() ? `<small>${escapeHtml(sub)}</small>` : ""}
       </button>`;
-    $("kpis").innerHTML = `<div class="pipe-filters" role="group" aria-label="Quick filters">
+    const bankHtml =
+      activeClientId() === "playtika" && playtikaBankSnap()
+        ? `<div class="pipe-bank${isPhone() ? "" : " fix13-strip"}">${
+            isPhone() ? "" : `<div class="fix13-cap">Hour bank</div>`
+          }${playtikaBankTopKpisHtml(playtikaBankSnap())}</div>`
+        : "";
+    const filters = isPhone()
+      ? `<div class="pipe-filters" role="group" aria-label="Quick filters">
       ${tile("late", "Late", lateRows.length, oldest ? `oldest · ${oldest} days` : "none late", true)}
       ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "waiting for LP", false)}
       ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "needs fixing", false)}
       ${tile("withClient", "With client", scope.filter((t) => ["approve", "preview", "clientart"].includes(t.studioStatus)).length, "waiting for feedback", false)}
-    </div>${
-      activeClientId() === "playtika" && playtikaBankSnap()
-        ? `<div class="pipe-bank">${playtikaBankTopKpisHtml(playtikaBankSnap())}</div>`
-        : ""
-    }`;
+    </div>`
+      : `<div class="fix13-filters pipe-filters" role="group" aria-label="Quick filters">
+      <span class="fix13-sum"><b>${scope.length}</b> tasks · <b>${fmtReportNum(hours, 1)} h</b></span>
+      ${tile("late", "Late", lateRows.length, "", true)}
+      ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "", false)}
+      ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "", false)}
+      ${tile("withClient", "With client", scope.filter((t) => ["approve", "preview", "clientart"].includes(t.studioStatus)).length, "", false)}
+    </div>`;
+    $("kpis").innerHTML = `${filters}${bankHtml}`;
     $("kpis").querySelectorAll("[data-pipe-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.pipeFilter;
@@ -7709,6 +7745,7 @@ function renderLoad() {
     state.view === "payouts" ||
     state.view === "cabinets" ||
     state.view === "guide" ||
+    state.view === "excel" ||
     state.view === "report" ||
     state.view === "ownerFinance"
   ) {
@@ -7746,12 +7783,12 @@ function renderLoad() {
       const tone = loadTone(r.hours, fair);
       const on = state.designerFilter === r.person.id ? " on" : "";
       const role = JOB_BADGE[r.person.role]?.code || ROLE_LABEL[r.person.role] || r.person.role || "";
-      const hrs = r.hours ? `${r.hours.toFixed(1)} h` : "0 h";
+      const hrs = r.hours ? `${fmtReportNum(r.hours, 1)} h` : "0 h";
       const share = Math.max(8, Math.round((r.hours / Math.max(fair * 2, 1)) * 100));
       return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" title="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
         ${personCell(r.person.id)}<span class="load-role">${escapeHtml(role)}</span>
         <span class="load-bar" aria-hidden="true"><u style="width:${Math.min(100, share)}%"></u></span>
-        <span class="load-nums">${r.count} · ${hrs}</span>
+        <span class="load-nums">${r.count} tasks · ${hrs}</span>
       </button>`;
     })
     .join("");
@@ -7764,11 +7801,38 @@ function renderLoad() {
       </button>`
     : "";
   const empty = !cards && !unCard ? `<div class="load-empty">No one assigned this month.</div>` : "";
-  box.innerHTML = `<div class="load-row">${cards}${unCard}${empty}</div>`;
+  const personOn = rows.find((r) => r.person.id === state.designerFilter);
+  const teamHours = rows.reduce((s, r) => s + r.hours, 0) + (unassigned.length ? unHours : 0);
+  const teamTasks = rows.reduce((s, r) => s + r.count, 0) + unassigned.length;
+  const monthName = String(monthLabel(state.month) || "").split(" ")[0] || "";
+  const stack = rows
+    .map((r) => avatarHtml(r.person))
+    .join("");
+  const filtered = Boolean(personOn) || state.designerFilter === "unassigned";
+  const btnFace = personOn
+    ? `${avatarHtml(personOn.person)}<span>${escapeHtml(displayName(personOn.person))}</span>`
+    : state.designerFilter === "unassigned"
+      ? `<span>Unassigned</span>`
+      : `<span class="team-stack">${stack}</span><span>Team · ${fmtReportNum(teamHours, 1)} h</span>`;
+  box.innerHTML = `<div class="team-load${teamPopOpen ? " is-open" : ""}${filtered ? " is-filtered" : ""}">
+      <button type="button" class="team-btn" id="btnTeamLoad" aria-expanded="${teamPopOpen ? "true" : "false"}" aria-controls="teamPop">
+        ${btnFace}<span class="team-chev">▾</span>
+      </button>
+      <div class="team-pop" id="teamPop" ${teamPopOpen ? "" : "hidden"} role="dialog" aria-label="Team load this month">
+        <div class="team-pop-h">Team load · ${escapeHtml(monthName)}<b>${teamTasks} tasks · ${fmtReportNum(teamHours, 1)} h</b></div>
+        <div class="load-row">${cards}${unCard}${empty}</div>
+      </div>
+    </div>`;
+  $("btnTeamLoad")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    teamPopOpen = !teamPopOpen;
+    renderLoad();
+  });
   box.querySelectorAll(".load-card").forEach((el) => {
     el.addEventListener("click", () => {
       const id = el.dataset.filter;
       state.designerFilter = state.designerFilter === id ? null : id;
+      teamPopOpen = false;
       render();
     });
   });
@@ -15636,6 +15700,8 @@ function paintCabinetsView() {
   state.cabinetsScope = "all";
   const rows = state.cabinetList || [];
   const status = state.cabinetsStatusFilter || "active";
+  const activeN = rows.filter((row) => !row.archived).length;
+  const archivedN = rows.filter((row) => row.archived).length;
   const visible = rows.filter((row) => {
     if (status === "active") return !row.archived;
     if (status === "archived") return Boolean(row.archived);
@@ -15658,8 +15724,8 @@ function paintCabinetsView() {
   $("board").innerHTML = settingsPageChrome({
     body,
     actions: `<div class="cab-status-chips" role="group" aria-label="Client status">
-          <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active</button>
-          <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}" data-cab-status="archived">Archived</button>
+          <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active <b>${activeN}</b></button>
+          <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}${archivedN ? "" : " is-zero"}" data-cab-status="archived">Archived <b>${archivedN}</b></button>
         </div>
         <button type="button" class="btn primary" id="cabAdd">+ Add client</button>`,
   });
@@ -15670,6 +15736,7 @@ function paintCabinetsView() {
       paintCabinetsView();
     });
   });
+  placeFix13Chrome();
   $("board")?.querySelectorAll("[data-open-cabinet]").forEach((btn) => {
     btn.addEventListener("click", () => openCabinetDrawer(btn.dataset.openCabinet));
   });
@@ -20914,6 +20981,34 @@ async function ackNotices(payload) {
   if (out.state) applyState(out.state);
 }
 
+function placeFix13Chrome() {
+  const topbar = document.querySelector(".topbar");
+  const desk = $("deskToolbar");
+  const views = $("views");
+  const toolbar = $("toolbar");
+  const meta = $("deskMeta");
+  if (!topbar || !views || !desk) return;
+  topbar.querySelectorAll(":scope > .cab-section-tabs").forEach((el) => el.remove());
+  if (isPhone()) {
+    topbar.classList.remove("fix13-head");
+    desk.classList.remove("fix13-actions");
+    meta?.classList.remove("fix13-meta");
+    if (views.parentElement !== desk) desk.insertBefore(views, toolbar);
+    return;
+  }
+  topbar.classList.add("fix13-head");
+  desk.classList.add("fix13-actions");
+  meta?.classList.add("fix13-meta");
+  if (views.parentElement !== topbar) topbar.appendChild(views);
+  const cabTabs = $("board")?.querySelector(".cab-section-tabs");
+  if (cabTabs) topbar.appendChild(cabTabs);
+  meta?.querySelectorAll(":scope > .pipe-bank").forEach((el) => el.remove());
+  const showBank =
+    activeClientId() === "playtika" && (state.view === "board" || state.view === "timeline");
+  const bank = $("kpis")?.querySelector(".pipe-bank");
+  if (showBank && bank && meta) meta.appendChild(bank);
+}
+
 function render() {
   if (!state.db) return;
   syncDirection();
@@ -20928,6 +21023,7 @@ function render() {
   renderKpis();
   renderLoad();
   renderBoard();
+  placeFix13Chrome();
 }
 
 $("monthPrev").addEventListener("click", () => setMonth(shiftMonth(state.month, -1)));
@@ -20993,6 +21089,15 @@ document.addEventListener("click", (e) => {
   if (isPhone()) return;
   if (!$("inboxWrap")?.contains(e.target)) setInboxOpen(false);
   if (!$("soundWrap")?.contains(e.target)) setSoundOpen(false);
+  if (teamPopOpen && !e.target.closest(".team-load")) {
+    teamPopOpen = false;
+    renderLoad();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !teamPopOpen || isPhone()) return;
+  teamPopOpen = false;
+  renderLoad();
 });
 $("whoPop")?.addEventListener("mouseenter", () => {
   if (whoPopPinned) return;
