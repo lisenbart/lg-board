@@ -2548,3 +2548,17 @@ html.phone-ui #statusPopGrid.status-pop-grid:not(.is-phased) { display: grid; gr
 html.phone-ui .status-pop-group { grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: stretch; }
 html.phone-ui .status-pop-items, html.phone-ui .status-pop-group.is-work .status-pop-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: 100%; gap: 8px; }
 html.phone-ui #statusPopGrid .status-btn, html.phone-ui .status-pop-grid .status-btn, html.phone-ui .status-pop-items .status-btn { width: 100%; min-width: 0; max-width: none; flex: 1 1 auto; box-sizing: border-box; }
+
+/* fix20 · Table on the phone. Desktop colgroup widths stay; phone gets a narrower Status and Project. */
+html.phone-ui .xl-table col.xl-c-st { width: 120px; }
+html.phone-ui .xl-table col.xl-c-name { width: 160px; }
+html.phone-ui .xl-table td.xl-st .pill { width: 104px; min-width: 104px; max-width: 100%; }
+html.phone-ui .xl-table td.xl-st,
+html.phone-ui .xl-table th.xl-st-h,
+html.phone-ui .xl-table tr.xl-sec th.xl-line,
+html.phone-ui .xl-table tfoot td:first-child { position: static !important; left: auto !important; }
+html.phone-ui .xl-table td.xl-name,
+html.phone-ui .xl-table th.xl-proj-h,
+html.phone-ui .xl-table tr.xl-sec th.xl-name-h,
+html.phone-ui .xl-table td.xl-name-f { position: static !important; left: auto !important; }
+html.phone-ui .xl-col-splitter { display: none !important; }
