@@ -41,13 +41,13 @@ const JOB_BADGE = {
   programmer: { code: "DEV", title: "Programmer" },
   client: { code: "SP", title: "Client" },
 };
-const SEAT_COLOR = { finance: "#8e2a6e", manager: "#f29d38", teamlead: "#2bb3a3", art_director: "#e2447c", designer: "#7b5cf0", programmer: "#2f86e8" };
+const SEAT_COLOR = { finance: "var(--lg-seat-finance)", manager: "var(--lg-seat-manager)", teamlead: "var(--lg-seat-teamlead)", art_director: "var(--lg-seat-art)", designer: "var(--lg-seat-designer)", programmer: "var(--lg-seat-programmer)" };
 function seatCode(role) {
   return JOB_BADGE[role]?.code || String(role || "?").slice(0, 3).toUpperCase();
 }
 function seatMonoHtml(role) {
   const code = seatCode(role);
-  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${SEAT_COLOR[role] || "#8e8e93"}" aria-hidden="true">${escapeHtml(code)}</span>`;
+  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${SEAT_COLOR[role] || "var(--lg-ink-3)"}" aria-hidden="true">${escapeHtml(code)}</span>`;
 }
 // Studio crew only — client logins live in Studio · Clients (cabinets), not Team.
 const TEAM_JOBS = [
@@ -5900,7 +5900,7 @@ function initials(name) {
 }
 function avatarHtml(p, name) {
   const inner = p?.avatarStar ? "🌟" : escapeHtml(initials(name || displayName(p)));
-  return `<span class="avatar${p?.avatarStar ? " is-star" : ""}" style="background:${p?.color || "#c5c7d0"}">${inner}</span>`;
+  return `<span class="avatar${p?.avatarStar ? " is-star" : ""}" style="background:${p?.color || "var(--lg-avatar-fallback)"}">${inner}</span>`;
 }
 function jobMeta(p) {
   return JOB_BADGE[p?.role] || { code: "?", title: ROLE_LABEL[p?.role] || p?.role || "" };
@@ -7796,7 +7796,7 @@ function renderLoad() {
   const unOn = state.designerFilter === "unassigned" ? " on" : "";
   const unCard = unassigned.length
     ? `<button type="button" class="load-card unassigned${unOn}" data-filter="unassigned">
-        <span class="person"><span class="avatar" style="background:#c5c7d0">?</span>Unassigned</span>
+        <span class="person"><span class="avatar" style="background:var(--lg-avatar-fallback)">?</span>Unassigned</span>
         <span class="load-tag">open</span>
         <span class="load-nums"><b>${unassigned.length}</b> ${projLabel(unassigned.length)} · <b>${unHours.toFixed(1)} h</b></span>
       </button>`
@@ -9108,7 +9108,7 @@ function renderExcelSheet() {
         const share = hoursForPerson(t, p.id);
         const mine = share > 0;
         const h = mine ? fmtHours(share) : "";
-        const style = mine ? `style="background:${p.color || "#d8d8d8"}"` : "";
+        const style = mine ? `style="background:${p.color || "var(--lg-avatar-fallback)"}"` : "";
         return `<td class="${mine ? "xl-fill" : ""}" ${style}>${h}</td>`;
       })
       .join("");
@@ -17916,7 +17916,7 @@ function d3fAvatarHtml(id) {
   const p = id ? person(id) : null;
   if (!p) return `<span class="d3-av is-empty" aria-hidden="true">+</span>`;
   const ch = String(p.name || "?").trim().charAt(0).toUpperCase();
-  return `<span class="d3-av" style="background:${escapeHtml(p.color || "#8e8e93")}" aria-hidden="true">${escapeHtml(ch)}</span>`;
+  return `<span class="d3-av" style="background:${escapeHtml(p.color || "var(--lg-ink-3)")}" aria-hidden="true">${escapeHtml(ch)}</span>`;
 }
 
 /* header counter (read-only text) */

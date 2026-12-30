@@ -5,46 +5,46 @@
    and only change its value. */
 :root {
   /* surfaces */
-  --rd-bg: #f2f2f7;            /* page background (iOS grouped) */
-  --rd-card: #ffffff;          /* cards, tables, tiles */
-  --rd-card-soft: #fafafc;     /* group header, total row */
-  --rd-hero: #e5e5ea;          /* main figure cell (grey, never dark) */
-  --rd-line: #e5e5ea;          /* outer borders, header divider */
-  --rd-line-row: #efeff4;      /* divider between rows, starts 16px from the left */
+  --rd-bg: var(--lg-bg);            /* page background (iOS grouped) */
+  --rd-card: var(--lg-card);          /* cards, tables, tiles */
+  --rd-card-soft: var(--lg-head);     /* group header, total row */
+  --rd-hero: var(--lg-line);          /* main figure cell (grey, never dark) */
+  --rd-line: var(--lg-line);          /* outer borders, header divider */
+  --rd-line-row: var(--lg-line-row);      /* divider between rows, starts 16px from the left */
 
   /* text — text is ONLY these colours */
-  --rd-ink: #1c1c1e;
-  --rd-ink-2: #3a3a3c;
-  --rd-muted: #8e8e93;
-  --rd-faint: #aeaeb2;
-  --rd-hero-text: #636366;
+  --rd-ink: var(--lg-ink);
+  --rd-ink-2: var(--lg-ink);
+  --rd-muted: var(--lg-ink-3);
+  --rd-faint: var(--lg-ink-4);
+  --rd-hero-text: var(--lg-ink-2);
 
   /* the one accent: primary button, active stepper arrows, link-like actions */
-  --rd-accent: #8e2a6e;
-  --rd-accent-soft: #f1e6ef;
+  --rd-accent: var(--lg-plum);
+  --rd-accent-soft: var(--lg-plum-soft);
 
   /* signal colours — dots, urgent mark, counters, destructive text */
-  --rd-red: #ff3b30;
-  --rd-yellow: #ffc93c;        /* logo, today line, pin, cabinet icons */
-  --rd-green-switch: #34c759;  /* iOS toggles (Sound, Pings) */
+  --rd-red: var(--lg-red);
+  --rd-yellow: var(--lg-yellow);        /* logo, today line, pin, cabinet icons */
+  --rd-green-switch: var(--lg-green);  /* iOS toggles (Sound, Pings) */
 
   /* sidebar (dark) */
-  --rd-side: #292f4c;
-  --rd-side-2: #333a5c;        /* switch track */
-  --rd-side-on: #3a4266;       /* selected item */
-  --rd-side-on-2: #454e76;     /* selected switch segment / line chip */
-  --rd-side-text: #eef0f7;
-  --rd-side-sub: #b9bed4;
-  --rd-side-muted: #8a90ad;
+  --rd-side: var(--lg-navy);
+  --rd-side-2: var(--lg-side-2);        /* switch track */
+  --rd-side-on: var(--lg-side-on);       /* selected item */
+  --rd-side-on-2: var(--lg-side-on-2);     /* selected switch segment / line chip */
+  --rd-side-text: var(--lg-side-text);
+  --rd-side-sub: var(--lg-side-sub);
+  --rd-side-muted: var(--lg-side-muted);
 
   /* status capsules — pure Monday colours, white text, all one width */
-  --st-start: #fdab3d;   /* Ready to Start, Quote */
-  --st-work: #0086c0;    /* WIP · Art / DEV / MD, to DEV, Add SFX, SFX in */
-  --st-check: #a25ddc;   /* Art · LP, HTML · LP, Send · HTML, Check, TL Check */
-  --st-client: #ff158a;  /* Art · Client, HTML · Client, Preview · Client, Client */
-  --st-fix: #e2445c;     /* Need Fixing · Art / HTML / Art/HTML */
-  --st-done: #00c875;    /* Closed */
-  --st-paused: #333333;  /* On Pause, Cancelled */
+  --st-start: var(--lg-st-start);   /* Ready to Start, Quote */
+  --st-work: var(--lg-st-work);    /* WIP · Art / DEV / MD, to DEV, Add SFX, SFX in */
+  --st-check: var(--lg-st-check);   /* Art · LP, HTML · LP, Send · HTML, Check, TL Check */
+  --st-client: var(--lg-st-client);  /* Art · Client, HTML · Client, Preview · Client, Client */
+  --st-fix: var(--lg-st-fix);     /* Need Fixing · Art / HTML / Art/HTML */
+  --st-done: var(--lg-st-done);    /* Closed */
+  --st-paused: var(--lg-st-paused);  /* On Pause, Cancelled */
 
   /* type — Figtree everywhere */
   --rd-font: Figtree, -apple-system, system-ui, sans-serif;
@@ -57,21 +57,21 @@
   --rd-fs-label: 12px;         /* 600, muted — column headers, tile labels */
 
   /* shape */
-  --rd-r-card: 12px;
-  --rd-r-tile: 14px;
-  --rd-r-pill: 999px;
-  --rd-r-btn: 8px;
-  --rd-r-tag: 6px;
-  --rd-r-modal: 16px;
+  --rd-r-card: var(--lg-r-lg);
+  --rd-r-tile: var(--lg-r-lg);
+  --rd-r-pill: var(--lg-r-round);
+  --rd-r-btn: var(--lg-r-md);
+  --rd-r-tag: var(--lg-r-sm);
+  --rd-r-modal: var(--lg-r-xl);
   --rd-row-h: 48px;            /* desktop table row — fixed */
   --rd-row-h-phone: 50px;      /* phone queue row — fixed, one line */
-  --rd-cap-w: 156px;           /* desktop status capsule width (144px when content ≤ 1000px) */
+  --rd-cap-w: var(--lg-pill-w);           /* desktop status capsule width (144px when content ≤ 1000px) */
   --rd-cap-w-phone: 128px;
   --rd-side-w: 232px;          /* pinned sidebar */
   --rd-rail-w: 64px;           /* auto-hidden rail */
   --rd-pad-page: 32px;         /* left/right padding of the main area */
 
-  --rd-shadow-pop: 0 14px 40px rgba(23,17,43,.22), 0 0 0 1px rgba(23,17,43,.05);
-  --rd-shadow-modal: 0 20px 60px rgba(23,17,43,.30);
-  --rd-scrim: rgba(23,17,43,.28);
+  --rd-shadow-pop: 0 14px 40px var(--lg-wash-87), 0 0 0 1px var(--lg-wash-88);
+  --rd-shadow-modal: 0 20px 60px var(--lg-wash-89);
+  --rd-scrim: var(--lg-wash-90);
 }

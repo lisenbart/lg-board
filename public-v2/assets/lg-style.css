@@ -1,0 +1,363 @@
+/* =====================================================================
+   LG STYLE · the single visual language of Lisenbart Board
+   ---------------------------------------------------------------------
+   ONE source of truth. Every colour, line, radius and shadow on the
+   board must come from a --lg-* token below. No raw hex in other files.
+   Load this file FIRST, before the desk stylesheets.
+   ===================================================================== */
+
+:root {
+  /* ---- surfaces (4) ---- */
+  --lg-bg:        #F2F2F7;   /* page, task-card body */
+  --lg-card:      #FFFFFF;   /* cards, menus, inputs */
+  --lg-head:      #F7F7F8;   /* table headers */
+  --lg-fill:      #EFEFF1;   /* segment track, secondary button, disabled, read-only */
+  --lg-fill-strong:#E8E8EA;  /* view-tab strip behind the open tab, pressed state */
+  --lg-hover:     #F2F2F7;   /* row / menu-item hover */
+
+  /* ---- lines (3) + focus ---- */
+  --lg-line:       #E5E5EA;  /* card / table / menu borders */
+  --lg-line-row:   #F0F0F2;  /* between rows, separators */
+  --lg-line-input: #D1D1D6;  /* input borders */
+  --lg-focus:      #A9AED0;  /* focus ring, selected outline (fix12) */
+  --lg-focus-halo: rgba(169,174,208,.25);
+
+  /* ---- ink (4) ---- */
+  --lg-ink:   #1C1C1E;       /* main text */
+  --lg-ink-2: #636366;       /* secondary: captions, quiet buttons, table headers */
+  --lg-ink-3: #8E8E93;       /* labels, dates, placeholders */
+  --lg-ink-4: #AEAEB2;       /* disabled, zeros */
+  --lg-on:    #FFFFFF;       /* text on colour (pills, primary, NEW) */
+
+  /* ---- brand ---- */
+  --lg-plum:      #8E2A6E;   /* primary action, active tab */
+  --lg-plum-hover:#771F5B;
+  --lg-plum-soft: #F4E9F1;
+  --lg-navy:      #292F4C;   /* sidebar, selected text */
+  --lg-navy-soft: #EEF0F8;   /* selected row / tile */
+  --lg-yellow:    #FFC93C;   /* brand mark, Today, pin */
+
+  /* ---- system (one role each) ---- */
+  --lg-red:    #FF3B30;  --lg-red-ink:    #C4321C;  --lg-red-soft:    #FFE5E3;  /* late, urgent, delete */
+  --lg-green:  #34C759;  --lg-green-ink:  #1E7B34;  --lg-green-soft:  #E3F6E8;  /* ok, paid, switch */
+  --lg-orange: #FF9500;  --lg-orange-ink: #A35A00;  --lg-orange-soft: #FFF0DB;  /* waiting, example */
+  --lg-blue:   #007AFF;  --lg-blue-ink:   #0060DF;  --lg-blue-soft:   #E5F1FF;  /* links, @mention, NOW */
+
+  /* ---- statuses (unchanged, bright) ---- */
+  --lg-st-start:  #FDAB3D;
+  --lg-st-work:   #0086C0;
+  --lg-st-check:  #A25DDC;
+  --lg-st-client: #FF158A;
+  --lg-st-fix:    #E2445C;
+  --lg-st-done:   #00C875;
+  --lg-st-paused: #333333;
+  --lg-pill-w: 157px;  --lg-pill-h: 30px;  --lg-pill-h-compact: 24px;
+
+  /* ---- radii (4 + round) ---- */
+  --lg-r-sm: 6px;    /* pills, tags, segment thumb */
+  --lg-r-md: 8px;    /* buttons, inputs */
+  --lg-r-lg: 12px;   /* cards, menus, popovers */
+  --lg-r-xl: 16px;   /* modals */
+  --lg-r-round: 999px;
+
+  /* ---- shadows (2, grey, compact) + scrim ---- */
+  --lg-shadow-pop:   0 4px 14px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.08);
+  --lg-shadow-modal: 0 8px 28px rgba(0,0,0,.16), 0 0 0 .5px rgba(0,0,0,.06);
+  --lg-shadow-thumb: 0 1px 3px rgba(0,0,0,.10);
+  --lg-scrim:        rgba(0,0,0,.28);
+
+  /* ---- sizes ---- */
+  --lg-h-btn: 32px;  --lg-h-input: 36px;  --lg-h-tag: 20px;  --lg-h-menu-row: 34px;
+
+  /* =================================================================
+     LEGACY TOKENS → LG  (old board.css / redesign.css / look.css names)
+     Kept so existing rules follow the new language without rewrites.
+     Cursor: once every reference uses --lg-*, delete this block.
+     ================================================================= */
+}
+:root:root {   /* (0,2,0) beats every plain :root in board.css / redesign*.css */
+  --bg: var(--lg-bg);
+  --surface: var(--lg-card);
+  --surface-sunken: var(--lg-bg);
+  --surface-total: var(--lg-head);
+  --ink: var(--lg-ink);
+  --ink-muted: var(--lg-ink-2);
+  --line: var(--lg-line);
+  --line-soft: var(--lg-line-row);
+  --line-strong: var(--lg-line-input);
+  --brand-plum: var(--lg-plum);
+  --brand-plum-hover: var(--lg-plum-hover);
+  --brand-plum-soft: var(--lg-plum-soft);
+  --accent: var(--lg-yellow);
+  --danger: var(--lg-red-ink);
+  --success-ink: var(--lg-green-ink);
+  --shadow: none;
+  --shadow-pop: var(--lg-shadow-pop);
+  --radius-lg: var(--lg-r-lg);
+  --radius-status: var(--lg-r-sm);
+
+  --rd-bg: var(--lg-bg);
+  --rd-card: var(--lg-card);
+  --rd-card-soft: var(--lg-head);
+  --rd-hero: var(--lg-fill);
+  --rd-line: var(--lg-line);
+  --rd-line-row: var(--lg-line-row);
+  --rd-ink: var(--lg-ink);
+  --rd-ink-2: var(--lg-ink);
+  --rd-r-card: var(--lg-r-lg);
+  --rd-r-pill: var(--lg-r-sm);
+  --rd-muted: var(--lg-ink-3);
+  --rd-faint: var(--lg-ink-4);
+  --rd-hero-text: var(--lg-ink-2);
+  --rd-accent: var(--lg-plum);
+  --rd-accent-soft: var(--lg-plum-soft);
+  --rd-red: var(--lg-red);
+  --rd-yellow: var(--lg-yellow);
+  --rd-green-switch: var(--lg-green);
+  --rd-navy: var(--lg-navy);
+  --rd-shadow-pop: var(--lg-shadow-pop);
+  --rd-shadow-modal: var(--lg-shadow-modal);
+  --rd-scrim: var(--lg-scrim);
+
+  --st-start: var(--lg-st-start);   --phase-start: var(--lg-st-start);
+  --st-work: var(--lg-st-work);     --phase-work: var(--lg-st-work);
+  --st-check: var(--lg-st-check);   --phase-review: var(--lg-st-check);
+  --st-client: var(--lg-st-client); --phase-client: var(--lg-st-client);
+  --st-fix: var(--lg-st-fix);       --phase-fix: var(--lg-st-fix);
+  --st-done: var(--lg-st-done);     --phase-done: var(--lg-st-done);
+  --st-paused: var(--lg-st-paused); --phase-paused: var(--lg-st-paused);
+}
+
+/* ---- scoped legacy palettes that bypass :root ---- */
+
+/* Hours / report tables (board.css .sp-report) — were blue #eaf1f7 / #dce7f1 / #3d4f63 */
+html body .sp-report.sp-report {
+  --sp-head: var(--lg-head);
+  --sp-sec: var(--lg-card);
+  --sp-sec-sum: var(--lg-card);
+  --sp-total: var(--lg-head);
+  --sp-total-sum: var(--lg-head);
+  --sp-ink: var(--lg-ink-2);
+  --sp-ink-strong: var(--lg-ink);
+}
+
+/* Task card (card-d3.css) */
+html body #drawer#drawer.d3 {
+  --d3-bg: var(--lg-bg);
+  --d3-card: var(--lg-card);
+  --d3-line: var(--lg-line-row);
+  --d3-ink: var(--lg-ink);
+  --d3-sub: var(--lg-ink-2);
+  --d3-mute: var(--lg-ink-3);
+  --d3-faint: var(--lg-ink-4);
+  --d3-navy: var(--lg-navy);
+}
+
+/* Task card final (card-d3-final.css) — --f-ground #E5E5EB was the bluish ground under the inputs */
+html body #drawer#drawer#drawer#drawer.drawer.d3 {
+  --f-ink: var(--lg-ink);
+  --f-ink2: var(--lg-ink-2);
+  --f-meta: var(--lg-ink-2);
+  --f-faint: var(--lg-ink-3);
+  --f-line: var(--lg-line);
+  --f-ground: var(--lg-bg);
+  --f-btn: var(--lg-fill);
+  --f-navy: var(--lg-navy);
+  --f-off: var(--lg-fill);
+  --f-offtx: var(--lg-ink-4);
+  --f-link: var(--lg-blue-ink);
+}
+
+/* Data colours moved out of desk CSS. Values unchanged. */
+:root {
+  --lg-st-cancelled: #BB3354;
+  --lg-client-superplay: #579BFC;
+  --lg-client-superplay-ink: #2F6FD0;
+  --lg-client-playtika: #A25DDC;
+  --lg-client-playtika-ink: #8A3FC4;
+  --lg-client-slotomania: #FDAB3D;
+  --lg-client-slotomania-ink: #B86E00;
+  --lg-side-2: #333A5C;
+  --lg-side-on: #3A4266;
+  --lg-side-on-2: #454E76;
+  --lg-side-text: #EEF0F7;
+  --lg-side-sub: #B9BED4;
+  --lg-side-muted: #8A90AD;
+  --lg-seat-finance: #8E2A6E;
+  --lg-seat-manager: #F29D38;
+  --lg-seat-teamlead: #2BB3A3;
+  --lg-seat-art: #E2447C;
+  --lg-seat-designer: #7B5CF0;
+  --lg-seat-programmer: #2F86E8;
+  --lg-avatar-fallback: #C5C7D0;
+  --lg-dir-jpt: #0284C7;
+  --lg-dir-ds: #0D9488;
+  --lg-dir-dd: #7C3AED;
+  --lg-dir-sgh: #EA580C;
+  --lg-dir-pl: #7C3AED;
+  --lg-data-0059b3: #0059B3;
+  --lg-data-0073ea: #0073EA;
+  --lg-data-0077b3: #0077B3;
+  --lg-data-00854d: #00854D;
+  --lg-data-0a84ff: #0A84FF;
+  --lg-data-0b4f8a: #0B4F8A;
+  --lg-data-0b7a3b: #0B7A3B;
+  --lg-data-0f4d7a: #0F4D7A;
+  --lg-data-0f6b3a: #0F6B3A;
+  --lg-data-0f6b3c: #0F6B3C;
+  --lg-data-0f766e: #0F766E;
+  --lg-data-1a2330: #1A2330;
+  --lg-data-1a4f9c: #1A4F9C;
+  --lg-data-1e7a3a: #1E7A3A;
+  --lg-data-1f2430: #1F2430;
+  --lg-data-248a3d: #248A3D;
+  --lg-data-251b45: #251B45;
+  --lg-data-2563eb: #2563EB;
+  --lg-data-2a2148: #2A2148;
+  --lg-data-2a2e3d: #2A2E3D;
+  --lg-data-2a314f: #2A314F;
+  --lg-data-2a6248: #2A6248;
+  --lg-data-2b2f45: #2B2F45;
+  --lg-data-2b579a: #2B579A;
+  --lg-data-2c3144: #2C3144;
+  --lg-data-2e2350: #2E2350;
+  --lg-data-2f3a6b: #2F3A6B;
+  --lg-data-334155: #334155;
+  --lg-data-3a2a00: #3A2A00;
+  --lg-data-3a315c: #3A315C;
+  --lg-data-3a4055: #3A4055;
+  --lg-data-3b5bfd: #3B5BFD;
+  --lg-data-3b6ef5: #3B6EF5;
+  --lg-data-3b82f6: #3B82F6;
+  --lg-data-3d4a5c: #3D4A5C;
+  --lg-data-5ac8fa: #5AC8FA;
+  --lg-data-5b3d9a: #5B3D9A;
+  --lg-data-5b4b8a: #5B4B8A;
+  --lg-data-5c6180: #5C6180;
+  --lg-data-5f8f6f: #5F8F6F;
+  --lg-data-6b3fa0: #6B3FA0;
+  --lg-data-6b5521: #6B5521;
+  --lg-data-7a1e5e: #7A1E5E;
+  --lg-data-7aa7ff: #7AA7FF;
+  --lg-data-7c5cbf: #7C5CBF;
+  --lg-data-880e4f: #880E4F;
+  --lg-data-8a4420: #8A4420;
+  --lg-data-8a4b00: #8A4B00;
+  --lg-data-8a5a12: #8A5A12;
+  --lg-data-8a6d00: #8A6D00;
+  --lg-data-8bb8f0: #8BB8F0;
+  --lg-data-8e6d00: #8E6D00;
+  --lg-data-93c5fd: #93C5FD;
+  --lg-data-9a3412: #9A3412;
+  --lg-data-9a6700: #9A6700;
+  --lg-data-9b2245: #9B2245;
+  --lg-data-9cc7f5: #9CC7F5;
+  --lg-data-ad1457: #AD1457;
+  --lg-data-b45309: #B45309;
+  --lg-data-b54708: #B54708;
+  --lg-data-c0392b: #C0392B;
+  --lg-data-c2185b: #C2185B;
+  --lg-data-c4213a: #C4213A;
+  --lg-data-c43e1c: #C43E1C;
+  --lg-data-c4561a: #C4561A;
+  --lg-data-c9372c: #C9372C;
+  --lg-data-d24726: #D24726;
+  --lg-data-db2777: #DB2777;
+  --lg-data-e0b34a: #E0B34A;
+  --lg-data-e39aab: #E39AAB;
+  --lg-data-e8a0a0: #E8A0A0;
+  --lg-data-f0c48a: #F0C48A;
+  --lg-data-fdd835: #FDD835;
+  --lg-data-ff8a80: #FF8A80;
+  --lg-data-ffd54a: #FFD54A;
+  --lg-wash-1: rgba(20, 24, 40, 0.120);
+  --lg-wash-2: rgba(0, 0, 0, 0.040);
+  --lg-wash-3: rgba(15, 23, 42, 0.140);
+  --lg-wash-4: rgba(0, 0, 0, 0.030);
+  --lg-wash-5: rgba(0, 122, 255, 0.160);
+  --lg-wash-6: rgba(0, 115, 234, 0.200);
+  --lg-wash-7: rgba(50, 51, 56, 0.160);
+  --lg-wash-8: rgba(15, 23, 42, 0.120);
+  --lg-wash-9: rgba(15, 23, 42, 0.180);
+  --lg-wash-10: rgba(0, 122, 255, 0.250);
+  --lg-wash-11: rgba(0, 0, 0, 0.020);
+  --lg-wash-12: rgba(0, 0, 0, 0.120);
+  --lg-wash-13: rgba(0, 200, 117, 0.280);
+  --lg-wash-14: rgba(24, 39, 75, 0.120);
+  --lg-wash-15: rgba(0, 0, 0, 0.350);
+  --lg-wash-16: rgba(0, 0, 0, 0.280);
+  --lg-wash-17: rgba(37, 99, 235, 0.150);
+  --lg-wash-18: rgba(15, 23, 42, 0.080);
+  --lg-wash-19: rgba(8, 10, 24, 0.450);
+  --lg-wash-20: rgba(255, 255, 255, 0.920);
+  --lg-wash-21: rgba(20, 22, 40, 0.280);
+  --lg-wash-22: rgba(23, 23, 36, 0.080);
+  --lg-wash-23: rgba(20, 24, 36, 0.280);
+  --lg-wash-24: rgba(255, 201, 60, 0.550);
+  --lg-wash-25: rgba(28, 20, 51, 0.040);
+  --lg-wash-26: rgba(28, 20, 51, 0.140);
+  --lg-wash-27: rgba(255, 255, 255, 0.080);
+  --lg-wash-28: rgba(255, 255, 255, 0.160);
+  --lg-wash-29: rgba(255, 255, 255, 0.050);
+  --lg-wash-30: rgba(87, 155, 252, 0.140);
+  --lg-wash-31: rgba(37, 99, 235, 0.160);
+  --lg-wash-32: rgba(253, 171, 61, 0.140);
+  --lg-wash-33: rgba(255, 255, 255, 0.120);
+  --lg-wash-34: rgba(255, 255, 255, 0.550);
+  --lg-wash-35: rgba(255, 255, 255, 0.620);
+  --lg-wash-36: rgba(255, 255, 255, 0.040);
+  --lg-wash-37: rgba(47, 58, 107, 0.100);
+  --lg-wash-38: rgba(41, 47, 76, 0.040);
+  --lg-wash-39: rgba(255, 255, 255, 0.100);
+  --lg-wash-40: rgba(0, 0, 0, 0.100);
+  --lg-wash-41: rgba(255, 255, 255, 0.940);
+  --lg-wash-42: rgba(0, 122, 255, 0.100);
+  --lg-wash-43: rgba(0, 122, 255, 0.120);
+  --lg-wash-44: rgba(0, 0, 0, 0.060);
+  --lg-wash-45: rgba(15, 23, 42, 0.350);
+  --lg-wash-46: rgba(15, 23, 42, 0.060);
+  --lg-wash-47: rgba(52, 199, 89, 0.160);
+  --lg-wash-48: rgba(142, 142, 147, 0.180);
+  --lg-wash-49: rgba(60, 60, 67, 0.220);
+  --lg-wash-50: rgba(255, 59, 48, 0.120);
+  --lg-wash-51: rgba(23, 23, 36, 0.400);
+  --lg-wash-52: rgba(23, 23, 36, 0.320);
+  --lg-wash-53: rgba(12, 14, 22, 0.620);
+  --lg-wash-54: rgba(20, 20, 28, 0.720);
+  --lg-wash-55: rgba(23, 23, 36, 0.720);
+  --lg-wash-56: rgba(12, 14, 22, 0.720);
+  --lg-wash-57: rgba(12, 14, 22, 0.220);
+  --lg-wash-58: rgba(255, 255, 255, 0.300);
+  --lg-wash-59: rgba(12, 14, 22, 0.500);
+  --lg-wash-60: rgba(0, 122, 255, 0.550);
+  --lg-wash-61: rgba(23, 23, 36, 0.180);
+  --lg-wash-62: rgba(15, 18, 28, 0.550);
+  --lg-wash-63: rgba(20, 24, 36, 0.480);
+  --lg-wash-64: rgba(255, 255, 255, 0.140);
+  --lg-wash-65: rgba(28, 20, 51, 0.280);
+  --lg-wash-66: rgba(28, 20, 51, 0.180);
+  --lg-wash-67: rgba(0, 0, 0, 0.250);
+  --lg-wash-68: rgba(0, 0, 0, 0.080);
+  --lg-wash-69: rgba(142, 42, 110, 0.150);
+  --lg-wash-70: rgba(0, 0, 0, 0.180);
+  --lg-wash-71: rgba(41, 47, 76, 0.120);
+  --lg-wash-72: rgba(41, 47, 76, 0.100);
+  --lg-wash-73: rgba(255, 255, 255, 0.860);
+  --lg-wash-74: rgba(255, 255, 255, 0.420);
+  --lg-wash-75: rgba(255, 255, 255, 0.060);
+  --lg-wash-76: rgba(255, 255, 255, 0.090);
+  --lg-wash-77: rgba(255, 255, 255, 0.280);
+  --lg-wash-78: rgba(255, 255, 255, 0.500);
+  --lg-wash-79: rgba(255, 255, 255, 0.850);
+  --lg-wash-80: rgba(253, 216, 53, 0.080);
+  --lg-wash-81: rgba(253, 216, 53, 0.280);
+  --lg-wash-82: rgba(253, 216, 53, 0.160);
+  --lg-wash-83: rgba(255, 255, 255, 0.450);
+  --lg-wash-84: rgba(255, 255, 255, 0.700);
+  --lg-wash-85: rgba(0, 0, 0, 0.550);
+  --lg-wash-86: rgba(28, 28, 30, 0.450);
+  --lg-wash-87: rgba(23, 17, 43, 0.220);
+  --lg-wash-88: rgba(23, 17, 43, 0.050);
+  --lg-wash-89: rgba(23, 17, 43, 0.300);
+  --lg-wash-90: rgba(23, 17, 43, 0.280);
+}

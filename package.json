@@ -4,7 +4,8 @@
   "description": "Lisenbart Board canary desk (pinless test)",
   "scripts": {
     "build": "python3 -c \"print('build ok')\"",
-    "start": "bash deploy/canary/run-published.sh"
+    "start": "bash deploy/canary/run-published.sh",
+    "lint:colors": "python3 tools/check_lg_colors.py"
   },
   "engines": {
     "node": ">=18"
