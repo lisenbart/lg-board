@@ -1575,6 +1575,7 @@ async function switchPreviewSeat(personId) {
     if (!isFinance()) state.view = "board";
   }
   if (state.view === "crew" && !isFinance()) state.view = "board";
+  closeStatusPop();
   paintDeskHop();
   render();
 }
