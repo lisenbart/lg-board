@@ -1619,20 +1619,43 @@ async function switchPreviewSeat(personId) {
   }
   rememberDeskHopSeat(person);
   closeDeskHopMenu();
-  if (
-    state.view === "team" ||
-    state.view === "payouts" ||
-    state.view === "overview" ||
-    state.view === "close" ||
-    state.view === "cabinets" ||
-    state.view === "report"
-  ) {
-    if (!isFinance()) state.view = "board";
-  }
-  if (state.view === "crew" && !isFinance()) state.view = "board";
+  landSeatOnDeskIfNeeded();
   closeStatusPop();
   paintDeskHop();
   render();
+}
+function seatCanKeepView(view) {
+  if (view === "ownerFinance") return canOwnerFinance();
+  if (view === "report") return isFinance() || isClient();
+  if (
+    view === "team" ||
+    view === "crew" ||
+    view === "payouts" ||
+    view === "overview" ||
+    view === "close" ||
+    view === "cabinets"
+  ) {
+    return isFinance();
+  }
+  return true;
+}
+function landSeatOnDeskIfNeeded() {
+  if (seatCanKeepView(state.view)) return;
+  // Same path as clicking the client card: desk view on, then the board renders.
+  if (state.view !== "board" && state.view !== "timeline" && state.view !== "excel" && state.view !== "guide") {
+    state.view = "board";
+  }
+  const cid = knownClientId(state.boardClient);
+  const client = liveClients().find((c) => c.id === cid) || clientMeta(cid);
+  const dirs = clientDirections(client).filter((d) => isFinance() || canSeeDirection(d.id));
+  setNavOpen(false);
+  setBoardClient(cid);
+  const next = lastDirFor(cid, dirs);
+  if (next && canSeeDirection(next)) {
+    state.direction = next;
+    rememberDir(cid, next);
+    localStorage.setItem(DIR_KEY, next);
+  }
 }
 async function switchPreviewRole(role) {
   const row = previewSeatRoles().find((r) => r.role === role);
@@ -5294,6 +5317,14 @@ function renderPhoneBar() {
 
 function renderChrome() {
   syncDirection();
+  if (state.view === "cabinets" && !isFinance()) state.view = "board";
+  if (state.view === "overview" && !isFinance()) state.view = "board";
+  if (state.view === "payouts" && !isFinance()) state.view = "board";
+  if (state.view === "team" && !isFinance()) state.view = "board";
+  if (state.view === "close" && !isFinance()) state.view = "board";
+  if (state.view === "report" && !isFinance() && !isClient()) state.view = "board";
+  if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
+  if (state.view === "crew" && !isFinance()) state.view = "board";
   document.documentElement.classList.toggle("standalone-app", isStandaloneApp());
   if ($("inboxWrap")) $("inboxWrap").hidden = isClient();
   if ($("soundWrap")) {
@@ -5427,14 +5458,6 @@ function renderChrome() {
   ) {
     state.view = "board";
   }
-  if (state.view === "cabinets" && !isFinance()) state.view = "board";
-  if (state.view === "overview" && !isFinance()) state.view = "board";
-  if (state.view === "payouts" && !isFinance()) state.view = "board";
-  if (state.view === "team" && !isFinance()) state.view = "board";
-  if (state.view === "close" && !isFinance()) state.view = "board";
-  if (state.view === "report" && !isFinance() && !isClient()) state.view = "board";
-  if (state.view === "ownerFinance" && !canOwnerFinance()) state.view = "board";
-  if (state.view === "crew" && !isFinance()) state.view = "board";
   const views = $("views");
   if (tabs.length <= 1) {
     if (views) {

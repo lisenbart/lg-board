@@ -1144,7 +1144,7 @@ html.rail-slim:not(.phone-ui):not(.hours-host) .sidebar { transition: none; }
 .toast-x { position: absolute; top: 0; right: 0; width: 36px; height: 36px; border: 0; background: transparent; color: var(--lg-card); font-size: 20px; line-height: 1; cursor: pointer; }
 
 .cell-status { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; justify-content: center; }
-.row .meta .cell.cell-status { overflow: hidden; }
+.row .meta .cell.cell-status { overflow: visible; }
 .pill.status-new, .pill.status-wip, .pill.status-htmlwip, .pill.status-mdwip, .pill.status-revision, .pill.status-htmlfix, .pill.status-tlcheck, .pill.status-check, .pill.status-done, .pill.status-todev, .pill.status-approve, .pill.status-preview, .pill.status-finalize, .pill.status-sfx, .pill.status-sfxin, .pill.status-sentart, .pill.status-senthtml, .pill.status-finalart, .pill.status-closed, .pill.status-paused, .pill.status-cancelled { width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); box-sizing: border-box; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .row .meta .cell:has(> .money-chip) { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
