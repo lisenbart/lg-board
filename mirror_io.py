@@ -9,11 +9,13 @@ from pathlib import Path
 import excel_io
 import notice_io
 
+import board_env
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 SEED_PATH = DATA / "seed.json"
-ORIGIN_XLSX = DATA / "mirror" / "SP_MGX_check.xlsx"
-FOLDERS_PATH = DATA / "mirror" / "live_folders.json"
+ORIGIN_XLSX = board_env.mirror_xlsx_path()
+FOLDERS_PATH = (board_env.canary_data_dir() / "mirror" / "live_folders.json") if board_env.canary_on() else (DATA / "mirror" / "live_folders.json")
 BUFFER_XLSX = excel_io.XLSX_PATH
 
 LIVE_EXCEL_ID = "1SvRLe-Txl-F9MTfuDb08GBCh6XywNlzE"

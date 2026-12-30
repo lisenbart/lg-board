@@ -13,8 +13,10 @@ import client_io
 import direction_io
 import excel_io
 
+import board_env
+
 ROOT = Path(__file__).resolve().parent
-XLSX_PATH = ROOT / "data" / "SP_PLBL_check.xlsx"
+XLSX_PATH = board_env.plbl_xlsx_path()
 LG_ID = excel_io.LG_ID
 CALIBRI = Font(name="Calibri", size=11)
 CALIBRI_BOLD = Font(name="Calibri", size=11, bold=True)

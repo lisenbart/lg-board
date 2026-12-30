@@ -29,13 +29,13 @@
   --rd-green-switch: #34c759;  /* iOS toggles (Sound, Pings) */
 
   /* sidebar (dark) */
-  --rd-side: #17112b;
-  --rd-side-2: #241b42;        /* switch track */
-  --rd-side-on: #2d2350;       /* selected item */
-  --rd-side-on-2: #3a2e63;     /* selected switch segment / line chip */
-  --rd-side-text: #e9e6f2;
-  --rd-side-sub: #b7b0cf;
-  --rd-side-muted: #7d7699;
+  --rd-side: #292f4c;
+  --rd-side-2: #333a5c;        /* switch track */
+  --rd-side-on: #3a4266;       /* selected item */
+  --rd-side-on-2: #454e76;     /* selected switch segment / line chip */
+  --rd-side-text: #eef0f7;
+  --rd-side-sub: #b9bed4;
+  --rd-side-muted: #8a90ad;
 
   /* status capsules — pure Monday colours, white text, all one width */
   --st-start: #fdab3d;   /* Ready to Start, Quote */
@@ -60,6 +60,8 @@
   --rd-r-card: 12px;
   --rd-r-tile: 14px;
   --rd-r-pill: 999px;
+  --rd-r-btn: 8px;
+  --rd-r-tag: 6px;
   --rd-r-modal: 16px;
   --rd-row-h: 48px;            /* desktop table row — fixed */
   --rd-row-h-phone: 50px;      /* phone queue row — fixed, one line */

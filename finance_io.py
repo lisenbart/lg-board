@@ -23,10 +23,12 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+import board_env
+
 ROOT = Path(__file__).resolve().parent
-CALC_PATH = ROOT / "data" / "finance" / "SUPERPLAY_MGX_Calculator.xlsx"
-PLAY_CALC_PATH = ROOT / "data" / "finance" / "SUPERPLAY_Playable_Calculator.xlsx"
-SLOTO_CALC_PATH = ROOT / "data" / "finance" / "SLOTOMANIA_Calculator.xlsx"
+CALC_PATH = board_env.finance_dir() / "SUPERPLAY_MGX_Calculator.xlsx"
+PLAY_CALC_PATH = board_env.finance_dir() / "SUPERPLAY_Playable_Calculator.xlsx"
+SLOTO_CALC_PATH = board_env.finance_dir() / "SLOTOMANIA_Calculator.xlsx"
 TEMPLATE_DIR = ROOT / "data" / "finance" / "templates"
 INVOICES_DIR = ROOT / "data" / "invoices"
 W_T = re.compile(r"(<w:t(?:\s[^>]*)?>)(.*?)(</w:t>)", re.DOTALL)

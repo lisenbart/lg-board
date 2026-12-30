@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy a board JSON into data/canary-desk/db.json for the local canary desk.
+"""Copy a board JSON into data/canary-desk-v2/db.json for the local canary desk.
 
 Live-shaped process (not LG_BOARD_MIRROR): same UI/login as production, with
 constructor writes on. Does not touch data/db.json or the VPS live desk.
@@ -57,7 +57,7 @@ def main() -> int:
     meta["mirroredAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     meta["canaryAt"] = meta["mirroredAt"]
     dest_env = (__import__("os").environ.get("LG_BOARD_DB") or "").strip()
-    dest = Path(dest_env) if dest_env else ROOT / "data" / "canary-desk" / "db.json"
+    dest = Path(dest_env) if dest_env else ROOT / "data" / "canary-desk-v2" / "db.json"
     if not dest.is_absolute():
         dest = ROOT / dest
     dest.parent.mkdir(parents=True, exist_ok=True)

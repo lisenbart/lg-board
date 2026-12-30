@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 LIVE_PORT = 43141
 MIRROR_PORT = 43151
-CANARY_PORT = 43161
+CANARY_PORT = 43191
 _ON = {"1", "true", "yes"}
 
 
@@ -108,7 +108,7 @@ def live_constructor_writes() -> bool:
 
 
 def port() -> int:
-    """Live desk stays on 43141. Mirror defaults to 43151; canary to 43161."""
+    """Live desk stays on 43141. Mirror defaults to 43151; canary to 43191."""
     raw = os.environ.get("LG_BOARD_PORT", "").strip()
     if not raw:
         if mirror_on():
@@ -137,8 +137,71 @@ def db_path() -> Path:
     if mirror_on():
         return ROOT / "data" / "mirror-desk" / "db.json"
     if canary_on():
-        return ROOT / "data" / "canary-desk" / "db.json"
+        return ROOT / "data" / "canary-desk-v2" / "db.json"
     return ROOT / "data" / "db.json"
+
+
+def public_dir() -> Path:
+    """Canary serves public-v2. Live keeps /public unless LG_BOARD_PUBLIC is set."""
+    raw = os.environ.get("LG_BOARD_PUBLIC", "").strip()
+    if raw:
+        path = Path(raw)
+        return path if path.is_absolute() else ROOT / path
+    if canary_on():
+        return ROOT / "public-v2"
+    return ROOT / "public"
+
+
+def canary_data_dir() -> Path:
+    """Workbook copies sit next to the canary db, never in the live data root."""
+    if canary_on():
+        return db_path().parent
+    return ROOT / "data"
+
+
+def mgx_xlsx_path() -> Path:
+    if canary_on():
+        return canary_data_dir() / "SP_MGX_check.xlsx"
+    return ROOT / "data" / "SP_MGX_check.xlsx"
+
+
+def plbl_xlsx_path() -> Path:
+    if canary_on():
+        return canary_data_dir() / "SP_PLBL_check.xlsx"
+    return ROOT / "data" / "SP_PLBL_check.xlsx"
+
+
+def mirror_xlsx_path() -> Path:
+    if canary_on():
+        return canary_data_dir() / "mirror" / "SP_MGX_check.xlsx"
+    return ROOT / "data" / "mirror" / "SP_MGX_check.xlsx"
+
+
+def finance_dir() -> Path:
+    if canary_on():
+        return canary_data_dir() / "finance"
+    return ROOT / "data" / "finance"
+
+
+def seed_canary_workbooks() -> None:
+    """Copy live workbooks into the canary folder once. Never writes the live files."""
+    if not canary_on():
+        return
+    import shutil
+
+    pairs = (
+        (ROOT / "data" / "SP_MGX_check.xlsx", mgx_xlsx_path()),
+        (ROOT / "data" / "SP_PLBL_check.xlsx", plbl_xlsx_path()),
+        (ROOT / "data" / "mirror" / "SP_MGX_check.xlsx", mirror_xlsx_path()),
+        (ROOT / "data" / "finance" / "SUPERPLAY_MGX_Calculator.xlsx", finance_dir() / "SUPERPLAY_MGX_Calculator.xlsx"),
+        (ROOT / "data" / "finance" / "SUPERPLAY_Playable_Calculator.xlsx", finance_dir() / "SUPERPLAY_Playable_Calculator.xlsx"),
+        (ROOT / "data" / "finance" / "SLOTOMANIA_Calculator.xlsx", finance_dir() / "SLOTOMANIA_Calculator.xlsx"),
+    )
+    for src, dst in pairs:
+        if dst.exists() or not src.exists():
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
 
 
 def bind_host() -> str:

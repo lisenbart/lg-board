@@ -15,8 +15,10 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 
+import board_env
+
 ROOT = Path(__file__).resolve().parent
-XLSX_PATH = ROOT / "data" / "SP_MGX_check.xlsx"
+XLSX_PATH = board_env.mgx_xlsx_path()
 NAME_ID = re.compile(r"^([A-Z]{2}-[A-Z0-9]+-\d+(?:-\d+)?)", re.I)
 LG_ID = re.compile(r"lg-id:([A-Za-z0-9_-]+)")
 

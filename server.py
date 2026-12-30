@@ -37,10 +37,7 @@ from system import finance as sys_finance
 from system import work as sys_work
 
 ROOT = Path(__file__).resolve().parent
-_PUBLIC_ENV = os.environ.get("LG_BOARD_PUBLIC", "").strip()
-PUBLIC = Path(_PUBLIC_ENV) if _PUBLIC_ENV else ROOT / "public"
-if not PUBLIC.is_absolute():
-    PUBLIC = ROOT / PUBLIC
+PUBLIC = board_env.public_dir()
 DATA = ROOT / "data"
 DB_PATH = board_env.db_path()
 SEED_PATH = DATA / "seed.json"
@@ -6003,14 +6000,31 @@ def _repair_playtika_sgh_bg() -> None:
 
 
 def _refresh_runtime_paths() -> None:
-    """Re-read public/db/port after hosted defaults are applied."""
+    """Re-read public/db/port and canary workbook paths after hosted defaults."""
     global PUBLIC, PORT, DB_PATH
-    raw = os.environ.get("LG_BOARD_PUBLIC", "").strip()
-    PUBLIC = Path(raw) if raw else ROOT / "public"
-    if not PUBLIC.is_absolute():
-        PUBLIC = ROOT / PUBLIC
+    PUBLIC = board_env.public_dir()
     PORT = board_env.port()
     DB_PATH = board_env.db_path()
+    import finance_io as finance_mod
+    import playables_io as play_mod
+
+    excel_io.XLSX_PATH = board_env.mgx_xlsx_path()
+    play_mod.XLSX_PATH = board_env.plbl_xlsx_path()
+    sys_work.XLSX_PATH = play_mod.XLSX_PATH
+    finance_mod.CALC_PATH = board_env.finance_dir() / "SUPERPLAY_MGX_Calculator.xlsx"
+    finance_mod.PLAY_CALC_PATH = board_env.finance_dir() / "SUPERPLAY_Playable_Calculator.xlsx"
+    finance_mod.SLOTO_CALC_PATH = board_env.finance_dir() / "SLOTOMANIA_Calculator.xlsx"
+    sys_finance.CALC_PATH = finance_mod.CALC_PATH
+    sys_finance.PLAY_CALC_PATH = finance_mod.PLAY_CALC_PATH
+    sys_finance.SLOTO_CALC_PATH = finance_mod.SLOTO_CALC_PATH
+    mirror_io.ORIGIN_XLSX = board_env.mirror_xlsx_path()
+    mirror_io.FOLDERS_PATH = (
+        board_env.canary_data_dir() / "mirror" / "live_folders.json"
+        if board_env.canary_on()
+        else ROOT / "data" / "mirror" / "live_folders.json"
+    )
+    mirror_io.BUFFER_XLSX = excel_io.XLSX_PATH
+    board_env.seed_canary_workbooks()
 
 
 def _seed_published_db() -> None:

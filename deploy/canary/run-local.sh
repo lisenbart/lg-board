@@ -21,8 +21,9 @@ export LG_BOARD_CONSTRUCTOR_WRITES=1
 export LG_BOARD_PINLESS="${LG_BOARD_PINLESS:-1}"
 unset LG_BOARD_MIRROR || true
 export LG_BOARD_BIND=127.0.0.1
-export LG_BOARD_PORT="${LG_BOARD_PORT:-43161}"
-export LG_BOARD_DB="${LG_BOARD_DB:-$ROOT/data/canary-desk/db.json}"
+export LG_BOARD_PORT="${LG_BOARD_PORT:-43191}"
+export LG_BOARD_PUBLIC="${LG_BOARD_PUBLIC:-$ROOT/public-v2}"
+export LG_BOARD_DB="${LG_BOARD_DB:-$ROOT/data/canary-desk-v2/db.json}"
 
 echo "Canary desk: http://127.0.0.1:${LG_BOARD_PORT}/  (live-shaped UI + constructor writes)"
 echo "NOT the live board. Database: $LG_BOARD_DB"
