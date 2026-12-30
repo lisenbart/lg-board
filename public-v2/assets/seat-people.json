@@ -1,0 +1,62 @@
+[
+  {
+    "id": "finance",
+    "name": "Dmytro Lisenbart",
+    "role": "finance",
+    "color": "#0073ea"
+  },
+  {
+    "id": "manager",
+    "name": "Анастасія",
+    "role": "manager",
+    "color": "#FFD9A8"
+  },
+  {
+    "id": "teamlead",
+    "name": "Настя",
+    "role": "teamlead",
+    "color": "#FFC15A"
+  },
+  {
+    "id": "designer2",
+    "name": "Марія",
+    "role": "designer",
+    "color": "#92D050"
+  },
+  {
+    "id": "designer3",
+    "name": "Сергій",
+    "role": "designer",
+    "color": "#7EC4FF"
+  },
+  {
+    "id": "designer4",
+    "name": "Аліна",
+    "role": "designer",
+    "color": "#FF9EC8"
+  },
+  {
+    "id": "designer5",
+    "name": "Олекса",
+    "role": "designer",
+    "color": "#FFB38A"
+  },
+  {
+    "id": "artdir1",
+    "name": "Анна",
+    "role": "art_director",
+    "color": "#C9A0DC"
+  },
+  {
+    "id": "artdir2",
+    "name": "Юля",
+    "role": "art_director",
+    "color": "#7ED4C2"
+  },
+  {
+    "id": "programmer1",
+    "name": "Богдан",
+    "role": "programmer",
+    "color": "#8AA2FF"
+  }
+]

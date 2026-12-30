@@ -49,6 +49,54 @@ function seatMonoHtml(role) {
   const code = seatCode(role);
   return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${SEAT_COLOR[role] || "var(--lg-ink-3)"}" aria-hidden="true">${escapeHtml(code)}</span>`;
 }
+function personMonoHtml(p, glyph) {
+  const code = glyph != null ? String(glyph) : seatCode(p?.role);
+  const color = p?.color || "var(--lg-avatar-fallback)";
+  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}" style="--seat:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(code)}</span>`;
+}
+function personOptionAttrs(p) {
+  const av = initials(displayName(p) || p?.name || "?");
+  const color = p?.color ? ` data-color="${escapeHtml(p.color)}"` : "";
+  return ` data-av="${escapeHtml(av)}"${color}`;
+}
+const STUDIO_SEAT_PEOPLE_KEY = "lg-studio-seat-people";
+function studioSeatPeople() {
+  if ((state.db?.people || []).length) return state.db.people;
+  return state.loginSeatPeople || [];
+}
+function rememberStudioSeatPeople(people) {
+  const rows = (people || [])
+    .filter((p) => p && DESK_HOP_ROLES.includes(p.role))
+    .map((p) => ({ id: p.id, name: p.name || "", role: p.role, color: p.color || "" }));
+  if (!rows.length) return;
+  state.loginSeatPeople = rows;
+  try {
+    localStorage.setItem(STUDIO_SEAT_PEOPLE_KEY, JSON.stringify(rows));
+  } catch (_) {
+    /* private mode */
+  }
+}
+async function loadLoginSeatPeople() {
+  if ((state.db?.people || []).length) return;
+  if (!(state.loginSeatPeople || []).length) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(STUDIO_SEAT_PEOPLE_KEY) || "[]");
+      if (Array.isArray(cached) && cached.length) state.loginSeatPeople = cached;
+    } catch (_) {
+      /* ignore */
+    }
+  }
+  if ((state.loginSeatPeople || []).length) return;
+  try {
+    const res = await fetch("assets/seat-people.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const pack = await res.json();
+    const rows = Array.isArray(pack) ? pack : pack?.people;
+    if (Array.isArray(rows) && rows.length) state.loginSeatPeople = rows;
+  } catch (_) {
+    /* login still paints with role colours */
+  }
+}
 // Studio crew only — client logins live in Studio · Clients (cabinets), not Team.
 const TEAM_JOBS = [
   { id: "designer", label: "Motion design" },
@@ -379,7 +427,7 @@ function syncRailChrome() {
     pin.hidden = !on;
     const pressed = pinned;
     pin.setAttribute("aria-pressed", pressed ? "true" : "false");
-    pin.title = pressed ? "Unpin sidebar" : "Pin sidebar open";
+    pin.setAttribute("data-tip", pressed ? "Unpin sidebar" : "Pin sidebar open");
     pin.setAttribute("aria-label", pressed ? "Unpin sidebar" : "Pin sidebar open");
     pin.classList.toggle("is-on", pressed);
     const wantOn = pressed ? "1" : "0";
@@ -470,16 +518,17 @@ function phoneSeatSheetHtml() {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
       const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
+      const mono = multi ? seatMonoHtml(row.role) : personMonoHtml(row.people[0], seatCode(row.role));
       const people =
         multi && phoneSeatPickRole === row.role
           ? row.people
               .map((p) => {
                 const picked = p.id === cur;
-                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}">${seatMonoHtml(row.role)}<span class="phone-seat-name">${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
+                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}">${personMonoHtml(p, seatCode(row.role))}<span class="phone-seat-name">${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
               })
               .join("")
           : "";
-      return `<button type="button" class="phone-seat-row${on ? " is-on" : ""}" data-phone-seat-role="${escapeHtml(row.role)}">${seatMonoHtml(row.role)}<span class="phone-seat-name">${escapeHtml(who)}</span><span aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>${people}`;
+      return `<button type="button" class="phone-seat-row${on ? " is-on" : ""}" data-phone-seat-role="${escapeHtml(row.role)}">${mono}<span class="phone-seat-name">${escapeHtml(who)}</span><span aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>${people}`;
     })
     .join("");
   return `<p class="phone-sheet-kicker">Seat · canary</p><div class="phone-sheet-card">${rows}</div>`;
@@ -504,7 +553,7 @@ function paintSideSettingsFoot() {
   foot.innerHTML = `
       <div class="phone-foot-bar">
         <div class="phone-sheet-grab" aria-hidden="true"></div>
-        <div class="phone-who" data-desk-hide="1">${seatMonoHtml(p?.role)}<span>${escapeHtml(whoName)}</span></div>
+        <div class="phone-who" data-desk-hide="1">${personMonoHtml(p, seatCode(p?.role))}<span>${escapeHtml(whoName)}</span></div>
         <strong class="phone-boards-title">Boards</strong>
       </div>
       ${phoneSeatSheetHtml()}
@@ -1443,7 +1492,7 @@ function deskHopAccountFooterHtml() {
   const name = clientDoor ? clientMeta(cid).label || "Client" : shortPersonName(displayName(p) || p?.name || "") || "You";
   const mono = clientDoor
     ? `<span class="seat-mono" aria-hidden="true">${escapeHtml(clientMark(cid))}</span>`
-    : seatMonoHtml(p?.role);
+    : personMonoHtml(p, seatCode(p?.role));
   return `<div class="desk-hop-account">
     <div class="desk-hop-account-head">${mono}<strong>${escapeHtml(name)}</strong></div>
     ${canDeskHop() ? `<div class="desk-hop-section-label">Switch seat${isPinlessLogin() ? " · canary" : ""}</div>` : ""}
@@ -1484,7 +1533,8 @@ function openDeskHopRolesMenu() {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
       const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
-      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}">${seatMonoHtml(row.role)}<span class="desk-hop-menu-copy"><strong>${escapeHtml(who)}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>`;
+      const mono = multi ? seatMonoHtml(row.role) : personMonoHtml(row.people[0], seatCode(row.role));
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}">${mono}<span class="desk-hop-menu-copy"><strong>${escapeHtml(who)}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>`;
     })
     .join("");
   const html = `${deskHopAccountFooterHtml()}${seats}${deskHopPrefsFooterHtml()}`;
@@ -1514,7 +1564,7 @@ function openDeskHopMenu(role) {
   const seats = row.people
     .map((p) => {
       const on = p.id === marked;
-      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}">${seatMonoHtml(role)}<span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span></button>`;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}">${personMonoHtml(p, seatCode(role))}<span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span></button>`;
     })
     .join("");
   const html = back + seats;
@@ -1647,11 +1697,11 @@ function paintDeskHop() {
   if (av) {
     if (av.textContent !== code) av.textContent = code;
     av.classList.toggle("is-3", code.length > 2);
-    av.style.setProperty("--seat", clientDoor ? "" : SEAT_COLOR[myRole] || "");
+    av.style.setProperty("--seat", clientDoor ? "" : me()?.color || SEAT_COLOR[myRole] || "");
   }
   const roleEl = trigger.querySelector(".desk-hop-trigger-role");
   if (roleEl && roleEl.textContent) roleEl.textContent = "";
-  if (trigger.getAttribute("title") !== title) trigger.title = title;
+  if (trigger.getAttribute("data-tip") !== title) trigger.setAttribute("data-tip", title);
   syncDeskHopTrigger();
   // Keep an open menu in sync, but fingerprints skip no-op innerHTML churn.
   if (deskHopMenuRole === DESK_HOP_ROLES_MENU) openDeskHopRolesMenu();
@@ -1839,8 +1889,10 @@ function paintStudioSeats(roles, error) {
       .map((r) => {
         const tag = seatCode(r.role);
         const title = r.blurb || ROLE_LABEL[r.role] || tag;
+        const people = studioSeatPeople().filter((p) => p && p.role === r.role);
+        const mono = people.length === 1 ? personMonoHtml(people[0], tag) : seatMonoHtml(r.role);
         return `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
-            ${seatMonoHtml(r.role)}
+            ${mono}
             <span class="login-seat-copy"><strong>${escapeHtml(title)}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
@@ -1881,11 +1933,15 @@ function showStudioRoster(error) {
   $("loginLead").textContent = "";
   document.title = "Studio — Lisenbart Board";
   // Ensure /api/version pinless flag is warm before seat clicks.
+  // Seat circles need person.color; people load only after sign-in, so the login list
+  // reads the last studio roster (cache, then the public colour list).
+  const paint = () => paintStudioSeats(STUDIO_ROLES, error);
+  const ready = () => loadLoginSeatPeople().finally(paint);
   if (state.features?.pinless == null) {
-    loadOwnerAuthMeta().finally(() => paintStudioSeats(STUDIO_ROLES, error));
+    loadOwnerAuthMeta().finally(ready);
     return;
   }
-  paintStudioSeats(STUDIO_ROLES, error);
+  ready();
 }
 let ownerAuthMeta = { gate: false, password: false, google: false, minPasswordLen: 10 };
 
@@ -1982,7 +2038,7 @@ function showSeatPicker(seats) {
       seats
         .map((p) => {
           return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
-            ${seatMonoHtml(p.role)}
+            ${personMonoHtml(p, seatCode(p.role))}
             <span class="login-seat-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
@@ -2293,8 +2349,8 @@ function pcDriveFolderFieldHtml(id, label, value) {
     <div class="link-row" data-link-row="${escapeHtml(id)}" data-drive-folder="1">
       <input id="${escapeHtml(id)}" class="link-row-input" value="${escapeHtml(raw)}" spellcheck="false" autocomplete="off" />
       <div class="link-row-actions">
-        <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} title="Copy Drive link">Copy</button>
-        <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} title="Open Drive folder">Open</a>
+        <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} data-tip="Copy Drive link">Copy</button>
+        <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} data-tip="Open Drive folder">Open</a>
       </div>
     </div>
   </label>`;
@@ -2349,8 +2405,8 @@ function linkRowHtml({ id, value, placeholder, canPaste, emptyText, updatedAt })
   return `<div class="link-row" data-link-row="${escapeHtml(id)}">
       <div class="link-row-field">${field}${clear}${pasteBtn}</div>
       <div class="link-row-actions">
-        <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} title="Copy link">Copy</button>
-        <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} title="Open in a new tab">Open</a>
+        <button type="button" class="btn link-copy" data-link-for="${escapeHtml(id)}" ${off} data-tip="Copy link">Copy</button>
+        <a class="btn pack-brief link-open" data-link-for="${escapeHtml(id)}" href="${escapeHtml(href || "#")}" target="_blank" rel="noreferrer" ${openOff} data-tip="Open in a new tab">Open</a>
       </div>
       <small class="link-host"${host ? "" : " hidden"}>${escapeHtml(host)}</small>
       ${raw ? linkUpdatedHint(updatedAt) : ""}
@@ -2659,11 +2715,11 @@ function assignOptionsHtml(entries, selectedId, emptyLabel) {
       const sel = String(p.id) === String(selectedId || "") ? " selected" : "";
       const dis = locked ? " disabled" : "";
       const mark = locked ? " · not in crew" : "";
-      return `<option value="${escapeHtml(p.id)}"${sel}${dis}>${escapeHtml(p.name || p.id)} · ${escapeHtml(jobMeta(p).code)}${mark}</option>`;
+      return `<option value="${escapeHtml(p.id)}"${sel}${dis}${personOptionAttrs(p)}>${escapeHtml(p.name || p.id)} · ${escapeHtml(jobMeta(p).code)}${mark}</option>`;
     })
     .join("");
   if (emptyLabel == null) return opts;
-  return `<option value="">${emptyLabel}</option>${opts}`;
+  return `<option value="" data-sep="before">${emptyLabel}</option>${opts}`;
 }
 function activeAssignPeople(list, t) {
   return assignEntries(list, t, [])
@@ -2870,7 +2926,7 @@ function fmtDeskNum(n) {
 }
 function deskNumInput(cls, id, value, title) {
   return `<span class="num-step">
-      <input class="${cls}" data-id="${escapeHtml(id)}" type="text" inputmode="decimal" maxlength="6" lang="uk" value="${escapeHtml(fmtDeskNum(value))}" title="${escapeHtml(title)}" />
+      <input class="${cls}" data-id="${escapeHtml(id)}" type="text" inputmode="decimal" maxlength="6" lang="uk" value="${escapeHtml(fmtDeskNum(value))}" data-tip="${escapeHtml(title)}" />
       <span class="num-step-btns">
         <button type="button" class="num-step-up" tabindex="-1" aria-label="Up"></button>
         <button type="button" class="num-step-down" tabindex="-1" aria-label="Down"></button>
@@ -4600,7 +4656,7 @@ function fillMonthSelect(sel, picked) {
   sel.innerHTML = nearbyMonths()
     .map(
       (ym) =>
-        `<option value="${escapeHtml(ym)}"${ym === value ? " selected" : ""}>${escapeHtml(monthLabel(ym))}</option>`,
+        `<option value="${escapeHtml(ym)}"${ym === value ? " selected" : ""}${ym < calendarMonth() ? ' data-sub="past"' : ""}>${escapeHtml(monthLabel(ym))}</option>`,
     )
     .join("");
   if (value && ![...sel.options].some((opt) => opt.value === value)) {
@@ -4681,9 +4737,9 @@ function pipeResultHtml(t) {
   const href = taskLinkUrl(t);
   const icon = pipeResultIcon();
   if (href) {
-    return `<a class="pipe-result is-on" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="Open result" aria-label="Open result">${icon}</a>`;
+    return `<a class="pipe-result is-on" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" data-tip="Open result" aria-label="Open result">${icon}</a>`;
   }
-  return `<span class="pipe-result is-off" title="No result link" aria-hidden="true">${icon}</span>`;
+  return `<span class="pipe-result is-off" data-tip="No result link" aria-hidden="true">${icon}</span>`;
 }
 function statusBarColor(t) {
   const cls = statusPillClass(t);
@@ -4732,7 +4788,7 @@ function renderBoardsNav() {
       const dirs = clientDirections(c).filter((d) => isFinance() || canSeeDirection(d.id));
       const count = monthClientOpenCount(c.id);
       const active = onBoard && c.id === cid;
-      return `<button type="button" class="client-card${active ? " active" : ""}" data-nav="client" data-client="${escapeHtml(c.id)}" title="${escapeHtml(c.label)}"${active ? ' aria-current="page"' : ""}>
+      return `<button type="button" class="client-card${active ? " active" : ""}" data-nav="client" data-client="${escapeHtml(c.id)}"${active ? ' aria-current="page"' : ""}>
         <span class="client-sq${clientDotClass(c.id)}" aria-hidden="true">${escapeHtml(clientMark(c.id))}</span>
         <span class="client-copy"><span class="client-name">${escapeHtml(c.label)}</span><span class="client-dirs">${dirs.map((d) => escapeHtml(d.label)).join(" · ")}</span></span>
         <span class="client-cnt${count > 0 ? "" : " is-zero"}">${count}</span>
@@ -4793,13 +4849,13 @@ function renderBoardsNavPhone() {
               : String(d.id).toLowerCase() === "mgx"
                 ? "MGX"
                 : String(d.label || d.id).slice(0, 4).toUpperCase();
-          return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}" title="${escapeHtml(c.label)} · ${escapeHtml(d.label)}"${active ? ' aria-current="page"' : ""}><span class="pip" aria-hidden="true"></span><span class="dir-full">${escapeHtml(d.label)}</span><span class="dir-short">${escapeHtml(short)}</span></button>`;
+          return `<button type="button" class="nav-item nav-child${active ? " active" : ""}" data-nav="board" data-client="${escapeHtml(c.id)}" data-dir="${escapeHtml(d.id)}"${active ? ' aria-current="page"' : ""}><span class="pip" aria-hidden="true"></span><span class="dir-full">${escapeHtml(d.label)}</span><span class="dir-short">${escapeHtml(short)}</span></button>`;
         })
         .join("");
       const chev = `<span class="nav-chev" aria-hidden="true"></span>`;
       const mark = clientMark(c.id);
       const cnt = count > 0 ? `<span class="rail-cnt">${count}</span>` : "";
-      const head = `<button type="button" class="nav-group-h${current ? " is-current" : ""}" data-nav="expand" data-client="${escapeHtml(c.id)}" aria-expanded="${open ? "true" : "false"}" title="${escapeHtml(c.label)}"${current ? ' aria-current="true"' : ""}><span class="client-sq${clientDotClass(c.id)}" aria-hidden="true">${escapeHtml(mark)}</span><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span class="name">${escapeHtml(c.label)}</span><span class="count">${count}</span>${cnt}${chev}</button>`;
+      const head = `<button type="button" class="nav-group-h${current ? " is-current" : ""}" data-nav="expand" data-client="${escapeHtml(c.id)}" aria-expanded="${open ? "true" : "false"}"${current ? ' aria-current="true"' : ""}><span class="client-sq${clientDotClass(c.id)}" aria-hidden="true">${escapeHtml(mark)}</span><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span class="name">${escapeHtml(c.label)}</span><span class="count">${count}</span>${cnt}${chev}</button>`;
       return `<div class="nav-group${open ? " is-open" : " is-collapsed"}${current ? " is-current" : ""}" data-client="${escapeHtml(c.id)}">
         ${head}
         ${open || current ? dirBtns : ""}
@@ -4955,11 +5011,11 @@ function phoneCardHtml(t) {
   const cue = clientCue(t);
   const pillCls = statusPillClass(t);
   // Status chip only opens the status pop — never a dead span that opens the card.
-  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
+  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
   // Scan order: status · name → my turn cue → due/hours/note. Who stays as faces.
   const lateDot = deadlineMark(t).cls === "late" ? `<span class="phone-late-dot" aria-hidden="true"></span>` : "";
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
-    <span class="phone-card-name" title="${escapeHtml(t.name)}">${flag}${lateDot}${escapeHtml(pipeTaskParts(t).title)}</span>
+    <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${lateDot}${escapeHtml(pipeTaskParts(t).title)}</span>
     ${chip}
     ${phoneWhoCell(t)}
   </div>`;
@@ -4976,12 +5032,12 @@ function phoneBoardCardHtml(t) {
   const job = cardJob(t);
   const next = job?.title ? String(job.title) : "";
   const pillCls = statusPillClass(t);
-  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
+  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
   const dueCls = due.cls && due.cls !== "none" ? ` is-due-${escapeHtml(due.cls)}` : "";
   const bits = [
     line ? `<span class="phone-board-line pill line-${escapeHtml(line)}">${escapeHtml(line)}</span>` : "",
     due.label && due.label !== "—"
-      ? `<span class="phone-board-due${dueCls}" title="${escapeHtml(due.title)}">${escapeHtml(due.label)}</span>`
+      ? `<span class="phone-board-due${dueCls}" data-tip="${escapeHtml(due.title)}">${escapeHtml(due.label)}</span>`
       : "",
     hours ? `<span class="phone-board-hours">${escapeHtml(hours)}</span>` : "",
     cue ? `<span class="phone-board-cue">Note</span>` : "",
@@ -5638,9 +5694,11 @@ async function submitCreateTask() {
   const ym = String($("createTaskMonth")?.value || calendarMonth());
   const now = calendarMonth();
   if (ym < now) {
-    const ok = confirm(
-      `Create this project in ${monthLabel(ym)}? This month is ${monthLabel(now)}. Cancel unless the hours really belong in ${monthLabel(ym)}.`,
-    );
+    const ok = await LG.confirm({
+      title: `Create in ${monthLabel(ym)}?`,
+      text: `Create this project in ${monthLabel(ym)}? This month is ${monthLabel(now)}. Cancel unless the hours really belong in ${monthLabel(ym)}.`,
+      ok: "Create",
+    });
     if (!ok) return;
   }
   if (err) err.textContent = "";
@@ -5764,7 +5822,7 @@ function kpiChipHtml({ id, value, label, on, title, pressable, extraClass, attrs
   const cls = `kpi-chip${on ? " on" : ""}${extraClass ? ` ${extraClass}` : ""}`;
   const body = `<b>${value}</b><span>${escapeHtml(label)}</span>`;
   if (!pressable) return `<span class="${cls}">${body}</span>`;
-  return `<button type="button" class="${cls}" id="${escapeHtml(id || "")}" aria-pressed="${on ? "true" : "false"}" title="${escapeHtml(title || label)}" ${attrs || ""}>${body}</button>`;
+  return `<button type="button" class="${cls}" id="${escapeHtml(id || "")}" aria-pressed="${on ? "true" : "false"}" data-tip="${escapeHtml(title || label)}" ${attrs || ""}>${body}</button>`;
 }
 
 function renderKpis() {
@@ -5907,7 +5965,7 @@ function jobMeta(p) {
 }
 function jobBadgeHtml(p) {
   const b = jobMeta(p);
-  return `<span class="job-badge job-${escapeHtml(b.code.toLowerCase())}" title="${escapeHtml(b.title)}">${escapeHtml(b.code)}</span>`;
+  return `<span class="job-badge job-${escapeHtml(b.code.toLowerCase())}" data-tip="${escapeHtml(b.title)}">${escapeHtml(b.code)}</span>`;
 }
 function personCell(id) {
   const p = person(id);
@@ -5925,7 +5983,7 @@ function finWhoHtml(pOrId, opts = {}) {
   const under = [seatNote, fop, legal].filter(Boolean).join(" · ");
   // Payouts/Money: open the person card in place — never leave the page for Team.
   const open = isFinance()
-    ? ` role="button" tabindex="0" data-open-person="${escapeHtml(p.id)}" title="Open profile"`
+    ? ` role="button" tabindex="0" data-open-person="${escapeHtml(p.id)}" data-tip="Open profile"`
     : "";
   return `<div class="fin-who${isFinance() ? " is-openable" : ""}"${open}>
             <div class="fin-who-main">
@@ -6048,7 +6106,7 @@ function quoteCellHtml(t) {
     : "No quote file in Drive · SLOTOMANIA/quote yet";
   // OFF/ON labels differ — color alone is not enough (To Quote vs Quoted).
   // Pipeline shows quote status only. Client $ stays on the DL card and DL payouts.
-  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Quoted" : "To Quote"}</span>`;
+  return `<span class="inv-pay-chip ${on ? "quoted" : "unpaid"}" data-tip="${escapeHtml(title)}">${on ? "Quoted" : "To Quote"}</span>`;
 }
 function invoiceCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -6061,7 +6119,7 @@ function invoiceCellHtml(t) {
       ? `Invoice ${t.invoiceNumber}`
       : "Invoice on Drive"
     : "No invoice file on Drive yet";
-  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" title="${escapeHtml(title)}">${on ? "Invoiced" : "To invoice"}</span>`;
+  return `<span class="inv-pay-chip ${on ? "invoiced" : "unpaid"}" data-tip="${escapeHtml(title)}">${on ? "Invoiced" : "To invoice"}</span>`;
 }
 function crewPayCellHtml(t) {
   if (!showBoardMoneyCols() || !isSlotomania(t)) {
@@ -6069,12 +6127,12 @@ function crewPayCellHtml(t) {
   }
   const st = crewPayStatus(t);
   if (st === "waiting") {
-    return `<span class="crew-pay-chip waiting" title="Hours not approved">Waiting</span>`;
+    return `<span class="crew-pay-chip waiting" data-tip="Hours not approved">Waiting</span>`;
   }
   if (st === "paid") {
-    return `<span class="crew-pay-chip paid" title="Crew fully paid">Paid</span>`;
+    return `<span class="crew-pay-chip paid" data-tip="Crew fully paid">Paid</span>`;
   }
-  return `<span class="crew-pay-chip unpaid" title="Still to pay">To pay</span>`;
+  return `<span class="crew-pay-chip unpaid" data-tip="Still to pay">To pay</span>`;
 }
 function whoFaceHtml(id) {
   const p = person(id);
@@ -6124,7 +6182,7 @@ function packFolderButtons(t) {
     : "";
   const workBtn = work
     ? `<a class="btn pack-work" href="${escapeHtml(work)}" target="_blank" rel="noreferrer">Working folder</a>`
-    : `<button type="button" class="btn pack-work" disabled title="No working folder in the brief">Working folder</button>`;
+    : `<button type="button" class="btn pack-work" disabled data-tip="No working folder in the brief">Working folder</button>`;
   return { brief, taskBtn, commentsBtn, workBtn, task, work, comments };
 }
 function parseBrief(t) {
@@ -6299,7 +6357,7 @@ function linkifyNoteBody(text, t) {
   return html;
 }
 function attachChipHtml(inputId) {
-  return `<label class="btn ghost notes-attach" for="${escapeHtml(inputId)}" title="Attach a screenshot, video, or file">
+  return `<label class="btn ghost notes-attach" for="${escapeHtml(inputId)}" data-tip="Attach a screenshot, video, or file">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21.4 11.6 12 21a6 6 0 1 1-8.5-8.5l9.9-9.9a4 4 0 0 1 5.7 5.7l-9.9 9.9a2 2 0 1 1-2.8-2.8l8.5-8.5"/></svg>
             Attach
           </label>
@@ -6455,7 +6513,7 @@ async function deleteCardVideo(videoId) {
   if (!canWriteNotes() || !videoId) return;
   const t = state.db?.tasks?.find((row) => row.id === state.openId);
   if (!t) return;
-  if (!confirm("Remove this file from the card? It goes to Drive trash.")) return;
+  if (!(await LG.confirm({ title: "Remove this file?", text: "Remove this file from the card? It goes to Drive trash.", ok: "Remove", danger: true }))) return;
   const out = await api("/api/tasks/video/delete", {
     id: t.id,
     videoId,
@@ -6908,7 +6966,7 @@ function openShot(src, name) {
   box.dataset.src = src;
   box.dataset.file = file;
   img.alt = file;
-  img.title = `Save as ${file}`;
+  img.setAttribute("data-tip", `Save as ${file}`);
   img.src = src;
   if (dl) {
     dl.href = src;
@@ -6945,7 +7003,7 @@ function bindNoteShots(t) {
     if (img && src) {
       img.src = src;
       img.alt = file;
-      img.title = `Save as ${file}`;
+      img.setAttribute("data-tip", `Save as ${file}`);
       img.addEventListener("error", () => btn.remove());
       bindShotSave(img, src, file);
     }
@@ -7718,7 +7776,7 @@ function reportSortTh(key, label, extraClass = "") {
   const on = sort.key === key;
   const aria = on ? (sort.dir === "desc" ? "descending" : "ascending") : "none";
   const mark = on ? (sort.dir === "desc" ? "↓" : "↑") : "";
-  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button></th>`;
+  return `<th class="${extraClass} sp-sort-th${on ? " is-sorted" : ""}" data-report-sort="${escapeHtml(key)}" role="columnheader" aria-sort="${aria}" data-tip="Sort by ${escapeHtml(label)}"><button type="button" class="sp-sort-head">${escapeHtml(label)}${mark ? `<span class="sp-sort-mark" aria-hidden="true">${mark}</span>` : ""}</button></th>`;
 }
 
 function loadTone(hours, fair) {
@@ -7786,7 +7844,7 @@ function renderLoad() {
       const role = JOB_BADGE[r.person.role]?.code || ROLE_LABEL[r.person.role] || r.person.role || "";
       const hrs = r.hours ? `${fmtReportNum(r.hours, 1)} h` : "0 h";
       const share = Math.max(8, Math.round((r.hours / Math.max(fair * 2, 1)) * 100));
-      return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" title="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
+      return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" data-tip="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
         ${personCell(r.person.id)}<span class="load-role">${escapeHtml(role)}</span>
         <span class="load-bar" aria-hidden="true"><u style="width:${Math.min(100, share)}%"></u></span>
         <span class="load-nums">${r.count} tasks · ${hrs}</span>
@@ -7919,9 +7977,9 @@ function dueCell(t) {
   const d = dueWords(t);
   const narrow = dueNarrow();
   if (narrow && d.sub) {
-    return `<div class="due due-${d.cls}" title="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)} · ${escapeHtml(dueShortBit(d))}</span></div>`;
+    return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)} · ${escapeHtml(dueShortBit(d))}</span></div>`;
   }
-  return `<div class="due due-${d.cls}" title="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}</span>${d.sub ? `<small>${escapeHtml(d.sub)}</small>` : ""}</div>`;
+  return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}</span>${d.sub ? `<small>${escapeHtml(d.sub)}</small>` : ""}</div>`;
 }
 function pipelineDueBucket(t) {
   if ((t.studioStatus || "") === "closed" || (t.studioStatus || "") === "cancelled") return "closed";
@@ -7938,7 +7996,7 @@ function pipelineDueBucket(t) {
 
 function urgentMark(t) {
   if (!isUrgent(t)) return "";
-  return `<span class="urgent-mark" title="Urgent — do this first">!</span>`;
+  return `<span class="urgent-mark" data-tip="Urgent — do this first">!</span>`;
 }
 
 function withUrgentCue(t, job) {
@@ -8118,9 +8176,9 @@ function superplayVisitsHtml() {
       (row) => `<tr>
         <td>${escapeHtml(kyivVisitStamp(row.at))}</td>
         <td>${escapeHtml(row.login || who)}</td>
-        <td class="sp-where" title="${escapeHtml(row.host || row.ip || "")}">${escapeHtml(visitPlace(row))}</td>
+        <td class="sp-where" data-tip="${escapeHtml(row.host || row.ip || "")}">${escapeHtml(visitPlace(row))}</td>
         <td class="sp-ip">${escapeHtml(row.ip || "—")}</td>
-        <td title="${escapeHtml(row.ua || "")}">${escapeHtml(uaLabel(row.ua))}</td>
+        <td data-tip="${escapeHtml(row.ua || "")}">${escapeHtml(uaLabel(row.ua))}</td>
       </tr>`
     )
     .join("");
@@ -8752,14 +8810,14 @@ function renderClientReport() {
       .map((t) =>
         hideHours
           ? `<tr class="sp-row">
-            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</td>
+            <td class="sp-name">${escapeHtml(t.name)}</td>
             <td class="sp-st">${statusChip(t)}</td>
           </tr>`
           : hideShifts
             ? `<tr class="sp-row">
-            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
+            <td class="sp-name" data-tip="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
             <td class="sp-st">${statusChip(t)}</td>
-            <td class="sp-num" title="${escapeHtml(lengthHoursHint(t))}">${fmtReportNum(hoursOf(t), 1)}${
+            <td class="sp-num" data-tip="${escapeHtml(lengthHoursHint(t))}">${fmtReportNum(hoursOf(t), 1)}${
                 lengthHoursEntries(t).length
                   ? `<div class="sp-length-hint">${escapeHtml(lengthHoursHint(t))}</div>`
                   : ""
@@ -8767,7 +8825,7 @@ function renderClientReport() {
             <td class="sp-num"></td>
           </tr>`
             : `<tr class="sp-row">
-            <td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
+            <td class="sp-name" data-tip="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
             <td class="sp-st">${statusChip(t)}</td>
             <td class="sp-num">${fmtReportNum(t.shifts, 3)}</td>
             <td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td>
@@ -8856,14 +8914,14 @@ function renderClientReport() {
             </tbody>
           </table>
         </div>
-        <span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span>
+        <span class="sp-col-splitter" data-tip="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span>
       </div>`;
   };
   const doorSectionHtml = (sec) => {
     const rows = sec.rows
       .map(
         (t) =>
-          `<div class="door-row" role="listitem"><b title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</b>${statusChip(t)}</div>`,
+          `<div class="door-row" role="listitem"><b>${escapeHtml(t.name)}</b>${statusChip(t)}</div>`,
       )
       .join("");
     return `<div class="door-grp"><span>${escapeHtml(sec.label)}</span><span>${sec.rows.length}</span></div>${rows}`;
@@ -8891,16 +8949,16 @@ function renderClientReport() {
     const on = doorSort.key === key;
     const aria = on ? (doorSort.dir === "desc" ? "descending" : "ascending") : "none";
     const mark = on ? (doorSort.dir === "desc" ? " ↓" : " ↑") : "";
-    return `<th scope="col" class="${cls}" data-report-sort="${key}" aria-sort="${aria}" title="Sort by ${escapeHtml(label)}">${escapeHtml(label)}${mark}</th>`;
+    return `<th scope="col" class="${cls}" data-report-sort="${key}" aria-sort="${aria}" data-tip="Sort by ${escapeHtml(label)}">${escapeHtml(label)}${mark}</th>`;
   };
   const doorNumTd = (value, hint = "") =>
-    doorHours ? `<td class="cell-num"${hint ? ` title="${escapeHtml(hint)}"` : ""}>${fmtReportNum(value, 1)}</td>` : "";
+    doorHours ? `<td class="cell-num"${hint ? ` data-tip="${escapeHtml(hint)}"` : ""}>${fmtReportNum(value, 1)}</td>` : "";
   const clientDoorSectionHtml = (sec) =>
     `<tr class="d-grp"><th scope="row">${escapeHtml(sec.label)}</th><td>${sec.rows.length}</td>${doorNumTd(sec.hours)}</tr>` +
     sec.rows
       .map(
         (t) =>
-          `<tr class="d-row"><th scope="row" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</th><td class="cell-st">${statusChip(t)}</td>${doorNumTd(hoursOf(t), lengthHoursHint(t))}</tr>`,
+          `<tr class="d-row"><th scope="row">${escapeHtml(t.name)}</th><td class="cell-st">${statusChip(t)}</td>${doorNumTd(hoursOf(t), lengthHoursHint(t))}</tr>`,
       )
       .join("");
   const clientDoorListHtml = () => {
@@ -9119,8 +9177,8 @@ function renderExcelSheet() {
       <td class="xl-num">${fmtHours(t.hours)}</td>
       <td class="xl-num">${escapeHtml(excelDate(t.deadline))}</td>`;
     return `<tr class="xl-row${t.studioStatus === "closed" ? " is-closed" : ""}${isUrgent(t) ? " is-urgent" : ""}" data-id="${t.id}">
-      <td class="xl-st" title="${escapeHtml(mark.title)}"><span class="pill ${statusTonePill(mark.cls)}">${escapeHtml(mark.label)}</span></td>
-      <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" title="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
+      <td class="xl-st" data-tip="${escapeHtml(mark.title)}"><span class="pill ${statusTonePill(mark.cls)}">${escapeHtml(mark.label)}</span></td>
+      <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" data-tip="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
       ${meta}
       ${cells}
     </tr>`;
@@ -9177,7 +9235,7 @@ function renderExcelSheet() {
           </tfoot>
         </table>
       </div>
-      <span class="xl-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>
+      <span class="xl-col-splitter" data-tip="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>
     </section>`;
 
   bindXlSplitter($("board").querySelector(".xl-wrap"));
@@ -9664,7 +9722,7 @@ function renderBoard() {
   const pipeStyle = nameW ? ` style="--name-width:${nameW}px"` : "";
   const pipeSized = nameW ? " has-name-width" : "";
   const pipeSplit = tasks.length
-    ? `<span class="pipe-col-splitter" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
+    ? `<span class="pipe-col-splitter" data-tip="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
     : "";
   const tableCls = tasks.length ? ` is-table${colKind ? ` k-${colKind}` : ""}` : "";
   $("board").innerHTML = `<div class="pipe-page${tableCls}${pipeSized}"${pipeStyle}>${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
@@ -10070,7 +10128,7 @@ function statusTonePill(tone) {
 }
 function statusChip(t) {
   const spec = statusMark(t);
-  return `<span class="pill ${statusTonePill(spec.cls)}" title="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
+  return `<span class="pill ${statusTonePill(spec.cls)}" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</span>`;
 }
 function statusPillClass(t) {
   const key = isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new";
@@ -10100,7 +10158,7 @@ function rowHtml(t, mode, gap) {
   const nameTitle = escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name);
   const line = taskLine(t) || t.line || "";
   const lineBadge = line
-    ? `<span class="line-badge line-${escapeHtml(line)}" title="${escapeHtml(line)}">${escapeHtml(line)}</span>`
+    ? `<span class="line-badge line-${escapeHtml(line)}">${escapeHtml(line)}</span>`
     : "";
   const moneyCols = showBoardMoneyCols();
   const moneyCls = moneyCols ? " sl-money-cols" : "";
@@ -10129,7 +10187,7 @@ function rowHtml(t, mode, gap) {
   const extraHours = !isPlayables(t);
   const parts = pipeTaskParts(t);
   const frozen = `<div class="frozen">
-          <div class="cell name" title="${nameTitle}">${flag}${parts.code ? `<span class="pipe-code">${escapeHtml(parts.code)}</span>` : ""}<span class="name-text">${escapeHtml(parts.title)}</span></div>
+          <div class="cell name" data-tip="${nameTitle}">${flag}${parts.code ? `<span class="pipe-code">${escapeHtml(parts.code)}</span>` : ""}<span class="name-text">${escapeHtml(parts.title)}</span></div>
         </div>`;
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
@@ -10686,7 +10744,7 @@ function statusButtonsHtml(t, canEdit, lockedStatus) {
     const bounce = artBounce ? ` data-art-bounce="1"` : "";
     const htmlFlag = htmlWip ? ` data-html-wip="1"` : "";
     const bothFlag = bothFix ? ` data-both-fix="1"` : "";
-    return `<button type="button" class="status-btn st-${mark.cls} ${on ? "is-on" : "is-off"}" data-status="${key}"${bounce}${htmlFlag}${bothFlag} aria-pressed="${on ? "true" : "false"}" ${disabled ? "disabled" : ""} title="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+    return `<button type="button" class="status-btn st-${mark.cls} ${on ? "is-on" : "is-off"}" data-status="${key}"${bounce}${htmlFlag}${bothFlag} aria-pressed="${on ? "true" : "false"}" ${disabled ? "disabled" : ""}>${escapeHtml(label)}</button>`;
   };
   const buttons = keys
     .map((key) => {
@@ -11743,7 +11801,7 @@ function fitHoursNameWidth(report) {
   ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   let textW = 0;
   for (const td of cells) {
-    const text = String(td.getAttribute("title") || td.textContent || "").trim();
+    const text = String(td.getAttribute("data-tip") || td.getAttribute("title") || td.textContent || "").trim();
     if (!text) continue;
     textW = Math.max(textW, ctx.measureText(text).width);
   }
@@ -11772,7 +11830,7 @@ function bindHoursNameSplitters(report) {
   report.querySelectorAll(".sp-col-splitter").forEach((handle) => {
     if (handle.dataset.bound) return;
     handle.dataset.bound = "1";
-    handle.title = "Drag to resize · double-click to fit longest name";
+    handle.setAttribute("data-tip", "Drag to resize · double-click to fit longest name");
     let lastTapAt = 0;
     const fitWidth = () => fitHoursNameWidth(report);
     handle.addEventListener("pointerdown", (e) => {
@@ -12376,7 +12434,7 @@ function clientLabelHtml(id, label) {
 }
 function moneyKpiStripHtml(totals, period) {
   const taxAmt = Math.max(0, Number(totals.clientIn || 0) - Number(totals.afterTax || 0));
-  return `<div class="fin-kpis overview-kpis calm-money-kpis" title="${escapeHtml(period || "")}">
+  return `<div class="fin-kpis overview-kpis calm-money-kpis" data-tip="${escapeHtml(period || "")}">
       <div class="kpi is-hero"><span>Studio remainder</span><b>${usd(totals.studio)}</b><small>what stays with the studio</small></div>
       <div class="kpi"><span>Client in</span><b>${usd(totals.clientIn)}</b><small>invoiced</small></div>
       <div class="kpi"><span>Tax · ${taxPercent(taxPct())}%</span><b>${usd(taxAmt)}</b><small>of client in</small></div>
@@ -13214,7 +13272,7 @@ function employeeInDirection(row, dir) {
 function employeePaidBtn(personId, dir, paid, mode) {
   const on = Boolean(paid);
   const payMode = normEmployeePayMode(mode);
-  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-mode="${escapeHtml(payMode)}" data-paid="${on ? "0" : "1"}" title="${on ? "Click to undo" : "Still to pay"}">${on ? "Paid" : "To pay"}</button>`;
+  return `<button type="button" class="fin-paid-btn ${on ? "is-paid" : "is-unpaid"}" data-person-paid="1" data-id="${escapeHtml(personId)}" data-dir="${escapeHtml(dir || "")}" data-mode="${escapeHtml(payMode)}" data-paid="${on ? "0" : "1"}" data-tip="${on ? "Click to undo" : "Still to pay"}">${on ? "Paid" : "To pay"}</button>`;
 }
 function employeePayRow(row, dir, fin, mode) {
   const hours = employeeDirHours(row, dir);
@@ -13228,7 +13286,7 @@ function employeePayRow(row, dir, fin, mode) {
   return `<tr class="fin-pay-row" data-id="${row.person.id}" data-dir="${dir}" data-mode="${payMode}" data-hours="${hours}" data-fallback="${rate}" data-all-hours="${row.allHours ? "1" : "0"}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
         <td class="num">${hoursLabel(hours)}</td>
-        <td class="num"><input class="fin-person-rate" data-id="${row.person.id}" data-dir="${dir}" type="number" min="0" step="0.5" value="${rate}" /></td>
+        <td class="num"><input class="fin-person-rate" data-id="${row.person.id}" data-dir="${dir}" type="number" min="0" step="0.5" data-unit="$/h" value="${rate}" /></td>
         <td class="num" data-usd>${usd(usdAmt)}</td>
         <td class="num" data-uah><b>${uah(usdAmt * nbuRate())}</b></td>
         <td>${employeePaidBtn(row.person.id, dir, paid, payMode)}</td>
@@ -13457,11 +13515,11 @@ function slCrewRow(row, opts = {}) {
   const personPaid = Boolean(row.paid);
   const canToggle = opts.canTogglePaid !== false;
   const rateCell = opts.rateInput
-    ? `<input class="fin-person-rate" data-id="${p.id}" data-dir="slotomania" type="number" min="0" step="0.5" value="${fallback}" />`
+    ? `<input class="fin-person-rate" data-id="${p.id}" data-dir="slotomania" type="number" min="0" step="0.5" data-unit="$/h" value="${fallback}" />`
     : `${fallback}`;
   const who = finWhoHtml(p);
   const paidCell = canToggle
-    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" title="${personPaid ? "Click to undo" : "Still to pay"}">${personPaid ? "Paid" : "To pay"}</button>`
+    ? `<button type="button" class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"}" data-sl-person-paid="1" data-task="${escapeHtml(opts.taskId || "")}" data-id="${escapeHtml(p.id)}" data-paid="${personPaid ? "0" : "1"}" data-tip="${personPaid ? "Click to undo" : "Still to pay"}">${personPaid ? "Paid" : "To pay"}</button>`
     : `<span class="fin-paid-btn ${personPaid ? "is-paid" : "is-unpaid"} is-static">${personPaid ? "Paid" : "To pay"}</span>`;
   return `<tr class="fin-pay-row" data-id="${p.id}" data-dir="slotomania" data-hours="${hours}" data-fallback="${fallback}" data-card="${escapeHtml(card)}" data-iban="${escapeHtml(iban)}">
         <td>${who}</td>
@@ -13576,8 +13634,14 @@ function renderSlotomaniaEmployees(fin) {
         })
         .join("")
     : empty;
+  const selectable = playables.filter((p) => (p.crewStatus || "due") !== "paid");
+  const pickedOpen = selectable.filter((p) => state.slPack.has(p.id)).length;
+  const packAll = selectable.length
+    ? `<header class="sl-pack-all-h"><label class="sl-play-pick"><input type="checkbox" class="sl-pack-all"${pickedOpen && pickedOpen === selectable.length ? " checked" : ""} /> Packs</label></header>`
+    : "";
   return `
     <section class="group fin-card sl-playables">
+      ${packAll}
       ${packBar}
       ${blocks}
     </section>`;
@@ -13660,6 +13724,16 @@ function bindEmployeePay() {
     });
   });
   bindFinRateFields({ refresh: refreshEmployeePay });
+  const packAll = root.querySelector(".sl-pack-all");
+  if (packAll) {
+    const picks = [...root.querySelectorAll(".sl-pack-pick")];
+    const n = picks.filter((el) => el.checked).length;
+    packAll.indeterminate = n > 0 && n < picks.length;
+    packAll.addEventListener("change", () => {
+      state.slPack = packAll.checked ? new Set(picks.map((el) => el.dataset.id).filter(Boolean)) : new Set();
+      render();
+    });
+  }
   root.querySelectorAll(".sl-pack-pick").forEach((el) => {
     el.addEventListener("change", () => {
       const id = el.dataset.id;
@@ -13845,7 +13919,7 @@ function openPersonCard(personId) {
       </section>
       <section class="person-card-sec">
         <h4>FOP
-          <label class="person-card-check"><input type="checkbox" id="pcFopOn"${fopOn ? " checked" : ""} /> Enabled</label>
+          <label class="person-card-check"><input type="checkbox" class="lg-switch" id="pcFopOn"${fopOn ? " checked" : ""} /> Enabled</label>
         </h4>
         <div class="person-card-grid" id="pcFopFields">
           <label>Seat
@@ -13853,7 +13927,7 @@ function openPersonCard(personId) {
               ${["AD", "DEV", "LP"].map((s) => `<option value="${s}"${String(fop.seat || "").toUpperCase() === s ? " selected" : ""}>${s}</option>`).join("")}
             </select>
           </label>
-          <label>Seat rate $ <input id="pcFopRate" type="number" min="0" step="0.01" value="${escapeHtml(String(fop.rateUsd ?? ""))}" /></label>
+          <label>Seat rate $ <input id="pcFopRate" type="number" min="0" step="0.01" data-unit="$/h" value="${escapeHtml(String(fop.rateUsd ?? ""))}" /></label>
           <label>Contract No <input id="pcFopContract" value="${escapeHtml(fop.contractNo || "")}" /></label>
           <label>Contract date <input id="pcFopContractDate" type="date" value="${escapeHtml(String(fop.contractDate || "").slice(0, 10))}" /></label>
           <label class="span-2">Work title <input id="pcFopWork" value="${escapeHtml(fop.workTitle || "")}" /></label>
@@ -14240,7 +14314,7 @@ async function advanceFopActStatus(personId, actId, status) {
 
 async function deleteFopAct(personId, actId) {
   if (!actId) return;
-  if (!confirm("Remove act from the board and move its Drive ACTs files to trash?")) {
+  if (!(await LG.confirm({ title: "Remove this act?", text: "Remove act from the board and move its Drive ACTs files to trash?", ok: "Remove", danger: true }))) {
     return;
   }
   const out = await api("/api/fop/act/delete", { actId });
@@ -14766,7 +14840,7 @@ function previewCabinetWrite(payload, { archived } = {}) {
         name: next.label,
         role: "client",
         clientId: cid,
-        color: "#7c3aed",
+        color: "#7c3aed", // lg-lint-ok client seat default colour is data
         jobTitle: "Client",
         directions: next.directions,
         rates: {},
@@ -15066,8 +15140,8 @@ function paintOwnerFinance(snap) {
       <div class="kpi"><span>Tax reserve · ${escapeHtml(String(pct))}%</span><b>${fmtOwnerMoney(reserve.reserveUah, "UAH")}</b><small>keep aside</small></div>
     </div>
     <div class="bank-rate-row">
-      <label>Tax reserve rate % <input id="ownerTaxPct" type="text" inputmode="decimal" value="${escapeHtml(String(pct))}" /></label>
-      <button type="button" class="btn ghost" id="ownerTaxSave">Save</button>
+      <label>Tax reserve rate % <input id="ownerTaxPct" type="text" inputmode="decimal" data-unit="%" value="${escapeHtml(String(pct))}" /></label>
+      <button type="button" class="btn secondary" id="ownerTaxSave">Save</button>
     </div>
     <div class="bank-block">
       <div class="hours-group-h">Accounts</div>
@@ -15312,12 +15386,12 @@ function hoursAllBodyHtml() {
         const body = sec.rows
           .map(
             (t) =>
-              `<tr class="sp-row"><td class="sp-name" title="${escapeHtml(t.name)}">${escapeHtml(pipeTaskParts(t).title || t.name)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td></tr>`
+              `<tr class="sp-row"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${escapeHtml(pipeTaskParts(t).title || t.name)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td></tr>`
           )
           .join("");
         return `<div class="hours-group">
           <div class="hours-group-h">${escapeHtml(c.label)} · ${escapeHtml(sec.label)} <span>${sec.rows.length} project${sec.rows.length === 1 ? "" : "s"} · ${fmtReportNum(totalH, 1)} h</span></div>
-          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th class="sp-name">Project</th><th class="sp-st">Status</th><th class="sp-num">Shifts</th><th class="sp-num">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td class="sp-name">Total · ${sec.rows.length} projects</td><td></td><td class="sp-num">${fmtReportNum(totalS, 1)}</td><td class="sp-num">${fmtReportNum(totalH, 1)}</td></tr></tbody></table></div><span class="sp-col-splitter" title="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span></div>
+          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th class="sp-name">Project</th><th class="sp-st">Status</th><th class="sp-num">Shifts</th><th class="sp-num">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td class="sp-name">Total · ${sec.rows.length} projects</td><td></td><td class="sp-num">${fmtReportNum(totalS, 1)}</td><td class="sp-num">${fmtReportNum(totalH, 1)}</td></tr></tbody></table></div><span class="sp-col-splitter" data-tip="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span></div>
         </div>`;
       });
     })
@@ -15407,7 +15481,7 @@ function cabinetFormInnerHtml(row) {
            <input type="checkbox" class="cab-dir-mgx" ${dirs.includes("mgx") ? "checked" : ""} hidden />`
         )}
         <div class="cab-dir-block" data-cab-for="mgx"${dirs.includes("mgx") ? "" : " hidden"}>
-          ${cabinetFieldRow("MGX rate", `<span class="cab-rate-wrap"><input class="cab-rate-mgx ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.mgx != null ? rates.mgx : ""}" /><span class="muted">${mgxUnit}</span></span>`)}
+          ${cabinetFieldRow("MGX rate", `<span class="cab-rate-wrap"><input class="cab-rate-mgx ios-input ios-input-num" type="number" min="0" step="0.5" data-unit="$/h" value="${rates.mgx != null ? rates.mgx : ""}" /><span class="muted">${mgxUnit}</span></span>`)}
           ${cabinetFieldRow("MGX lines", `<input class="cab-lines-mgx ios-input" value="${escapeHtml(mgxLines)}" placeholder="DX, DD" />`)}
         </div>
         ${cabinetFieldRow(
@@ -15416,7 +15490,7 @@ function cabinetFormInnerHtml(row) {
            <input type="checkbox" class="cab-dir-play" ${dirs.includes("playables") ? "checked" : ""} hidden />`
         )}
         <div class="cab-dir-block" data-cab-for="playables"${dirs.includes("playables") ? "" : " hidden"}>
-          ${cabinetFieldRow("Playable rate", `<span class="cab-rate-wrap"><input class="cab-rate-play ios-input ios-input-num" type="number" min="0" step="0.5" value="${rates.playables != null ? rates.playables : ""}" /><span class="muted">${playUnit}</span></span>`)}
+          ${cabinetFieldRow("Playable rate", `<span class="cab-rate-wrap"><input class="cab-rate-play ios-input ios-input-num" type="number" min="0" step="0.5" data-unit="$/h" value="${rates.playables != null ? rates.playables : ""}" /><span class="muted">${playUnit}</span></span>`)}
           ${cabinetFieldRow("Playable lines", `<input class="cab-lines-play ios-input" value="${escapeHtml(playLines)}" placeholder="DS, DM" />`, { last: true })}
         </div>
       </div>
@@ -16622,7 +16696,7 @@ function openDeletePerson(id) {
   const held = assignedTo(id);
   $("delTitle").textContent = `Delete ${displayName(p)}?`;
   $("delProjects").innerHTML = held.length
-    ? held.map((t) => `<li title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</li>`).join("")
+    ? held.map((t) => `<li>${escapeHtml(t.name)}</li>`).join("")
     : "";
   $("delProjects").hidden = !held.length;
   const wrap = $("delMoveWrap");
@@ -16641,7 +16715,7 @@ function openDeletePerson(id) {
       `<option value="" disabled selected>Choose…</option>` +
       `<option value="__none__">Leave unassigned</option>` +
       others
-        .map((x) => `<option value="${x.id}">${escapeHtml(displayName(x))} · ${jobMeta(x).code} ${escapeHtml(jobMeta(x).title)}</option>`)
+        .map((x) => `<option value="${x.id}"${personOptionAttrs(x)}>${escapeHtml(displayName(x))} · ${jobMeta(x).code} ${escapeHtml(jobMeta(x).title)}</option>`)
         .join("");
     $("delConfirm").disabled = true;
   } else {
@@ -16780,7 +16854,7 @@ function slotomaniaMoneyHtml(t) {
       ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stQuoteHours">Quote hours</label>
-        <input id="stQuoteHours" type="number" min="0" step="0.1" inputmode="decimal" placeholder="${boardHours || "0"}" value="${hours || ""}" />
+        <input id="stQuoteHours" type="number" min="0" step="0.1" inputmode="decimal" data-unit="h" placeholder="${boardHours || "0"}" value="${hours || ""}" />
       </div>
       <label class="sl-approve">
         <input id="stHoursApproved" type="checkbox" ${approved ? "checked" : ""} />
@@ -16799,8 +16873,8 @@ function playableSplitRowHtml(kind, row, taken, t) {
   const list = kind === "dev" ? programmers() : artDirectors();
   return `<div class="play-seat-row play-split-row" data-kind="${kind}">
       <select class="play-split-person">${playableRoleOptions(list, row.id, taken, kind, t)}</select>
-      <input class="play-split-hours" type="number" min="0.1" step="0.1" value="${row.hours || ""}" />
-      <button type="button" class="btn ghost help-del" title="Remove">×</button>
+      <input class="play-split-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="${row.hours || ""}" />
+      <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>
     </div>`;
 }
 function takePlayableOwner(ownerId, ownerHours, splits, extraIds) {
@@ -16844,7 +16918,7 @@ function playableSeatHtml(kind, t, editable) {
     const ownerRow = editable
       ? `<div class="play-seat-row is-owner">
            ${ownerPick}
-           <input id="stMotionHours" type="number" min="0" step="0.1" value="${ownerId ? String(hours) : ""}" aria-label="${title} hours" />
+           <input id="stMotionHours" type="number" min="0" step="0.1" data-unit="h" data-stepper value="${ownerId ? String(hours) : ""}" aria-label="${title} hours" />
          </div>`
       : `<div class="play-seat-row is-owner">
            <div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>
@@ -16880,7 +16954,7 @@ function playableSeatHtml(kind, t, editable) {
   const ownerRow = editable
     ? `<div class="play-seat-row is-owner">
          ${ownerPick}
-         <input id="${hoursId}" type="number" min="0" step="0.1" value="${ownerId || splits.length ? String(hours) : ""}" aria-label="${title} hours" />
+         <input id="${hoursId}" type="number" min="0" step="0.1" data-unit="h" data-stepper value="${ownerId || splits.length ? String(hours) : ""}" aria-label="${title} hours" />
        </div>`
     : `<div class="play-seat-row is-owner">
          <div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>
@@ -16925,7 +16999,7 @@ function playableHoursHtml(t, editable) {
     ? `<section class="help-split play-finance">
       <label>Studio</label>
       <div class="ops-item"><label>Studio buffer</label>
-        <input id="stStudioBuffer" type="number" min="0" step="0.1" value="${buffer || ""}" /></div>
+        <input id="stStudioBuffer" type="number" min="0" step="0.1" data-unit="h" value="${buffer || ""}" /></div>
       <div class="help-owner"><span>Billed</span><b id="playBilled">${billed}h</b></div>
     </section>`
     : "";
@@ -17165,8 +17239,8 @@ function helpSplitHtml(t, editable) {
         ${
           editable
             ? `<select class="help-person">${helpPersonOptions(t, row.id, t.assigneeId, true)}</select>
-               <input class="help-hours" type="number" min="0.1" step="0.1" value="${row.hours}" />
-               <button type="button" class="btn ghost help-del" title="Remove">×</button>`
+               <input class="help-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="${row.hours}" />
+               <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>`
             : `<span>${personCell(row.id)}</span><span class="help-h">${row.hours}h</span>`
         }
       </div>`
@@ -17199,8 +17273,8 @@ function playtikaLengthRowHtml(row, editable) {
   return `<div class="help-row play-seat-row length-row">
       <input class="length-sec" type="text" inputmode="numeric" spellcheck="false" placeholder="30" value="${escapeHtml(String(sec))}" aria-label="Length seconds" />
       <span class="length-unit">s</span>
-      <input class="length-hours" type="number" min="0.1" step="0.1" value="${hours}" aria-label="Hours for length" />
-      <button type="button" class="btn ghost help-del length-del" title="Remove">×</button>
+      <input class="length-hours" type="number" min="0.1" step="0.1" data-unit="h" value="${hours}" aria-label="Hours for length" />
+      <button type="button" class="btn ghost help-del length-del" data-tip="Remove">×</button>
     </div>`;
 }
 function readLengthRowsFrom(box) {
@@ -17224,8 +17298,8 @@ function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, 
   // Keep literal 0 visible — `total || ""` made a saved 0h look unsaved.
   const hoursVal = personId ? String(total) : "";
   const hoursAttrs = fromLengths
-    ? `value="${hoursVal}" readonly title="Sum of this MD's lengths — clear +length rows to type a total"`
-    : `value="${hoursVal}" ${personId ? "" : "disabled"} title="${personId ? "Person total hours (no length breakdown)" : ""}"`;
+    ? `value="${hoursVal}" readonly data-tip="Sum of this MD's lengths — clear +length rows to type a total"`
+    : `value="${hoursVal}" ${personId ? "" : "disabled"} data-tip="${personId ? "Person total hours (no length breakdown)" : ""}"`;
   if (!editable) {
     return `<div class="pt-person" data-kind="${kind}">
         <div class="play-seat-row">
@@ -17242,19 +17316,19 @@ function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, 
   const who =
     kind === "lead"
       ? `<select id="stPerson" class="pt-person-sel">
-          <option value="">— who works this</option>
+          <option value="" data-sep="before">— who works this</option>
           ${leadOptionsHtml}
         </select>`
       : `<select class="help-person pt-person-sel">${helpPersonOptions(t, personId, leadId || "", true)}</select>`;
   const del =
     kind === "help"
-      ? `<button type="button" class="btn ghost help-del pt-person-del" title="Remove">×</button>`
+      ? `<button type="button" class="btn ghost help-del pt-person-del" data-tip="Remove">×</button>`
       : "";
   return `<div class="pt-person ${kind === "help" ? "help-row" : "playtika-lead"}" data-kind="${kind}">
       <div class="play-seat-row pt-person-main">
         ${who}
-        <input class="${kind === "lead" ? "" : "help-hours " }pt-person-hours" id="${kind === "lead" ? "stAssigneeHours" : ""}" type="number" min="0" step="0.1" ${hoursAttrs} />
-        <button type="button" class="btn ghost pt-length-add" title="Add length for this MD">+ length</button>
+        <input class="${kind === "lead" ? "" : "help-hours " }pt-person-hours" id="${kind === "lead" ? "stAssigneeHours" : ""}" type="number" min="0" step="0.1" data-unit="h" data-stepper ${hoursAttrs} />
+        <button type="button" class="btn ghost pt-length-add" data-tip="Add length for this MD">+ length</button>
         ${del}
       </div>
       <div class="pt-lengths">${lengths.map((row) => playtikaLengthRowHtml(row, true)).join("")}</div>
@@ -17329,12 +17403,13 @@ function syncPersonHoursFromLengths(personEl) {
     if (fromLengths) {
       hoursEl.readOnly = true;
       hoursEl.disabled = !who;
-      hoursEl.title = "Sum of this MD's lengths — clear +length rows to type a total";
+      hoursEl.setAttribute("data-tip", "Sum of this MD's lengths — clear +length rows to type a total");
       hoursEl.value = who && total ? String(total) : "";
     } else {
       hoursEl.readOnly = false;
       hoursEl.disabled = !who;
-      hoursEl.title = who ? "Person total hours (no length breakdown)" : "";
+      if (who) hoursEl.setAttribute("data-tip", "Person total hours (no length breakdown)");
+      else hoursEl.removeAttribute("data-tip");
       if (!who) hoursEl.value = "";
     }
   }
@@ -17518,8 +17593,8 @@ function bindHelpSplit(t) {
       "beforeend",
       `<div class="help-row">
         <select class="help-person">${helpPersonOptions(draft, next.id)}</select>
-        <input class="help-hours" type="number" min="0.1" step="0.1" value="0.5" />
-        <button type="button" class="btn ghost help-del" title="Remove">×</button>
+        <input class="help-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="0.5" />
+        <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>
       </div>`
     );
     paint();
@@ -17709,17 +17784,44 @@ function paintCardD3(t) {
     due.classList.add("is-ghost");
     due.textContent = "+ Dead line";
   }
-  // DL / LP: the dead line and flag chips open a small edit panel with the existing inputs.
+  // DL / LP: the dead line chip opens the calendar on the existing date input. Flag stays on the chip.
   const cardOps = body.querySelector(".card-ops");
   if (strip && cardOps && ops) {
     const deadItem = $("stDeadline")?.closest(".ops-item");
     const flagItem = $("stUrgentBtn")?.closest(".ops-item");
-    const panel = document.createElement("div");
-    panel.className = "d3-head-edit";
-    panel.hidden = true;
-    if (deadItem) panel.appendChild(deadItem);
-    if (flagItem) panel.appendChild(flagItem);
-    head.appendChild(panel);
+    const paintDue = () => {
+      if (!due) return;
+      const inp = $("stDeadline");
+      const iso = String(inp?.value || "");
+      const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const mark = m ? deadlineMark({ ...t, deadline: iso }) : null;
+      const late = mark?.cls === "late";
+      due.classList.remove("is-late", "is-ghost");
+      due.querySelector(".late-dot")?.remove();
+      [...due.childNodes].forEach((n) => {
+        if (n !== inp && !(n.nodeType === 1 && n.id === "stDeadline") && !(n.nodeType === 1 && n.classList?.contains("lg-date"))) n.remove();
+      });
+      if (late) {
+        const dot = document.createElement("i");
+        dot.className = "late-dot";
+        dot.setAttribute("aria-hidden", "true");
+        due.appendChild(dot);
+        due.classList.add("is-late");
+      }
+      const label = m
+        ? `${Number(m[3])} ${mon[Number(m[2]) - 1]}${late ? " · late" : mark?.title === "Due today" ? " · today" : ""}`
+        : "+ Dead line";
+      due.appendChild(document.createTextNode(label));
+      if (!m) due.classList.add("is-ghost");
+      if (inp && due && inp.parentElement !== due) due.appendChild(inp);
+    };
+    if (due && $("stDeadline")) {
+      due.setAttribute("data-date-anchor", "");
+      due.appendChild($("stDeadline"));
+      if (deadItem && !deadItem.querySelector("input, select, button")) deadItem.remove();
+    }
+    if (flagItem) flagItem.hidden = true;
     let flag = strip.querySelector(".urgent-flag");
     if (!flag) {
       flag = document.createElement("span");
@@ -17727,24 +17829,27 @@ function paintCardD3(t) {
       flag.textContent = "+ Flag";
       strip.appendChild(flag);
     }
-    [due, flag].forEach((chip) => {
-      if (!chip) return;
-      chip.classList.add("d3-editable");
-      chip.setAttribute("role", "button");
-      chip.tabIndex = 0;
-      chip.addEventListener("click", () => {
-        panel.hidden = !panel.hidden;
+    if (due) {
+      due.classList.add("d3-editable");
+      due.setAttribute("role", "button");
+      due.tabIndex = 0;
+      const openDead = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        $("stDeadline")?.showPicker();
+      };
+      due.addEventListener("click", openDead);
+      due.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") openDead(e);
       });
-    });
-    $("stDeadline")?.addEventListener("change", (e) => {
-      if (!due) return;
-      const m = String(e.target.value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      due.classList.remove("is-late", "is-ghost");
-      due.querySelector(".late-dot")?.remove();
-      due.textContent = m ? `${Number(m[3])} ${mon[Number(m[2]) - 1]}` : "+ Dead line";
-      if (!m) due.classList.add("is-ghost");
-    });
+    }
+    if (flag) {
+      flag.classList.add("d3-editable");
+      flag.setAttribute("role", "button");
+      flag.tabIndex = 0;
+      flag.addEventListener("click", () => $("stUrgentBtn")?.click());
+    }
+    $("stDeadline")?.addEventListener("change", paintDue);
     $("stUrgentBtn")?.addEventListener("click", () => {
       setTimeout(() => {
         const on = $("stUrgent")?.value === "1";
@@ -18370,7 +18475,7 @@ function openTask(id) {
         <select id="stMonth">${nearbyMonths()
           .map(
             (ym) =>
-              `<option value="${escapeHtml(ym)}"${taskMonth(t) === ym ? " selected" : ""}>${escapeHtml(monthLabel(ym))}</option>`,
+              `<option value="${escapeHtml(ym)}"${taskMonth(t) === ym ? " selected" : ""}${ym < calendarMonth() ? ' data-sub="past"' : ""}>${escapeHtml(monthLabel(ym))}</option>`,
           )
           .join("")}</select>
       </div>`
@@ -18382,7 +18487,7 @@ function openTask(id) {
         </div>${monthPick}${opsUrgent}`
     : canEditTime() && !play
     ? `<div class="ops-item"><label>Shifts</label>
-        <input id="stShifts" type="number" min="0" step="0.1" value="${t.shifts ?? ""}" />
+        <input id="stShifts" type="number" min="0" step="0.1" data-unit="h" value="${t.shifts ?? ""}" />
         <p class="status-hint" id="stHoursHint">${hoursFromShifts(t.shifts || 0)} h</p></div>
        <div class="ops-item"><label>Dead Line</label>
         <input id="stDeadline" type="date" value="${parseDeadlineIso(t.deadline)}" />
@@ -18469,7 +18574,7 @@ function openTask(id) {
   const cardKicker = [cardCode, clientMeta(taskClient || activeClientId()).label, cardLine].filter(Boolean).join(" · ");
   const shownName = cardParts.title || t.name;
   const titleHtml = canOps()
-    ? `<h2 class="task-name-display" id="stNameDisplay" title="Click to edit" tabindex="0">${escapeHtml(shownName)}</h2>
+    ? `<h2 class="task-name-display" id="stNameDisplay" data-tip="Click to edit" tabindex="0">${escapeHtml(shownName)}</h2>
       <input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" hidden />`
     : `<h2>${escapeHtml(shownName)}</h2>`;
   const due = deadlineMark(t);
@@ -19260,9 +19365,11 @@ function openTask(id) {
     const ym = String(e.target.value || "");
     const cur = taskMonth(t);
     if (!ym || ym === cur) return;
-    const ok = confirm(
-      `Move this project to ${monthLabel(ym)}?\n\nUse this only if the card was created in the wrong month. Excel, Drive, and hours follow. Do not use it to roll live work into the next month.`,
-    );
+    const ok = await LG.confirm({
+      title: `Move to ${monthLabel(ym)}?`,
+      text: `Move this project to ${monthLabel(ym)}?\n\nUse this only if the card was created in the wrong month. Excel, Drive, and hours follow. Do not use it to roll live work into the next month.`,
+      ok: "Move",
+    });
     if (!ok) {
       e.target.value = cur;
       return;
@@ -19692,7 +19799,12 @@ function openTask(id) {
     if (fromChip && saveBtn?.classList.contains("is-busy")) return;
     if (
       state.cardStale &&
-      !confirm("This card changed while it was open. Save anyway and overwrite the other write?")
+      !(await LG.confirm({
+        title: "Save over changes?",
+        text: "This card changed while it was open. Save anyway and overwrite the other write?",
+        ok: "Save anyway",
+        danger: true,
+      }))
     ) {
       return;
     }
@@ -19937,9 +20049,11 @@ function openTask(id) {
       }
       const alsoExcel = t.source && t.source !== "portal" ? " and the Excel row" : "";
       if (
-        !confirm(
-          `Rename this project on the board, the Drive folder, and the brief Doc${alsoExcel}?\n\n${t.name}\n→\n${nextName}`
-        )
+        !(await LG.confirm({
+          title: "Rename project?",
+          text: `Rename this project on the board, the Drive folder, and the brief Doc${alsoExcel}?\n\n${t.name}\n→\n${nextName}`,
+          ok: "Rename",
+        }))
       ) {
         return;
       }
@@ -20263,9 +20377,12 @@ async function closeDrawer(opts = {}) {
         ? state.cardChanged()
         : typeof state.cardDirty === "function" && state.cardDirty());
     if (uploading || unsaved) {
-      const ok = confirm(
-        uploading ? "A file is still uploading. Close anyway?" : "Close without saving?",
-      );
+      const ok = await LG.confirm({
+        title: "Close the card?",
+        text: uploading ? "A file is still uploading. Close anyway?" : "Close without saving?",
+        ok: "Close",
+        danger: true,
+      });
       if (!ok) return false;
     }
   }
@@ -20457,6 +20574,7 @@ function applyState(db, opts = {}) {
   // crew members the user just removed / is still editing.
   if (db && crewGuardingLocal()) preserveLocalCrewsOver(db);
   state.db = db;
+  rememberStudioSeatPeople(db?.people);
   if (!opts.keepFinance) {
     state.finApi = null;
     state.finApiMonth = null;
@@ -20528,7 +20646,7 @@ function paintSoundCtrl() {
   if (btn) {
     btn.classList.toggle("is-off", muted);
     btn.setAttribute("aria-pressed", muted ? "false" : "true");
-    btn.title = muted ? "Notice sound is off" : "Notice sound";
+    btn.setAttribute("data-tip", muted ? "Notice sound is off" : "Notice sound");
   }
   if (toggle) {
     toggle.textContent = muted ? "Sound off" : "Sound on";
@@ -21477,9 +21595,11 @@ $("emailApply").onclick = async () => {
   }
   const now = calendarMonth();
   if (state.month < now) {
-    const ok = confirm(
-      `The board is on ${monthLabel(state.month)}. Add these projects there, or cancel and switch to ${monthLabel(now)}?`,
-    );
+    const ok = await LG.confirm({
+      title: `Add to ${monthLabel(state.month)}?`,
+      text: `The board is on ${monthLabel(state.month)}. Add these projects there, or cancel and switch to ${monthLabel(now)}?`,
+      ok: "Add",
+    });
     if (!ok) return;
   }
   if (wait) wait.hidden = false;

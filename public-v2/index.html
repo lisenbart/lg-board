@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/lg-style.css?v=3" />
+  <link rel="stylesheet" href="assets/lg-style.css?v=4" />
   <link rel="stylesheet" href="assets/redesign-tokens.css?v=3" />
-  <link rel="stylesheet" href="assets/board.css?v=441" />
-  <link rel="stylesheet" href="assets/redesign.css?v=46" />
+  <link rel="stylesheet" href="assets/board.css?v=442" />
+  <link rel="stylesheet" href="assets/redesign.css?v=48" />
   <script>
     (function () {
       const host = location.hostname;
@@ -76,7 +76,7 @@
         <img class="brand-mark" src="assets/lg-monogram.png" width="30" height="30" alt="" />
         <div class="brand-word">Lisenbart Board<span>Games</span></div>
         <img class="brand-logo" src="assets/logo.png" alt="" hidden />
-        <button type="button" class="rail-pin" id="railPin" hidden aria-pressed="false" title="Pin sidebar open" aria-label="Pin sidebar open">
+        <button type="button" class="rail-pin" id="railPin" hidden aria-pressed="false" data-tip="Pin sidebar open" aria-label="Pin sidebar open">
           <svg class="rail-pin-glyph rail-pin-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/></svg>
           <svg class="rail-pin-glyph rail-pin-on" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 13v7"/></svg>
         </button>
@@ -91,11 +91,11 @@
         <div id="studioNav" class="nav-studio" hidden>
           <div class="nav-label gap">Cabinet · DL<span class="cab-dot" aria-hidden="true"></span></div>
           <!-- Order: Hours · Money · Settings (Calm · Brand S2). Bank lives under Money tabs. -->
-          <button type="button" class="nav-item cab" id="navCabHours" hidden title="Hours" aria-label="Hours"><svg class="cab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="cab-copy"><span class="cab-label">Hours</span><span class="cab-sub">hour bank, shifts</span></span></button>
-          <button type="button" class="nav-item cab" id="navCabMoney" hidden title="Money" aria-label="Money"><svg class="cab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v11"/></svg><span class="cab-copy"><span class="cab-label">Money</span><span class="cab-sub">month, payouts, bank</span></span></button>
-          <button type="button" class="nav-item cab" id="navCabSettings" hidden title="Settings" aria-label="Settings"><svg class="cab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="cab-copy"><span class="cab-label">Settings</span><span class="cab-sub">clients, team, crew</span></span></button>
+          <button type="button" class="nav-item cab" id="navCabHours" hidden aria-label="Hours"><svg class="cab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="cab-copy"><span class="cab-label">Hours</span><span class="cab-sub">hour bank, shifts</span></span></button>
+          <button type="button" class="nav-item cab" id="navCabMoney" hidden aria-label="Money"><svg class="cab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v11"/></svg><span class="cab-copy"><span class="cab-label">Money</span><span class="cab-sub">month, payouts, bank</span></span></button>
+          <button type="button" class="nav-item cab" id="navCabSettings" hidden aria-label="Settings"><svg class="cab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="cab-copy"><span class="cab-label">Settings</span><span class="cab-sub">clients, team, crew</span></span></button>
           <!-- Legacy id kept hidden for old listeners; Bank is a Money tab (S2). -->
-          <button type="button" class="nav-item cab" id="navCabOwnerFinance" hidden aria-hidden="true" tabindex="-1" title="Bank"></button>
+          <button type="button" class="nav-item cab" id="navCabOwnerFinance" hidden aria-hidden="true" tabindex="-1"></button>
         </div>
       </div>
       <div class="side-foot" id="sideFoot"></div>
@@ -117,12 +117,12 @@
           <button type="button" class="phone-mark-all" id="phoneInboxAllTop" hidden>Mark all read</button>
           <button type="button" class="phone-sync-btn" id="phoneBankSync" hidden>Sync</button>
           <div class="month-switch" id="monthSwitch">
-            <button type="button" class="month-btn" id="monthPrev" title="Previous month">‹</button>
+            <button type="button" class="month-btn" id="monthPrev" data-tip="Previous month" aria-label="Previous month">‹</button>
             <div class="month-now">
               <strong id="monthLabel">…</strong>
               <small id="monthMeta"></small>
             </div>
-            <button type="button" class="month-btn" id="monthNext" title="Next month">›</button>
+            <button type="button" class="month-btn" id="monthNext" data-tip="Next month" aria-label="Next month">›</button>
           </div>
           <div class="top-end">
             <div class="inbox-tools">
@@ -140,7 +140,7 @@
                 </div>
               </div>
               <div class="sound-ctrl" id="soundWrap">
-                <button type="button" class="inbox-btn sound-btn" id="soundBtn" aria-label="Notice sound" aria-expanded="false" aria-pressed="true" title="Notice sound">
+                <button type="button" class="inbox-btn sound-btn" id="soundBtn" aria-label="Notice sound" aria-expanded="false" aria-pressed="true" data-tip="Notice sound">
                   <svg class="sound-svg sound-on" viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M2.2 6.2h2L7.4 3.8v8.4L4.2 9.8h-2z" fill="currentColor"/>
                     <path d="M9.3 6.2a2.3 2.3 0 0 1 0 3.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
@@ -306,6 +306,7 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/app.js?v=675"></script>
+  <script src="assets/lg-controls.js?v=1"></script>
+  <script src="assets/app.js?v=678"></script>
 </body>
 </html>
