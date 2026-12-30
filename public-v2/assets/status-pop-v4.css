@@ -1,0 +1,187 @@
+/* fix14 · Status popup V4 — compact vertical popup, status buttons exactly the board pill size.
+   Desktop only (html:not(.phone-ui)). Colours come from the existing .st-* classes — not changed here.
+   Load AFTER fix13.css. */
+
+html:not(.phone-ui) .status-pop-bg .status-pop.status-pop {
+  width: max-content !important;
+  max-width: calc(100vw - 16px) !important;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: 0 !important;
+  background: #fff !important;
+  box-shadow: 0 14px 40px rgba(23,17,43,.22), 0 0 0 1px rgba(23,17,43,.05);
+}
+
+/* ---------- header: [now · current status]  Change status  [✕] ---------- */
+html:not(.phone-ui) .status-pop .status-pop-head.status-pop-head {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 10px 10px 10px 14px !important;
+  background: #fff !important;
+  border-bottom: 1px solid #efeff4;
+  border-radius: 0 !important;
+}
+html:not(.phone-ui) .status-pop .status-pop-now-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--now-bg, #8e8e93);
+  color: var(--now-fg, #fff);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+html:not(.phone-ui) .status-pop .status-pop-now-chip small { font-size: 11px; font-weight: 500; opacity: .85; }
+html:not(.phone-ui) #statusPopBg .status-pop .status-pop-head #statusPopTitle#statusPopTitle {
+  margin: 0 !important;
+  font-family: Figtree, Inter, -apple-system, system-ui, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.2;
+  color: #1c1c1e !important;
+  background: none !important;
+}
+html:not(.phone-ui) .status-pop #statusPopCurrent { display: none !important; } /* task name is not shown in V4 */
+/* the old "Current status · tap a new one below" hint is not shown in V4 */
+html:not(.phone-ui) .status-pop .status-pop-head.status-pop-head::before,
+html:not(.phone-ui) .status-pop .status-pop-head.status-pop-head::after { content: none !important; display: none !important; }
+html:not(.phone-ui) .status-pop .status-pop-head .status-pop-x.status-pop-x {
+  margin: 0 0 0 auto !important;
+  width: 32px; height: 32px;
+  flex: none;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: #ececf0 !important;
+  color: #48484a !important;
+  font: inherit; font-size: 14px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  padding: 0 !important;
+}
+html:not(.phone-ui) .status-pop .status-pop-x:hover { background: #e3e3e8 !important; }
+html:not(.phone-ui) .status-pop .status-pop-x:focus-visible { outline: 2px solid #9aa0c4; outline-offset: 2px; }
+
+/* the old footer "Cancel" is replaced by ✕ in the header */
+html:not(.phone-ui) #statusPopBg .status-pop .status-pop-actions-foot { display: none !important; }
+
+html:not(.phone-ui) .status-pop #statusPopNow:not([hidden]) { margin: 10px 14px 0 !important; }
+
+/* ---------- body: groups stacked, 2 columns of buttons; Done + Hold side by side ---------- */
+html:not(.phone-ui) .status-pop #statusPopGrid.is-phased {
+  display: grid !important;
+  grid-template-columns: 157px 157px !important;
+  column-gap: 8px !important;
+  row-gap: 0 !important;
+  padding: 6px 14px 14px !important;
+  margin: 0 !important;
+  width: max-content !important;
+}
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-group {
+  grid-column: 1 / -1;
+  display: block !important;
+  width: auto !important;
+  padding: 8px 0 0 !important;
+  margin: 0 !important;
+  border-top: 0 !important;
+}
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-group + .status-pop-group {
+  border-top: 1px solid #f2f2f4 !important;
+  margin-top: 8px !important;
+}
+/* Done and Hold share the last row: one column each, no divider between them */
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-group.is-done { grid-column: 1 / 2; }
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-group.is-hold { grid-column: 2 / 3; }
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-group.is-done + .status-pop-group.is-hold {
+  /* same top divider line as Done, so the row reads as one band */
+  border-top: 1px solid #f2f2f4 !important;
+}
+
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-phase {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  min-height: 0 !important;
+  margin: 0 0 6px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .06em !important;
+  text-transform: uppercase !important;
+  color: #8e8e93 !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+/* colour dot before the group label */
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-phase::before {
+  content: "";
+  width: 8px; height: 8px; border-radius: 2px; flex: none;
+  background: var(--grp-dot, #8e8e93);
+}
+
+html:not(.phone-ui) .status-pop #statusPopGrid .status-pop-items {
+  display: grid !important;
+  grid-template-columns: 157px 157px !important;
+  gap: 6px 8px !important;
+  width: max-content !important;
+  max-width: none !important;
+  min-width: 0;
+}
+html:not(.phone-ui) .status-pop #statusPopGrid .is-done .status-pop-items,
+html:not(.phone-ui) .status-pop #statusPopGrid .is-hold .status-pop-items {
+  grid-template-columns: 157px !important;
+}
+
+/* ---------- status buttons: exactly the board pill (157 × 30, r6, 13px / 500) ---------- */
+html:not(.phone-ui) .status-pop #statusPopGrid .status-btn.status-btn {
+  width: 157px !important;
+  min-width: 157px !important;
+  max-width: 157px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  flex: none !important;
+  padding: 0 8px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-content: center;
+  transition: filter .1s, transform .1s;
+}
+html:not(.phone-ui) .status-pop #statusPopGrid .status-btn:hover { filter: brightness(1.08); }
+html:not(.phone-ui) .status-pop #statusPopGrid .status-btn:active { transform: translateY(1px); }
+html:not(.phone-ui) .status-pop #statusPopGrid .status-btn:focus-visible { outline: 2px solid #9aa0c4; outline-offset: 2px; }
+html:not(.phone-ui) .status-pop #statusPopGrid .status-btn.is-current {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #a9aed0 !important; /* soft ring, no black contour */
+}
+
+/* performer view (only the next step): keep it as compact as the content */
+html:not(.phone-ui) .status-pop-bg.is-next-step .status-pop #statusPopGrid.is-phased { grid-template-columns: 157px !important; }
+html:not(.phone-ui) .status-pop-bg.is-next-step .status-pop #statusPopGrid .status-pop-group.is-done,
+html:not(.phone-ui) .status-pop-bg.is-next-step .status-pop #statusPopGrid .status-pop-group.is-hold { grid-column: 1 / -1; }
+html:not(.phone-ui) .status-pop-bg.is-next-step .status-pop #statusPopGrid .status-pop-items { grid-template-columns: 157px !important; }
+
+/* group dot = the board's own phase colour */
+html:not(.phone-ui) .status-pop .status-pop-group.is-work   { --grp-dot: var(--phase-work, #0086c0); }
+html:not(.phone-ui) .status-pop .status-pop-group.is-review { --grp-dot: var(--phase-review, #a25ddc); }
+html:not(.phone-ui) .status-pop .status-pop-group.is-client { --grp-dot: var(--phase-client, #ff158a); }
+html:not(.phone-ui) .status-pop .status-pop-group.is-fix    { --grp-dot: var(--phase-fix, #e2445c); }
+html:not(.phone-ui) .status-pop .status-pop-group.is-done   { --grp-dot: var(--phase-done, #00c875); }
+html:not(.phone-ui) .status-pop .status-pop-group.is-hold   { --grp-dot: var(--phase-paused, #333333); }
+html:not(.phone-ui) .status-pop .status-pop-group.is-start  { --grp-dot: var(--phase-start, #fdab3d); }
+
+/* phone: popup stays exactly as it is today */
+html.phone-ui .status-pop .status-pop-now-chip,
+html.phone-ui .status-pop .status-pop-x { display: none !important; }

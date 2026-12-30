@@ -11168,7 +11168,7 @@ function openStatusPop(t, anchor) {
   // Current status is the HEADER of the popup, not one of the choices.
   const head = bg.querySelector(".status-pop-head");
   const shortName = pipeTaskParts(t).title || t.name || "";
-  if (title) title.textContent = currentLabel;
+  if (title) title.textContent = isPhone() ? currentLabel : "Change status";
   if (currentEl) {
     currentEl.hidden = false;
     currentEl.textContent = shortName;
@@ -11184,6 +11184,31 @@ function openStatusPop(t, anchor) {
     head.style.setProperty("--now-bg", getComputedStyle(probe).backgroundColor);
     head.style.setProperty("--now-fg", getComputedStyle(probe).color);
     probe.remove();
+    if (!isPhone()) {
+      let chip = head.querySelector(".status-pop-now-chip");
+      if (!chip) {
+        chip = document.createElement("span");
+        chip.className = "status-pop-now-chip";
+        const nowWord = document.createElement("small");
+        nowWord.textContent = "now";
+        chip.appendChild(nowWord);
+        chip.appendChild(document.createElement("label"));
+      }
+      const chipLabel = chip.querySelector("label");
+      if (chipLabel) chipLabel.textContent = currentLabel;
+      if (title) head.insertBefore(chip, title);
+      else if (!chip.parentNode) head.appendChild(chip);
+      let closeBtn = head.querySelector(".status-pop-x");
+      if (!closeBtn) {
+        closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "status-pop-x";
+        closeBtn.setAttribute("aria-label", "Close");
+        closeBtn.textContent = "✕";
+        closeBtn.addEventListener("click", closeStatusPop);
+      }
+      head.appendChild(closeBtn);
+    }
   }
   if (now) {
     if (wait) {
