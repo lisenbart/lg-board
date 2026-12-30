@@ -10836,6 +10836,8 @@ function bindWhoPop(root) {
   });
 }
 
+let statusPopFromEl = null;
+let statusPopSkipPillClick = false;
 function clearStatusPopAnchor() {
   const bg = $("statusPopBg");
   const pop = bg?.querySelector(".status-pop");
@@ -10844,6 +10846,32 @@ function clearStatusPopAnchor() {
     pop.style.left = "";
     pop.style.top = "";
   }
+}
+function statusPopNodeFromEvent(e) {
+  const bg = $("statusPopBg");
+  const pop = bg?.querySelector(".status-pop");
+  let node = e.target;
+  if (!bg || !(node instanceof Node)) return null;
+  // Anchored backdrop lets the click through; the sheet backdrop is the target.
+  // Pierce the sheet so a second click on the same pill can stay closed.
+  if (node === bg || (bg.contains(node) && !(pop && pop.contains(node)))) {
+    const prev = bg.style.pointerEvents;
+    bg.style.pointerEvents = "none";
+    node = document.elementFromPoint(e.clientX, e.clientY) || node;
+    bg.style.pointerEvents = prev;
+  }
+  return node instanceof Element ? node : node?.parentElement || null;
+}
+function onStatusPopOutsidePointerDown(e) {
+  const bg = $("statusPopBg");
+  if (!bg || !bg.classList.contains("show")) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const pop = bg.querySelector(".status-pop");
+  if (pop && e.target instanceof Node && pop.contains(e.target)) return;
+  const under = statusPopNodeFromEvent(e);
+  const pill = under?.closest?.("[data-status-pop]");
+  statusPopSkipPillClick = Boolean(pill && statusPopFromEl && pill === statusPopFromEl);
+  closeStatusPop();
 }
 function closeStatusPop() {
   const bg = $("statusPopBg");
@@ -11325,6 +11353,8 @@ function openStatusPop(t, anchor) {
       .forEach((key) => paintFlat(key, statusPopLabel(t, key)));
   }
   clearStatusPopAnchor();
+  statusPopFromEl = anchor || null;
+  statusPopSkipPillClick = false;
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   const foot = bg.querySelector(".status-pop-actions-foot");
   if (foot) foot.hidden = isPhone();
@@ -11342,6 +11372,11 @@ function bindStatusPop(root) {
     el.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (statusPopSkipPillClick && el === statusPopFromEl) {
+        statusPopSkipPillClick = false;
+        return;
+      }
+      statusPopSkipPillClick = false;
       const t = state.db?.tasks?.find((row) => row.id === el.dataset.id);
       if (t) openStatusPop(t, el);
     });
@@ -21501,6 +21536,10 @@ $("drawerBg").addEventListener("pointerdown", (e) => {
   });
 });
 $("statusPopClose")?.addEventListener("click", closeStatusPop);
+// Anchored popups use pointer-events:none on the backdrop, so outside clicks
+// never hit #statusPopBg. Capture on the document closes the popup and leaves
+// the click for the control underneath.
+document.addEventListener("pointerdown", onStatusPopOutsidePointerDown, true);
 // Outside click closes the status sheet AND activates whatever was under the dimmer
 // (sidebar, another status chip, etc.) so the first click is not "eaten".
 $("statusPopBg")?.addEventListener("pointerdown", (e) => {
