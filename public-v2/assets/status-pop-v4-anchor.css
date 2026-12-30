@@ -1,0 +1,17 @@
+/* fix14 · anchored performer popup sizes to its content.
+   Loaded AFTER status-pop-v4.css. Desktop only. Pack file stays 1:1.
+   Beats look.css: html:not(.phone-ui) .status-pop-bg.is-anchored .modal.status-pop { width: 420px !important } */
+
+html:not(.phone-ui) #statusPopBg.status-pop-bg.is-anchored .modal.status-pop.status-pop {
+  width: max-content !important;
+  max-width: calc(100vw - 16px) !important;
+}
+
+html:not(.phone-ui) #statusPopBg.status-pop-bg.is-anchored #statusPopGrid.status-pop-grid:not(.is-phased) {
+  width: max-content !important;
+  max-width: none !important;
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: 157px !important;
+  justify-content: start !important;
+}
