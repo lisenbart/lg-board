@@ -1176,7 +1176,7 @@ html.phone-ui .guide-notes, html.phone-ui .ios-footnote { display: none !importa
 .fin-rates .fin-tax-line { flex-direction: row; align-items: center; }
 .sl-money .sl-approve { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--ink, var(--lg-ink)); cursor: pointer; user-select: none; }
 .sl-money .sl-approve input { width: auto; margin: 0; }
-.sl-money { border: 1.5px solid var(--lg-line-input); border-radius: var(--lg-r-md); padding: 12px 14px; margin: 0 0 12px; background: var(--lg-card); }
+.sl-money { border: 0; border-radius: var(--lg-r-md); padding: 12px 14px; margin: 0 0 12px; background: var(--lg-card); }
 .sl-money h3 { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0 0 12px; padding: 0 14px; background: var(--lg-card); border-bottom: 1px solid var(--lg-line-row); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lg-ink-3); box-sizing: border-box; }
 .sl-money h3 .d3-cnt { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--lg-ink-2); }
 .sl-money .field { margin: 10px 0 0; }
@@ -1517,7 +1517,7 @@ html.phone-ui .board-title-sub { color: var(--ink-muted); font-weight: 400; }
 .phone-board-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
 .phone-board-title { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 auto; }
 .phone-board-name { font-size: 16px; font-weight: 650; line-height: 1.3; letter-spacing: -0.02em; overflow-wrap: anywhere; word-break: break-word; }
-.phone-board-card .phone-status, .phone-board-card .pill.phone-status { flex: 0 0 auto; width: auto; min-width: 0; max-width: 46%; padding: 8px 10px; min-height: 36px; font-size: 12px; font-weight: 650; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-board-card .phone-status, .phone-board-card .pill.phone-status { flex: 0 0 auto; width: auto; min-width: 0; max-width: 46%; padding: 8px 10px; min-height: 36px; font-size: 12px; font-weight: 500; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-board-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
 .phone-board-card .phone-card-who { max-width: none; justify-content: flex-start; grid-column: auto; grid-row: auto; }
 .phone-board-bits { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
@@ -1533,7 +1533,7 @@ html.phone-ui .board-title-sub { color: var(--ink-muted); font-weight: 400; }
 .phone-dirs button.active { border-color: var(--blue); color: var(--blue); background: var(--lg-navy-soft); }
 .phone-card { display: grid; grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; width: 100%; max-width: 100%; min-height: 56px; overflow: hidden; text-align: left; border: 1px solid var(--line); border-radius: var(--lg-r-md); background: var(--lg-card); padding: 8px 10px 8px 6px; cursor: pointer; font: inherit; color: inherit; }
 .phone-card.is-urgent, .phone-card.has-note { box-shadow: none; }
-.phone-card .phone-status, .phone-card .pill.phone-status { grid-column: 1; grid-row: 1 / span 2; align-self: center; box-sizing: border-box; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); flex: 0 0 var(--status-pill-w); justify-content: center; align-items: center; text-align: center; padding: 6px 6px; font-size: 12px; font-weight: 650; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-card .phone-status, .phone-card .pill.phone-status { grid-column: 1; grid-row: 1 / span 2; align-self: center; box-sizing: border-box; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); flex: 0 0 var(--status-pill-w); justify-content: center; align-items: center; text-align: center; padding: 6px 6px; font-size: 12px; font-weight: 500; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-card-name { grid-column: 2; grid-row: 1; display: block; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .phone-card-meta { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 12px; line-height: 1.25; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-card-who { grid-column: 3; grid-row: 1 / span 2; align-self: center; display: inline-flex; align-items: center; justify-content: flex-end; min-height: 28px; max-width: 4.25rem; }
@@ -1692,7 +1692,7 @@ html:not(.hours-host) .ios-page { padding-bottom: 28px; }
 html:not(.hours-host) .ios-actions { padding-bottom: 8px; }
 html:not(.hours-host) .phone-card { min-height: 64px; width: 100%; max-width: none; padding: 12px 12px 12px 6px; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; gap: 3px 8px; grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto; }
 html:not(.hours-host) .phone-card:last-child { border-bottom: 1px solid var(--line); }
-html:not(.hours-host) .phone-card .phone-status { min-height: 40px; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); flex: 0 0 var(--status-pill-w); font-size: 13px; font-weight: 650; padding: 8px 6px; text-align: center; justify-content: center; }
+html:not(.hours-host) .phone-card .phone-status { min-height: 40px; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); flex: 0 0 var(--status-pill-w); font-size: 13px; font-weight: 500; padding: 8px 6px; text-align: center; justify-content: center; }
 html:not(.hours-host) .phone-card-name { letter-spacing: -0.02em; font-size: 16px; font-weight: 650; }
 html:not(.hours-host) .phone-card-meta { color: var(--muted); font-size: 13px; }
 html:not(.hours-host) .phone-card-who .who-face .avatar { width: 24px; height: 24px; font-size: 11px; }
@@ -1982,6 +1982,7 @@ button.pill{display:inline-flex;align-items:center;justify-content:center;line-h
 .pill.line-DD, .pill.line-DX, .pill.line-DS, .pill.line-DM, .pill[class*="line-"] { background: var(--brand-plum-soft); color: var(--brand-plum); font-weight: 800; border-radius: var(--lg-r-sm); width: auto; min-width: 0; max-width: none; font-size: 11px; height: 20px; min-height: 20px; padding: 0 7px; }
 
 .btn{justify-content:center;line-height:1;box-sizing:border-box;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;touch-action:manipulation;transition:filter var(--motion-press) var(--motion-ease-out);border-radius:var(--lg-r-sm);font-size:13px;font-weight:500;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);height:32px;min-height:32px;padding:0 var(--space-3);vertical-align:middle;}
+.btn.secondary, #ownerTaxSave { background: var(--lg-fill); color: var(--lg-ink); border: 0; box-shadow: none; font-weight: 600; }
 
 .month-now{line-height:1;box-sizing:border-box;text-align:center;border-left:1px solid var(--line);border-right:1px solid var(--line);min-width:104px;border:0;display:flex;align-items:center;justify-content:center;min-height:0;height:auto;padding:0 8px;}
 
@@ -2102,7 +2103,7 @@ button.phone-signout{display:flex;align-items:center;justify-content:center;widt
 .phone-test-ping { color: var(--link); font-weight: 700; }
 
 
-.pill.status-pop-btn,.cell-status .pill{font-weight:800;}
+.pill.status-pop-btn,.cell-status .pill{font-weight:500;}
 
 html:not(.phone-ui) .row[class*="tone-"]:not(.tint-fix):not(.tone-revision), html:not(.phone-ui) .row[class*="tone-"]:not(.tint-fix):not(.tone-revision) .frozen, html:not(.phone-ui) .row[class*="tone-"]:not(.tint-fix):not(.tone-revision) .meta { background: var(--surface); }
 html:not(.phone-ui) .row.tint-fix, html:not(.phone-ui) .row.tint-fix .frozen, html:not(.phone-ui) .row.tint-fix .meta, html:not(.phone-ui) .row.tone-revision, html:not(.phone-ui) .row.tone-revision .frozen, html:not(.phone-ui) .row.tone-revision .meta { background: var(--tone-fix); }
@@ -2397,7 +2398,7 @@ html:not(.phone) .btn:disabled, html:not(.phone) button.btn[disabled], html:not(
 html:not(.phone) .money-clients .ios-seg.is-on, html:not(.phone) .hours-page .money-clients .ios-seg.is-on { background: var(--brand-plum-soft) !important; color: var(--brand-plum) !important; border-color: color-mix(in srgb, var(--brand-plum) 35%, var(--lg-card)) !important; }
 html:not(.phone) .sp-table thead th,html:not(.phone) .fin-table th,html:not(.phone) .owner-fin-table th,html:not(.phone) .cols{text-transform:none !important;font-size:12px;letter-spacing:0.01em;color:var(--ink-muted, var(--lg-ink-2));font-weight:550;}
 
-.status-btn{display:inline-flex;align-items:center;margin:0;vertical-align:middle;border-radius:var(--lg-r-sm) !important;appearance:none;border:1.5px solid var(--lg-line-input);background:var(--lg-bg);color:var(--lg-ink-3);padding:7px 11px;cursor:pointer;width:var(--status-pill-w);max-width:var(--status-pill-w);box-sizing:border-box;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;height:var(--pill-h);min-height:var(--pill-h);font-weight:700;font-size:12.5px;min-width:150px;}
+.status-btn{display:inline-flex;align-items:center;margin:0;vertical-align:middle;border-radius:var(--lg-r-sm) !important;appearance:none;border:1.5px solid var(--lg-line-input);background:var(--lg-bg);color:var(--lg-ink-3);padding:7px 11px;cursor:pointer;width:var(--status-pill-w);max-width:var(--status-pill-w);box-sizing:border-box;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;height:var(--pill-h);min-height:var(--pill-h);font-weight:500;font-size:12.5px;min-width:150px;}
 
 .drawer .card-block, #drawer .card, #drawer .section-card { box-shadow: none; border: 0; border-radius: 0; background: transparent; }
 #drawer .drawer-section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }

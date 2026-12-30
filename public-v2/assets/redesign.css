@@ -170,7 +170,7 @@ html:not(.phone-ui) .pipe-cols > div:nth-child(2){display:flex;justify-content:c
 
 .who-face .avatar{width:24px;height:24px;border-radius:var(--lg-r-lg);color:var(--lg-card);font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin:0;box-shadow:0 0 0 1.5px var(--lg-card);}
 
-.pill, .calm-pipe .pill { width: var(--rd-cap-w); height: 26px; border-radius: var(--lg-r-sm); justify-content: center; font-size: 13px; font-weight: 600; color: var(--lg-card); border: 0; }
+.pill, .calm-pipe .pill { width: var(--rd-cap-w); height: 26px; border-radius: var(--lg-r-sm); justify-content: center; font-size: 13px; font-weight: 500; color: var(--lg-card); border: 0; }
 .due { position: relative; max-width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; padding-bottom: 0; display: flex; flex-direction: column; line-height: 16px; color: var(--rd-ink); }
 .due span { font-weight: 600; font-size: 13.5px; }
 .due small { font-weight: 500; font-size: 12px; color: var(--lg-ink-3) !important; }
@@ -675,7 +675,7 @@ html:not(.phone-ui) .guide-block h3 { font-size: 16px; margin: 0 0 8px; }
 html:not(.phone-ui) .guide-status-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 html:not(.phone-ui) .guide-status { border: 0; background: var(--rd-bg); border-radius: var(--lg-r-lg); }
 html:not(.phone-ui) .guide-status strong { display: none; }
-html:not(.phone-ui) .guide .guide-status .pill, html:not(.phone-ui) .guide .guide-pipe-out .pill, html:not(.phone-ui) .guide .pill { width: var(--lg-pill-w) !important; min-width: var(--lg-pill-w) !important; max-width: var(--lg-pill-w) !important; height: var(--lg-pill-h) !important; border-radius: var(--lg-r-sm) !important; font-size: 13px !important; font-weight: 600 !important; color: var(--lg-card) !important; }
+html:not(.phone-ui) .guide .guide-status .pill, html:not(.phone-ui) .guide .guide-pipe-out .pill, html:not(.phone-ui) .guide .pill { width: var(--lg-pill-w) !important; min-width: var(--lg-pill-w) !important; max-width: var(--lg-pill-w) !important; height: var(--lg-pill-h) !important; border-radius: var(--lg-r-sm) !important; font-size: 13px !important; font-weight: 500 !important; color: var(--lg-card) !important; }
 html:not(.phone-ui) .guide-status small { order: 2; color: var(--rd-muted); }
 html:not(.phone-ui) .guide-status p { order: 3; }
 html:not(.phone-ui) .guide-pipe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; background: transparent; border: 0; overflow: visible; }
@@ -736,7 +736,7 @@ html.phone-ui .phone-board-card{display:grid !important;grid-template-columns:mi
 html.phone-ui .phone-card{display:grid !important;grid-template-columns:minmax(0, 1fr) 128px 38px !important;grid-template-rows:50px !important;align-items:center;gap:8px;height:50px !important;min-height:50px !important;padding:0 12px !important;border:0 !important;border-bottom:1px solid var(--rd-line-row) !important;border-radius:0 !important;background:var(--lg-card) !important;box-shadow:none !important;}
 
 html.phone-ui .phone-card-name { letter-spacing: 0; grid-column: 1 !important; grid-row: 1 !important; font-size: 14.5px !important; font-weight: 600 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--rd-ink); }
-html.phone-ui .phone-card .phone-status, html.phone-ui .phone-card .pill.phone-status { grid-column: 2 !important; grid-row: 1 !important; width: 128px !important; min-width: 128px !important; max-width: 128px !important; height: 26px !important; min-height: 26px !important; border-radius: var(--lg-r-sm) !important; font-size: 12px !important; font-weight: 600 !important; padding: 0 8px !important; }
+html.phone-ui .phone-card .phone-status, html.phone-ui .phone-card .pill.phone-status { grid-column: 2 !important; grid-row: 1 !important; width: 128px !important; min-width: 128px !important; max-width: 128px !important; height: 26px !important; min-height: 26px !important; border-radius: var(--lg-r-sm) !important; font-size: 12px !important; font-weight: 500 !important; padding: 0 8px !important; }
 html.phone-ui .phone-card-who { grid-column: 3 !important; grid-row: 1 !important; justify-self: end; width: 38px; display: flex; justify-content: flex-end; }
 html.phone-ui .phone-card-who .who-faces { display: flex; border: 0; background: transparent; padding: 0; }
 html.phone-ui .phone-card-meta { font-size: 12px; color: var(--ink-muted); display: none !important; }
@@ -1319,7 +1319,7 @@ html.client-page.hours-host .door-table thead th { height: 38px; background: var
 html.client-page.hours-host .door-table .d-grp > * { background: var(--lg-card); color: var(--lg-ink); font-weight: 700; }
 html.client-page.hours-host .door-table .d-tot > * { height: 42px; border-bottom: 0; background: var(--lg-line-input); color: var(--rd-side); font-weight: 700; }
 html.client-page.hours-host .door-table .cell-st { padding: 0 5px; }
-html.client-page.hours-host .door-table .pill { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; max-width: none; height: 30px; margin: 0; padding: 0 6px; border-radius: var(--lg-r-sm); font-size: 13px; font-weight: 600; white-space: nowrap; }
+html.client-page.hours-host .door-table .pill { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; max-width: none; height: 30px; margin: 0; padding: 0 6px; border-radius: var(--lg-r-sm); font-size: 13px; font-weight: 500; white-space: nowrap; }
 html.client-page.hours-host .door-table .cell-num { font-variant-numeric: tabular-nums; }
 @media (max-width: 640px){
 html.client-page.hours-host .main { padding: 0 16px 32px; }
@@ -1699,7 +1699,7 @@ html:not(.phone-ui) .hours-page .sp-table th:first-child, html:not(.phone-ui) .h
 html:not(.phone-ui) .hours-page .sp-table th:last-child, html:not(.phone-ui) .hours-page .sp-table td:last-child { border-right: 0 !important; }
 html:not(.phone-ui) .hours-page .sp-table td.sp-st{width:168px !important;min-width:168px !important;max-width:168px !important;padding:0 5px !important;}
 
-html:not(.phone-ui) .hours-page .sp-table td.sp-st .pill, html:not(.phone-ui) .hours-page .sp-table .sp-st .pill { display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; height: 30px !important; border-radius: var(--lg-r-sm) !important; font-size: 13px !important; }
+html:not(.phone-ui) .hours-page .sp-table td.sp-st .pill, html:not(.phone-ui) .hours-page .sp-table .sp-st .pill { display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; height: 30px !important; border-radius: var(--lg-r-sm) !important; font-size: 13px !important; font-weight: 500 !important; }
 html:not(.phone-ui) .hours-page .sp-table tr.sp-dir-total td { background: var(--lg-card) !important; font-weight: 700 !important; border-bottom: 0 !important; }
 html:not(.phone-ui) .hours-page .sp-table td.sp-num{min-width:88px !important;max-width:88px !important;text-align:center !important;width:88px !important;}
 html:not(.phone-ui) .hours-page .sp-table th.sp-num{min-width:88px !important;max-width:88px !important;text-align:center !important;width:88px !important;}
@@ -1790,7 +1790,9 @@ html #drawer.d3 .d3-more-item.danger { color: var(--lg-red) !important; }
 html #drawer.d3 .drawer-head h2 { font-size: 24px !important; font-weight: 800 !important; margin: 4px 0 12px !important; letter-spacing: -.01em; }
 
 
-html #drawer.d3 .drawer-meta-strip .meta-stat { background: var(--lg-bg) !important; color: var(--d3-ink) !important; border: 0 !important; }
+html #drawer.d3 .drawer-meta-strip .meta-stat { position: relative; background: var(--lg-bg) !important; color: var(--d3-ink) !important; border: 0 !important; }
+html #drawer.d3 .drawer-meta-strip .meta-stat .lg-date { position: absolute; inset: 0; width: 100% !important; min-width: 0 !important; height: 100% !important; opacity: 0; pointer-events: none; }
+html #drawer.d3 .drawer-meta-strip .meta-stat input#stDeadline { position: absolute !important; }
 
 html #drawer.d3 .drawer-meta-strip .urgent-flag { background: var(--lg-red-soft) !important; color: var(--lg-red-ink) !important; border: 0 !important; }
 html #drawer.d3 .drawer-meta-strip .meta-stat.is-ghost{background:transparent !important;color:var(--d3-mute) !important;border:1px dashed var(--lg-line-input) !important;font-weight:500 !important;}
@@ -1981,9 +1983,11 @@ html #drawer.d3 .d3-lbl.d3-bh,
 html #drawer.d3 label.d3-bh,
 html #drawer.d3 .notes-head.d3-bh,
 html #drawer.d3 .pin-head.d3-bh,
+html #drawer.d3 #pinFold > .pin-head.d3-bh,
+html #drawer.d3 #notesFold > .notes-head.d3-bh,
 html #drawer.d3 .sl-money > h3 {
   display: flex !important; align-items: center !important; gap: 8px !important;
-  min-height: 40px; height: auto !important; margin: 0 0 12px !important; padding: 0 14px !important;
+  min-height: 40px; height: auto !important; margin: 0 !important; padding: 0 14px !important;
   background: var(--lg-card) !important;
   border: 0 !important;
   border-bottom: 1px solid var(--lg-line-row) !important;
@@ -2334,53 +2338,3 @@ html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi.is-hero b{font-si
 
 html:not(.phone-ui) .hours-page .hours-kpis .kpi small, html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi small { display: none !important; }
 html.phone-ui .status-pop .status-pop-now-chip, html.phone-ui .status-pop .status-pop-x { display: none !important; }
-
-/* fix16 · card leftovers that later rules would otherwise restyle */
-.btn.secondary, button.btn.secondary, #ownerTaxSave {
-  background: var(--lg-fill) !important;
-  color: var(--lg-ink) !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  font-weight: 600;
-}
-.pill, button.pill, .status-btn, .sp-table .pill { font-weight: 500 !important; }
-html #drawer.d3 .drawer-meta-strip .meta-stat { position: relative; }
-html #drawer.d3 .drawer-meta-strip .meta-stat .lg-date {
-  position: absolute; inset: 0; width: 100% !important; min-width: 0 !important; height: 100% !important;
-  opacity: 0; pointer-events: none;
-}
-html #drawer.d3 .drawer-meta-strip .meta-stat input#stDeadline { position: absolute !important; }
-html #drawer.d3 .drawer-body > .d3-blk,
-html #drawer.d3 .drawer-body > .help-split.d3-blk,
-html #drawer.d3 .drawer-body > .status-history.d3-blk,
-html #drawer.d3 section.d3-files.d3-blk,
-html #drawer.d3 .sl-money {
-  background: var(--lg-card) !important;
-  border-radius: var(--lg-r-lg) !important;
-  box-shadow: none !important;
-  border: 0 !important;
-  overflow: hidden;
-}
-html #drawer.d3 .drawer-body > .help-split > label.d3-bh,
-html #drawer.d3 .drawer-body > .d3-blk > .d3-bh,
-html #drawer.d3 .d3-lbl.d3-bh,
-html #drawer.d3 label.d3-bh,
-html #drawer.d3 .notes-head.d3-bh,
-html #drawer.d3 .pin-head.d3-bh,
-html #drawer.d3 .sl-money > h3 {
-  display: flex !important; align-items: center !important; gap: 8px !important;
-  min-height: 40px; height: auto !important; margin: 0 !important; padding: 0 14px !important;
-  background: var(--lg-card) !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--lg-line-row) !important;
-  font-size: 11px !important; font-weight: 700 !important; letter-spacing: .06em !important;
-  text-transform: uppercase !important; color: var(--lg-ink-3) !important;
-  box-sizing: border-box; width: 100% !important;
-}
-html #drawer.d3 .d3-bh .d3-cnt,
-html #drawer.d3 .sl-money > h3 .d3-cnt {
-  margin-left: auto !important;
-  font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0 !important;
-  text-transform: none !important; color: var(--lg-ink-2) !important;
-}
-html #drawer.d3 .d3-lbl.d3-bh > :not(.d3-cnt) { letter-spacing: 0 !important; text-transform: none !important; font-weight: 600 !important; color: var(--lg-ink-2) !important; }
