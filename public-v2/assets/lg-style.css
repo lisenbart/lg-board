@@ -131,7 +131,7 @@
 /* ---- scoped legacy palettes that bypass :root ---- */
 
 /* Hours / report tables (board.css .sp-report) — were blue #eaf1f7 / #dce7f1 / #3d4f63 */
-html body .sp-report.sp-report {
+.sp-report {
   --sp-head: var(--lg-head);
   --sp-sec: var(--lg-card);
   --sp-sec-sum: var(--lg-card);
@@ -141,8 +141,8 @@ html body .sp-report.sp-report {
   --sp-ink-strong: var(--lg-ink);
 }
 
-/* Task card (card-d3.css) */
-html body #drawer#drawer.d3 {
+/* Task card */
+#drawer.d3 {
   --d3-bg: var(--lg-bg);
   --d3-card: var(--lg-card);
   --d3-line: var(--lg-line-row);
@@ -151,10 +151,6 @@ html body #drawer#drawer.d3 {
   --d3-mute: var(--lg-ink-3);
   --d3-faint: var(--lg-ink-4);
   --d3-navy: var(--lg-navy);
-}
-
-/* Task card final (card-d3-final.css) — --f-ground #E5E5EB was the bluish ground under the inputs */
-html body #drawer#drawer#drawer#drawer.drawer.d3 {
   --f-ink: var(--lg-ink);
   --f-ink2: var(--lg-ink-2);
   --f-meta: var(--lg-ink-2);
