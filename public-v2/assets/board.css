@@ -1243,7 +1243,7 @@ html.phone-ui .guide-notes, html.phone-ui .ios-footnote { display: none !importa
 .xl-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding: 8px 12px; border-bottom: 1px solid var(--lg-line); background: var(--lg-card); }
 .xl-caption strong { font-size: 13px; font-weight: 500; }
 .xl-caption span { color: var(--muted); font-size: 12px; }
-.xl-scroll { overflow: auto; max-height: calc(100vh - 250px); }
+.xl-scroll { overflow: auto; overflow-x: auto; max-height: calc(100vh - 250px); }
 
 .xl-table th{border:1px solid var(--lg-line);padding:4px 8px;text-align:center;vertical-align:middle;white-space:nowrap;height:22px;}
 
@@ -1251,27 +1251,27 @@ html.phone-ui .guide-notes, html.phone-ui .ios-footnote { display: none !importa
 
 
 
-.xl-table tfoot td.xl-name-f{text-align:left;width:var(--xl-name-width);min-width:var(--xl-name-width);max-width:var(--xl-name-width);overflow:hidden;text-overflow:ellipsis;}
+.xl-table tfoot td.xl-name-f{text-align:left;overflow:hidden;text-overflow:ellipsis;}
 
-.xl-proj-h{text-align:left;width:var(--xl-name-width);min-width:var(--xl-name-width);max-width:var(--xl-name-width);text-overflow:ellipsis;position:sticky;left:var(--status-pill-w);z-index:4;background:var(--lg-head);overflow:visible;}
+.xl-proj-h{text-align:left;text-overflow:ellipsis;position:sticky;left:calc(var(--lg-pill-w) + 16px);z-index:4;background:var(--lg-head);overflow:visible;}
 
-.xl-table td.xl-name{text-align:left;width:var(--xl-name-width);min-width:var(--xl-name-width);max-width:var(--xl-name-width);overflow:hidden;text-overflow:ellipsis;position:sticky;left:var(--status-pill-w);background:var(--lg-card);z-index:1;}
+.xl-table td.xl-name{text-align:left;overflow:hidden;text-overflow:ellipsis;position:sticky;left:calc(var(--lg-pill-w) + 16px);background:var(--lg-card);z-index:1;}
 
-.xl-sec th.xl-name-h{text-align:left;width:var(--xl-name-width);min-width:var(--xl-name-width);max-width:var(--xl-name-width);overflow:hidden;text-overflow:ellipsis;position:sticky;left:var(--status-pill-w);background:var(--lg-head);z-index:2;}
+.xl-sec th.xl-name-h{text-align:left;overflow:hidden;text-overflow:ellipsis;position:sticky;left:calc(var(--lg-pill-w) + 16px);background:var(--lg-head);z-index:2;}
 
 
-.xl-st-h{width:var(--status-pill-w);min-width:var(--status-pill-w);max-width:var(--status-pill-w);padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
-.xl-sec th.xl-line{font-weight:700;letter-spacing:0.02em;width:var(--status-pill-w);min-width:var(--status-pill-w);max-width:var(--status-pill-w);padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
-.xl-table tfoot td:first-child{width:var(--status-pill-w);min-width:var(--status-pill-w);max-width:var(--status-pill-w);padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
+.xl-st-h{padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
+.xl-sec th.xl-line{font-weight:700;letter-spacing:0.02em;padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
+.xl-table tfoot td:first-child{padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
 
-.xl-table td.xl-st{width:var(--status-pill-w);min-width:var(--status-pill-w);max-width:var(--status-pill-w);padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-card);text-align:center;vertical-align:middle;overflow:hidden;}
+.xl-table td.xl-st{padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-card);text-align:center;vertical-align:middle;overflow:visible;}
 
 .xl-table td.xl-st .pill { margin: 0; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); box-sizing: border-box; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xl-col-splitter { position: absolute; top: 0; right: -6px; bottom: 0; width: 12px; cursor: col-resize; z-index: 5; touch-action: none; }
 .xl-col-splitter::after { content: ""; position: absolute; top: 4px; bottom: 4px; left: 5px; width: 2px; border-radius: var(--lg-r-sm); background: var(--lg-line-input); }
 .xl-col-splitter:hover::after, .xl-wrap.is-resizing .xl-col-splitter::after { background: var(--blue); width: 3px; left: 4px; }
 .xl-wrap.is-resizing .xl-table { pointer-events: none; }
-.xl-person { min-width: 64px; font-weight: 500; }
+.xl-person { font-weight: 500; }
 .xl-num { font-variant-numeric: tabular-nums; }
 .xl-row { cursor: pointer; }
 .xl-row:hover td.xl-name { background: var(--lg-head); }
@@ -1286,6 +1286,22 @@ html.phone-ui .guide-notes, html.phone-ui .ios-footnote { display: none !importa
 .xl-hit { cursor: pointer; }
 .xl-hit:hover { background: var(--lg-blue-soft); }
 .xl-table tfoot td { background: var(--lg-fill); font-weight: 500; }
+
+/* fix19 · Table · widths live only on <col> */
+.xl-table { table-layout: fixed; width: 100%; }
+.xl-table col.xl-c-st { width: calc(var(--lg-pill-w) + 16px); }
+.xl-table col.xl-c-name { width: var(--xl-name-width, 420px); }
+.xl-table col.xl-c-num { width: 72px; }
+.xl-table col.xl-c-date { width: 96px; }
+.xl-table col.xl-c-person { width: 96px; }
+.xl-table col.xl-c-fill { width: auto; }
+.xl-table th, .xl-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xl-table td.xl-st, .xl-table th.xl-st-h, .xl-table th.xl-line { overflow: visible; }
+.xl-table .xl-fill-cell { border-right: 0 !important; background: transparent !important; padding: 0 !important; }
+.xl-table thead th.xl-person { text-align: center; white-space: normal; line-height: 1.2; padding: 7px 6px; height: auto; }
+.xl-table thead th.xl-person b { display: block; font-size: 12px; font-weight: 700; color: var(--lg-ink); letter-spacing: 0; text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xl-table thead th.xl-person span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lg-ink-3); }
+.xl-table tr.xl-sec th.xl-seat-empty { color: transparent; }
 
 .sp-report.is-projects { --sp-rest-width: var(--sp-st-width); }
 .sp-report.is-no-shifts { --sp-rest-width: calc(var(--sp-st-width) + (2 * var(--sp-num-width))); }
@@ -2363,7 +2379,7 @@ html:not(.phone) #board { padding: 20px 24px 40px; display: flex; flex-direction
 .page-toolbar .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .board-table{width:max-content;max-width:100%;table-layout:fixed;}
 .sp-table{min-width:calc(var(--sp-name-width) + var(--sp-rest-width));border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;max-width:100%;table-layout:fixed;}
-.xl-table{border-collapse:collapse;min-width:100%;font-weight:400;font-family:var(--font-sans);font-size:13.5px;width:max-content;max-width:100%;table-layout:fixed;}
+.xl-table{border-collapse:collapse;min-width:100%;font-weight:400;font-family:var(--font-sans);font-size:13.5px;width:100%;table-layout:fixed;}
 .fin-table{border-collapse:collapse;width:max-content;max-width:100%;table-layout:fixed;}
 .owner-fin-table{border-collapse:collapse;font-size:0.92rem;width:max-content;max-width:100%;table-layout:fixed;}
 
@@ -2497,7 +2513,7 @@ html:not(.phone) #drawer .notes-file, html:not(.phone) #drawer .file-chip { disp
 html:not(.phone) #drawer .notes-file .notes-file-x, html:not(.phone) #drawer .file-chip .chip-x, html:not(.phone) #drawer .attach-chip .x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin: 0; }
 html:not(.phone) #drawer:not(.d3) .drawer-actions .btn.primary, html:not(.phone) #drawer:not(.d3) .drawer-actions .btn.primary.card-save { background: var(--brand-plum) !important; border-color: var(--brand-plum) !important; color: var(--lg-card) !important; }
 html:not(.phone) #drawer:not(.d3) .drawer-actions .btn.primary:disabled, html:not(.phone) #drawer:not(.d3) .drawer-actions .btn.primary.card-save:disabled { opacity: 0.4 !important; }
-html:not(.phone) .xl-wrap { width: fit-content; max-width: 100%; }
+html:not(.phone) .xl-wrap { width: 100%; max-width: 100%; }
 html:not(.phone) .xl-table thead th{text-transform:none !important;font-size:12px;font-weight:550;letter-spacing:0.01em;color:var(--ink-muted);}
 html:not(.phone) .xl-sec th{text-transform:none !important;font-size:12px;font-weight:550;letter-spacing:0.01em;color:var(--ink-muted);}
 

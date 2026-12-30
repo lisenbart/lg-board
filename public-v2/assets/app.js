@@ -124,6 +124,7 @@ const NAME_WIDTH_MIN = 240;
 const XL_NAME_WIDTH_KEY = "lg-xl-name-width";
 const XL_NAME_WIDTH_DEFAULT = 420;
 const XL_NAME_WIDTH_MIN = 200;
+const XL_NAME_WIDTH_MAX = 520;
 const HOURS_NAME_WIDTH_KEY = "lg-hours-name-width";
 const HOURS_NAME_WIDTH_DEFAULT = 420;
 const HOURS_NAME_WIDTH_MIN = 200;
@@ -5443,7 +5444,7 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Tasks",
     });
     if (!isPhone()) tabs.push({ id: "timeline", label: "Timeline" });
-    tabs.push({ id: "excel", label: "Excel" });
+    tabs.push({ id: "excel", label: "Table" });
     tabs.push({ id: "guide", label: "How it works" });
   }
   // Legacy Ready to send tab → Pipeline (To Client KPI removed).
@@ -9186,14 +9187,27 @@ function renderExcelSheet() {
   };
   const allHours = tasks.reduce((s, t) => s + projectHours(t), 0);
   const allShifts = tasks.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
-  const nameHeads = people.map((p) => `<th class="xl-person" data-tip="${escapeHtml(p.name)}">${escapeHtml(p.name)}</th>`).join("");
   const usedSeats = {};
-  const emplHeads = people
-    .map((p) => {
-      const seat = excelSeatLabel(p, usedSeats);
-      return `<th data-tip="${escapeHtml(p.name)} · ${escapeHtml(seat)}">${escapeHtml(seat)}</th>`;
-    })
+  const personHeads = people.map((p) => {
+    const seat = excelSeatLabel(p, usedSeats);
+    return { p, seat };
+  });
+  const nameHeads = personHeads
+    .map(
+      ({ p, seat }) =>
+        `<th class="xl-person" data-tip="${escapeHtml(p.name)} · ${escapeHtml(seat)}"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(seat)}</span></th>`,
+    )
     .join("");
+  const emplHeads = personHeads.map(() => `<th class="xl-seat-empty"></th>`).join("");
+  const fillHead = `<th class="xl-fill-cell"></th>`;
+  const fillCell = `<td class="xl-fill-cell"></td>`;
+  const colgroup = `<colgroup>
+            <col class="xl-c-st" />
+            <col class="xl-c-name" />
+            ${play ? `<col class="xl-c-num" />` : `<col class="xl-c-num" /><col class="xl-c-num" /><col class="xl-c-date" />`}
+            ${people.map(() => `<col class="xl-c-person" />`).join("")}
+            <col class="xl-c-fill" />
+          </colgroup>`;
 
   const rowHtml = (t) => {
     const cells = people
@@ -9216,6 +9230,7 @@ function renderExcelSheet() {
       <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" data-tip="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
       ${meta}
       ${cells}
+      ${fillCell}
     </tr>`;
   };
 
@@ -9228,7 +9243,7 @@ function renderExcelSheet() {
       : `<th>Shifts</th><th>Hours</th><th>Dead line</th>`;
     return `<tbody>
       <tr class="xl-sec">
-        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}
+        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}${fillHead}
       </tr>
       ${rows.map(rowHtml).join("")}
     </tbody>`;
@@ -9248,12 +9263,14 @@ function renderExcelSheet() {
     <section class="xl-wrap${xlSized}" style="--xl-name-width:${nameW}px">
       <div class="xl-scroll">
         <table class="xl-table">
+          ${colgroup}
           <thead>
             <tr>
               <th class="xl-st-h"></th>
               <th class="xl-proj-h">${state.month.slice(0, 4)} project</th>
               ${headPad}
               ${nameHeads}
+              ${fillHead}
             </tr>
           </thead>
           ${boardLines(tasks)
@@ -9266,6 +9283,7 @@ function renderExcelSheet() {
               <td class="xl-name-f">total</td>
               ${footMeta}
               ${totals}
+              ${fillCell}
             </tr>
           </tfoot>
         </table>
@@ -11673,17 +11691,15 @@ function bindSplitter(group) {
 function savedXlNameWidthOrZero() {
   const n = Number(localStorage.getItem(XL_NAME_WIDTH_KEY));
   if (!Number.isFinite(n) || n < XL_NAME_WIDTH_MIN) return 0;
-  return Math.round(n);
+  return Math.round(Math.min(n, XL_NAME_WIDTH_MAX));
 }
 
 function savedXlNameWidth() {
   return savedXlNameWidthOrZero() || XL_NAME_WIDTH_DEFAULT;
 }
 
-function xlNameWidthMax(wrap) {
-  const scroll = wrap?.querySelector(".xl-scroll");
-  const visible = scroll?.clientWidth || wrap?.clientWidth || 0;
-  return Math.max(XL_NAME_WIDTH_MIN, visible - 220);
+function xlNameWidthMax() {
+  return XL_NAME_WIDTH_MAX;
 }
 
 function applyXlNameWidth(wrap, px) {

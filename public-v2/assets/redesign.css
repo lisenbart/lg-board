@@ -232,9 +232,7 @@ html:not(.phone-ui) .hours-kpis .kpi, html:not(.phone-ui) .money-page .fin-kpis 
 html:not(.phone-ui) .hours-kpis .kpi small, html:not(.phone-ui) .money-page .fin-kpis .kpi small, html:not(.phone-ui) .owner-fin .fin-kpis .kpi small { font-size: 11px; }
 html:not(.phone-ui) .calm-bank .fin-table th,html:not(.phone-ui) .calm-bank .fin-table td{padding-left:8px !important;padding-right:8px !important;}
 
-html:not(.phone-ui) .xl-st-h, html:not(.phone-ui) .xl-table td.xl-st, html:not(.phone-ui) .xl-sec th.xl-line, html:not(.phone-ui) .xl-table tfoot td:first-child { width: 118px !important; min-width: 118px !important; max-width: 118px !important; }
-html:not(.phone-ui) .xl-table td.xl-st .pill { width: 108px !important; min-width: 0 !important; max-width: 108px !important; font-size: 11px; }
-html:not(.phone-ui) .xl-proj-h, html:not(.phone-ui) .xl-table td.xl-name, html:not(.phone-ui) .xl-sec th.xl-name-h { left: 118px; }
+html:not(.phone-ui) .xl-proj-h, html:not(.phone-ui) .xl-table td.xl-name, html:not(.phone-ui) .xl-sec th.xl-name-h { left: calc(var(--lg-pill-w) + 16px); }
 html:not(.phone-ui) #deskToolbar .search-wrap:focus-within, html:not(.phone-ui) #deskToolbar .search-wrap.is-filled { flex: 0 0 200px; width: 200px; min-width: 200px; max-width: 200px; }
 html:not(.phone-ui) #deskToolbar .search-wrap:focus-within .search, html:not(.phone-ui) #deskToolbar .search-wrap.is-filled .search { width: 100%; min-width: 0; padding: 0 28px 0 28px; color: var(--rd-ink); font-size: 13.5px; background-image: none; }
 html:not(.phone-ui) #deskToolbar .search-wrap:focus-within .search::placeholder, html:not(.phone-ui) #deskToolbar .search-wrap.is-filled .search::placeholder { color: var(--rd-muted); }
@@ -1263,9 +1261,9 @@ html:not(.phone-ui) .pipe-col-splitter:hover::after{background:var(--lg-blue);wi
 html:not(.phone-ui) .pipe-page.is-resizing .pipe-col-splitter::after{background:var(--lg-blue);width:3px;left:5px;}
 
 html.in-app .pipe-col-splitter, html.in-app .xl-col-splitter, html.in-app .sp-col-splitter, html.in-app .col-splitter, html.in-app .pipe-col-splitter *, html.in-app .xl-col-splitter *, html.in-app .sp-col-splitter *, html.in-app .col-splitter * { cursor: col-resize !important; }
-html:not(.phone-ui) .xl-wrap{position:relative;background:var(--lg-card);border-radius:var(--lg-r-lg);overflow:hidden;--xl-status-w:calc(var(--status-pill-w) + 20px);}
+html:not(.phone-ui) .xl-wrap{position:relative;background:var(--lg-card);border-radius:var(--lg-r-lg);overflow:hidden;--xl-status-w:calc(var(--lg-pill-w) + 16px);}
 
-html:not(.phone-ui) .xl-st-h, html:not(.phone-ui) .xl-table td.xl-st, html:not(.phone-ui) .xl-sec th.xl-line, html:not(.phone-ui) .xl-table tfoot td:first-child { width: var(--xl-status-w) !important; min-width: var(--xl-status-w) !important; max-width: var(--xl-status-w) !important; padding: 0 8px !important; overflow: visible; }
+html:not(.phone-ui) .xl-st-h, html:not(.phone-ui) .xl-table td.xl-st, html:not(.phone-ui) .xl-sec th.xl-line, html:not(.phone-ui) .xl-table tfoot td:first-child { padding: 0 8px !important; overflow: visible; }
 
 html:not(.phone-ui) .xl-table td.xl-st .pill { width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); height: var(--lg-pill-h-compact); min-height: var(--lg-pill-h-compact); border-radius: var(--lg-r-sm); font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 html:not(.phone-ui) .status-pop .status-pop-head.is-now { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; margin: 0; padding: 10px 10px 10px 14px; background: var(--lg-card); color: var(--lg-ink); }
@@ -1568,7 +1566,7 @@ html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(140px, 1fr) calc(v
 html:not(.phone-ui) .cab-table{background:var(--lg-card);border-radius:var(--lg-r-lg);overflow:hidden;width:100%;min-width:0;overflow-x:hidden !important;max-width:100%;}
 
 
-html:not(.phone-ui) .xl-scroll{overflow-y:auto;overflow-x:hidden;}
+html:not(.phone-ui) .xl-scroll{overflow-y:auto;overflow-x:auto;}
 
 
 html:not(.phone-ui) .tl-row{grid-template-columns:minmax(140px, 240px) minmax(0, 1fr);}
@@ -1601,17 +1599,28 @@ html:not(.phone-ui) .money-page .overview-table th:nth-child(2), html:not(.phone
 html:not(.phone-ui) .cab-table-head{display:grid;align-items:center;padding:0 16px;border:0;text-align:left;font:inherit;color:var(--rd-muted) !important;font-size:12px;font-weight:600;min-height:36px;text-transform:none !important;letter-spacing:0 !important;background:transparent !important;width:100% !important;max-width:100%;grid-template-columns:minmax(120px, 1.2fr) minmax(110px, 1fr) minmax(100px, 1fr) minmax(90px, 1fr) 80px !important;min-width:0 !important;}
 html:not(.phone-ui) .cab-table-row{display:grid;align-items:center;min-height:48px;padding:0 16px;border:0;background:var(--lg-card);text-align:left;font:inherit;border-top:1px solid var(--rd-line-row);cursor:pointer;width:100% !important;max-width:100%;grid-template-columns:minmax(120px, 1.2fr) minmax(110px, 1fr) minmax(100px, 1fr) minmax(90px, 1fr) 80px !important;min-width:0 !important;}
 
-html:not(.phone-ui) .xl-table{min-width:0;border-collapse:collapse;table-layout:fixed !important;width:100% !important;}
+html:not(.phone-ui) .xl-table{min-width:100%;border-collapse:collapse;table-layout:fixed !important;width:100% !important;}
 
-html:not(.phone-ui) .xl-proj-h{left:var(--xl-status-w);width:auto !important;min-width:0 !important;max-width:none !important;}
-html:not(.phone-ui) .xl-sec th.xl-name-h{left:var(--xl-status-w);width:auto !important;min-width:0 !important;max-width:none !important;}
-html:not(.phone-ui) .xl-table td.xl-name{left:var(--xl-status-w);width:auto !important;min-width:0 !important;max-width:none !important;}
-html:not(.phone-ui) .xl-table tfoot td.xl-name-f{left:var(--xl-status-w);width:auto !important;min-width:0 !important;max-width:none !important;}
+html:not(.phone-ui) .xl-proj-h{left:calc(var(--lg-pill-w) + 16px);}
+html:not(.phone-ui) .xl-sec th.xl-name-h{left:calc(var(--lg-pill-w) + 16px);}
+html:not(.phone-ui) .xl-table td.xl-name{left:calc(var(--lg-pill-w) + 16px);}
+html:not(.phone-ui) .xl-table tfoot td.xl-name-f{left:calc(var(--lg-pill-w) + 16px);}
 
-html:not(.phone-ui) .xl-wrap.has-name-width .xl-proj-h, html:not(.phone-ui) .xl-wrap.has-name-width .xl-sec th.xl-name-h, html:not(.phone-ui) .xl-wrap.has-name-width .xl-table td.xl-name, html:not(.phone-ui) .xl-wrap.has-name-width .xl-table tfoot td.xl-name-f { width: var(--xl-name-width) !important; min-width: var(--xl-name-width) !important; max-width: var(--xl-name-width) !important; }
-html:not(.phone-ui) .xl-person { min-width: 64px !important; width: 64px; padding-left: 4px !important; padding-right: 4px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html:not(.phone-ui) .xl-table th.xl-num, html:not(.phone-ui) .xl-table td.xl-num, html:not(.phone-ui) .xl-table td.xl-fill, html:not(.phone-ui) .xl-table td:not(.xl-st):not(.xl-name) { min-width: 64px !important; width: 64px; padding-left: 4px !important; padding-right: 4px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.phone-ui) .xl-person { padding-left: 4px !important; padding-right: 4px !important; }
+html:not(.phone-ui) .xl-table th.xl-num, html:not(.phone-ui) .xl-table td.xl-num, html:not(.phone-ui) .xl-table td.xl-fill { padding-left: 4px !important; padding-right: 4px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:not(.phone-ui) .xl-wrap th, html:not(.phone-ui) .xl-wrap td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.phone-ui) .xl-table col.xl-c-st { width: calc(var(--lg-pill-w) + 16px); }
+html:not(.phone-ui) .xl-table col.xl-c-name { width: var(--xl-name-width, 420px); }
+html:not(.phone-ui) .xl-table col.xl-c-num { width: 72px; }
+html:not(.phone-ui) .xl-table col.xl-c-date { width: 96px; }
+html:not(.phone-ui) .xl-table col.xl-c-person { width: 96px; }
+html:not(.phone-ui) .xl-table col.xl-c-fill { width: auto; }
+html:not(.phone-ui) .xl-table .xl-fill-cell { border-right: 0 !important; background: transparent !important; padding: 0 !important; }
+html:not(.phone-ui) .xl-table thead th.xl-person { text-align: center; white-space: normal; line-height: 1.2; padding: 7px 6px; height: auto; overflow: hidden; }
+html:not(.phone-ui) .xl-table thead th.xl-person b { display: block; font-size: 12px; font-weight: 700; color: var(--lg-ink); letter-spacing: 0; text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.phone-ui) .xl-table thead th.xl-person span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lg-ink-3); }
+html:not(.phone-ui) .xl-table tr.xl-sec th.xl-seat-empty { color: transparent; }
+html:not(.phone-ui) .xl-wrap { border-radius: var(--lg-r-lg); overflow: hidden; }
 html:not(.phone-ui) .tl-card { min-width: 0; overflow: hidden; padding-right: 8px; }
 html:not(.phone-ui) .tl-days{min-width:0;overflow:visible;margin-right:124px;}
 
