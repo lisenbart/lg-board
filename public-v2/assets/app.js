@@ -9502,10 +9502,10 @@ function renderExcelSheet() {
       .join("");
     const mark = statusMark(t);
     const meta = play
-      ? `<td class="xl-num">${fmtHours(projectHours(t))}</td>`
-      : `<td class="xl-num">${t.shifts ?? ""}</td>
-      <td class="xl-num">${fmtHours(t.hours)}</td>
-      <td class="xl-num">${escapeHtml(excelDate(t.deadline))}</td>`;
+      ? `<td class="xl-num xl-pin xl-pin-1">${fmtHours(projectHours(t))}</td>`
+      : `<td class="xl-num xl-pin xl-pin-1">${t.shifts ?? ""}</td>
+      <td class="xl-num xl-pin xl-pin-2">${fmtHours(t.hours)}</td>
+      <td class="xl-num xl-pin xl-pin-3">${escapeHtml(excelDate(t.deadline))}</td>`;
     return `<tr class="xl-row${t.studioStatus === "closed" ? " is-closed" : ""}${isUrgent(t) ? " is-urgent" : ""}" data-id="${t.id}">
       <td class="xl-st" data-tip="${escapeHtml(mark.title)}"><span class="pill ${statusTonePill(mark.cls)}">${escapeHtml(mark.label)}</span></td>
       <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" data-tip="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
@@ -9519,8 +9519,8 @@ function renderExcelSheet() {
   const section = (line) => {
     const rows = tasks.filter((t) => taskLine(t) === line);
     const metaHeads = play
-      ? `<th>Hours</th>`
-      : `<th>Shifts</th><th>Hours</th><th>Dead line</th>`;
+      ? `<th class="xl-pin xl-pin-1">Hours</th>`
+      : `<th class="xl-pin xl-pin-1">Shifts</th><th class="xl-pin xl-pin-2">Hours</th><th class="xl-pin xl-pin-3">Dead line</th>`;
     return `<tbody>
       <tr class="xl-sec">
         <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}
@@ -9531,11 +9531,11 @@ function renderExcelSheet() {
 
   const totals = people.map((p) => `<td class="xl-num"><b>${fmtHours(hoursOfPerson(p.id))}</b></td>`).join("");
   const footMeta = play
-    ? `<td class="xl-num"><b>${fmtHours(allHours)}</b></td>`
-    : `<td class="xl-num"><b>${fmtHours(allShifts)}</b></td>
-              <td class="xl-num"><b>${fmtHours(allHours)}</b></td>
-              <td></td>`;
-  const headPad = play ? `<th></th>` : `<th></th><th></th><th></th>`;
+    ? `<td class="xl-num xl-pin xl-pin-1"><b>${fmtHours(allHours)}</b></td>`
+    : `<td class="xl-num xl-pin xl-pin-1"><b>${fmtHours(allShifts)}</b></td>
+              <td class="xl-num xl-pin xl-pin-2"><b>${fmtHours(allHours)}</b></td>
+              <td class="xl-pin xl-pin-3"></td>`;
+  const headPad = play ? `<th class="xl-pin xl-pin-1"></th>` : `<th class="xl-pin xl-pin-1"></th><th class="xl-pin xl-pin-2"></th><th class="xl-pin xl-pin-3"></th>`;
   const nameW = savedXlNameWidth();
   const xlSized = savedXlNameWidthOrZero() ? " has-name-width" : "";
   const numCols = play ? 1 : 2;

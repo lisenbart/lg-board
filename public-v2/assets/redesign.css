@@ -2582,3 +2582,15 @@ html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > .xl-co
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > .search-wrap { order: 3; margin-left: auto; }
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > #btnDrivePull,
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > a.btn { order: 4; margin-left: 0; }
+
+/* Keep Shifts / Hours / Dead line beside the sticky Project column. */
+html:not(.phone-ui) .xl-table td.xl-name,
+html:not(.phone-ui) .xl-table tfoot td.xl-name-f { z-index: 3; }
+html:not(.phone-ui) .xl-table .xl-pin { position: sticky; z-index: 2; background: var(--lg-card); }
+html:not(.phone-ui) .xl-table thead .xl-pin,
+html:not(.phone-ui) .xl-table tr.xl-sec .xl-pin,
+html:not(.phone-ui) .xl-table tfoot .xl-pin { background: var(--lg-head); z-index: 3; }
+html:not(.phone-ui) .xl-table .xl-pin-1 { left: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px)); }
+html:not(.phone-ui) .xl-table .xl-pin-2 { left: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px) + 80px); }
+html:not(.phone-ui) .xl-table .xl-pin-3 { left: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px) + 160px); }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed td.xl-pin { background: var(--lg-card); }
