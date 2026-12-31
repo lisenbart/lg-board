@@ -69,6 +69,14 @@
   /* ---- sizes ---- */
   --lg-h-btn: 32px;  --lg-h-input: 36px;  --lg-h-tag: 20px;  --lg-h-menu-row: 34px;
 
+  /* ---- timeline / history (fix23) — aliases only ---- */
+  --lg-tl-studio: var(--lg-blue);
+  --lg-tl-wait: var(--lg-fill-strong);
+  --lg-tl-wait-ink: var(--lg-ink-2);
+  --lg-tl-overdue: var(--lg-st-fix);
+  --lg-tl-overdue-wait: color-mix(in srgb, var(--lg-st-fix) 45%, var(--lg-card));
+  --lg-tl-day: 34px;
+
   /* =================================================================
      LEGACY TOKENS → LG  (old board.css / redesign.css / look.css names)
      Kept so existing rules follow the new language without rewrites.

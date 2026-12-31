@@ -8057,29 +8057,91 @@ function clientWaitLimitDays(t) {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
-function clientWaitDays(t) {
-  const rows = [...(t?.statusLog || [])]
+function statusLogRows(t) {
+  return [...(t?.statusLog || [])]
     .filter((row) => row && row.at && row.to)
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+function hasStatusHistory(t) {
+  return statusLogRows(t).length > 0;
+}
+function deadlineOverdueAt(t) {
+  const iso = parseDeadlineIso(t?.deadline);
+  if (!iso) return NaN;
+  const next = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(next.getTime())) return NaN;
+  next.setDate(next.getDate() + 1);
+  return next.getTime();
+}
+function statusHistoryParts(t) {
+  const rows = statusLogRows(t);
   const now = Date.now();
-  let client = 0;
-  let studio = 0;
-  let rounds = 0;
-  let since = "";
-  const add = (status, start, end) => {
+  const overdueAt = deadlineOverdueAt(t);
+  const parts = [];
+  const pushPiece = (base, start, end, overdue) => {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
+    parts.push({
+      from: start,
+      to: end,
+      kind: base.kind,
+      status: base.status,
+      actorName: base.actorName,
+      label: base.label,
+      overdue: Boolean(overdue),
+      days: (end - start) / 86400000,
+    });
+  };
+  const pushPart = (status, start, end, actorName, label) => {
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
     if (status === "closed" || status === "cancelled") return;
-    const days = (end - start) / 86400000;
-    if (isClientWaitStatus(status)) client += days;
-    else studio += days;
+    const base = {
+      kind: isClientWaitStatus(status) ? "wait" : "studio",
+      status,
+      actorName,
+      label,
+    };
+    if (Number.isFinite(overdueAt) && end > overdueAt && start < overdueAt) {
+      pushPiece(base, start, overdueAt, false);
+      pushPiece(base, overdueAt, end, true);
+    } else if (Number.isFinite(overdueAt) && start >= overdueAt) {
+      pushPiece(base, start, end, true);
+    } else {
+      pushPiece(base, start, end, false);
+    }
   };
   for (let i = 0; i < rows.length; i++) {
-    const status = String(rows[i].to || "");
-    if (isClientWaitStatus(status) && (i === 0 || !isClientWaitStatus(rows[i - 1].to))) rounds += 1;
     const start = Date.parse(rows[i].at);
     const end = i + 1 < rows.length ? Date.parse(rows[i + 1].at) : now;
-    const openStatus = i + 1 < rows.length ? status : String(t?.studioStatus || status);
-    add(openStatus, start, end);
+    const logged = String(rows[i].to || "");
+    const status = i + 1 < rows.length ? logged : String(t?.studioStatus || logged);
+    const actorName = String(rows[i].actorName || "").trim() || "Board";
+    const label = i + 1 < rows.length ? statusLogLabel(rows[i], t) : statusText(status, t);
+    pushPart(status, start, end, actorName, label);
+  }
+  return parts;
+}
+function statusHistorySummary(t) {
+  const parts = statusHistoryParts(t);
+  let client = 0;
+  let studio = 0;
+  let overdue = 0;
+  for (const part of parts) {
+    if (part.kind === "wait") client += part.days;
+    else studio += part.days;
+    if (part.overdue) overdue += part.days;
+  }
+  const rows = statusLogRows(t);
+  const since = rows[0]?.at || "";
+  return { parts, client, studio, overdue, since, total: studio + client };
+}
+function clientWaitDays(t) {
+  const hist = statusHistorySummary(t);
+  const rows = statusLogRows(t);
+  const now = Date.now();
+  let rounds = 0;
+  let since = "";
+  for (let i = 0; i < rows.length; i++) {
+    if (isClientWaitStatus(rows[i].to) && (i === 0 || !isClientWaitStatus(rows[i - 1].to))) rounds += 1;
   }
   const nowWithClient = isClientWaitStatus(t?.studioStatus);
   if (nowWithClient) {
@@ -8090,10 +8152,74 @@ function clientWaitDays(t) {
     if (!since && t?.statusAt) since = t.statusAt;
   }
   const current = since ? Math.max(0, (now - Date.parse(since)) / 86400000) : 0;
-  return { client, studio, nowWithClient, since, rounds, current };
+  return {
+    client: hist.client,
+    studio: hist.studio,
+    overdue: hist.overdue,
+    nowWithClient,
+    since,
+    rounds,
+    current,
+    parts: hist.parts,
+  };
 }
 function waitDayLabel(n) {
-  return (Math.round((Number(n) || 0) * 10) / 10).toFixed(1);
+  const rounded = Math.round((Number(n) || 0) * 10) / 10;
+  if (rounded === 0) return "0";
+  return rounded.toFixed(1);
+}
+function historyDayText(n) {
+  return `${waitDayLabel(n)} d`;
+}
+function historyDateLabel(ms) {
+  const at = new Date(ms);
+  if (Number.isNaN(at.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(at);
+}
+function historyPartTip(part) {
+  const who = String(part?.actorName || "").trim() || "Board";
+  const label = String(part?.label || part?.status || "").trim() || "Status";
+  return `${label} · ${who} · ${historyDateLabel(part.from)} – ${historyDateLabel(part.to)} · ${historyDayText(part.days)}`;
+}
+function historyPartClass(part) {
+  const bits = ["tl-part", part.kind === "wait" ? "is-wait" : "is-studio"];
+  if (part.overdue) bits.push("is-overdue");
+  if (part.overdue && part.kind === "wait") bits.push("is-wait-part");
+  return bits.join(" ");
+}
+function historyStripHtml(t) {
+  if (!hasStatusHistory(t)) return "";
+  const hist = statusHistorySummary(t);
+  const limit = clientWaitLimitDays(t);
+  const over = limit > 0 && hist.client > limit;
+  const segs = hist.parts
+    .map((part) => {
+      const cls = [
+        part.overdue ? "is-overdue" : part.kind === "wait" ? "is-wait" : "is-studio",
+        part.overdue && part.kind === "wait" ? "is-wait-part" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<i class="${cls}" style="flex:${Math.max(part.days, 0.05)}" data-tip="${escapeHtml(historyPartTip(part))}"></i>`;
+    })
+    .join("");
+  const clientBit = over
+    ? `<span class="k is-alarm"><b style="background:var(--lg-tl-wait)"></b>Client ${historyDayText(hist.client)} · Over client limit</span>`
+    : `<span class="k"><b style="background:var(--lg-tl-wait)"></b>Client ${historyDayText(hist.client)}</span>`;
+  const overdueBit =
+    hist.overdue > 0
+      ? `<span class="k is-alarm"><b style="background:var(--lg-tl-overdue)"></b>${historyDayText(hist.overdue)} overdue</span>`
+      : "";
+  const since = hist.since ? historyDateLabel(Date.parse(hist.since)) : "";
+  return `<div class="tl-strip">
+      <div class="tl-strip-track">${segs}</div>
+      <div class="tl-strip-text">
+        <span class="k"><b style="background:var(--lg-tl-studio)"></b>Studio ${historyDayText(hist.studio)}</span>
+        ${clientBit}
+        ${overdueBit}
+        <span class="tot">${historyDayText(hist.total)} total${since ? ` · since ${escapeHtml(since)}` : ""}</span>
+      </div>
+    </div>`;
 }
 function clientWaitSinceLabel(iso) {
   const at = new Date(iso);
@@ -9914,100 +10040,196 @@ function renderBoard() {
   bindTimeEdits();
 }
 
-function timelineStartIso(t) {
-  const log = Array.isArray(t.statusLog) ? t.statusLog : [];
-  const first = log.find((row) => row && row.at);
-  if (first) return String(first.at).slice(0, 10);
-  return `${taskMonth(t) || state.month}-01`;
+const TL_SHEET_START = new Date(2026, 10, 1, 0, 0, 0, 0);
+let tlSheetMonth = "";
+let tlSheetScroll = 0;
+function tlDayWidth() {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--lg-tl-day").trim();
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : 34;
+}
+function tlLocalDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function tlSheetDays(ym) {
+  const [y, m] = String(ym || state.month).split("-").map(Number);
+  const monthEnd = new Date(y, m, 0);
+  const today = tlLocalDay(new Date());
+  const anchor = today > monthEnd ? today : monthEnd;
+  const end = new Date(anchor);
+  end.setDate(end.getDate() + 7);
+  const days = [];
+  for (let d = new Date(TL_SHEET_START); d <= end; d.setDate(d.getDate() + 1)) {
+    days.push(new Date(d));
+  }
+  return days;
+}
+function tlMsToX(ms, dayW) {
+  return ((ms - TL_SHEET_START.getTime()) / 86400000) * dayW;
+}
+function tlMonthScrollLeft(ym, dayW) {
+  const first = new Date(`${ym}-01T00:00:00`).getTime();
+  const days = (first - TL_SHEET_START.getTime()) / 86400000;
+  return Math.max(0, (days - 3) * dayW);
+}
+function tlAfterHtml(t, hist) {
+  const closed = t.studioStatus === "closed" || t.studioStatus === "cancelled";
+  const limit = clientWaitLimitDays(t);
+  const over = limit > 0 && hist.client > limit;
+  const bits = [];
+  if (closed) bits.push(`<span class="is-closed">Closed</span>`);
+  else if (hist.overdue > 0) bits.push(`<span class="is-alarm">${historyDayText(hist.overdue)} overdue</span>`);
+  else if (isClientWaitStatus(t.studioStatus)) bits.push(`<span>Waiting on client</span>`);
+  if (over) bits.push(`<span class="is-alarm">Over client limit</span>`);
+  if (!bits.length) return "";
+  return bits.join(`<span> · </span>`);
 }
 function renderTimeline() {
   const tasks = sortedTasks(visibleTasks());
   const ym = state.month;
-  const [y, m] = ym.split("-").map(Number);
-  const start = new Date(y, m - 1, 1);
-  start.setDate(start.getDate() - 3);
-  const end = new Date(y, m, 0);
-  end.setDate(end.getDate() + 7);
-  const days = [];
-  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    days.push(new Date(d));
-  }
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
+  const dayW = tlDayWidth();
+  const days = tlSheetDays(ym);
   const span = Math.max(1, days.length);
-  const pct = (iso) => {
-    const dt = new Date(`${iso}T12:00:00`);
-    const i = Math.round((dt - days[0]) / 86400000);
-    return Math.max(0, Math.min(100, (i / span) * 100));
-  };
-  const todayPct = pct(`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`);
-  const dayHead = days.map((d) => `<span>${d.getDate()}</span>`).join("");
-  const monthShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const bands = [];
-  const labels = [];
-  let bandFrom = null;
-  days.forEach((d, i) => {
-    const outside = d.getFullYear() !== y || d.getMonth() !== m - 1;
-    if (outside && bandFrom == null) bandFrom = i;
-    if (bandFrom != null && (!outside || i === days.length - 1)) {
-      const end = outside && i === days.length - 1 ? i + 1 : i;
-      bands.push(`<i class="tl-band" style="left:${(bandFrom / span) * 100}%;width:${((end - bandFrom) / span) * 100}%"></i>`);
-      bandFrom = null;
-    }
-    if (i === 0 || d.getDate() === 1) {
-      const text = d.getMonth() === m - 1 && d.getFullYear() === y ? monthLabel(ym) : monthShort[d.getMonth()];
-      labels.push(`<em class="tl-month${d.getMonth() === m - 1 ? "" : " is-off"}" style="left:${(i / span) * 100}%">${escapeHtml(text)}</em>`);
-    }
-  });
-  const monthChrome = `${bands.join("")}${labels.join("")}<b class="tl-today-tag" style="left:${todayPct}%">TODAY</b>`;
-  const buckets = [
-    { id: "late", label: "Late" },
-    { id: "week", label: "Due this week" },
-    { id: "later", label: "Later" },
-    { id: "closed", label: "Closed" },
-  ];
-  const grouped = Object.fromEntries(buckets.map((b) => [b.id, []]));
-  for (const t of tasks) grouped[pipelineDueBucket(t)].push(t);
-  const body = buckets
-    .map((b) => {
-      const rows = grouped[b.id];
-      if (!rows.length) return "";
-      const html = rows
-        .map((t) => {
-          const parts = pipeTaskParts(t);
-          const from = timelineStartIso(t);
-          const due = deadlineMark(t).iso || from;
-          const late = pipelineDueBucket(t) === "late";
-          const to = late ? today.toISOString().slice(0, 10) : due;
-          const left = pct(from);
-          const right = pct(to);
-          const width = Math.max(2, right - left);
-          const duePct = pct(due);
-          const over = late && due ? Math.round((today - new Date(`${due}T12:00:00`)) / 86400000) : 0;
-          const after = late
-            ? `${statusText(t.studioStatus || "new", t)} · ${over} days over`
-            : statusText(t.studioStatus || "new", t);
-          const barEnd = left + width;
-          return `<div class="tl-row" data-id="${escapeHtml(t.id)}">
-            <div class="tl-name">${urgentMark(t)}${whoCell(t)}<span>${escapeHtml(parts.title)}</span></div>
-            <div class="tl-days">
-              ${bands.join("")}
-              <i class="tl-today" style="left:${todayPct}%"></i>
-              <span class="tl-bar" style="left:${left}%;width:${width}%;background:${statusBarColor(t)}"></span>
-              <i class="tl-diamond${late ? " is-late" : ""}" style="left:calc(${duePct}% - 6px)"></i>
-              <span class="tl-after" style="left:calc(max(${barEnd}%, ${duePct}% + 6px))">${escapeHtml(after)}</span>
-            </div>
-          </div>`;
-        })
-        .join("");
-      if (b.id === "closed") return `<div class="tl-group">${escapeHtml(b.label)} · ${rows.length}</div>${html}`;
-      return html;
+  const sheetStart = TL_SHEET_START.getTime();
+  const sheetEnd = days[days.length - 1].getTime() + 86400000;
+  const today = tlLocalDay(new Date());
+  const todayMs = today.getTime();
+  const todayIn = todayMs >= sheetStart && todayMs < sheetEnd;
+  const todayX = tlMsToX(todayMs, dayW) + dayW / 2;
+  const prevScroll = $("board")?.querySelector(".tl-scroll");
+  const keepScroll = prevScroll && tlSheetMonth === ym ? prevScroll.scrollLeft : null;
+  const monthChanged = Boolean(tlSheetMonth && tlSheetMonth !== ym);
+  const dayCells = days
+    .map((d) => {
+      const we = d.getDay() === 0 || d.getDay() === 6;
+      return `<i class="tl-day${we ? " is-we" : ""}"></i>`;
     })
     .join("");
-  $("board").innerHTML = `<div class="tl-card">
-      <div class="tl-head"><div class="tl-name">Project</div><div class="tl-days tl-daynums">${monthChrome}${dayHead}<i class="tl-today" style="left:${todayPct}%"></i></div></div>
-      ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
+  const dayHead = days
+    .map((d, i) => {
+      const we = d.getDay() === 0 || d.getDay() === 6;
+      const isToday = todayIn && d.getTime() === todayMs;
+      return `<span class="tl-d${we ? " is-we" : ""}${isToday ? " is-today" : ""}" style="left:${i * dayW}px;width:${dayW}px">${d.getDate()}</span>`;
+    })
+    .join("");
+  const monthBands = [];
+  let bandFrom = 0;
+  days.forEach((d, i) => {
+    const last = i === days.length - 1;
+    if (last || days[i + 1].getMonth() !== d.getMonth() || days[i + 1].getFullYear() !== d.getFullYear()) {
+      const text = monthLabel(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+      monthBands.push(
+        `<span class="tl-month-band" style="left:${bandFrom * dayW}px;width:${(i - bandFrom + 1) * dayW}px"><em class="tl-month-sticky">${escapeHtml(text)}</em></span>`,
+      );
+      bandFrom = i + 1;
+    }
+  });
+  const openRows = [];
+  const closedRows = [];
+  for (const t of tasks) {
+    if (pipelineDueBucket(t) === "closed") closedRows.push(t);
+    else openRows.push(t);
+  }
+  const rowHtml = (t) => {
+    const names = pipeTaskParts(t);
+    const hist = statusHistorySummary(t);
+    const limit = clientWaitLimitDays(t);
+    const over = limit > 0 && hist.client > limit;
+    const clientName = clientMeta(clientOf(t)).label || "";
+    const due = deadlineMark(t).iso;
+    let dueX = NaN;
+    if (due) {
+      dueX = tlMsToX(new Date(`${due}T12:00:00`).getTime(), dayW);
+    }
+    let barEnd = 0;
+    const partsHtml = hist.parts
+      .map((part) => {
+        const rawLeft = tlMsToX(part.from, dayW);
+        const rawRight = tlMsToX(part.to, dayW);
+        const left = Math.max(0, rawLeft);
+        const right = Math.min(span * dayW, rawRight);
+        const width = Math.max(0, right - left);
+        if (width <= 0) return "";
+        barEnd = Math.max(barEnd, right);
+        const clipped = rawLeft < 0;
+        const label =
+          width >= 30
+            ? clipped
+              ? `← ${historyDayText(part.days)}`
+              : historyDayText(part.days)
+            : "";
+        return `<span class="${historyPartClass(part)}" style="left:${left}px;width:${width}px" data-tip="${escapeHtml(historyPartTip(part))}">${escapeHtml(label)}</span>`;
+      })
+      .join("");
+    const after = tlAfterHtml(t, hist);
+    const afterLeft = Math.max(barEnd, Number.isFinite(dueX) ? dueX + 10 : 0) + 8;
+    return `<div class="tl-row" data-id="${escapeHtml(t.id)}">
+      <div class="tl-name-col">
+        ${urgentMark(t)}${whoCell(t)}
+        <span class="tl-nm"><span class="tl-title">${escapeHtml(names.title || t.name)}</span><small>${escapeHtml(clientName)}</small></span>
+        <span class="tl-h"><b>${escapeHtml(waitDayLabel(hist.studio))}</b> · <b class="${over ? "is-over" : ""}">${escapeHtml(waitDayLabel(hist.client))}</b></span>
+      </div>
+      <div class="tl-lane">
+        <div class="tl-days-bg">${dayCells}</div>
+        ${partsHtml}
+        ${due ? `<i class="tl-diamond" style="left:${dueX}px"></i>` : ""}
+        ${after ? `<span class="tl-after" style="left:${afterLeft}px">${after}</span>` : ""}
+      </div>
     </div>`;
+  };
+  const closedHtml = closedRows.length
+    ? `<div class="tl-group"><div class="tl-name-col">Closed · ${closedRows.length}</div><div class="tl-lane"><div class="tl-days-bg">${dayCells}</div></div></div>${closedRows.map(rowHtml).join("")}`
+    : "";
+  const body = openRows.map(rowHtml).join("") + closedHtml;
+  const todayLine = todayIn
+    ? `<i class="tl-today" style="left:calc(var(--tl-name-w) + ${todayX}px)"><b>TODAY</b></i>`
+    : "";
+  $("board").innerHTML = `<div class="tl-card">
+      <div class="tl-legend">
+        <span><i class="is-studio"></i>Studio working</span>
+        <span><i class="is-wait"></i>Waiting on client</span>
+        <span><i class="is-overdue"></i><i class="is-overdue-wait"></i>Overdue</span>
+        <span>◆ Dead line</span>
+        <span>Number = days in this part</span>
+      </div>
+      <div class="tl-scroll">
+        <div class="tl-sheet" style="--tl-days:${span}">
+          <div class="tl-head">
+            <div class="tl-name-col"><span>Project</span><span class="tl-h-lab">Studio · Client, d</span></div>
+            <div class="tl-scale">${monthBands.join("")}${dayHead}</div>
+          </div>
+          ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
+          ${todayLine}
+        </div>
+      </div>
+    </div>`;
+  const scroll = $("board").querySelector(".tl-scroll");
+  if (scroll) {
+    const target = keepScroll != null ? keepScroll : tlMonthScrollLeft(ym, dayW);
+    if (monthChanged) scroll.scrollTo({ left: target, behavior: "smooth" });
+    else scroll.scrollLeft = target;
+    tlSheetMonth = ym;
+    tlSheetScroll = scroll.scrollLeft;
+    scroll.addEventListener("scroll", () => {
+      tlSheetScroll = scroll.scrollLeft;
+    });
+    scroll.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.target.closest(".tl-name-col")) return;
+        if (!e.shiftKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        const delta = e.shiftKey ? e.deltaY || e.deltaX : e.deltaY;
+        if (!delta) return;
+        const max = scroll.scrollWidth - scroll.clientWidth;
+        const atStart = scroll.scrollLeft <= 0 && delta < 0;
+        const atEnd = scroll.scrollLeft >= max - 1 && delta > 0;
+        if (atStart || atEnd) return;
+        e.preventDefault();
+        scroll.scrollLeft += delta;
+      },
+      { passive: false },
+    );
+  }
   $("board").querySelectorAll(".tl-row").forEach((el) => {
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-who-pop]")) return;
@@ -17957,6 +18179,8 @@ function paintCardD3(t) {
     if (dueChip) strip.appendChild(dueChip);
     if (flagChip) strip.appendChild(flagChip);
     head.appendChild(strip);
+    const hist = d.querySelector(".tl-strip");
+    if (hist) strip.after(hist);
   }
   const due = strip?.querySelector(".meta-stat");
   if (due && due.textContent.trim() === "—") {
@@ -18793,6 +19017,7 @@ function openTask(id) {
       ${titleHtml}
     </div>
     <div class="meta drawer-meta-strip">${metaBits}</div>
+    ${historyStripHtml(t)}
     ${!phone && stickyOps ? `<div class="drawer-send">${stickyOps}</div>` : ""}
     <p class="card-watch" id="cardWatch" hidden></p>
     <div class="drawer-body">
