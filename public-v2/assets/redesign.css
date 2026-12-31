@@ -2375,3 +2375,31 @@ html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi.is-hero b{font-si
 
 html:not(.phone-ui) .hours-page .hours-kpis .kpi small, html:not(.phone-ui) .money-page .fin-kpis.calm-money-kpis .kpi small { display: none !important; }
 html.phone-ui .status-pop .status-pop-now-chip, html.phone-ui .status-pop .status-pop-x { display: none !important; }
+
+/* fix20 · phone helper. Desktop stays on the rules above. */
+html.phone-ui #drawer .play-seat-row .lg-num-stp { display: none !important; }
+html.phone-ui #drawer .play-seat-row .lg-num.has-stepper { min-width: 0 !important; }
+html.phone-ui #drawer .play-finance .ops-fix-month,
+html.phone-ui #drawer .play-finance .help-owner,
+html.phone-ui #drawer .play-finance .ops-item:has(input[type="number"]) { display: none !important; }
+html.phone-ui #drawer .play-finance > .d3-bh,
+html.phone-ui #drawer .play-finance > label { display: none !important; }
+html.phone-ui .owner-fin .bank-rate-row { display: none !important; }
+html.phone-ui .owner-fin,
+html.phone-ui .owner-fin .owner-fin-head,
+html.phone-ui .owner-fin .fin-kpis,
+html.phone-ui .owner-fin .kpi { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
+html.phone-ui .owner-fin .kpi b { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+html.phone-ui .owner-fin table { width: 100% !important; table-layout: auto; }
+html.phone-ui .owner-fin td, html.phone-ui .owner-fin th { white-space: nowrap; }
+html.phone-ui .owner-fin .ios-table-wrap, html.phone-ui .owner-fin .table-scroll, html.phone-ui .owner-fin .fin-scroll { overflow-x: auto; }
+html.phone-ui .hours-page .sp-table col.sp-col-st { width: 34% !important; }
+html.phone-ui .hours-page .sp-table td.sp-st { max-width: 34%; overflow: hidden; }
+html.phone-ui .hours-page .sp-table .pill,
+html.phone-ui .hours-page .sp-table td.sp-st .pill {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

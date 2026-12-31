@@ -575,6 +575,7 @@ function paintSideSettingsFoot() {
             ? `<button type="button" class="phone-settings-link" id="phoneTestPing">Test ping</button>`
             : ""
         }
+        <button type="button" class="phone-settings-link" id="phoneHowItWorks">How it works</button>
         <button type="button" class="nav-item phone-signout" id="phoneSignOut">Sign out</button>
       </div>`;
   const toggleSound = () => {
@@ -632,6 +633,11 @@ function paintSideSettingsFoot() {
       if (result.sent) playNoticeSound({ preview: true });
       toast(testPingToast(result));
     });
+  });
+  $("phoneHowItWorks")?.addEventListener("click", () => {
+    setNavOpen(false);
+    state.view = "guide";
+    render();
   });
   $("phoneSignOut")?.addEventListener("click", () => signOutNow($("phoneSignOut")));
   syncPhoneSheetOrder();
@@ -4983,6 +4989,8 @@ function openClientNav(btn) {
 function pinchPhoneView() {
   if (!isPhone()) {
     if (state.view === "inbox") state.view = "board";
+  } else if (state.view === "excel") {
+    state.view = "board";
   }
 }
 
@@ -5444,8 +5452,8 @@ function renderChrome() {
       label: isPerformer() ? "My projects" : isTeamLead() ? "All projects" : "Tasks",
     });
     if (!isPhone()) tabs.push({ id: "timeline", label: "Timeline" });
-    tabs.push({ id: "excel", label: "Table" });
-    tabs.push({ id: "guide", label: "How it works" });
+    if (!isPhone()) tabs.push({ id: "excel", label: "Table" });
+    if (!isPhone()) tabs.push({ id: "guide", label: "How it works" });
   }
   // Legacy Ready to send tab → Pipeline (To Client KPI removed).
   if (state.view === "ready") {
@@ -5572,7 +5580,7 @@ function renderToolbar() {
   }
   if (isPhone()) {
     const html = `
-      ${canOps() && (state.view === "board" || state.view === "excel") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${searchHtml()}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
@@ -5768,7 +5776,20 @@ async function submitCreateTask() {
   if (out.task?.id) {
     if (out.drive?.queued) state.driveQueued[out.task.id] = true;
     openTask(out.task.id);
+    if (isPhone()) focusPhoneBriefEditor();
   }
+}
+
+function focusPhoneBriefEditor() {
+  const pin = $("pinFold");
+  const brief = $("stBrief");
+  if (!pin || !brief || brief.readOnly) return;
+  pin.classList.remove("is-folded");
+  const btn = $("pinFoldBtn");
+  btn?.setAttribute("aria-expanded", "true");
+  const cue = btn?.querySelector(".pin-fold-cue");
+  if (cue) cue.textContent = "Hide";
+  brief.focus();
 }
 
 function renderPlaytikaBankPanel() {
@@ -6399,10 +6420,15 @@ function attachChipHtml(inputId) {
 function pinHtml(t) {
   const phone = isPhone();
   const raw = String(t?.brief || "").trim();
+  const briefReadOnly = phone && !canOps();
   const body = canOps()
     ? `<div class="pin-body"><div class="notes-compose-editor">
         <textarea id="stBrief" class="pin-edit" rows="${phone ? 3 : 3}" placeholder="Brief · @name to ping a seat">${escapeHtml(raw)}</textarea>
         <div class="notes-at-menu" id="stBriefMentionMenu" hidden role="listbox" aria-label="Mention"></div>
+      </div></div>`
+    : briefReadOnly
+    ? `<div class="pin-body"><div class="notes-compose-editor">
+        <textarea id="stBrief" class="pin-edit" rows="3" readonly>${escapeHtml(raw)}</textarea>
       </div></div>`
     : raw
     ? `<div class="pin-body">${linkifyNoteBody(raw, t)}</div>`
@@ -15122,7 +15148,9 @@ function paintOwnerFinance(snap) {
         : `<span class="owner-fin-badge warn">unmatched</span>`;
       const matchCell = row.matched
         ? escapeHtml(row.invoiceLabel || row.invoiceId || "")
-        : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— invoice —</option>${invOptions}</select>`;
+        : isPhone()
+          ? escapeHtml(row.invoiceLabel || row.invoiceId || "—")
+          : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— invoice —</option>${invOptions}</select>`;
       const payer = row.payer === "playtika_payer" ? "Playtika" : row.payer === "superplay" ? "SuperPlay" : row.payer || "";
       return `<tr>
         <td>${escapeHtml(fmtOwnerWhen(row.at))}<div class="muted">${escapeHtml(row.description || "")}</div></td>
@@ -17953,7 +17981,13 @@ function paintCardD3(t) {
     const pinBtn = $("pinFoldBtn");
     pinBtn?.setAttribute("aria-expanded", "true");
     const cue = pinBtn?.querySelector(".pin-fold-cue");
-    if (cue) cue.textContent = "Edit";
+    if (isPhone() && !canOps()) {
+      pin.classList.add("is-folded");
+      pinBtn?.setAttribute("aria-expanded", "false");
+      if (cue) cue.textContent = "Show";
+      const brief = $("stBrief");
+      if (brief) brief.readOnly = true;
+    } else if (cue) cue.textContent = "Edit";
   }
 
   // 5. Files: one timeline with tags.
@@ -18123,7 +18157,7 @@ function d3fBlocks(body) {
 function d3fBrief(body) {
   const pin = body.querySelector("#pinFold");
   if (!pin) return;
-  pin.classList.remove("is-folded"); // always open, like live
+  if (!(isPhone() && !canOps())) pin.classList.remove("is-folded"); // always open, like live
   const files = [...pin.querySelectorAll(".notes-files .notes-file")];
   if (!files.length) return d3fCount(pin.querySelector(".d3-bh"), "");
   const exts = [...new Set(files.map((f) => (f.querySelector(".notes-file-ext")?.textContent || "").trim().toUpperCase()).filter(Boolean))];
@@ -20354,6 +20388,11 @@ function openTask(id) {
   startCardPresence(id);
   paintCardD3(t);
   paintCardD3Final(t);
+  if (isPhone()) {
+    $("drawer")?.querySelectorAll(".play-seat-row input[type='number']").forEach((inp) => {
+      inp.readOnly = true;
+    });
+  }
 }
 
 let drawerKbdTimer = 0;
