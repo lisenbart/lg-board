@@ -224,7 +224,6 @@ html:not(.phone-ui) .hours-kpis .kpi, html:not(.phone-ui) .money-page .fin-kpis 
 html:not(.phone-ui) .hours-kpis .kpi small, html:not(.phone-ui) .money-page .fin-kpis .kpi small, html:not(.phone-ui) .owner-fin .fin-kpis .kpi small { font-size: 11px; }
 html:not(.phone-ui) .calm-bank .fin-table th,html:not(.phone-ui) .calm-bank .fin-table td{padding-left:8px !important;padding-right:8px !important;}
 
-html:not(.phone-ui) .xl-proj-h, html:not(.phone-ui) .xl-table td.xl-name, html:not(.phone-ui) .xl-sec th.xl-name-h { left: calc(var(--lg-pill-w) + 16px); }
 html:not(.phone-ui) #deskToolbar .search-wrap:focus-within, html:not(.phone-ui) #deskToolbar .search-wrap.is-filled { flex: 0 0 200px; width: 200px; min-width: 200px; max-width: 200px; }
 html:not(.phone-ui) #deskToolbar .search-wrap:focus-within .search, html:not(.phone-ui) #deskToolbar .search-wrap.is-filled .search { width: 100%; min-width: 0; padding: 0 28px 0 28px; color: var(--rd-ink); font-size: 13.5px; background-image: none; }
 html:not(.phone-ui) #deskToolbar .search-wrap:focus-within .search::placeholder, html:not(.phone-ui) #deskToolbar .search-wrap.is-filled .search::placeholder { color: var(--rd-muted); }
@@ -1583,11 +1582,6 @@ html:not(.phone-ui) .cab-table-row{display:grid;align-items:center;min-height:48
 
 html:not(.phone-ui) .xl-table{min-width:100%;border-collapse:collapse;table-layout:fixed !important;width:100% !important;}
 
-html:not(.phone-ui) .xl-proj-h{left:calc(var(--lg-pill-w) + 16px);}
-html:not(.phone-ui) .xl-sec th.xl-name-h{left:calc(var(--lg-pill-w) + 16px);}
-html:not(.phone-ui) .xl-table td.xl-name{left:calc(var(--lg-pill-w) + 16px);}
-html:not(.phone-ui) .xl-table tfoot td.xl-name-f{left:calc(var(--lg-pill-w) + 16px);}
-
 html:not(.phone-ui) .xl-person { padding-left: 4px !important; padding-right: 4px !important; }
 html:not(.phone-ui) .xl-table th.xl-num, html:not(.phone-ui) .xl-table td.xl-num, html:not(.phone-ui) .xl-table td.xl-fill { padding-left: 4px !important; padding-right: 4px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:not(.phone-ui) .xl-wrap th, html:not(.phone-ui) .xl-wrap td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2583,14 +2577,18 @@ html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > .searc
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > #btnDrivePull,
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > a.btn { order: 4; margin-left: 0; }
 
-/* Keep Shifts / Hours / Dead line beside the sticky Project column. */
-html:not(.phone-ui) .xl-table td.xl-name,
-html:not(.phone-ui) .xl-table tfoot td.xl-name-f { z-index: 3; }
-html:not(.phone-ui) .xl-table .xl-pin { position: sticky; z-index: 2; background: var(--lg-card); }
-html:not(.phone-ui) .xl-table thead .xl-pin,
-html:not(.phone-ui) .xl-table tr.xl-sec .xl-pin,
-html:not(.phone-ui) .xl-table tfoot .xl-pin { background: var(--lg-head); z-index: 3; }
-html:not(.phone-ui) .xl-table .xl-pin-1 { left: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px)); }
-html:not(.phone-ui) .xl-table .xl-pin-2 { left: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px) + 80px); }
-html:not(.phone-ui) .xl-table .xl-pin-3 { left: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px) + 160px); }
-html:not(.phone-ui) .xl-table tr.xl-row.is-closed td.xl-pin { background: var(--lg-card); }
+/* fix27 · Table horizontal scroll. Freeze only Status + Project. */
+html:not(.phone-ui) .xl-table { --xl-st-w: calc(var(--lg-pill-w) + 16px); }
+html:not(.phone-ui) .xl-table th,
+html:not(.phone-ui) .xl-table td { position: static; }
+html:not(.phone-ui) .xl-table tr > :nth-child(1) { position: sticky; left: 0; z-index: 2; }
+html:not(.phone-ui) .xl-table tr > :nth-child(2) { position: sticky; left: var(--xl-st-w); z-index: 2;
+  box-shadow: 1px 0 0 var(--lg-line); }
+html:not(.phone-ui) .xl-table thead tr > :nth-child(-n+2) { z-index: 3; }
+html:not(.phone-ui) .xl-table tbody tr.xl-row > :nth-child(-n+2) { background: var(--lg-card); }
+html:not(.phone-ui) .xl-table thead tr > :nth-child(-n+2),
+html:not(.phone-ui) .xl-table tr.xl-sec > :nth-child(-n+2),
+html:not(.phone-ui) .xl-table tfoot tr > :nth-child(-n+2) { background: var(--lg-head); }
+html:not(.phone-ui) .xl-wrap { overflow: hidden; border-radius: var(--lg-r-lg); }
+html:not(.phone-ui) .xl-scroll { overflow-x: auto; overflow-y: auto; overscroll-behavior-x: contain; }
+html:not(.phone-ui) .xl-table, html:not(.phone-ui) .xl-table td { font-size: 12px; }

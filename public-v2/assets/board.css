@@ -1253,18 +1253,18 @@ html.phone-ui .guide-notes, html.phone-ui .ios-footnote { display: none !importa
 
 .xl-table tfoot td.xl-name-f{text-align:left;overflow:hidden;text-overflow:ellipsis;}
 
-.xl-proj-h{text-align:left;text-overflow:ellipsis;position:sticky;left:calc(var(--lg-pill-w) + 16px);z-index:4;background:var(--lg-head);overflow:visible;}
+.xl-proj-h{text-align:left;text-overflow:ellipsis;background:var(--lg-head);overflow:visible;}
 
-.xl-table td.xl-name{text-align:left;overflow:hidden;text-overflow:ellipsis;position:sticky;left:calc(var(--lg-pill-w) + 16px);background:var(--lg-card);z-index:1;}
+.xl-table td.xl-name{text-align:left;overflow:hidden;text-overflow:ellipsis;background:var(--lg-card);}
 
-.xl-sec th.xl-name-h{text-align:left;overflow:hidden;text-overflow:ellipsis;position:sticky;left:calc(var(--lg-pill-w) + 16px);background:var(--lg-head);z-index:2;}
+.xl-sec th.xl-name-h{text-align:left;overflow:hidden;text-overflow:ellipsis;background:var(--lg-head);}
 
 
-.xl-st-h{padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
-.xl-sec th.xl-line{font-weight:700;letter-spacing:0.02em;padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
-.xl-table tfoot td:first-child{padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-head);}
+.xl-st-h{padding:0 4px;background:var(--lg-head);}
+.xl-sec th.xl-line{font-weight:700;letter-spacing:0.02em;padding:0 4px;background:var(--lg-head);}
+.xl-table tfoot td:first-child{padding:0 4px;background:var(--lg-head);}
 
-.xl-table td.xl-st{padding:0 4px;position:sticky;left:0;z-index:3;background:var(--lg-card);text-align:center;vertical-align:middle;overflow:visible;}
+.xl-table td.xl-st{padding:0 4px;background:var(--lg-card);text-align:center;vertical-align:middle;overflow:visible;}
 
 .xl-table td.xl-st .pill { margin: 0; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); box-sizing: border-box; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xl-col-splitter { position: absolute; top: 0; right: -6px; bottom: 0; width: 12px; cursor: col-resize; z-index: 5; touch-action: none; }
