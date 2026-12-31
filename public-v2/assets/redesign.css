@@ -1592,10 +1592,10 @@ html:not(.phone-ui) .xl-person { padding-left: 4px !important; padding-right: 4p
 html:not(.phone-ui) .xl-table th.xl-num, html:not(.phone-ui) .xl-table td.xl-num, html:not(.phone-ui) .xl-table td.xl-fill { padding-left: 4px !important; padding-right: 4px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:not(.phone-ui) .xl-wrap th, html:not(.phone-ui) .xl-wrap td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html:not(.phone-ui) .xl-table col.xl-c-st { width: calc(var(--lg-pill-w) + 16px); }
-html:not(.phone-ui) .xl-table col.xl-c-name { width: var(--xl-name-width, 420px); }
-html:not(.phone-ui) .xl-table col.xl-c-num { width: 72px; }
+html:not(.phone-ui) .xl-table col.xl-c-name { width: var(--xl-name-width, 320px); }
+html:not(.phone-ui) .xl-table col.xl-c-num { width: 80px; }
 html:not(.phone-ui) .xl-table col.xl-c-date { width: 96px; }
-html:not(.phone-ui) .xl-table col.xl-c-person { width: 96px; }
+html:not(.phone-ui) .xl-table col.xl-c-person { width: auto; }
 html:not(.phone-ui) .xl-table col.xl-c-fill { width: auto; }
 html:not(.phone-ui) .xl-table .xl-fill-cell { border-right: 0 !important; background: transparent !important; padding: 0 !important; }
 html:not(.phone-ui) .xl-table thead th.xl-person { text-align: center; white-space: normal; line-height: 1.2; padding: 7px 6px; height: auto; overflow: hidden; }
@@ -2532,3 +2532,53 @@ html:not(.phone-ui) #drawer .tl-strip { padding: 8px 20px 4px; }
 .tl-month-sticky { left: 8px; }
 .tl-today { z-index: 5; }
 .tl-today-tag { z-index: 2; }
+
+/* fix26 · Table compact like live Excel. Tokens only. */
+html:not(.phone-ui) .xl-table { font-size: 12px; border-collapse: collapse; }
+html:not(.phone-ui) .xl-table th,
+html:not(.phone-ui) .xl-table td { height: 28px; padding: 0 8px; border: 1px solid var(--lg-line-row); vertical-align: middle; }
+html:not(.phone-ui) .xl-table thead th { height: 36px; line-height: 1.1; background: var(--lg-head); font-size: 12px; font-weight: 700; color: var(--lg-ink); text-align: center; }
+html:not(.phone-ui) .xl-table thead th.xl-person { height: 36px; padding: 2px 6px; }
+html:not(.phone-ui) .xl-table thead th.xl-person b { font-size: 12px; }
+html:not(.phone-ui) .xl-table thead th.xl-person span { font-size: 10px; color: var(--lg-ink-3); }
+html:not(.phone-ui) .xl-table thead th.xl-proj-h { text-align: left; }
+
+html:not(.phone-ui) .xl-table td,
+html:not(.phone-ui) .xl-table td.xl-num,
+html:not(.phone-ui) .xl-table tfoot td { text-align: center; font-variant-numeric: tabular-nums; }
+html:not(.phone-ui) .xl-table td.xl-name,
+html:not(.phone-ui) .xl-table td.xl-name-f { text-align: left; font-variant-numeric: normal; }
+
+html:not(.phone-ui) .xl-table tr.xl-sec th,
+html:not(.phone-ui) .xl-table tr.xl-sec td { height: 26px; background: var(--lg-head); font-size: 12px; font-weight: 700; color: var(--lg-ink-2); text-align: center; }
+html:not(.phone-ui) .xl-table tr.xl-sec .xl-line { text-align: center; }
+html:not(.phone-ui) .xl-table tr.xl-sec .xl-name-h { text-align: left; font-weight: 600; }
+
+html:not(.phone-ui) .xl-st-h,
+html:not(.phone-ui) .xl-table td.xl-st,
+html:not(.phone-ui) .xl-sec th.xl-line,
+html:not(.phone-ui) .xl-table tfoot td:first-child { padding: 0 4px !important; }
+html:not(.phone-ui) .xl-table td.xl-st .pill {
+  display: flex; width: 100% !important; min-width: 0 !important; max-width: none !important;
+  height: 24px; min-height: 24px; border-radius: 4px; font-size: 12px; justify-content: center;
+}
+
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed { opacity: 1; }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed td { color: var(--lg-ink-4); background: var(--lg-card); }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed td.xl-name { background: var(--lg-card); color: var(--lg-ink-4); }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed td.xl-st { background: var(--lg-card); }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed td.xl-fill { opacity: .6; color: var(--lg-ink-2); filter: none; }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed td.xl-st .pill { opacity: .55; }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed:hover { opacity: 1; }
+html:not(.phone-ui) .xl-table tr.xl-row.is-closed:hover td.xl-name { background: var(--lg-head); }
+
+html:not(.phone-ui) .xl-table tfoot td { background: var(--lg-head); font-weight: 800; }
+html:not(.phone-ui) .xl-table tfoot td.xl-name-f { text-align: left; }
+
+.xl-count { font-size: 14px; color: var(--lg-ink-2); white-space: nowrap; }
+.xl-count b { color: var(--lg-ink); font-size: 16px; font-weight: 800; }
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > #btnCreateTask { order: 1; }
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > .xl-count { order: 2; }
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > .search-wrap { order: 3; margin-left: auto; }
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > #btnDrivePull,
+html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > a.btn { order: 4; margin-left: 0; }

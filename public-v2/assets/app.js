@@ -122,7 +122,7 @@ const NAME_WIDTH_KEY = "lg-name-width";
 const NAME_WIDTH_DEFAULT = 412;
 const NAME_WIDTH_MIN = 240;
 const XL_NAME_WIDTH_KEY = "lg-xl-name-width";
-const XL_NAME_WIDTH_DEFAULT = 420;
+const XL_NAME_WIDTH_DEFAULT = 320;
 const XL_NAME_WIDTH_MIN = 200;
 const XL_NAME_WIDTH_MAX = 520;
 const HOURS_NAME_WIDTH_KEY = "lg-hours-name-width";
@@ -5595,6 +5595,8 @@ function renderToolbar() {
     const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
     const html = `
       ${canOps() ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${excelCountHtml()}
+      ${searchHtml()}
       ${isFinance() && !sl ? `<button type="button" class="btn quiet" id="btnDrivePull">${driveIco}Read Drive</button>` : ""}
       ${hoursDrive ? `<a class="btn quiet" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">${driveIco}Open on Drive</a>` : ""}
     `;
@@ -9438,20 +9440,35 @@ function bindClientDoorChrome() {
   });
 }
 
-function renderExcelSheet() {
-  const play = state.direction === "playables";
-  const people = excelPeople();
+function excelProjectHours(t) {
+  if (state.direction === "playables") return isFinance() ? playableDeskTotal(t) : playableCrewTotal(t);
+  return Number(t.hours) || 0;
+}
+function excelVisibleTasks() {
   const q = searchQuery();
-  const tasks = monthTasks()
+  return monthTasks()
     .filter((t) => !q || `${t.name} ${t.brief}`.toLowerCase().includes(q))
     .slice()
     .sort((a, b) => String(a.line).localeCompare(String(b.line)) || String(a.name).localeCompare(String(b.name)));
+}
+function excelCountHtml() {
+  const tasks = excelVisibleTasks();
+  const hours = tasks.reduce((s, t) => s + excelProjectHours(t), 0);
+  return `<span class="xl-count"><b>${tasks.length}</b> projects · <b>${fmtHours(hours)}</b> h</span>`;
+}
+
+function renderExcelSheet() {
+  const play = state.direction === "playables";
+  const people = excelPeople();
+  const monthRows = monthTasks();
+  if (!monthRows.length) {
+    $("board").innerHTML = emptyStateHtml(`No projects in ${monthLabel(state.month)}.`, "");
+    return;
+  }
+  const tasks = excelVisibleTasks();
   const hoursOfPerson = (personId) =>
     tasks.reduce((s, t) => s + hoursForPerson(t, personId), 0);
-  const projectHours = (t) => {
-    if (!play) return Number(t.hours) || 0;
-    return isFinance() ? playableDeskTotal(t) : playableCrewTotal(t);
-  };
+  const projectHours = excelProjectHours;
   const allHours = tasks.reduce((s, t) => s + projectHours(t), 0);
   const allShifts = tasks.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
   const usedSeats = {};
@@ -9466,14 +9483,11 @@ function renderExcelSheet() {
     )
     .join("");
   const emplHeads = personHeads.map(() => `<th class="xl-seat-empty"></th>`).join("");
-  const fillHead = `<th class="xl-fill-cell"></th>`;
-  const fillCell = `<td class="xl-fill-cell"></td>`;
   const colgroup = `<colgroup>
             <col class="xl-c-st" />
             <col class="xl-c-name" />
             ${play ? `<col class="xl-c-num" />` : `<col class="xl-c-num" /><col class="xl-c-num" /><col class="xl-c-date" />`}
             ${people.map(() => `<col class="xl-c-person" />`).join("")}
-            <col class="xl-c-fill" />
           </colgroup>`;
 
   const rowHtml = (t) => {
@@ -9497,7 +9511,6 @@ function renderExcelSheet() {
       <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" data-tip="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
       ${meta}
       ${cells}
-      ${fillCell}
     </tr>`;
   };
 
@@ -9510,7 +9523,7 @@ function renderExcelSheet() {
       : `<th>Shifts</th><th>Hours</th><th>Dead line</th>`;
     return `<tbody>
       <tr class="xl-sec">
-        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}${fillHead}
+        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}
       </tr>
       ${rows.map(rowHtml).join("")}
     </tbody>`;
@@ -9525,11 +9538,14 @@ function renderExcelSheet() {
   const headPad = play ? `<th></th>` : `<th></th><th></th><th></th>`;
   const nameW = savedXlNameWidth();
   const xlSized = savedXlNameWidthOrZero() ? " has-name-width" : "";
+  const numCols = play ? 1 : 2;
+  const dateCols = play ? 0 : 1;
+  const fixedExtra = numCols * 80 + dateCols * 96 + people.length * 96;
 
   $("board").innerHTML = `
-    <section class="xl-wrap${xlSized}" style="--xl-name-width:${nameW}px">
+    <section class="xl-wrap${xlSized}" style="--xl-name-width:${nameW}px;--xl-table-min:calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px) + ${fixedExtra}px)">
       <div class="xl-scroll">
-        <table class="xl-table">
+        <table class="xl-table" style="min-width:var(--xl-table-min)">
           ${colgroup}
           <thead>
             <tr>
@@ -9537,11 +9553,10 @@ function renderExcelSheet() {
               <th class="xl-proj-h">${state.month.slice(0, 4)} project</th>
               ${headPad}
               ${nameHeads}
-              ${fillHead}
             </tr>
           </thead>
           ${boardLines(tasks)
-            .filter((line) => activeClientId() === "superplay" || tasks.some((t) => taskLine(t) === line))
+            .filter((line) => tasks.some((t) => taskLine(t) === line))
             .map((line) => section(line))
             .join("")}
           <tfoot>
@@ -9550,7 +9565,6 @@ function renderExcelSheet() {
               <td class="xl-name-f">total</td>
               ${footMeta}
               ${totals}
-              ${fillCell}
             </tr>
           </tfoot>
         </table>
@@ -10295,6 +10309,7 @@ function renderTimeline() {
   const todayLine = todayIn ? `<i class="tl-today" style="left:${todayX}px"><b class="tl-today-tag">TODAY</b></i>` : "";
   const zoomOutOff = zoom === "compact" ? " disabled" : "";
   const zoomInOff = zoom === "wide" ? " disabled" : "";
+  const zoomLabel = zoom === "compact" ? "Compact" : zoom === "wide" ? "Wide" : "Normal";
   $("board").innerHTML = `<div class="tl-card" data-zoom="${zoom}" style="--tl-days:${span}">
       <div class="tl-legend">
         <span><i class="is-studio"></i>Studio working</span>
@@ -10304,7 +10319,7 @@ function renderTimeline() {
         <span>Number = days in this part</span>
         <div class="tl-zoom">
           <button type="button" data-z="-" data-tip="Zoom out"${zoomOutOff}>−</button>
-          <button type="button" class="tl-zoom-label" data-tip="Back to Normal">Normal</button>
+          <button type="button" class="tl-zoom-label" data-tip="Back to Normal">${zoomLabel}</button>
           <button type="button" data-z="+" data-tip="Zoom in"${zoomInOff}>+</button>
         </div>
       </div>
