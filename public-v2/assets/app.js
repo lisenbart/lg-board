@@ -19712,12 +19712,16 @@ function openTask(id) {
   const MAX_COMMENT_FILE = 8 * 1024 * 1024;
   function cardFieldKey(el, index) {
     if (el.id) return el.id;
+    const row = el.closest(".play-split-row, .help-row, .pt-person, .play-seat-row");
+    const role = el.dataset.field || (el.matches("select") ? "person" : el.type === "number" || el.dataset.unit ? "hours" : el.type || "value");
+    if (row) {
+      const kind = row.dataset.kind || row.dataset.role || (row.classList.contains("play-split-row") ? "split" : row.classList.contains("pt-person") ? "pt" : "help");
+      const slot = row.parentElement ? [...row.parentElement.children].indexOf(row) : index;
+      const personId = row.querySelector("select")?.value || "";
+      return `${kind}:${slot}:${personId}:${role}`;
+    }
     if (el.dataset.field) return el.dataset.field;
-    const row = el.closest(".play-split-row, .help-row, .play-seat-row, .pt-person");
-    const kind = row?.dataset.kind || row?.dataset.role || "";
-    const slot = row ? [...row.parentElement.children].indexOf(row) : index;
-    const role = el.matches("select") ? "person" : el.type === "number" || el.dataset.unit ? "hours" : el.type || "value";
-    return `${kind || "field"}:${slot}:${role}`;
+    return `field:${index}:${role}`;
   }
   function cardFormSkip(el) {
     if (!el || el.type === "file" || el.type === "hidden" || el.readOnly || el.disabled) return true;
