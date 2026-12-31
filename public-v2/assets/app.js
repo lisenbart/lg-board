@@ -720,6 +720,7 @@ function clientNavShape(row) {
     email: row.email || "",
     builtin: Boolean(row.builtin),
     archived: Boolean(row.archived),
+    clientWaitLimitDays: row.clientWaitLimitDays == null || row.clientWaitLimitDays === "" ? "" : row.clientWaitLimitDays,
   };
 }
 function builtinClientLabel(id) {
@@ -751,6 +752,7 @@ function builtinClientShape(id) {
     email: "",
     builtin: true,
     archived: false,
+    clientWaitLimitDays: "",
   };
 }
 function liveClients() {
@@ -4576,7 +4578,7 @@ function visibleTasks() {
       } else if (f === "backClient") {
         if (!["revision"].includes(t.studioStatus)) return false;
       } else if (f === "withClient") {
-        if (!["approve", "preview", "clientart"].includes(t.studioStatus)) return false;
+        if (!isClientWaitStatus(t.studioStatus)) return false;
       } else if (f === "done") {
         if (!isDoneKpiStatus(t)) return false;
       } else if (f === "readySend") {
@@ -5956,14 +5958,14 @@ function renderKpis() {
       ${tile("late", "Late", lateRows.length, oldest ? `oldest · ${oldest} days` : "none late", true)}
       ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "waiting for LP", false)}
       ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "needs fixing", false)}
-      ${tile("withClient", "With client", scope.filter((t) => ["approve", "preview", "clientart"].includes(t.studioStatus)).length, "waiting for feedback", false)}
+      ${tile("withClient", "With client", scope.filter((t) => isClientWaitStatus(t.studioStatus)).length, "waiting for feedback", false)}
     </div>`
       : `<div class="fix13-filters pipe-filters" role="group" aria-label="Quick filters">
       <span class="fix13-sum"><b>${scope.length}</b> tasks · <b>${fmtReportNum(hours, 1)} h</b></span>
       ${tile("late", "Late", lateRows.length, "", true)}
       ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "", false)}
       ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "", false)}
-      ${tile("withClient", "With client", scope.filter((t) => ["approve", "preview", "clientart"].includes(t.studioStatus)).length, "", false)}
+      ${tile("withClient", "With client", scope.filter((t) => isClientWaitStatus(t.studioStatus)).length, "", false)}
     </div>`;
     $("kpis").innerHTML = `${filters}${bankHtml}`;
     $("kpis").querySelectorAll("[data-pipe-filter]").forEach((btn) => {
@@ -8034,11 +8036,90 @@ function dueNarrow() {
 }
 function dueCell(t) {
   const d = dueWords(t);
+  if (!deadlineMark(t).iso) return `<span class="no-dl">No dead line</span>`;
   const narrow = dueNarrow();
   if (narrow && d.sub) {
     return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)} · ${escapeHtml(dueShortBit(d))}</span></div>`;
   }
   return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}</span>${d.sub ? `<small>${escapeHtml(d.sub)}</small>` : ""}</div>`;
+}
+
+// HTML · Client is the playable label of status key "approve". Same list drives the column and the With client filter.
+const CLIENT_WAIT_STATUSES = ["approve", "preview", "clientart"];
+function isClientWaitStatus(st) {
+  return CLIENT_WAIT_STATUSES.includes(String(st || ""));
+}
+function seesClientWait() {
+  return canOps() || isTeamLead();
+}
+function clientWaitLimitDays(t) {
+  const raw = clientMeta(clientOf(t))?.clientWaitLimitDays;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+function clientWaitDays(t) {
+  const rows = [...(t?.statusLog || [])]
+    .filter((row) => row && row.at && row.to)
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const now = Date.now();
+  let client = 0;
+  let studio = 0;
+  let rounds = 0;
+  let since = "";
+  const add = (status, start, end) => {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
+    if (status === "closed" || status === "cancelled") return;
+    const days = (end - start) / 86400000;
+    if (isClientWaitStatus(status)) client += days;
+    else studio += days;
+  };
+  for (let i = 0; i < rows.length; i++) {
+    const status = String(rows[i].to || "");
+    if (isClientWaitStatus(status) && (i === 0 || !isClientWaitStatus(rows[i - 1].to))) rounds += 1;
+    const start = Date.parse(rows[i].at);
+    const end = i + 1 < rows.length ? Date.parse(rows[i + 1].at) : now;
+    const openStatus = i + 1 < rows.length ? status : String(t?.studioStatus || status);
+    add(openStatus, start, end);
+  }
+  const nowWithClient = isClientWaitStatus(t?.studioStatus);
+  if (nowWithClient) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (!isClientWaitStatus(rows[i].to)) break;
+      since = rows[i].at;
+    }
+    if (!since && t?.statusAt) since = t.statusAt;
+  }
+  const current = since ? Math.max(0, (now - Date.parse(since)) / 86400000) : 0;
+  return { client, studio, nowWithClient, since, rounds, current };
+}
+function waitDayLabel(n) {
+  return (Math.round((Number(n) || 0) * 10) / 10).toFixed(1);
+}
+function clientWaitSinceLabel(iso) {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(at);
+}
+function clientWaitCell(t) {
+  const wait = clientWaitDays(t);
+  const client = Number(waitDayLabel(wait.client));
+  const studio = Number(waitDayLabel(wait.studio));
+  const total = studio + client;
+  const studioPct = total > 0 ? Math.round((studio / total) * 100) : 0;
+  const clientPct = total > 0 ? 100 - studioPct : 0;
+  const limit = clientWaitLimitDays(t);
+  const over = limit > 0 && client > limit;
+  const zero = client <= 0;
+  const bits = [`Studio ${waitDayLabel(wait.studio)} d`, `With client ${waitDayLabel(wait.client)} d`];
+  if (wait.nowWithClient && wait.since) {
+    bits.push(`Current wait ${waitDayLabel(wait.current)} d since ${clientWaitSinceLabel(wait.since)}`);
+  }
+  bits.push(`Client rounds ${wait.rounds}`);
+  return `<div class="cw${over ? " is-over" : ""}${zero ? " is-zero" : ""}" data-tip="${escapeHtml(bits.join(" · "))}">
+      <span>${waitDayLabel(wait.client)} d</span>
+      <span class="sb" aria-hidden="true"><i class="st" style="width:${studioPct}%"></i><i class="cl" style="width:${clientPct}%"></i></span>
+      ${wait.nowWithClient ? `<i class="now" aria-hidden="true"></i>` : ""}
+    </div>`;
 }
 function pipelineDueBucket(t) {
   if ((t.studioStatus || "") === "closed" || (t.studioStatus || "") === "cancelled") return "closed";
@@ -9735,8 +9816,9 @@ function renderBoard() {
   const playBoard = state.direction === "playables" || activeClientId() === "slotomania";
   const hoursHead = playBoard ? "" : activeClientId() === "playtika" ? `<div>Hours</div>` : `<div>Shifts / h</div>`;
   const colKind = moneyCols ? "sl" : activeClientId() === "playtika" ? "pt" : playBoard ? "" : "mgx";
+  const waitHead = seesClientWait() ? `<div>Client wait</div>` : "";
   const head = `<div class="pipe-cols ${colKind}">
-        <div>Project</div><div>Status</div><div>Dead line</div><div>Who</div>${hoursHead}<div>Result</div>${moneyHead}
+        <div>Project</div><div>Status</div><div>Dead line</div>${waitHead}<div>Who</div>${hoursHead}<div>Result</div>${moneyHead}<div class="cell-fill" aria-hidden="true"></div>
       </div>`;
   const nameW = savedPipeNameWidth();
   const sheetKind = `${moneyCls}${colKind ? ` ${colKind}` : ""}`;
@@ -9803,7 +9885,7 @@ function renderBoard() {
   const pipeSplit = tasks.length
     ? `<span class="pipe-col-splitter" data-tip="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"></span>`
     : "";
-  const tableCls = tasks.length ? ` is-table${colKind ? ` k-${colKind}` : ""}` : "";
+  const tableCls = tasks.length ? ` is-table${colKind ? ` k-${colKind}` : ""}${seesClientWait() ? "" : " no-wait"}` : "";
   $("board").innerHTML = `<div class="pipe-page${tableCls}${pipeSized}"${pipeStyle}>${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
 
   $("board").querySelectorAll("[data-pipe-toggle]").forEach((btn) => {
@@ -10275,10 +10357,12 @@ function rowHtml(t, mode, gap) {
       <div class="meta">
         <div class="cell cell-status"><button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${statusMoney}</div>
         <div class="cell cell-due">${dueCell(t)}</div>
+        ${seesClientWait() ? `<div class="cell cell-wait">${clientWaitCell(t)}</div>` : ""}
         <div class="cell cell-who">${whoCell(t)}</div>
         ${extraHours ? `<div class="cell cell-hours">${hoursBit}</div>` : ""}
         <div class="cell cell-links">${pipeResultHtml(t)}</div>
         ${moneyCells}
+        <div class="cell cell-fill" aria-hidden="true"></div>
       </div>
     </div>`;
 }
@@ -11585,7 +11669,7 @@ function savedNameWidth() {
 }
 
 const PIPE_NAME_WIDTH_KEY = "lg-pipe-name-width";
-const PIPE_NAME_WIDTH_MIN = 180;
+const PIPE_NAME_WIDTH_MIN = 240;
 
 function savedPipeNameWidth() {
   const n = Number(localStorage.getItem(PIPE_NAME_WIDTH_KEY));
@@ -11593,10 +11677,17 @@ function savedPipeNameWidth() {
   return Math.round(n);
 }
 
+function pipeFixedColsWidth(page) {
+  const wait = page?.classList.contains("no-wait") ? 0 : 112;
+  let fixed = 173 + 156 + wait + 88 + 64;
+  if (page?.classList.contains("k-mgx") || page?.classList.contains("k-pt")) fixed += 64;
+  if (page?.classList.contains("k-sl")) fixed += 88 + 96 + 80;
+  return fixed;
+}
+
 function pipeNameWidthMax(page) {
-  const board = page?.closest(".board");
-  const visible = board?.clientWidth || page?.clientWidth || 0;
-  return Math.max(PIPE_NAME_WIDTH_MIN, visible - 280);
+  const visible = page?.clientWidth || page?.closest(".board")?.clientWidth || 0;
+  return Math.max(PIPE_NAME_WIDTH_MIN, visible - pipeFixedColsWidth(page));
 }
 
 function applyPipeNameWidth(page, px) {
@@ -14798,6 +14889,7 @@ function localCabinetList() {
       pin: cab.pin || seed.pin || "",
       excelKind: cab.excelKind || seed.excelKind || "hours",
       aliases: cab.aliases || seed.aliases || [],
+      clientWaitLimitDays: cab.clientWaitLimitDays ?? seed.clientWaitLimitDays ?? "",
     });
   }
   for (const [id, cab] of Object.entries(cabinets)) {
@@ -14905,6 +14997,7 @@ function previewCabinetWrite(payload, { archived } = {}) {
     driveRoot: payload?.driveRoot != null ? String(payload.driveRoot) : prev.driveRoot || "",
     driveDocs: payload?.driveDocs != null ? String(payload.driveDocs) : prev.driveDocs || "",
     driveCalc: payload?.driveCalc != null ? String(payload.driveCalc) : prev.driveCalc || "",
+    clientWaitLimitDays: payload?.clientWaitLimitDays != null ? String(payload.clientWaitLimitDays).trim() : prev.clientWaitLimitDays || "",
   };
   if (archived != null) next.archived = Boolean(archived);
   cabinets[cid] = next;
@@ -15548,7 +15641,11 @@ function cabinetFormInnerHtml(row) {
             <option value="month_end"${row.money === "month_end" ? " selected" : ""}>Month-end invoice</option>
             <option value="prepaid_hours"${row.money === "prepaid_hours" ? " selected" : ""}>Prepaid hours bank</option>
             <option value="quote_po"${row.money === "quote_po" ? " selected" : ""}>Quote → PO → invoice</option>
-          </select>`,
+          </select>`
+        )}
+        ${cabinetFieldRow(
+          "Client wait limit",
+          `<input class="cab-wait-limit ios-input ios-input-num" type="number" min="0" step="0.5" data-unit="days" value="${row.clientWaitLimitDays != null && row.clientWaitLimitDays !== "" ? escapeHtml(String(row.clientWaitLimitDays)) : ""}" />`,
           { last: true }
         )}
       </div>
@@ -15651,6 +15748,7 @@ function cabinetPayloadFromCard(card) {
     driveRoot: String(card.querySelector(".cab-drive-root")?.value || "").trim(),
     driveDocs: String(card.querySelector(".cab-drive-docs")?.value || "").trim(),
     driveCalc: String(card.querySelector(".cab-drive-calc")?.value || "").trim(),
+    clientWaitLimitDays: String(card.querySelector(".cab-wait-limit")?.value || "").trim(),
     role: "finance",
   };
 }
@@ -15668,6 +15766,7 @@ function cabinetCardFingerprint(card) {
     driveRoot: p.driveRoot,
     driveDocs: p.driveDocs,
     driveCalc: p.driveCalc,
+    clientWaitLimitDays: p.clientWaitLimitDays,
   });
 }
 

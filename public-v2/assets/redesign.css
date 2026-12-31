@@ -205,14 +205,6 @@ html:not(.phone-ui) .calm-pipe .pill { width: 144px; }
 html:not(.phone-ui) .desk-hop-trigger-role { display: none; }
 html:not(.phone-ui) #load .load-bar { display: none; }
 html:not(.phone-ui) .pipe-page.has-name-width .pipe-cols, html:not(.phone-ui) .pipe-page.has-name-width .group.sheet.calm-pipe .row { grid-template-columns: var(--name-width) calc(var(--lg-pill-w) + 12px) 118px 64px 88px !important; }
-html:not(.phone-ui) .pipe-page.is-table { --cols: minmax(150px, 1fr) calc(var(--lg-pill-w) + 12px) 132px 72px 72px; }
-html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(120px, 1fr) calc(var(--lg-pill-w) + 12px) 128px 64px 84px 64px; }
-html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(120px, 1fr) calc(var(--lg-pill-w) + 12px) 128px 64px 60px 64px; }
-html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(100px, 1fr) calc(var(--lg-pill-w) + 12px) 118px 56px 52px 76px 80px 64px; }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(132px, 1fr) minmax(72px, .6fr) minmax(72px, .5fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(128px, 1fr) minmax(64px, .6fr) minmax(84px, .6fr) minmax(64px, .5fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(128px, 1fr) minmax(64px, .6fr) minmax(60px, .5fr) minmax(64px, .5fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(118px, 1fr) minmax(56px, .5fr) minmax(52px, .5fr) minmax(76px, .6fr) minmax(80px, .6fr) minmax(64px, .5fr); }
 html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell:not(.name):not(.cell-status), html:not(.phone-ui) .pipe-page.is-table .pipe-cols > div:not(:first-child) { padding: 0 6px; }
 html.in-app:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-status .pill { font-size: 12px; }
 html:not(.phone-ui) .pipe-page.is-table .due-late span { color: var(--lg-red-ink); }
@@ -1370,10 +1362,6 @@ html.client-page.hours-host .door-table .cell-st { padding: 0 5px; }
 html.client-page.hours-host .door-table .pill { padding: 0 2px; font-size: 12px; }
 }
 
-html:not(.phone-ui) .pipe-page.is-table.has-name-width { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(168px, 1.1fr) minmax(88px, .7fr) minmax(88px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-mgx { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(160px, 1.1fr) minmax(80px, .7fr) minmax(92px, .7fr) minmax(80px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-pt { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(160px, 1.1fr) minmax(80px, .7fr) minmax(72px, .6fr) minmax(80px, .6fr); }
-html:not(.phone-ui) .pipe-page.is-table.has-name-width.k-sl { --cols: var(--name-width) calc(var(--lg-pill-w) + 12px) minmax(148px, 1fr) minmax(72px, .6fr) minmax(68px, .5fr) minmax(88px, .7fr) minmax(92px, .7fr) minmax(72px, .6fr); }
 html.in-app:not(.phone-ui) .pipe-page.is-table .pipe-cols, html.in-app:not(.phone-ui) .pipe-page.is-table .group.sheet.calm-pipe .row { display: grid; grid-template-columns: var(--cols) !important; gap: 0; width: 100%; padding: 0; align-items: stretch; }
 html:not(.phone-ui) .pipe-page.is-table .pipe-cols { background: var(--lg-head); color: var(--lg-ink-2); font-size: 13px; font-weight: 600; }
 html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell{display:flex;align-items:center;justify-content:center;min-width:0;height:auto;margin:0;padding:0 12px;border:0;border-right:1px solid var(--lg-line-row);border-bottom:1px solid var(--lg-line-row);}
@@ -1558,11 +1546,7 @@ html:not(.phone-ui) .hours-toolbar{display:flex !important;align-items:center;ga
 
 html:not(.phone-ui) #board > .pipe-page.is-table,html:not(.phone-ui) #board > .xl-wrap,html:not(.phone-ui) #board > .tl-card{width:100%;min-width:0;max-width:100%;overflow-x:hidden;}
 
-html:not(.phone-ui) .pipe-page.is-table{width:100%;min-width:0;max-width:100%;flex:0 0 auto;gap:0;overflow:hidden;border-radius:var(--lg-r-lg);background:var(--lg-card);border:1px solid var(--lg-line);--cols:minmax(180px, 1fr) calc(var(--lg-pill-w) + 12px) 168px 88px 88px;}
-
-html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(160px, 1fr) calc(var(--lg-pill-w) + 12px) 160px 80px 92px 80px; }
-html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(160px, 1fr) calc(var(--lg-pill-w) + 12px) 160px 80px 72px 80px; }
-html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(140px, 1fr) calc(var(--lg-pill-w) + 12px) 148px 72px 68px 88px 92px 72px; }
+html:not(.phone-ui) .pipe-page.is-table{width:100%;min-width:0;max-width:100%;flex:0 0 auto;gap:0;overflow:hidden;border-radius:var(--lg-r-lg);background:var(--lg-card);border:1px solid var(--lg-line);}
 html:not(.phone-ui) .cab-table{background:var(--lg-card);border-radius:var(--lg-r-lg);overflow:hidden;width:100%;min-width:0;overflow-x:hidden !important;max-width:100%;}
 
 
@@ -2427,3 +2411,40 @@ html.phone-ui .hours-page .sp-table td.sp-st .pill {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* fix22 · Tasks list: one width set, Client wait, No dead line. Phone stays off this list. */
+html:not(.phone-ui) .pipe-page.is-table {
+  --c-name: 1fr;
+  --c-fill: 0px;
+  --c-st: calc(var(--lg-pill-w) + 16px);
+  --c-dl: 156px;
+  --c-wait: 112px;
+  --c-who: 88px;
+  --c-res: 64px;
+  --c-hours: 64px;
+  --c-quote: 88px;
+  --c-inv: 96px;
+  --c-paid: 80px;
+  --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-wait) var(--c-who) var(--c-res) var(--c-fill);
+}
+html:not(.phone-ui) .pipe-page.is-table.has-name-width { --c-name: var(--name-width); --c-fill: 1fr; }
+html:not(.phone-ui) .pipe-page.is-table.k-mgx { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-wait) var(--c-who) var(--c-hours) var(--c-res) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table.k-pt { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-wait) var(--c-who) var(--c-hours) var(--c-res) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table.k-sl { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-wait) var(--c-who) var(--c-res) var(--c-quote) var(--c-inv) var(--c-paid) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table.no-wait { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-who) var(--c-res) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table.no-wait.k-mgx { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-who) var(--c-hours) var(--c-res) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table.no-wait.k-pt { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-who) var(--c-hours) var(--c-res) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table.no-wait.k-sl { --cols: minmax(240px, var(--c-name)) var(--c-st) var(--c-dl) var(--c-who) var(--c-res) var(--c-quote) var(--c-inv) var(--c-paid) var(--c-fill); }
+html:not(.phone-ui) .pipe-page.is-table .pipe-cols > .cell-fill,
+html:not(.phone-ui) .pipe-page.is-table .calm-pipe .row .cell-fill { border-right: 0; padding: 0; }
+
+.pipe-page .cw { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lg-ink); }
+.pipe-page .cw .sb { display: flex; width: 44px; height: 6px; border-radius: var(--lg-r-sm); overflow: hidden; background: var(--lg-fill); flex: none; }
+.pipe-page .cw .sb i { display: block; height: 100%; }
+.pipe-page .cw .sb .st { background: var(--lg-st-work); }
+.pipe-page .cw .sb .cl { background: repeating-linear-gradient(135deg, var(--lg-st-client) 0 3px, var(--lg-blue-soft) 3px 6px); }
+.pipe-page .cw .now { width: 7px; height: 7px; border-radius: var(--lg-r-round); background: var(--lg-blue-ink); flex: none; box-shadow: 0 0 0 3px var(--lg-blue-soft); }
+.pipe-page .cw.is-over { color: var(--lg-red-ink); }
+.pipe-page .cw.is-zero { color: var(--lg-ink-3); font-weight: 600; }
+
+.pipe-page .no-dl { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--lg-r-sm); background: var(--lg-orange-soft); color: var(--lg-orange-ink); border: 1px dashed var(--lg-orange); font-size: 12px; font-weight: 700; white-space: nowrap; }

@@ -461,6 +461,11 @@ def spec(client_id: str) -> dict:
         out["driveLines"] = {**dict(out.get("driveLines") or {}), **overlay["driveLines"]}
     if overlay.get("aliases"):
         out["aliases"] = list(overlay["aliases"])
+    if "clientWaitLimitDays" in overlay and overlay.get("clientWaitLimitDays") not in (None, ""):
+        try:
+            out["clientWaitLimitDays"] = float(overlay.get("clientWaitLimitDays"))
+        except (TypeError, ValueError):
+            pass
     out["id"] = cid
     return out
 
@@ -519,6 +524,7 @@ def registry(db: dict | None = None, *, include_archived: bool = True) -> list[d
                 "pin": item.get("pin") or pin_default(cid) or "",
                 "excelKind": item.get("excelKind") or "hours",
                 "aliases": list(item.get("aliases") or []),
+                "clientWaitLimitDays": item.get("clientWaitLimitDays") if item.get("clientWaitLimitDays") not in (None, "") else "",
                 "path": path_of(cid),
                 "email": email_of(cid),
             }
@@ -549,6 +555,7 @@ def cabinet_list() -> list[dict]:
                 "pin": row["pin"],
                 "excelKind": row["excelKind"],
                 "aliases": row["aliases"],
+                "clientWaitLimitDays": row.get("clientWaitLimitDays") if row.get("clientWaitLimitDays") not in (None, "") else "",
             }
         )
     return rows
@@ -694,6 +701,19 @@ def save_cabinet(db: dict, payload: dict | None) -> dict:
     for key in ("driveRoot", "driveDocs", "driveCalc", "login", "pin", "excelKind"):
         if key in data and data.get(key) is not None:
             row[key] = str(data.get(key) or "").strip()
+    if "clientWaitLimitDays" in data:
+        raw_limit = data.get("clientWaitLimitDays")
+        if raw_limit in (None, ""):
+            row.pop("clientWaitLimitDays", None)
+        else:
+            try:
+                limit = float(raw_limit)
+            except (TypeError, ValueError):
+                limit = None
+            if limit is None or limit <= 0:
+                row.pop("clientWaitLimitDays", None)
+            else:
+                row["clientWaitLimitDays"] = limit
     if "archived" in data:
         row["archived"] = bool(data.get("archived"))
     aliases = data.get("aliases")
