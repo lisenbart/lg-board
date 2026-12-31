@@ -9483,14 +9483,27 @@ function renderExcelSheet() {
     )
     .join("");
   const emplHeads = personHeads.map(() => `<th class="xl-seat-empty"></th>`).join("");
-  const colgroup = `<colgroup>
+  const freezeCols = `<colgroup>
             <col class="xl-c-st" />
             <col class="xl-c-name" />
+          </colgroup>`;
+  const scrollCols = `<colgroup>
             ${play ? `<col class="xl-c-num" />` : `<col class="xl-c-num" /><col class="xl-c-num" /><col class="xl-c-date" />`}
             ${people.map(() => `<col class="xl-c-person" />`).join("")}
           </colgroup>`;
 
-  const rowHtml = (t) => {
+  const rowClass = (t) =>
+    `xl-row${t.studioStatus === "closed" ? " is-closed" : ""}${isUrgent(t) ? " is-urgent" : ""}`;
+
+  const freezeRow = (t) => {
+    const mark = statusMark(t);
+    return `<tr class="${rowClass(t)}" data-id="${t.id}">
+      <td class="xl-st" data-tip="${escapeHtml(mark.title)}"><span class="pill ${statusTonePill(mark.cls)}">${escapeHtml(mark.label)}</span></td>
+      <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" data-tip="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
+    </tr>`;
+  };
+
+  const scrollRow = (t) => {
     const cells = people
       .map((p) => {
         const share = hoursForPerson(t, p.id);
@@ -9500,15 +9513,12 @@ function renderExcelSheet() {
         return `<td class="${mine ? "xl-fill" : ""}" ${style}>${h}</td>`;
       })
       .join("");
-    const mark = statusMark(t);
     const meta = play
       ? `<td class="xl-num">${fmtHours(projectHours(t))}</td>`
       : `<td class="xl-num">${t.shifts ?? ""}</td>
       <td class="xl-num">${fmtHours(t.hours)}</td>
       <td class="xl-num">${escapeHtml(excelDate(t.deadline))}</td>`;
-    return `<tr class="xl-row${t.studioStatus === "closed" ? " is-closed" : ""}${isUrgent(t) ? " is-urgent" : ""}" data-id="${t.id}">
-      <td class="xl-st" data-tip="${escapeHtml(mark.title)}"><span class="pill ${statusTonePill(mark.cls)}">${escapeHtml(mark.label)}</span></td>
-      <td class="xl-name${isUrgent(t) ? " is-urgent" : ""}" data-tip="${escapeHtml((isUrgent(t) ? "URGENT · " : "") + t.name)}">${urgentMark(t)}${escapeHtml(t.name)}</td>
+    return `<tr class="${rowClass(t)}" data-id="${t.id}">
       ${meta}
       ${cells}
     </tr>`;
@@ -9516,16 +9526,26 @@ function renderExcelSheet() {
 
   const sl = activeClientId() === "slotomania";
   const xlLabel = sl ? "PlayableADs" : play ? "Playable" : "MGX";
-  const section = (line) => {
+  const metaHeads = play
+    ? `<th>Hours</th>`
+    : `<th>Shifts</th><th>Hours</th><th>Dead line</th>`;
+  const lines = boardLines(tasks).filter((line) => tasks.some((t) => taskLine(t) === line));
+  const freezeSection = (line) => {
     const rows = tasks.filter((t) => taskLine(t) === line);
-    const metaHeads = play
-      ? `<th>Hours</th>`
-      : `<th>Shifts</th><th>Hours</th><th>Dead line</th>`;
     return `<tbody>
       <tr class="xl-sec">
-        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>${metaHeads}${emplHeads}
+        <th class="xl-line">${line}</th><th class="xl-name-h">${xlLabel}</th>
       </tr>
-      ${rows.map(rowHtml).join("")}
+      ${rows.map(freezeRow).join("")}
+    </tbody>`;
+  };
+  const scrollSection = (line) => {
+    const rows = tasks.filter((t) => taskLine(t) === line);
+    return `<tbody>
+      <tr class="xl-sec">
+        ${metaHeads}${emplHeads}
+      </tr>
+      ${rows.map(scrollRow).join("")}
     </tbody>`;
   };
 
@@ -9540,29 +9560,40 @@ function renderExcelSheet() {
   const xlSized = savedXlNameWidthOrZero() ? " has-name-width" : "";
   const numCols = play ? 1 : 2;
   const dateCols = play ? 0 : 1;
-  const fixedExtra = numCols * 80 + dateCols * 96 + people.length * 96;
+  const scrollMin = numCols * 80 + dateCols * 96 + people.length * 96;
 
   $("board").innerHTML = `
-    <section class="xl-wrap${xlSized}" style="--xl-name-width:${nameW}px;--xl-table-min:calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px) + ${fixedExtra}px)">
-      <div class="xl-scroll">
-        <table class="xl-table" style="min-width:var(--xl-table-min)">
-          ${colgroup}
+    <section class="xl-wrap${xlSized}" style="--xl-name-width:${nameW}px;--xl-scroll-min:${scrollMin}px">
+      <div class="xl-freeze">
+        <table class="xl-table xl-table-freeze">
+          ${freezeCols}
           <thead>
             <tr>
               <th class="xl-st-h"></th>
               <th class="xl-proj-h">${state.month.slice(0, 4)} project</th>
-              ${headPad}
-              ${nameHeads}
             </tr>
           </thead>
-          ${boardLines(tasks)
-            .filter((line) => tasks.some((t) => taskLine(t) === line))
-            .map((line) => section(line))
-            .join("")}
+          ${lines.map(freezeSection).join("")}
           <tfoot>
             <tr>
               <td></td>
               <td class="xl-name-f">total</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="xl-scroll">
+        <table class="xl-table xl-table-scroll">
+          ${scrollCols}
+          <thead>
+            <tr>
+              ${headPad}
+              ${nameHeads}
+            </tr>
+          </thead>
+          ${lines.map(scrollSection).join("")}
+          <tfoot>
+            <tr>
               ${footMeta}
               ${totals}
             </tr>
@@ -12221,7 +12252,7 @@ function syncXlSplitter(wrap) {
     host,
     host.querySelector(".xl-col-splitter"),
     host.querySelector("th.xl-proj-h, td.xl-name"),
-    host.querySelector(".xl-table"),
+    host.querySelector(".xl-table-freeze, .xl-table"),
   );
 }
 

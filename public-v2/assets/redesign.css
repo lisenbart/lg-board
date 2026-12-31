@@ -2577,18 +2577,37 @@ html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > .searc
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > #btnDrivePull,
 html:not(.phone-ui) .desk-toolbar.fix13-actions #toolbar:has(.xl-count) > a.btn { order: 4; margin-left: 0; }
 
-/* fix27 · Table horizontal scroll. Freeze only Status + Project. */
-html:not(.phone-ui) .xl-table { --xl-st-w: calc(var(--lg-pill-w) + 16px); }
-html:not(.phone-ui) .xl-table th,
-html:not(.phone-ui) .xl-table td { position: static; }
-html:not(.phone-ui) .xl-table tr > :nth-child(1) { position: sticky; left: 0; z-index: 2; }
-html:not(.phone-ui) .xl-table tr > :nth-child(2) { position: sticky; left: var(--xl-st-w); z-index: 2;
-  box-shadow: 1px 0 0 var(--lg-line); }
-html:not(.phone-ui) .xl-table thead tr > :nth-child(-n+2) { z-index: 3; }
-html:not(.phone-ui) .xl-table tbody tr.xl-row > :nth-child(-n+2) { background: var(--lg-card); }
-html:not(.phone-ui) .xl-table thead tr > :nth-child(-n+2),
-html:not(.phone-ui) .xl-table tr.xl-sec > :nth-child(-n+2),
-html:not(.phone-ui) .xl-table tfoot tr > :nth-child(-n+2) { background: var(--lg-head); }
-html:not(.phone-ui) .xl-wrap { overflow: hidden; border-radius: var(--lg-r-lg); }
-html:not(.phone-ui) .xl-scroll { overflow-x: auto; overflow-y: auto; overscroll-behavior-x: contain; }
+/* Table scroll matches Timeline: Status + Project stay outside the horizontal scroller. */
+html:not(.phone-ui) #board:has(> .xl-wrap) { padding-right: 0 !important; }
+html:not(.phone-ui) #board > .xl-wrap {
+  display: grid;
+  grid-template-columns: calc(var(--lg-pill-w) + 16px + var(--xl-name-width, 320px)) minmax(0, 1fr);
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  border-radius: var(--lg-r-lg);
+  align-items: start;
+}
+html:not(.phone-ui) .xl-freeze {
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--lg-line);
+}
+html:not(.phone-ui) .xl-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  max-height: none;
+  min-width: 0;
+}
+html:not(.phone-ui) .xl-table-freeze,
+html:not(.phone-ui) .xl-table-scroll { width: 100% !important; min-width: 100% !important; }
+html:not(.phone-ui) .xl-table-scroll {
+  width: max(100%, var(--xl-scroll-min, 100%)) !important;
+  min-width: var(--xl-scroll-min, 100%) !important;
+}
+html:not(.phone-ui) .xl-table-freeze tr > :last-child { border-right-color: transparent; }
+html:not(.phone-ui) .xl-table-scroll tr > :first-child { border-left-color: transparent; }
 html:not(.phone-ui) .xl-table, html:not(.phone-ui) .xl-table td { font-size: 12px; }
