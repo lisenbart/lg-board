@@ -2840,13 +2840,19 @@ function assignEntries(list, t, keepIds) {
   }
   return out;
 }
+function personMonthHours(personId) {
+  const id = String(personId || "");
+  if (!id) return 0;
+  return monthTasks().reduce((sum, t) => sum + (Number(hoursForPerson(t, id)) || 0), 0);
+}
 function assignOptionsHtml(entries, selectedId, emptyLabel) {
   const opts = (entries || [])
     .map(({ person: p, locked }) => {
       const sel = String(p.id) === String(selectedId || "") ? " selected" : "";
       const dis = locked ? " disabled" : "";
       const mark = locked ? " · not in crew" : "";
-      return `<option value="${escapeHtml(p.id)}"${sel}${dis}${personOptionAttrs(p)}>${escapeHtml(p.name || p.id)} · ${escapeHtml(jobMeta(p).code)}${mark}</option>`;
+      const load = isPhone() ? ` data-sub="${escapeHtml(fmtHour(personMonthHours(p.id)))} h this month"` : "";
+      return `<option value="${escapeHtml(p.id)}"${sel}${dis}${personOptionAttrs(p)}${load}>${escapeHtml(p.name || p.id)} · ${escapeHtml(jobMeta(p).code)}${mark}</option>`;
     })
     .join("");
   if (emptyLabel == null) return opts;
@@ -3052,13 +3058,13 @@ function parseShifts(raw) {
 }
 function fmtDeskNum(n) {
   if (n === null || n === undefined || n === "") return "";
-  const x = Number(n);
+  const x = Number(String(n).replace(",", "."));
   if (!Number.isFinite(x)) return "";
-  return String(x).replace(".", ",");
+  return fmtHour(x);
 }
 function deskNumInput(cls, id, value, title) {
   return `<span class="num-step">
-      <input class="${cls}" data-id="${escapeHtml(id)}" type="text" inputmode="decimal" maxlength="6" lang="uk" value="${escapeHtml(fmtDeskNum(value))}" data-tip="${escapeHtml(title)}" />
+      <input class="${cls}" data-id="${escapeHtml(id)}" type="text" inputmode="decimal" maxlength="6" value="${escapeHtml(fmtDeskNum(value))}" data-tip="${escapeHtml(title)}" />
       <span class="num-step-btns">
         <button type="button" class="num-step-up" tabindex="-1" aria-label="Up"></button>
         <button type="button" class="num-step-down" tabindex="-1" aria-label="Down"></button>
@@ -3161,9 +3167,37 @@ function hoursOf(t) {
   return Number(t.hours) || hoursFromShifts(t.shifts || 0) || 0;
 }
 function roundHours(n) {
-  const x = Number(n);
+  const x = Number(String(n ?? "").trim().replace(",", "."));
   if (!Number.isFinite(x) || x <= 0) return 0;
   return Math.round(x * 10) / 10;
+}
+function hoursFieldValue(n) {
+  if (n === "" || n == null) return "";
+  const x = Number(String(n).replace(",", "."));
+  if (!Number.isFinite(x) || x === 0) return "";
+  return fmtHour(x);
+}
+function showHoursWithDot(el) {
+  if (!el || el.dataset.unit !== "h") return;
+  const raw = String(el.value || "").trim();
+  if (!raw) return;
+  const x = Number(raw.replace(",", "."));
+  if (!Number.isFinite(x)) return;
+  el.value = fmtHour(x);
+}
+document.addEventListener("blur", (e) => showHoursWithDot(e.target), true);
+document.addEventListener("change", (e) => showHoursWithDot(e.target), true);
+function closeStamp(t) {
+  const raw = String(t?.statusAt || t?.closedAt || "");
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+function sortClosedNewest(rows) {
+  return rows.slice().sort((a, b) => closeStamp(b) - closeStamp(a) || String(a.name || "").localeCompare(String(b.name || "")));
+}
+function isClosedTask(t) {
+  const st = String(t?.studioStatus || "");
+  return st === "closed" || st === "cancelled";
 }
 function helpEntries(t) {
   const who = String(t?.assigneeId || "");
@@ -5227,14 +5261,14 @@ function whoIds(t) {
 function phoneHoursLine(t) {
   if (isPerformer()) {
     const h = hoursForPerson(t, me().id);
-    return h ? `${h.toFixed(1)} h` : "";
+    return h ? `${fmtHour(h)} h` : "";
   }
   if (isPlayables(t)) {
     const crew = playableCrewTotal(t);
-    return crew ? `${crew} h` : "";
+    return crew ? `${fmtHour(crew)} h` : "";
   }
   const h = hoursOf(t);
-  return h ? `${h} h` : "";
+  return h ? `${fmtHour(h)} h` : "";
 }
 
 function phoneWhoCell(t) {
@@ -5249,11 +5283,13 @@ function phoneCardHtml(t) {
   const cue = clientCue(t);
   const pillCls = statusPillClass(t);
   // Status chip only opens the status pop — never a dead span that opens the card.
-  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
-  return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
-    ${chip}
+  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}<i class="phone-status-caret" aria-hidden="true">▾</i></button>`;
+  const closedCls = isClosedTask(t) ? " is-closed" : "";
+  return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}${closedCls}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
+    <span class="phone-card-status" data-id="${escapeHtml(t.id)}" data-status-pop="1">${chip}</span>
     <span class="phone-card-copy">
       <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${phoneListNameHtml(t)}</span>
+      <span class="phone-card-go" aria-hidden="true">›</span>
     </span>
   </div>`;
 }
@@ -5385,8 +5421,79 @@ function bindPhoneFilters() {
     });
   });
 }
+function closePhoneSheet() {
+  document.getElementById("phonePickSheet")?.remove();
+}
+function openPhoneSheet(title, rows, onPick) {
+  closePhoneSheet();
+  const bg = document.createElement("div");
+  bg.id = "phonePickSheet";
+  bg.className = "phone-pick-bg";
+  bg.innerHTML = `<div class="phone-pick-sheet" role="dialog" aria-label="${escapeHtml(title)}">
+      <div class="phone-pick-head"><b>${escapeHtml(title)}</b><button type="button" class="phone-pick-x" aria-label="Close">×</button></div>
+      <div class="phone-pick-list">${rows
+        .map(
+          (row) =>
+            `<button type="button" class="phone-pick-opt${row.on ? " is-on" : ""}" data-pick="${escapeHtml(row.id)}"><span>${escapeHtml(row.label)}</span>${row.sub ? `<small>${escapeHtml(row.sub)}</small>` : ""}${row.on ? `<i aria-hidden="true">✓</i>` : ""}</button>`,
+        )
+        .join("")}</div>
+      <button type="button" class="phone-pick-cancel">Cancel</button>
+    </div>`;
+  document.body.appendChild(bg);
+  const done = () => closePhoneSheet();
+  bg.addEventListener("click", (e) => {
+    if (e.target === bg || e.target.closest(".phone-pick-x, .phone-pick-cancel")) done();
+  });
+  bg.querySelectorAll("[data-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-pick");
+      done();
+      onPick(id);
+    });
+  });
+}
+function openPhoneClientSheet() {
+  const cur = activeClientId();
+  openPhoneSheet(
+    "Client",
+    liveClients().map((c) => ({ id: c.id, label: c.label || c.id, on: c.id === cur })),
+    (id) => {
+      if (!id || id === cur) return;
+      setBoardClient(id);
+      const dirs = clientDirections(clientMeta(id)).filter((d) => isFinance() || canSeeDirection(d.id));
+      const next = lastDirFor(id, dirs);
+      if (next) setDirection(next);
+      else render();
+    },
+  );
+}
+function openPhoneLineSheet() {
+  const dirs = clientDirections(clientMeta(activeClientId())).filter((d) => canSeeDirection(d.id));
+  if (dirs.length < 2) return;
+  openPhoneSheet(
+    "Line",
+    dirs.map((d) => ({ id: d.id, label: d.label, on: d.id === state.direction })),
+    (id) => {
+      if (id && id !== state.direction) setDirection(id);
+    },
+  );
+}
+function openPhoneMonthSheet() {
+  const cur = state.month || calendarMonth();
+  const rows = [];
+  for (let d = -6; d <= 2; d++) {
+    const ym = shiftMonth(cur, d);
+    rows.push({ id: ym, label: monthLabel(ym), on: ym === cur });
+  }
+  openPhoneSheet("Month", rows, (ym) => {
+    if (ym && ym !== cur) setMonth(ym);
+  });
+}
 function renderPhoneQueue() {
-  let tasks = sortedTasks(visibleTasks());
+  const visible = visibleTasks();
+  const openTasks = sortedTasks(visible.filter((t) => !isClosedTask(t)));
+  const closedTasks = sortClosedNewest(visible.filter((t) => isClosedTask(t)));
+  let tasks = openTasks.concat(closedTasks);
   const dirs = phoneDirSwitchHtml();
   const openN = tasks.filter((t) => isBoardActive(t)).length;
   const monthName = String(monthLabel(state.month) || "").split(" ")[0] || monthLabel(state.month);
@@ -7501,7 +7608,7 @@ function notesHtml(t) {
       </div>`
     : "";
   const driveLink = folder
-    ? `<a class="notes-drive" href="${escapeHtml(folder)}" target="_blank" rel="noreferrer">Open Comments</a>`
+    ? `<a class="notes-drive btn" href="${escapeHtml(folder)}" target="_blank" rel="noreferrer">Open Comments</a>`
     : "";
   const phone = isPhone();
   const foldEmpty = phone && !rows.length;
@@ -8185,7 +8292,7 @@ function reportSortedTasks(list, sort = reportSortState()) {
     }
     if (cmp) return cmp * flip;
     return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
-  });
+  }).sort((a, b) => Number(isClosedTask(a)) - Number(isClosedTask(b)) || (isClosedTask(a) && isClosedTask(b) ? closeStamp(b) - closeStamp(a) : 0));
 }
 
 function reportSortTh(key, label, extraClass = "") {
@@ -8595,9 +8702,7 @@ function historyStripHtml(t) {
     : `<span class="k"><b style="background:var(--lg-tl-wait)"></b>Client ${historyDayText(hist.client)}</span>`;
   const overdueBit =
     hist.overdue > 0
-      ? `<span class="k is-alarm"><b style="background:var(--lg-tl-overdue)"></b>${
-          isPhone() ? `${Math.round(hist.overdue)}d late` : `${historyDayText(hist.overdue)} overdue`
-        }</span>`
+      ? `<span class="k is-alarm"><b style="background:var(--lg-tl-overdue)"></b>${Math.round(hist.overdue)}d late</span>`
       : "";
   const since = hist.since ? historyDateLabel(Date.parse(hist.since)) : "";
   return `<div class="tl-strip">
@@ -9468,12 +9573,12 @@ function renderClientReport() {
     const rows = sec.rows
       .map((t) =>
         hideHours
-          ? `<tr class="sp-row">
+          ? `<tr class="sp-row${isClosedTask(t) ? " is-closed" : ""}">
             <td class="sp-name">${escapeHtml(t.name)}</td>
             <td class="sp-st">${statusChip(t)}</td>
           </tr>`
           : hideShifts
-            ? `<tr class="sp-row">
+            ? `<tr class="sp-row${isClosedTask(t) ? " is-closed" : ""}">
             <td class="sp-name" data-tip="${escapeHtml(t.name)}">${hoursProjectName(t)}</td>
             <td class="sp-st">${statusChip(t)}</td>
             <td class="sp-num sp-hours" data-tip="${escapeHtml(lengthHoursHint(t))}">${fmtHour(hoursOf(t))}${
@@ -9483,7 +9588,7 @@ function renderClientReport() {
               }</td>
             <td class="sp-num"></td>
           </tr>`
-            : `<tr class="sp-row">
+            : `<tr class="sp-row${isClosedTask(t) ? " is-closed" : ""}">
             <td class="sp-name" data-tip="${escapeHtml(t.name)}">${hoursProjectName(t)}</td>
             <td class="sp-st">${statusChip(t)}</td>
             <td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td>
@@ -10409,28 +10514,13 @@ function renderBoard() {
   const htmlBody = tasks.length
     ? buckets
         .map((b) => {
-          const rows = grouped[b.id];
+          const rows = b.id === "closed" ? sortClosedNewest(grouped[b.id]) : grouped[b.id];
           if (!rows.length) return "";
           const body = rows.map((t) => rowHtml(t, mode, false)).join("");
           if (b.id === "closed") {
-            // Closed chip means these rows are the list. Collapse only when they sit under open work.
-            const closedOnly = state.designerFilter === "done" || tasks.every((t) => pipelineDueBucket(t) === "closed");
-            if (closedOnly) {
-              return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
-                ${groupHead(b, rows.length)}
-                <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
-                  ${body}
-                </div>
-              </section>`;
-            }
-            return `<section class="pipe-group pipe-${b.tone} is-collapsed" data-pipe-group="${b.id}">
-              <button type="button" class="pipe-group-head" data-pipe-toggle="${b.id}" aria-expanded="false">
-                <span class="pipe-group-title">${escapeHtml(b.label)} · ${rows.length}</span>
-              </button>
-              <div class="pipe-group-body" hidden>
-                <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
-                  ${body}
-                </div>
+            return `<section class="pipe-group pipe-${b.tone}" data-pipe-group="${b.id}">
+              <div class="group sheet calm-pipe${sheetKind}${hoursCls}"${nameW ? ` style="--name-width:${nameW}px"` : ""}>
+                ${body}
               </div>
             </section>`;
           }
@@ -10459,16 +10549,6 @@ function renderBoard() {
   const tableCls = tasks.length ? ` is-table${colKind ? ` k-${colKind}` : ""}${seesClientWait() ? "" : " no-wait"}` : "";
   $("board").innerHTML = `<div class="pipe-page${tableCls}${pipeSized}"${pipeStyle}>${tasks.length ? head : ""}${pipeSplit}${htmlBody}</div>`;
 
-  $("board").querySelectorAll("[data-pipe-toggle]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const sec = btn.closest(".pipe-group");
-      if (!sec) return;
-      const open = sec.classList.toggle("is-collapsed") === false;
-      const body = sec.querySelector(".pipe-group-body");
-      if (body) body.hidden = !open;
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  });
   $("board").querySelectorAll(".row").forEach((el) => {
     el.addEventListener("click", (e) => {
       // Status / who chips never open the card — even when the role has no next step.
@@ -10656,7 +10736,7 @@ function renderTimeline() {
     const limit = clientWaitLimitDays(t);
     const over = limit > 0 && hist.client > limit;
     const clientName = clientMeta(clientOf(t)).label || "";
-    return `<div class="tl-name-col" data-id="${escapeHtml(t.id)}">
+    return `<div class="tl-name-col${isClosedTask(t) ? " is-closed" : ""}" data-id="${escapeHtml(t.id)}">
         ${urgentMark(t)}${whoCell(t)}
         <span class="tl-nm"><span class="tl-title">${listNameHtml(t)}</span><small>${escapeHtml(clientName)}</small></span>
         <span class="tl-h"><b>${escapeHtml(waitDayLabel(hist.studio))}</b> · <b class="${over ? "is-over" : ""}">${escapeHtml(waitDayLabel(hist.client))}</b></span>
@@ -10691,19 +10771,16 @@ function renderTimeline() {
       .join("");
     const after = tlAfterHtml(t, hist);
     const afterLeft = Math.max(barEnd, Number.isFinite(dueX) ? dueX + 10 : 0) + 8;
-    return `<div class="tl-lane" data-id="${escapeHtml(t.id)}">
+    return `<div class="tl-lane${isClosedTask(t) ? " is-closed" : ""}" data-id="${escapeHtml(t.id)}">
         <div class="tl-days-bg">${dayCells}</div>
         ${partsHtml}
         ${due ? `<i class="tl-diamond" style="left:${dueX}px"></i>` : ""}
         ${after ? `<span class="tl-after" style="left:${afterLeft}px">${after}</span>` : ""}
       </div>`;
   };
-  const closedNames = closedRows.length
-    ? `<div class="tl-name-col tl-group-name">Closed · ${closedRows.length}</div>${closedRows.map(nameHtml).join("")}`
-    : "";
-  const closedLanes = closedRows.length
-    ? `<div class="tl-lane tl-group-lane"><div class="tl-days-bg">${dayCells}</div></div>${closedRows.map(laneHtml).join("")}`
-    : "";
+  const closedSorted = sortClosedNewest(closedRows);
+  const closedNames = closedSorted.map(nameHtml).join("");
+  const closedLanes = closedSorted.map(laneHtml).join("");
   const namesBody = openRows.map(nameHtml).join("") + closedNames;
   const lanesBody = openRows.map(laneHtml).join("") + closedLanes;
   const empty = `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`;
@@ -11141,7 +11218,7 @@ function rowHtml(t, mode, gap) {
         </div>`;
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
-    <div class="row ${mode}${moneyCls}${gapCls}${fixTint}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}" data-id="${t.id}">
+    <div class="row ${mode}${moneyCls}${gapCls}${fixTint}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${isClosedTask(t) ? " is-closed" : ""}" data-id="${t.id}">
       ${frozen}
       <div class="meta">
         <div class="cell cell-status"><button type="button" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${t.id}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>${statusMoney}</div>
@@ -11921,6 +11998,15 @@ function handoffLeavesStatus(t, key) {
 async function pickStatusFromPop(t, key, opts) {
   if (window.Feel) Feel.select();
   closeStatusPop();
+  const sameProbe = {
+    ...t,
+    studioStatus: key === SEND_CLIENT ? "approve" : key === SEND_PREVIEW ? "preview" : key === "notify" ? "check" : key,
+    playableHtml: opts?.artBounce && !opts?.bothFix ? false : opts?.mdWip || opts?.htmlWip || opts?.bothFix ? true : t.playableHtml,
+    playableBothFix: Boolean(opts?.bothFix && key === "revision"),
+    sequenceReady: opts?.mdWip || opts?.bothFix ? false : opts?.htmlWip && key === "wip" ? true : t.sequenceReady,
+    motionId: opts?.mdWip ? t.motionId || "__md__" : t.motionId,
+  };
+  if (isPhone() && statusMark(sameProbe).label === statusMark(t).label) return;
   if (key === SEND_CLIENT || key === SEND_PREVIEW) {
     if (!canOps()) {
       toast("Only Line Producer can send to the client");
@@ -12207,10 +12293,10 @@ function openStatusPop(t, anchor) {
   // Current status is the HEADER of the popup, not one of the choices.
   const head = bg.querySelector(".status-pop-head");
   const shortName = pipeTaskParts(t).title || t.name || "";
-  if (title) title.textContent = isPhone() ? currentLabel : "Change status";
+  if (title) title.textContent = "Change status";
   if (currentEl) {
     currentEl.hidden = false;
-    currentEl.textContent = shortName;
+    currentEl.textContent = isPhone() ? `now ${currentLabel} · ${shortName}` : shortName;
   }
   if (head) {
     head.classList.add("is-now");
@@ -12223,31 +12309,30 @@ function openStatusPop(t, anchor) {
     head.style.setProperty("--now-bg", getComputedStyle(probe).backgroundColor);
     head.style.setProperty("--now-fg", getComputedStyle(probe).color);
     probe.remove();
-    if (!isPhone()) {
-      let chip = head.querySelector(".status-pop-now-chip");
-      if (!chip) {
-        chip = document.createElement("span");
-        chip.className = "status-pop-now-chip";
-        const nowWord = document.createElement("small");
-        nowWord.textContent = "now";
-        chip.appendChild(nowWord);
-        chip.appendChild(document.createElement("label"));
-      }
-      const chipLabel = chip.querySelector("label");
-      if (chipLabel) chipLabel.textContent = currentLabel;
-      if (title) head.insertBefore(chip, title);
-      else if (!chip.parentNode) head.appendChild(chip);
-      let closeBtn = head.querySelector(".status-pop-x");
-      if (!closeBtn) {
-        closeBtn = document.createElement("button");
-        closeBtn.type = "button";
-        closeBtn.className = "status-pop-x";
-        closeBtn.setAttribute("aria-label", "Close");
-        closeBtn.textContent = "✕";
-        closeBtn.addEventListener("click", closeStatusPop);
-      }
-      head.appendChild(closeBtn);
+    let chip = head.querySelector(".status-pop-now-chip");
+    if (!chip) {
+      chip = document.createElement("span");
+      chip.className = "status-pop-now-chip";
+      const nowWord = document.createElement("small");
+      nowWord.textContent = "now";
+      chip.appendChild(nowWord);
+      chip.appendChild(document.createElement("label"));
     }
+    const chipLabel = chip.querySelector("label");
+    if (chipLabel) chipLabel.textContent = currentLabel;
+    if (title) head.insertBefore(chip, title);
+    else if (!chip.parentNode) head.appendChild(chip);
+    chip.hidden = isPhone();
+    let closeBtn = head.querySelector(".status-pop-x");
+    if (!closeBtn) {
+      closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "status-pop-x";
+      closeBtn.setAttribute("aria-label", "Close");
+      closeBtn.textContent = "×";
+      closeBtn.addEventListener("click", closeStatusPop);
+    }
+    head.appendChild(closeBtn);
   }
   if (now) {
     if (wait) {
@@ -12277,7 +12362,7 @@ function openStatusPop(t, anchor) {
     btn.type = "button";
     btn.className = `status-btn st-${forceCheck ? "check" : mark.cls} is-on`;
     if (label === currentLabel) btn.classList.add("is-current");
-    btn.textContent = label;
+    btn.textContent = label === currentLabel && isPhone() ? `${label} ✓` : label;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       pickStatusFromPop(t, key, opts);
@@ -12337,7 +12422,7 @@ function openStatusPop(t, anchor) {
         .filter((k) => k !== SEND_CLIENT && k !== SEND_PREVIEW)
         .forEach((key) => items.push({ key, label: statusPopLabel(t, key), flags: {} }));
     }
-    const rest = items.filter((it) => it.label !== currentLabel);
+    const rest = isPhone() ? items : items.filter((it) => it.label !== currentLabel);
     const popPhases = ["start", "work", "review", "client", "fix", "done", "hold"];
     popPhases.forEach((ph) => {
       const groupItems = rest.filter((it) => {
@@ -16401,7 +16486,7 @@ function hoursAllBodyHtml() {
         const body = sec.rows
           .map(
             (t) =>
-              `<tr class="sp-row"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${isPhone() ? phoneListNameHtml(t) : listNameHtml(t)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num sp-hours">${fmtHour(hoursOf(t))}</td></tr>`
+              `<tr class="sp-row${isClosedTask(t) ? " is-closed" : ""}"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${isPhone() ? phoneListNameHtml(t) : listNameHtml(t)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num sp-hours">${fmtHour(hoursOf(t))}</td></tr>`
           )
           .join("");
         return `<div class="hours-group">
@@ -17876,7 +17961,7 @@ function slotomaniaMoneyHtml(t) {
       ${links ? `<p class="status-hint">${links}</p>` : ""}
       <div class="field">
         <label for="stQuoteHours">Quote hours</label>
-        <input id="stQuoteHours" type="number" min="0" step="0.1" inputmode="decimal" data-unit="h" placeholder="${boardHours || "0"}" value="${hours || ""}" />
+        <input id="stQuoteHours" type="text" inputmode="decimal" data-unit="h" placeholder="${boardHours || "0"}" value="${hoursFieldValue(hours)}" />
       </div>
       <label class="sl-approve">
         <input id="stHoursApproved" type="checkbox" ${approved ? "checked" : ""} />
@@ -17895,7 +17980,7 @@ function playableSplitRowHtml(kind, row, taken, t) {
   const list = kind === "dev" ? programmers() : artDirectors();
   return `<div class="play-seat-row play-split-row" data-kind="${kind}">
       <select class="play-split-person" data-field="split-person">${playableRoleOptions(list, row.id, taken, kind, t)}</select>
-      <input class="play-split-hours" data-field="split-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="${row.hours || ""}" />
+      <input class="play-split-hours" data-field="split-hours" type="text" inputmode="decimal" data-unit="h" data-stepper value="${hoursFieldValue(row.hours)}" />
       <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>
     </div>`;
 }
@@ -17940,11 +18025,11 @@ function playableSeatHtml(kind, t, editable) {
     const ownerRow = editable
       ? `<div class="play-seat-row is-owner">
            ${ownerPick}
-           <input id="stMotionHours" type="number" min="0" step="0.1" data-unit="h" data-stepper value="${ownerId ? String(hours) : ""}" aria-label="${title} hours" />
+           <input id="stMotionHours" type="text" inputmode="decimal" data-unit="h" data-stepper value="${ownerId ? hoursFieldValue(hours) : ""}" aria-label="${title} hours" />
          </div>`
       : `<div class="play-seat-row is-owner">
            <div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>
-           <span class="help-h">${ownerId ? `${hours}h` : "—"}</span>
+           <span class="help-h">${ownerId ? `${fmtHour(hours)} h` : "—"}</span>
          </div>`;
     return `<div class="play-seat play-seat-md" data-pool="${String(hours)}">
         <div class="play-seat-head">
@@ -17976,25 +18061,25 @@ function playableSeatHtml(kind, t, editable) {
   const ownerRow = editable
     ? `<div class="play-seat-row is-owner">
          ${ownerPick}
-         <input id="${hoursId}" type="number" min="0" step="0.1" data-unit="h" data-stepper value="${ownerId || splits.length ? String(hours) : ""}" aria-label="${title} hours" />
+         <input id="${hoursId}" type="text" inputmode="decimal" data-unit="h" data-stepper value="${ownerId || splits.length ? hoursFieldValue(hours) : ""}" aria-label="${title} hours" />
        </div>`
     : `<div class="play-seat-row is-owner">
          <div class="play-seat-who">${playableOwnerHtml(ownerId, empty)}</div>
-         <span class="help-h">${ownerId ? `${hours}h` : "—"}</span>
+         <span class="help-h">${ownerId ? `${fmtHour(hours)} h` : "—"}</span>
        </div>`;
   const splitEdit = editable && canEditPlayableCrew();
   const splitRows = splits
     .map((row) =>
       splitEdit
         ? playableSplitRowHtml(kind, row, taken, t)
-        : `<div class="play-seat-row"><span>${personCell(row.id)}</span><span class="help-h">${row.hours}h</span></div>`
+        : `<div class="play-seat-row"><span>${personCell(row.id)}</span><span class="help-h">${fmtHour(row.hours)} h</span></div>`
     )
     .join("");
   const add = splitEdit ? `<button type="button" class="play-seat-add" id="${addId}">Add ${title}</button>` : "";
   return `<div class="play-seat play-seat-${kind}" data-pool="${String(pool)}">
       <div class="play-seat-head">
         <span class="job-badge job-${kind}">${title}</span>
-        <b class="play-seat-sum" id="${sumId}" ${splits.length ? "" : "hidden"}>${pool}h</b>
+        <b class="play-seat-sum" id="${sumId}" ${splits.length ? "" : "hidden"}>${fmtHour(pool)} h</b>
       </div>
       ${ownerRow}
       <div id="${rowsId}">${splitRows}</div>
@@ -18021,7 +18106,7 @@ function playableHoursHtml(t, editable) {
     ? `<section class="help-split play-finance">
       <label>Studio</label>
       <div class="ops-item"><label>Studio buffer</label>
-        <input id="stStudioBuffer" type="number" min="0" step="0.1" data-unit="h" value="${buffer || ""}" /></div>
+        <input id="stStudioBuffer" type="text" inputmode="decimal" data-unit="h" value="${hoursFieldValue(buffer)}" /></div>
       <div class="help-owner"><span>Billed</span><b id="playBilled">${billed}h</b></div>
     </section>`
     : "";
@@ -18261,9 +18346,9 @@ function helpSplitHtml(t, editable) {
         ${
           editable
             ? `<select class="help-person">${helpPersonOptions(t, row.id, t.assigneeId, true)}</select>
-               <input class="help-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="${row.hours}" />
+               <input class="help-hours" type="text" inputmode="decimal" data-unit="h" data-stepper value="${hoursFieldValue(row.hours)}" />
                <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>`
-            : `<span>${personCell(row.id)}</span><span class="help-h">${row.hours}h</span>`
+            : `<span>${personCell(row.id)}</span><span class="help-h">${fmtHour(row.hours)} h</span>`
         }
       </div>`
     )
@@ -18295,7 +18380,7 @@ function playtikaLengthRowHtml(row, editable) {
   return `<div class="help-row play-seat-row length-row">
       <input class="length-sec" type="text" inputmode="numeric" spellcheck="false" placeholder="30" value="${escapeHtml(String(sec))}" aria-label="Length seconds" />
       <span class="length-unit">s</span>
-      <input class="length-hours" type="number" min="0.1" step="0.1" data-unit="h" value="${hours}" aria-label="Hours for length" />
+      <input class="length-hours" type="text" inputmode="decimal" data-unit="h" value="${hoursFieldValue(hours)}" aria-label="Hours for length" />
       <button type="button" class="btn ghost help-del length-del" data-tip="Remove">×</button>
     </div>`;
 }
@@ -18318,7 +18403,7 @@ function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, 
   const fromLengths = lengths.length > 0;
   const total = fromLengths ? lengthRowsTotal(lengths) : roundHours(hours);
   // Keep literal 0 visible — `total || ""` made a saved 0h look unsaved.
-  const hoursVal = personId ? String(total) : "";
+  const hoursVal = personId ? hoursFieldValue(total) || "0.0" : "";
   const hoursAttrs = fromLengths
     ? `value="${hoursVal}" readonly data-tip="Sum of this MD's lengths — clear +length rows to type a total"`
     : `value="${hoursVal}" ${personId ? "" : "disabled"} data-tip="${personId ? "Person total hours (no length breakdown)" : ""}"`;
@@ -18349,7 +18434,7 @@ function playtikaPersonBlockHtml({ t, kind, personId, hours, lengths, editable, 
   return `<div class="pt-person ${kind === "help" ? "help-row" : "playtika-lead"}" data-kind="${kind}">
       <div class="play-seat-row pt-person-main">
         ${who}
-        <input class="${kind === "lead" ? "" : "help-hours " }pt-person-hours" id="${kind === "lead" ? "stAssigneeHours" : ""}" type="number" min="0" step="0.1" data-unit="h" data-stepper ${hoursAttrs} />
+        <input class="${kind === "lead" ? "" : "help-hours " }pt-person-hours" id="${kind === "lead" ? "stAssigneeHours" : ""}" type="text" inputmode="decimal" data-unit="h" data-stepper ${hoursAttrs} />
         <button type="button" class="btn ghost pt-length-add" data-tip="Add length for this MD">+ length</button>
         ${del}
       </div>
@@ -18615,7 +18700,7 @@ function bindHelpSplit(t) {
       "beforeend",
       `<div class="help-row">
         <select class="help-person">${helpPersonOptions(draft, next.id)}</select>
-        <input class="help-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="0.5" />
+        <input class="help-hours" type="text" inputmode="decimal" data-unit="h" data-stepper value="0.5" />
         <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>
       </div>`
     );
@@ -18886,7 +18971,7 @@ function paintCardD3(t) {
   }
 
   // Header Save follows the unsaved bar: visible only while the form is dirty.
-  if ($("saveTaskNav")) $("saveTaskNav").hidden = !(typeof state.cardChanged === "function" && state.cardChanged());
+  if ($("saveTaskNav")) $("saveTaskNav").hidden = isPhone() || !(typeof state.cardChanged === "function" && state.cardChanged());
   const navEl = d.querySelector(".drawer-nav");
   const closeBtn = $("closeOne");
   const delBtn = $("deleteTask");
@@ -18909,6 +18994,11 @@ function paintCardD3(t) {
       if (!wrap.contains(e.target)) pop.hidden = true;
     });
     navEl.appendChild(wrap);
+  }
+  if (isPhone() && navEl) {
+    const close = $("closeCard");
+    if (close) navEl.appendChild(close);
+    if ($("saveTaskNav")) $("saveTaskNav").hidden = true;
   }
 
   // 3. Status lives in the head only (the head pill opens the status popup) — hide the in-body status grid.
@@ -19530,7 +19620,7 @@ function openTask(id) {
     : canEditTime() && !play
     ? `<div class="ops-item"><label>Shifts</label>
         <input id="stShifts" type="number" min="0" step="0.1" data-unit="h" value="${t.shifts ?? ""}" />
-        <p class="status-hint" id="stHoursHint">${hoursFromShifts(t.shifts || 0)} h</p></div>
+        <p class="status-hint" id="stHoursHint">${fmtHour(hoursFromShifts(t.shifts || 0))} h</p></div>
        <div class="ops-item"><label>Dead Line</label>
         <input id="stDeadline" type="date" value="${parseDeadlineIso(t.deadline)}" />
         </div>${monthPick}${opsUrgent}`
@@ -19765,7 +19855,7 @@ function openTask(id) {
     const navSave = $("saveTaskNav");
     if (navSave) {
       navSave.disabled = !dirty;
-      navSave.hidden = !dirty;
+      navSave.hidden = isPhone() || !dirty;
     }
     const label = $("unsavedLabel");
     if (label) label.hidden = !dirty;
@@ -22451,7 +22541,10 @@ function render() {
 
 $("monthPrev").addEventListener("click", () => setMonth(shiftMonth(state.month, -1)));
 $("monthNext").addEventListener("click", () => setMonth(shiftMonth(state.month, 1)));
-$("monthLabel").addEventListener("click", () => setMonth(calendarMonth()));
+$("monthLabel").addEventListener("click", () => {
+  if (isPhone()) openPhoneMonthSheet();
+  else setMonth(calendarMonth());
+});
 
 $("who").addEventListener("change", (e) => {
   const next = person(e.target.value);
@@ -22747,19 +22840,18 @@ function dismissPushHint() {
   if (box) box.hidden = true;
 }
 $("pushHintClose")?.addEventListener("click", dismissPushHint);
-$("phoneMenu")?.addEventListener("click", () => setNavOpen(!navOpen()));
+$("phoneMenu")?.addEventListener("click", () => {
+  if (isPhone()) openPhoneClientSheet();
+  else setNavOpen(!navOpen());
+});
+document.querySelector(".board-title")?.addEventListener("click", () => {
+  if (isPhone()) openPhoneLineSheet();
+});
 $("phoneInboxAllTop")?.addEventListener("click", async () => {
   await ackNotices({ all: true });
 });
 $("phoneBankSync")?.addEventListener("click", () => {
   $("ownerFinSync")?.click();
-});
-document.querySelector(".board-title")?.addEventListener("click", () => {
-  if (!isPhone() || document.querySelector(".board-title")?.dataset.phoneDir !== "1") return;
-  const dirs = clientDirections(clientMeta(activeClientId())).filter((d) => canSeeDirection(d.id));
-  if (dirs.length < 2) return;
-  const i = dirs.findIndex((d) => d.id === state.direction);
-  setDirection(dirs[(i + 1) % dirs.length].id);
 });
 $("phoneUserBtn")?.addEventListener("click", (e) => {
   e.preventDefault();

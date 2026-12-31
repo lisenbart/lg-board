@@ -175,7 +175,13 @@
         if (i >= 0) focusItem(i);
       }
     };
-    if (isPhone()) menu.classList.add("is-sheet");
+    if (isPhone()) {
+      menu.classList.add("is-sheet");
+      const cancel = h("button", "lg-sheet-cancel", "Cancel");
+      cancel.type = "button";
+      cancel.addEventListener("click", () => closePop(true));
+      menu.appendChild(cancel);
+    }
     showPop(menu, btn);
     focusItem(cur);
   }

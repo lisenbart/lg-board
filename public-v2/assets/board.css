@@ -29,7 +29,7 @@ button.nav-group-h.nav-client.active .nav-cab-cue, .nav-group.is-cabinet .nav-ca
 .hours-page .hours-toolbar-kpis .kpi b { display: inline; font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .hours-page .hours-toolbar-kpis .kpi span { font-size: 12px; color: var(--ink-muted); text-transform: none; letter-spacing: 0; }
 .hours-page .money-clients { margin: 0; padding: 0; gap: var(--space-half); background: transparent; border-radius: 0; }
-.hours-page .money-clients .ios-seg { min-width: 0; min-height: 28px; height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--lg-r-sm); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 400; box-shadow: none; gap: 6px; }
+html:not(.phone-ui) .hours-page .money-clients .ios-seg { min-width: 0; min-height: 28px; height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--lg-r-sm); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 400; box-shadow: none; gap: 6px; }
 .hours-page .money-clients .ios-seg.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 500; box-shadow: none; }
 .hours-page .ios-stack { gap: var(--space-3); max-width: none; padding: var(--space-2) var(--space-3) 0; }
 .hours-page .sp-sheet { border: 1px solid var(--line); border-radius: var(--lg-r-md); border-left-width: 1px; }
@@ -49,7 +49,7 @@ button.nav-group-h.nav-client.active .nav-cab-cue, .nav-group.is-cabinet .nav-ca
 .money-page .cab-section-tabs .ios-seg { flex: 0 0 auto; min-width: 0; min-height: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink-muted); font-size: 13px; font-weight: 500; }
 .money-page .cab-section-tabs .ios-seg.is-on { background: transparent; color: var(--ink); border-bottom-color: var(--accent); box-shadow: none; font-weight: 500; }
 .money-page .money-clients { margin: 0; padding: 0; gap: var(--space-half); background: transparent; border-radius: 0; }
-.money-page .money-clients .ios-seg { min-width: 0; min-height: 28px; height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--lg-r-sm); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 400; box-shadow: none; gap: 6px; }
+html:not(.phone-ui) .money-page .money-clients .ios-seg { min-width: 0; min-height: 28px; height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--lg-r-sm); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 400; box-shadow: none; gap: 6px; }
 .money-page .money-clients .ios-seg.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 500; box-shadow: none; }
 .client-dot { width: 8px; height: 8px; border-radius: var(--lg-r-round); flex: 0 0 auto; display: inline-block; background: var(--ink-muted); }
 .client-dot.is-superplay { background: var(--client-superplay); }
@@ -1145,7 +1145,7 @@ html.rail-slim:not(.phone-ui):not(.hours-host) .sidebar { transition: none; }
 
 .cell-status { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; justify-content: center; }
 .row .meta .cell.cell-status { overflow: visible; }
-.pill.status-new, .pill.status-wip, .pill.status-htmlwip, .pill.status-mdwip, .pill.status-revision, .pill.status-htmlfix, .pill.status-tlcheck, .pill.status-check, .pill.status-done, .pill.status-todev, .pill.status-approve, .pill.status-preview, .pill.status-finalize, .pill.status-sfx, .pill.status-sfxin, .pill.status-sentart, .pill.status-senthtml, .pill.status-finalart, .pill.status-closed, .pill.status-paused, .pill.status-cancelled { width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); box-sizing: border-box; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.phone-ui) .pill.status-new, html:not(.phone-ui) .pill.status-wip, html:not(.phone-ui) .pill.status-htmlwip, html:not(.phone-ui) .pill.status-mdwip, html:not(.phone-ui) .pill.status-revision, html:not(.phone-ui) .pill.status-htmlfix, html:not(.phone-ui) .pill.status-tlcheck, html:not(.phone-ui) .pill.status-check, html:not(.phone-ui) .pill.status-done, html:not(.phone-ui) .pill.status-todev, html:not(.phone-ui) .pill.status-approve, html:not(.phone-ui) .pill.status-preview, html:not(.phone-ui) .pill.status-finalize, html:not(.phone-ui) .pill.status-sfx, html:not(.phone-ui) .pill.status-sfxin, html:not(.phone-ui) .pill.status-sentart, html:not(.phone-ui) .pill.status-senthtml, html:not(.phone-ui) .pill.status-finalart, html:not(.phone-ui) .pill.status-closed, html:not(.phone-ui) .pill.status-paused, html:not(.phone-ui) .pill.status-cancelled { width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); box-sizing: border-box; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .row .meta .cell:has(> .money-chip) { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
 .row .meta .cell > .money-chip { margin-left: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1534,7 +1534,6 @@ html:not(.phone-ui):not(.standalone-app) .push-hint { display: none !important; 
 .phone-queue { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 18px; }
 html.phone-ui .phone-dirs button { border-radius: var(--lg-r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 400; min-height: 28px; padding: 0 var(--space-2); }
 html.phone-ui .phone-dirs button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 500; }
-html.phone-ui .phone-card .phone-status, html.phone-ui .phone-card .pill.phone-status, html.phone-ui .phone-board-card .phone-status, html.phone-ui .phone-board-card .pill.phone-status { width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); min-height: 24px; padding: 0 8px; font-size: 12px; font-weight: 500; border-radius: var(--lg-r-sm); }
 html.phone-ui .board-title-sub { color: var(--ink-muted); font-weight: 400; }
 .phone-board { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 20px; }
 .phone-board-card { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-align: left; border: 1px solid var(--line); border-radius: var(--lg-r-lg); background: var(--lg-card); padding: 12px 14px; cursor: pointer; font: inherit; color: inherit; touch-action: manipulation; }
@@ -1556,9 +1555,7 @@ html.phone-ui .board-title-sub { color: var(--ink-muted); font-weight: 400; }
 .phone-dirs { display: flex; gap: 6px; padding: 8px 12px 0; }
 .phone-dirs button { border: 1px solid var(--line); background: var(--lg-card); border-radius: var(--lg-r-round); padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .phone-dirs button.active { border-color: var(--blue); color: var(--blue); background: var(--lg-navy-soft); }
-.phone-card { display: grid; grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; width: 100%; max-width: 100%; min-height: 56px; overflow: hidden; text-align: left; border: 1px solid var(--line); border-radius: var(--lg-r-md); background: var(--lg-card); padding: 8px 10px 8px 6px; cursor: pointer; font: inherit; color: inherit; }
 .phone-card.is-urgent, .phone-card.has-note { box-shadow: none; }
-.phone-card .phone-status, .phone-card .pill.phone-status { grid-column: 1; grid-row: 1 / span 2; align-self: center; box-sizing: border-box; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); flex: 0 0 var(--status-pill-w); justify-content: center; align-items: center; text-align: center; padding: 6px 6px; font-size: 12px; font-weight: 500; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-card-name { grid-column: 2; grid-row: 1; display: block; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .phone-card-meta { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 12px; line-height: 1.25; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-card-who { grid-column: 3; grid-row: 1 / span 2; align-self: center; display: inline-flex; align-items: center; justify-content: flex-end; min-height: 28px; max-width: 4.25rem; }
@@ -1622,8 +1619,8 @@ html:not(.hours-host) .pin-preview { margin: 0; padding: 10px 14px; font-size: 1
 html:not(.hours-host) .pin.phone-fold.is-folded .pin-preview { display: block; }
 html:not(.hours-host) .pin.phone-fold.is-folded .pin-fold-body, html:not(.hours-host) .notes.phone-fold.is-folded .notes-fold-body { display: none; }
 html:not(.hours-host) .pin.phone-fold:not(.is-folded) .pin-preview { display: none; }
-html:not(.hours-host) .status-pop { width: min(420px, 100%); margin-top: auto; margin-bottom: 0; border-radius: var(--lg-r-xl) var(--lg-r-xl) 0 0; padding: 16px 14px calc(14px + env(safe-area-inset-bottom)); }
-html:not(.hours-host) .status-pop-grid .status-btn { min-height: 44px; flex: 0 0 var(--status-pill-w); width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); font-size: 13px; }
+html:not(.phone-ui):not(.hours-host) .status-pop { width: min(420px, 100%); margin-top: auto; margin-bottom: 0; border-radius: var(--lg-r-xl) var(--lg-r-xl) 0 0; padding: 16px 14px calc(14px + env(safe-area-inset-bottom)); }
+html:not(.phone-ui):not(.hours-host) .status-pop-grid .status-btn { min-height: 44px; flex: 0 0 var(--status-pill-w); width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); font-size: 13px; }
 html:not(.hours-host) .drawer-head{flex-shrink:0;gap:8px;margin:0 0 2px;}
 
 html:not(.hours-host) .task-name-edit, html:not(.hours-host) .drawer-head h2 { font-size: 16px; }
@@ -1662,9 +1659,8 @@ html:not(.hours-host) .top-row { display: grid; grid-template-columns: auto minm
       "month month"; align-items: center; gap: 8px; flex-wrap: nowrap; width: 100%; }
 html:not(.hours-host) .phone-menu-btn { display: inline-flex; grid-area: menu; min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 15px; font-weight: 600; align-items: center; justify-content: center; }
 html:not(.hours-host) .board-title { grid-area: title; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html.phone-ui:not(.hours-host) .month-switch { grid-area: month; width: auto; margin-left: auto; display: inline-flex; flex-direction: row; align-items: center; height: 36px; }
-html.phone-ui:not(.hours-host) .month-btn { width: 28px; height: 28px; min-height: 28px; font-size: 18px; }
-html:not(.hours-host) .month-now { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 10px; }
+html.phone-ui:not(.hours-host) .month-switch { grid-area: month; width: auto; margin-left: auto; display: inline-flex; flex-direction: row; align-items: center; }
+html:not(.phone-ui):not(.hours-host) .month-now { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 10px; }
 html:not(.hours-host) .month-now strong { width: 100%; text-align: center; font-size: 17px; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; }
 html:not(.hours-host) .month-now small { display: none; }
 html:not(.hours-host) .top-end { margin-left: auto; position: absolute; width: 0; height: 0; overflow: visible; margin: 0; pointer-events: none; }
@@ -1716,9 +1712,6 @@ html:not(.hours-host) .phone-dirs button { flex: 1; min-height: 44px; font-size:
 html:not(.hours-host) .phone-queue { padding: 0 0 12px; gap: 0; }
 html:not(.hours-host) .ios-page { padding-bottom: 28px; }
 html:not(.hours-host) .ios-actions { padding-bottom: 8px; }
-html:not(.hours-host) .phone-card { min-height: 64px; width: 100%; max-width: none; padding: 12px 12px 12px 6px; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; gap: 3px 8px; grid-template-columns: var(--status-pill-w) minmax(0, 1fr) auto; }
-html:not(.hours-host) .phone-card:last-child { border-bottom: 1px solid var(--line); }
-html:not(.hours-host) .phone-card .phone-status { min-height: 40px; width: var(--status-pill-w); min-width: var(--status-pill-w); max-width: var(--status-pill-w); flex: 0 0 var(--status-pill-w); font-size: 13px; font-weight: 500; padding: 8px 6px; text-align: center; justify-content: center; }
 html:not(.hours-host) .phone-card-name { letter-spacing: -0.02em; font-size: 16px; font-weight: 650; }
 html:not(.hours-host) .phone-card-meta { color: var(--muted); font-size: 13px; }
 html:not(.hours-host) .phone-card-who .who-face .avatar { width: 24px; height: 24px; font-size: 11px; }
@@ -1953,8 +1946,6 @@ html.phone-ui .desk-meta .kpi-strip, html.phone-ui .kpi-strip { flex-wrap: nowra
 .status-pop-grid .status-btn.is-current { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 .drawer-bg:not(.show) { visibility: hidden; pointer-events: none; }
 .drawer-bg:not(.show) .drawer { display: none; }
-#saveTask.card-save.is-ready{box-shadow:0 0 0 3px var(--lg-wash-13);background:var(--accent);color:var(--on-accent);border-color:var(--accent);border-radius:var(--lg-r-xl);font-weight:800;}
-#saveTask.card-save{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-width:96px;height:36px;padding:0 18px;font-size:14px;line-height:1;appearance:none;-webkit-appearance:none;background:var(--accent);color:var(--on-accent);border-color:var(--accent);border-radius:var(--lg-r-xl);font-weight:800;}
 
 .sheet,.team-section,.crew-card{border-radius:var(--lg-r-lg);border-color:var(--line);box-shadow:none;}
 .group.sheet{--name-width:412px;--meta-width:540px;position:relative;width:max(100%, calc(var(--name-width) + var(--meta-width)));min-width:max(100%, calc(var(--name-width) + var(--meta-width)));border-radius:var(--lg-r-lg);border-color:var(--line);box-shadow:none;}
@@ -2329,7 +2320,8 @@ button.btn.primary{background:var(--primary) !important;border-color:var(--prima
 
 .money-chip.on, .kpi-chip.on, .chip.on, .filter-chip.on, .money-chip.active { background: var(--brand-plum-soft); border-color: var(--brand-plum); color: var(--brand-plum); }
 .pill.status-btn{border-radius:var(--lg-r-sm) !important;width:var(--pill-w);min-width:var(--pill-w);max-width:var(--pill-w);height:var(--pill-h);font-weight:500;font-size:13px;}
-button.pill.status-pop-btn{appearance:none;border:0;cursor:pointer;font:inherit;text-align:inherit;border-radius:var(--lg-r-sm) !important;width:var(--pill-w);min-width:var(--pill-w);max-width:var(--pill-w);height:var(--pill-h);font-weight:500;font-size:13px;}
+button.pill.status-pop-btn{appearance:none;border:0;cursor:pointer;font:inherit;text-align:inherit;border-radius:var(--lg-r-sm) !important;font-weight:500;font-size:13px;}
+html:not(.phone-ui) button.pill.status-pop-btn{width:var(--pill-w);min-width:var(--pill-w);max-width:var(--pill-w);height:var(--pill-h);}
 
 button.pill.status-pop-btn.status-check,button.pill.status-pop-btn.status-tlcheck,button.pill.status-pop-btn.status-done{background-image:none !important;background-color:var(--phase-review) !important;color:var(--lg-card) !important;border-color:var(--phase-review) !important;}
 .status-check{justify-content:center;font-weight:800;letter-spacing:0;padding:4px 8px;font-size:12px;background-image:none !important;background-color:var(--phase-review) !important;color:var(--lg-card) !important;border-color:var(--phase-review) !important;}
@@ -2400,9 +2392,7 @@ html:not(.phone) .btn:disabled, html:not(.phone) button.btn[disabled], html:not(
 .pipe-group.pipe-late { border-left-color: var(--group-late); }
 .pipe-group.pipe-week { border-left-color: var(--group-week); }
 .pipe-group.pipe-later { border-left-color: var(--group-later); }
-.pipe-group.pipe-closed { border-left-color: var(--lg-ink-4); opacity: 0.92; }
 .pipe-group-head { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; border: 0; background: transparent; font: inherit; cursor: default; color: var(--ink); }
-.pipe-group-head[data-pipe-toggle] { cursor: pointer; }
 .group.sheet.calm-pipe.no-hours { --meta-width: 608px; }
 .group.sheet.calm-pipe.sl-money-cols { --meta-width: 880px; }
 .cols.ops .frozen, .row.ops .frozen, .cols.exec .frozen, .row.exec .frozen { grid-template-columns: minmax(0, 1fr); }
@@ -2425,7 +2415,8 @@ html:not(.phone) .btn:disabled, html:not(.phone) button.btn[disabled], html:not(
 html:not(.phone) .money-clients .ios-seg.is-on, html:not(.phone) .hours-page .money-clients .ios-seg.is-on { background: var(--brand-plum-soft) !important; color: var(--brand-plum) !important; border-color: color-mix(in srgb, var(--brand-plum) 35%, var(--lg-card)) !important; }
 html:not(.phone) .sp-table thead th,html:not(.phone) .fin-table th,html:not(.phone) .owner-fin-table th,html:not(.phone) .cols{text-transform:none !important;font-size:12px;letter-spacing:0.01em;color:var(--ink-muted, var(--lg-ink-2));font-weight:550;}
 
-.status-btn{display:inline-flex;align-items:center;margin:0;vertical-align:middle;border-radius:var(--lg-r-sm) !important;appearance:none;border:1.5px solid var(--lg-line-input);background:var(--lg-bg);color:var(--lg-ink-3);padding:7px 11px;cursor:pointer;width:var(--status-pill-w);max-width:var(--status-pill-w);box-sizing:border-box;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;height:var(--pill-h);min-height:var(--pill-h);font-weight:500;font-size:12.5px;min-width:150px;}
+.status-btn{display:inline-flex;align-items:center;margin:0;vertical-align:middle;border-radius:var(--lg-r-sm) !important;appearance:none;border:1.5px solid var(--lg-line-input);background:var(--lg-bg);color:var(--lg-ink-3);padding:7px 11px;cursor:pointer;box-sizing:border-box;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;font-weight:500;font-size:12.5px;}
+html:not(.phone-ui) .status-btn{width:var(--status-pill-w);max-width:var(--status-pill-w);height:var(--pill-h);min-height:var(--pill-h);min-width:150px;}
 
 .drawer .card-block, #drawer .card, #drawer .section-card { box-shadow: none; border: 0; border-radius: 0; background: transparent; }
 #drawer .drawer-section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
@@ -2517,8 +2508,8 @@ html:not(.phone) .xl-wrap { width: 100%; max-width: 100%; }
 html:not(.phone) .xl-table thead th{text-transform:none !important;font-size:12px;font-weight:550;letter-spacing:0.01em;color:var(--ink-muted);}
 html:not(.phone) .xl-sec th{text-transform:none !important;font-size:12px;font-weight:550;letter-spacing:0.01em;color:var(--ink-muted);}
 
-#statusPopGrid .status-btn{min-width:150px;width:150px;}
-.status-pop-grid .status-btn{flex:0 0 var(--status-pill-w);max-width:var(--status-pill-w);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box;height:var(--pill-h);min-height:var(--pill-h);padding:0 11px;margin:0;vertical-align:middle;min-width:150px;width:150px;}
+html:not(.phone-ui) #statusPopGrid .status-btn{min-width:150px;width:150px;}
+html:not(.phone-ui) .status-pop-grid .status-btn{flex:0 0 var(--status-pill-w);max-width:var(--status-pill-w);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box;height:var(--pill-h);min-height:var(--pill-h);padding:0 11px;margin:0;vertical-align:middle;min-width:150px;width:150px;}
 
 html.in-app,html.in-app body,html.in-app #app,html.in-app .main,html.in-app .group.sheet,html.in-app .cols,html.in-app .meta,html.in-app .frozen,html.in-app .cell{cursor:default;}
 
