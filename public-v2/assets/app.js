@@ -19781,10 +19781,14 @@ function openTask(id) {
     }
     if ($("stResult")) {
       const url = String($("stResult").value || "").trim();
-      if (url !== String(t.resultUrl || "").trim()) patch.resultUrl = url;
-      // Shared Drive folder often equals the storyboard URL — that is still a valid HTML link.
-      // Never wipe a pasted URL just because it matches the board.
-      if (isPlayables(t) && playableInHtml(t) && url) {
+      // HTML-loop cards show playableHtmlUrl in this field, which can differ from resultUrl.
+      const storedResult = isPlayables(t) && playableInHtml(t)
+        ? String(playableHtmlUrl(t) || "").trim()
+        : String(t.resultUrl || "").trim();
+      const resultEdited = url !== storedResult;
+      if (resultEdited) patch.resultUrl = url;
+      // Copy into htmlUrl only after a real edit, and only when htmlUrl would change.
+      if (resultEdited && isPlayables(t) && playableInHtml(t) && url !== String(t.htmlUrl || "").trim()) {
         patch.htmlUrl = url;
       }
     }
