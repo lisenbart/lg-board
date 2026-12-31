@@ -7904,7 +7904,7 @@ function renderLoad() {
       const hrs = r.hours ? `${fmtReportNum(r.hours, 1)} h` : "0 h";
       const share = Math.max(8, Math.round((r.hours / Math.max(fair * 2, 1)) * 100));
       return `<button type="button" class="load-card ${tone}${on}" data-filter="${r.person.id}" data-tip="${escapeHtml(r.person.name || "")} · ${escapeHtml(role)}">
-        ${personCell(r.person.id)}<span class="load-role">${escapeHtml(role)}</span>
+        ${personCell(r.person.id)}<span class="load-role">${escapeHtml(role)}</span><span class="load-tone">${tone}</span>
         <span class="load-bar" aria-hidden="true"><u style="width:${Math.min(100, share)}%"></u></span>
         <span class="load-nums">${r.count} tasks · ${hrs}</span>
       </button>`;
@@ -13658,7 +13658,7 @@ function renderSlotomaniaEmployees(fin) {
           </div>
           <div class="sl-pack-actions">
             <button type="button" class="btn ghost" id="slPackClear">Clear</button>
-            <button type="button" class="btn primary" id="slPackPaid">To pay</button>
+            <button type="button" class="btn primary" id="slPackPaid">Mark pack paid</button>
           </div>
         </header>
         ${slCrewTable(packPeople, packEmpl, packEmpl * fin.fx, { rateInput: false, canTogglePaid: false })}
@@ -13686,7 +13686,7 @@ function renderSlotomaniaEmployees(fin) {
           const action =
             status === "paid"
               ? `<button type="button" class="btn ghost sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="0">Undo paid</button>`
-              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">To pay</button>`;
+              : `<button type="button" class="btn primary sl-mark-paid" data-id="${escapeHtml(pack.id)}" data-paid="1">Mark paid</button>`;
           const meta = quoteBits.length
             ? `<span class="muted sl-play-meta">${escapeHtml(quoteBits.join(" · "))}</span>`
             : "";

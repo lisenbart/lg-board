@@ -2303,6 +2303,30 @@ html:not(.phone-ui) #load .load-card .load-nums { grid-area: nums; font-size: 13
 html:not(.phone-ui) #load .load-card .load-bar { grid-area: bar; display: block !important; width: auto; height: 4px !important; margin-left: 32px; border-radius: var(--lg-r-sm); background: var(--lg-line); overflow: hidden; }
 html:not(.phone-ui) #load .load-card .load-bar u { display: block; height: 100%; background: var(--lg-navy); border-radius: var(--lg-r-sm); text-decoration: none; }
 html:not(.phone-ui) #load .load-card.on { background: var(--lg-navy-soft); }
+
+/* fix21 · load level chip. Desktop Team menu; phone load stays hidden. */
+html:not(.phone-ui) #load .load-card .person { padding-right: 64px; }
+html:not(.phone-ui) #load .load-card .load-tone {
+  grid-area: who;
+  justify-self: end;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--lg-r-sm);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--lg-fill);
+  color: var(--lg-ink-3);
+}
+html:not(.phone-ui) #load .load-card.light .load-tone { background: var(--lg-blue-soft); color: var(--lg-blue-ink); }
+html:not(.phone-ui) #load .load-card.even .load-tone { background: var(--lg-green-soft); color: var(--lg-green-ink); }
+html:not(.phone-ui) #load .load-card.heavy .load-tone { background: var(--lg-red-soft); color: var(--lg-red-ink); }
+html.phone-ui .load-tone { display: none; }
 html:not(.phone-ui) #load .load-empty { padding: 12px 16px; color: var(--lg-ink-3); font-size: 13px; }
 html:not(.phone-ui) .pipe-bank.fix13-strip, html:not(.phone-ui) .fix13-strip { display: flex !important; width: 100%; max-width: none; background: var(--lg-card); border-radius: var(--lg-r-lg); box-shadow: 0 0 0 1px var(--lg-line); overflow: hidden; gap: 0; }
 html:not(.phone-ui) .fix13-strip .fix13-cap{flex:none;display:flex;align-items:center;padding:10px 16px;font-size:12px;font-weight:700;letter-spacing:0.06em;color:var(--lg-ink-2);background:var(--lg-head);text-transform:uppercase;}
