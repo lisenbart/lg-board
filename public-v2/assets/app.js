@@ -8118,7 +8118,28 @@ function statusHistoryParts(t) {
     const label = i + 1 < rows.length ? statusLogLabel(rows[i], t) : statusText(status, t);
     pushPart(status, start, end, actorName, label);
   }
-  return parts;
+  return mergeHistoryParts(parts);
+}
+function mergeHistoryParts(parts) {
+  const minMs = 2 * 3600000;
+  const kept = parts.filter((part) => part.to - part.from >= minMs);
+  const merged = [];
+  for (const part of kept) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.kind === part.kind && prev.overdue === part.overdue) {
+      prev.to = part.to;
+      prev.days = (prev.to - prev.from) / 86400000;
+      prev.labels.push(part.label);
+      prev.actors.push(part.actorName);
+      continue;
+    }
+    merged.push({
+      ...part,
+      labels: [part.label],
+      actors: [part.actorName],
+    });
+  }
+  return merged;
 }
 function statusHistorySummary(t) {
   const parts = statusHistoryParts(t);
@@ -8171,15 +8192,28 @@ function waitDayLabel(n) {
 function historyDayText(n) {
   return `${waitDayLabel(n)} d`;
 }
+function historyBarDayText(n) {
+  return `${Math.round(Number(n) || 0)} d`;
+}
 function historyDateLabel(ms) {
   const at = new Date(ms);
   if (Number.isNaN(at.getTime())) return "";
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(at);
 }
 function historyPartTip(part) {
-  const who = String(part?.actorName || "").trim() || "Board";
-  const label = String(part?.label || part?.status || "").trim() || "Status";
-  return `${label} · ${who} · ${historyDateLabel(part.from)} – ${historyDateLabel(part.to)} · ${historyDayText(part.days)}`;
+  const labels = [];
+  for (const raw of part?.labels || [part?.label || part?.status]) {
+    const label = String(raw || "").trim();
+    if (label && labels[labels.length - 1] !== label) labels.push(label);
+  }
+  const actors = [];
+  for (const raw of part?.actors || [part?.actorName]) {
+    const who = String(raw || "").trim() || "Board";
+    if (who && !actors.includes(who)) actors.push(who);
+  }
+  const chain = labels.join(" → ") || "Status";
+  const who = actors.join(", ") || "Board";
+  return `${chain} · ${who} · ${historyDateLabel(part.from)} – ${historyDateLabel(part.to)} · ${historyDayText(part.days)}`;
 }
 function historyPartClass(part) {
   const bits = ["tl-part", part.kind === "wait" ? "is-wait" : "is-studio"];
@@ -10070,6 +10104,7 @@ function tlMsToX(ms, dayW) {
 function tlMonthScrollLeft(ym, dayW) {
   const first = new Date(`${ym}-01T00:00:00`).getTime();
   const days = (first - TL_SHEET_START.getTime()) / 86400000;
+  // Day scroller starts to the right of the name column, so this offset is already in day space.
   return Math.max(0, (days - 3) * dayW);
 }
 function tlAfterHtml(t, hist) {
@@ -10130,12 +10165,20 @@ function renderTimeline() {
     if (pipelineDueBucket(t) === "closed") closedRows.push(t);
     else openRows.push(t);
   }
-  const rowHtml = (t) => {
+  const nameHtml = (t) => {
     const names = pipeTaskParts(t);
     const hist = statusHistorySummary(t);
     const limit = clientWaitLimitDays(t);
     const over = limit > 0 && hist.client > limit;
     const clientName = clientMeta(clientOf(t)).label || "";
+    return `<div class="tl-name-col" data-id="${escapeHtml(t.id)}">
+        ${urgentMark(t)}${whoCell(t)}
+        <span class="tl-nm"><span class="tl-title">${escapeHtml(names.title || t.name)}</span><small>${escapeHtml(clientName)}</small></span>
+        <span class="tl-h"><b>${escapeHtml(waitDayLabel(hist.studio))}</b> · <b class="${over ? "is-over" : ""}">${escapeHtml(waitDayLabel(hist.client))}</b></span>
+      </div>`;
+  };
+  const laneHtml = (t) => {
+    const hist = statusHistorySummary(t);
     const due = deadlineMark(t).iso;
     let dueX = NaN;
     if (due) {
@@ -10155,36 +10198,32 @@ function renderTimeline() {
         const label =
           width >= 30
             ? clipped
-              ? `← ${historyDayText(part.days)}`
-              : historyDayText(part.days)
+              ? `← ${historyBarDayText(part.days)}`
+              : historyBarDayText(part.days)
             : "";
         return `<span class="${historyPartClass(part)}" style="left:${left}px;width:${width}px" data-tip="${escapeHtml(historyPartTip(part))}">${escapeHtml(label)}</span>`;
       })
       .join("");
     const after = tlAfterHtml(t, hist);
     const afterLeft = Math.max(barEnd, Number.isFinite(dueX) ? dueX + 10 : 0) + 8;
-    return `<div class="tl-row" data-id="${escapeHtml(t.id)}">
-      <div class="tl-name-col">
-        ${urgentMark(t)}${whoCell(t)}
-        <span class="tl-nm"><span class="tl-title">${escapeHtml(names.title || t.name)}</span><small>${escapeHtml(clientName)}</small></span>
-        <span class="tl-h"><b>${escapeHtml(waitDayLabel(hist.studio))}</b> · <b class="${over ? "is-over" : ""}">${escapeHtml(waitDayLabel(hist.client))}</b></span>
-      </div>
-      <div class="tl-lane">
+    return `<div class="tl-lane" data-id="${escapeHtml(t.id)}">
         <div class="tl-days-bg">${dayCells}</div>
         ${partsHtml}
         ${due ? `<i class="tl-diamond" style="left:${dueX}px"></i>` : ""}
         ${after ? `<span class="tl-after" style="left:${afterLeft}px">${after}</span>` : ""}
-      </div>
-    </div>`;
+      </div>`;
   };
-  const closedHtml = closedRows.length
-    ? `<div class="tl-group"><div class="tl-name-col">Closed · ${closedRows.length}</div><div class="tl-lane"><div class="tl-days-bg">${dayCells}</div></div></div>${closedRows.map(rowHtml).join("")}`
+  const closedNames = closedRows.length
+    ? `<div class="tl-name-col tl-group-name">Closed · ${closedRows.length}</div>${closedRows.map(nameHtml).join("")}`
     : "";
-  const body = openRows.map(rowHtml).join("") + closedHtml;
-  const todayLine = todayIn
-    ? `<i class="tl-today" style="left:calc(var(--tl-name-w) + ${todayX}px)"><b>TODAY</b></i>`
+  const closedLanes = closedRows.length
+    ? `<div class="tl-lane tl-group-lane"><div class="tl-days-bg">${dayCells}</div></div>${closedRows.map(laneHtml).join("")}`
     : "";
-  $("board").innerHTML = `<div class="tl-card">
+  const namesBody = openRows.map(nameHtml).join("") + closedNames;
+  const lanesBody = openRows.map(laneHtml).join("") + closedLanes;
+  const empty = `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`;
+  const todayLine = todayIn ? `<i class="tl-today" style="left:${todayX}px"><b>TODAY</b></i>` : "";
+  $("board").innerHTML = `<div class="tl-card" style="--tl-days:${span}">
       <div class="tl-legend">
         <span><i class="is-studio"></i>Studio working</span>
         <span><i class="is-wait"></i>Waiting on client</span>
@@ -10192,13 +10231,14 @@ function renderTimeline() {
         <span>◆ Dead line</span>
         <span>Number = days in this part</span>
       </div>
+      <div class="tl-names">
+        <div class="tl-name-col tl-name-head"><span>Project</span><span class="tl-h-lab">Studio · Client, d</span></div>
+        ${namesBody || empty}
+      </div>
       <div class="tl-scroll">
         <div class="tl-sheet" style="--tl-days:${span}">
-          <div class="tl-head">
-            <div class="tl-name-col"><span>Project</span><span class="tl-h-lab">Studio · Client, d</span></div>
-            <div class="tl-scale">${monthBands.join("")}${dayHead}</div>
-          </div>
-          ${body || `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`}
+          <div class="tl-scale">${monthBands.join("")}${dayHead}</div>
+          ${lanesBody}
           ${todayLine}
         </div>
       </div>
@@ -10216,7 +10256,6 @@ function renderTimeline() {
     scroll.addEventListener(
       "wheel",
       (e) => {
-        if (e.target.closest(".tl-name-col")) return;
         if (!e.shiftKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
         const delta = e.shiftKey ? e.deltaY || e.deltaX : e.deltaY;
         if (!delta) return;
@@ -10230,7 +10269,7 @@ function renderTimeline() {
       { passive: false },
     );
   }
-  $("board").querySelectorAll(".tl-row").forEach((el) => {
+  $("board").querySelectorAll(".tl-name-col[data-id], .tl-lane[data-id]").forEach((el) => {
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-who-pop]")) return;
       openTask(el.dataset.id);
