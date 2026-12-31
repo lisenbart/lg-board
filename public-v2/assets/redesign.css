@@ -2985,8 +2985,8 @@ html.phone-ui,
 html.phone-ui body {
   height: auto;
   min-height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 html.phone-ui:not(.hours-host) .app,
 html.phone-ui:not(.hours-host) .main,
@@ -3029,7 +3029,32 @@ html.phone-ui .phone-mark-all:not([hidden]) ~ .phone-user-btn,
 html.phone-ui .phone-sync-btn:not([hidden]) ~ .phone-user-btn,
 html.phone-ui .month-switch:not([hidden]) ~ .phone-user-btn { margin-left: 0 !important; }
 html.phone-ui .title-stack { width: 100%; order: 5; }
+html.phone-ui .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--rd-bg) !important;
+}
+html.phone-ui .phone-collapsed-title {
+  display: none;
+  order: 1;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lg-ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+}
 html.phone-ui.phone-title-collapsed .title-stack { display: none !important; }
+html.phone-ui.phone-title-collapsed .board-overline { display: none !important; }
+html.phone-ui.phone-title-collapsed .phone-collapsed-title {
+  display: inline-flex;
+  align-items: center;
+}
 html.phone-ui .board-title {
   display: flex;
   align-items: center;
@@ -3722,4 +3747,105 @@ html.phone-ui .owner-fin .bank-block .owner-fin-table tr.bank-inflow .owner-fin-
 }
 html.phone-ui .phone-queue {
   overflow: visible !important;
+}
+
+/* fix29 · phone card links: name + status, small address, Copy/Open or Paste */
+html.phone-ui #drawer.d3 .d3-it.phone-link-item {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  column-gap: 8px;
+  min-height: 52px;
+  padding: 6px 0;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .d3-it-head {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .phone-link-addr {
+  grid-column: 1;
+  grid-row: 2;
+  display: block;
+  min-width: 0;
+  margin: 2px 0 0;
+  color: var(--lg-ink-3);
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .phone-link-addr.is-empty {
+  color: var(--lg-ink-4);
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px !important;
+  width: auto !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-host,
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-updated,
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row-input,
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-clear {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(.link-row-input:not(:placeholder-shown)) .link-row-field,
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(input.is-ro) .link-row-field {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(.link-row-input:placeholder-shown):not(:has(input.is-ro)) .link-row-field {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  width: auto !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+  pointer-events: auto !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(.link-row-input:placeholder-shown) .link-row-actions,
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(input.is-ro:placeholder-shown) .link-paste {
+  display: none !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:not(:has(.link-row-input:placeholder-shown)):has(input:not(.is-ro)) .link-paste,
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(.link-row-input:not(:placeholder-shown)) .link-paste {
+  display: none !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-paste {
+  position: static !important;
+  right: auto !important;
+  top: auto !important;
+  transform: none !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  min-width: 44px !important;
+  padding: 0 8px !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row:has(.link-row-input:placeholder-shown) .link-paste {
+  display: inline-flex !important;
+  align-items: center;
+  pointer-events: auto !important;
+  opacity: 1 !important;
+}
+html.phone-ui #drawer.d3 .d3-it.phone-link-item .link-row-actions .btn {
+  height: 44px !important;
+  min-height: 44px !important;
 }

@@ -2500,7 +2500,40 @@ function syncLinkRow(row) {
     chip.textContent = host;
     chip.hidden = !host;
   }
+  if (isPhone()) paintPhoneCardLinks(row.closest("#drawer") || row.parentElement);
   return raw;
+}
+function phoneLinkAddress(raw) {
+  const href = hrefOf(raw);
+  if (!href) return String(raw || "").replace(/^https?:\/\//, "");
+  try {
+    const url = new URL(href);
+    const path = `${url.pathname || ""}${url.search || ""}`.replace(/\/$/, "");
+    return `${url.hostname.replace(/^www\./, "")}${path}`;
+  } catch {
+    return String(raw || "").replace(/^https?:\/\//, "");
+  }
+}
+function paintPhoneCardLinks(root) {
+  if (!isPhone() || !root) return;
+  root.querySelectorAll(".d3-it").forEach((it) => {
+    const row = it.querySelector(".link-row");
+    if (!row) return;
+    it.classList.add("phone-link-item");
+    let addr = it.querySelector(":scope > .phone-link-addr");
+    if (!addr) {
+      addr = document.createElement("small");
+      addr.className = "phone-link-addr";
+      const head = it.querySelector(".d3-it-head");
+      if (head) head.after(addr);
+      else it.insertBefore(addr, row);
+    }
+    const input = row.querySelector("input");
+    const raw = String(input?.value || "").trim();
+    const hint = input?.getAttribute("placeholder") || "Paste link";
+    addr.textContent = raw ? phoneLinkAddress(raw) || raw : hint;
+    addr.classList.toggle("is-empty", !raw);
+  });
 }
 
 function applyPastedLink(input, text, onChange) {
@@ -5265,17 +5298,37 @@ function readClientNotices() {
     .filter((n) => n.kind === "task.comment" && reads[n.id])
     .slice(0, 12);
 }
+function phoneScrollY() {
+  return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+}
+function syncPhoneTitleCollapse() {
+  const collapsed = Boolean(isPhone() && state.view === "board" && phoneScrollY() > 28);
+  document.documentElement.classList.toggle("phone-title-collapsed", collapsed);
+  const top = document.querySelector(".top-row");
+  if (!top) return;
+  let small = document.getElementById("phoneCollapsedTitle");
+  if (!isPhone()) {
+    small?.remove();
+    return;
+  }
+  if (!small) {
+    small = document.createElement("button");
+    small.type = "button";
+    small.id = "phoneCollapsedTitle";
+    small.className = "phone-collapsed-title";
+    small.hidden = true;
+    small.addEventListener("click", () => document.querySelector(".board-title")?.click());
+    top.insertBefore(small, top.firstChild);
+  }
+  const label = document.querySelector(".board-title")?.textContent?.trim() || "";
+  if (small.textContent !== label) small.textContent = label;
+  small.hidden = !collapsed;
+}
 function bindPhoneTitleCollapse() {
   if (bindPhoneTitleCollapse.bound) return;
   bindPhoneTitleCollapse.bound = true;
-  const sync = () => {
-    const on =
-      isPhone() &&
-      (state.view === "board" || state.view === "report" || state.view === "close" || state.view === "ownerFinance") &&
-      window.scrollY > 28;
-    document.documentElement.classList.toggle("phone-title-collapsed", Boolean(on && isPhone() && state.view === "board"));
-  };
-  window.addEventListener("scroll", sync, { passive: true });
+  window.addEventListener("scroll", syncPhoneTitleCollapse, { passive: true });
+  document.addEventListener("scroll", syncPhoneTitleCollapse, { passive: true, capture: true });
 }
 function renderPhoneBar() {
   const bar = $("phoneBar");
@@ -5318,7 +5371,7 @@ function renderPhoneBar() {
   }
   syncRailChrome();
   bindPhoneTitleCollapse();
-  if (!phone || state.view !== "board") document.documentElement.classList.remove("phone-title-collapsed");
+  syncPhoneTitleCollapse();
   if (!bar) return;
   if (!phone) {
     bar.hidden = true;
@@ -19202,6 +19255,7 @@ function paintCardD3Final(t) {
     d3fBrief(body);
     d3fNotes(body);
     d3fWorkflow(body, t);
+    paintPhoneCardLinks(d);
   };
   run();
   d3fCrew(body);
@@ -21130,6 +21184,7 @@ function openTask(id) {
   startCardPresence(id);
   paintCardD3(t);
   paintCardD3Final(t);
+  if (isPhone()) paintPhoneCardLinks($("drawer"));
   if (isPhone()) {
     $("drawer")?.querySelectorAll(".play-seat-row input[type='number']").forEach((inp) => {
       inp.readOnly = true;
