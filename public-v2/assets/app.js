@@ -52,8 +52,9 @@ function seatMonoHtml(role) {
   return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}${isLightColor(color) ? " is-light" : ""}" style="--seat:${color}" aria-hidden="true">${escapeHtml(code)}</span>`;
 }
 function personMonoHtml(p, glyph) {
-  const code = glyph != null ? String(glyph) : seatCode(p?.role);
-  const color = p?.color || "var(--lg-avatar-fallback)";
+  const label = displayName(p) || p?.name || "?";
+  const code = glyph != null ? String(glyph) : initials(label);
+  const color = SEAT_COLOR[p?.role] || p?.color || "var(--lg-avatar-fallback)";
   return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}${isLightColor(color) ? " is-light" : ""}" style="--seat:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(code)}</span>`;
 }
 function personOptionAttrs(p) {
@@ -521,13 +522,13 @@ function phoneSeatSheetHtml() {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
       const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
-      const mono = multi ? seatMonoHtml(row.role) : personMonoHtml(row.people[0], seatCode(row.role));
+      const mono = multi ? seatMonoHtml(row.role) : personMonoHtml(row.people[0]);
       const people =
         multi && phoneSeatPickRole === row.role
           ? row.people
               .map((p) => {
                 const picked = p.id === cur;
-                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}">${personMonoHtml(p, seatCode(row.role))}<span class="phone-seat-name">${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
+                return `<button type="button" class="phone-seat-row is-person${picked ? " is-on" : ""}" data-phone-seat-id="${escapeHtml(p.id)}">${personMonoHtml(p)}<span class="phone-seat-name">${escapeHtml(shortPersonName(p.name))}</span><span aria-hidden="true">${picked ? "✓" : ""}</span></button>`;
               })
               .join("")
           : "";
@@ -556,7 +557,7 @@ function paintSideSettingsFoot() {
   foot.innerHTML = `
       <div class="phone-foot-bar">
         <div class="phone-sheet-grab" aria-hidden="true"></div>
-        <div class="phone-who" data-desk-hide="1">${personMonoHtml(p, seatCode(p?.role))}<span>${escapeHtml(whoName)}</span></div>
+        <div class="phone-who" data-desk-hide="1">${personMonoHtml(p, p?.role === "finance" ? "DL" : null)}<span>${escapeHtml(whoName)}</span></div>
         <strong class="phone-boards-title">Boards</strong>
       </div>
       ${phoneSeatSheetHtml()}
@@ -1345,6 +1346,8 @@ function deskHopMenuEl() {
     menu.addEventListener("pointerup", onDeskHopMenuPointerUp);
     hop.appendChild(menu);
   }
+  if (isPhone() && menu.parentElement !== document.body) document.body.appendChild(menu);
+  else if (!isPhone() && menu.parentElement !== hop) hop.appendChild(menu);
   return menu;
 }
 function onDeskHopMenuPointerUp(ev) {
@@ -1433,6 +1436,7 @@ function unbindDeskHopOutside() {
 function closeDeskHopMenu() {
   deskHopMenuRole = "";
   const menu = $("deskHopMenu");
+  document.documentElement.classList.remove("phone-hop-open");
   if (menu) {
     menu.hidden = true;
     menu.innerHTML = "";
@@ -1443,7 +1447,10 @@ function closeDeskHopMenu() {
 }
 function onDeskHopOutside(e) {
   const hop = $("deskHop");
-  if (!hop || hop.contains(e.target)) return;
+  const menu = $("deskHopMenu");
+  if (menu && menu.contains(e.target)) return;
+  if ($("phoneUserBtn")?.contains(e.target)) return;
+  if (hop && hop.contains(e.target)) return;
   closeDeskHopMenu();
 }
 function onDeskHopKey(e) {
@@ -1485,7 +1492,14 @@ function ensureDeskHopRootBound(hop) {
 function placeDeskHopMenu() {
   const hop = $("deskHop");
   const menu = $("deskHopMenu");
-  if (!hop || !menu || menu.hidden) return;
+  if (!menu || menu.hidden) return;
+  document.documentElement.classList.toggle("phone-hop-open", isPhone());
+  if (isPhone()) {
+    menu.style.left = "";
+    menu.style.right = "";
+    return;
+  }
+  if (!hop) return;
   menu.style.left = "auto";
   menu.style.right = "0";
 }
@@ -1506,7 +1520,7 @@ function deskHopAccountFooterHtml() {
   const name = clientDoor ? clientMeta(cid).label || "Client" : shortPersonName(displayName(p) || p?.name || "") || "You";
   const mono = clientDoor
     ? `<span class="seat-mono" aria-hidden="true">${escapeHtml(clientMark(cid))}</span>`
-    : personMonoHtml(p, seatCode(p?.role));
+    : personMonoHtml(p, p?.role === "finance" ? "DL" : null);
   return `<div class="desk-hop-account">
     <div class="desk-hop-account-head">${mono}<strong>${escapeHtml(name)}</strong></div>
     ${canDeskHop() ? `<div class="desk-hop-section-label">Switch seat${isPinlessLogin() ? " · canary" : ""}</div>` : ""}
@@ -1547,7 +1561,7 @@ function openDeskHopRolesMenu() {
       const on = row.role === curRole;
       const multi = row.people.length > 1;
       const who = multi ? `${row.people.length} seats` : shortPersonName(row.people[0]?.name || "");
-      const mono = multi ? seatMonoHtml(row.role) : personMonoHtml(row.people[0], seatCode(row.role));
+      const mono = multi ? seatMonoHtml(row.role) : personMonoHtml(row.people[0]);
       return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}${multi ? " is-multi" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-role="${escapeHtml(row.role)}">${mono}<span class="desk-hop-menu-copy"><strong>${escapeHtml(who)}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : multi ? "›" : ""}</span></button>`;
     })
     .join("");
@@ -1578,7 +1592,7 @@ function openDeskHopMenu(role) {
   const seats = row.people
     .map((p) => {
       const on = p.id === marked;
-      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}">${personMonoHtml(p, seatCode(role))}<span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span></button>`;
+      return `<button type="button" class="desk-hop-menu-item${on ? " is-on" : ""}" role="menuitemradio" aria-checked="${on ? "true" : "false"}" data-seat="${escapeHtml(p.id)}">${personMonoHtml(p)}<span class="desk-hop-menu-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span><span class="desk-hop-menu-check" aria-hidden="true">${on ? "✓" : ""}</span></button>`;
     })
     .join("");
   const html = back + seats;
@@ -1708,7 +1722,11 @@ function paintDeskHop() {
   const curRow = canDeskHop() ? roles.find((row) => row.role === curRole) || roles[0] : null;
   const clientDoor = isClient() || isHoursPage();
   const myRole = me()?.role || "";
-  const code = clientDoor ? clientMark(activeClientId()) : seatCode(myRole);
+  const code = clientDoor
+    ? clientMark(activeClientId())
+    : myRole === "finance"
+      ? "DL"
+      : initials(displayName(me()) || me()?.name || "");
   const label = clientDoor
     ? clientMeta(activeClientId()).label || "Client"
     : shortPersonName(me()?.name || "") || "You";
@@ -4763,12 +4781,18 @@ function pipeScopeTasks() {
   });
 }
 function pipeTaskParts(t) {
-  const name = String(t?.name || "");
+  let name = String(t?.name || "");
+  if (/^Reskin_/i.test(name)) name = name.replace(/^Reskin_/i, "");
   const cut = name.indexOf("_");
-  const head = cut > 0 ? name.slice(0, cut) : "";
-  const code = head.replace(/^[A-Za-z]+-P-/, "").replace(/^[A-Za-z]+-/, "");
-  const title = cut > 0 ? name.slice(cut + 1) : name;
-  return { code: /\d/.test(code) ? code : "", title: title || name };
+  if (cut > 0) {
+    const head = name.slice(0, cut);
+    const code = head.replace(/^[A-Za-z]+-P-/, "").replace(/^[A-Za-z]+-/, "");
+    const title = name.slice(cut + 1) || name;
+    if (/\d/.test(code)) return { code, title };
+    return { code: "", title: name };
+  }
+  const bare = name.replace(/^[A-Za-z]+-P-/, "");
+  return { code: "", title: bare || name };
 }
 function pipeResultIcon() {
   return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l1.41-1.41a5 5 0 0 0-7.07-7.07L10 5.93"/><path d="M14 11a5 5 0 0 0-7.07 0L5.5 12.43a5 5 0 0 0 7.07 7.07L14 18.07"/></svg>`;
@@ -5047,19 +5071,23 @@ function phoneWhoCell(t) {
 
 function phoneCardHtml(t) {
   const spec = statusMark(t);
-  const due = deadlineMark(t);
-  const hours = phoneHoursLine(t);
+  const due = dueLine(t);
   const flag = urgentMark(t);
   const cue = clientCue(t);
   const pillCls = statusPillClass(t);
   // Status chip only opens the status pop — never a dead span that opens the card.
   const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
-  // Scan order: status · name → my turn cue → due/hours/note. Who stays as faces.
-  const lateDot = deadlineMark(t).cls === "late" ? `<span class="phone-late-dot" aria-hidden="true"></span>` : "";
+  const wait =
+    seesClientWait() && clientWaitDays(t)
+      ? ` · client ${waitDayLabel(clientWaitDays(t).client)} d`
+      : "";
+  const sub = deadlineMark(t).iso ? `${due.text}${wait}` : `No dead line${wait}`;
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
-    <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${lateDot}${escapeHtml(pipeTaskParts(t).title)}</span>
+    <span class="phone-card-copy">
+      <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${listNameHtml(t)}</span>
+      <span class="phone-card-sub${due.cls === "late" || due.cls === "soon" ? " is-late" : ""}">${escapeHtml(sub)}</span>
+    </span>
     ${chip}
-    ${phoneWhoCell(t)}
   </div>`;
 }
 
@@ -5112,8 +5140,8 @@ function noticeBoardOpts() {
 function phoneNoticeRowHtml(n, { read = false } = {}) {
   const N = window.LGNotices;
   return `<button type="button" class="phone-notice${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
-      <strong>${escapeHtml(N.titleOf(n))}</strong>
-      <span>${escapeHtml(N.detailOf(n))}</span>
+      <strong>${escapeHtml(stripFilePrefixText(N.titleOf(n)))}</strong>
+      <span>${escapeHtml(stripFilePrefixText(N.detailOf(n)))}</span>
     </button>`;
 }
 function renderPhoneInbox() {
@@ -5168,13 +5196,13 @@ function phoneFilterChipsHtml() {
   if (isPerformer()) return "";
   const f = state.designerFilter || "open";
   const scope = pipeScopeTasks();
-  const chip = (id, label, late) =>
-    `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}" data-pipe-filter="${id}">${late ? `<i class="phone-late-dot"></i>` : ""}${escapeHtml(label)}</button>`;
+  const chip = (id, label, count, late) =>
+    `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}${count ? "" : " is-zero"}" data-pipe-filter="${id}">${late ? `<i class="phone-late-dot"></i>` : ""}${escapeHtml(label)} <b>${count}</b></button>`;
   return `<div class="pipe-chips phone-filters" role="group" aria-label="Quick filters">
-      ${chip("late", "Late", true)}
-      ${chip("lpCheck", "LP check")}
-      ${chip("backClient", "Back from client")}
-      ${chip("withClient", "With client")}
+      ${chip("late", "Late", scope.filter((t) => pipelineDueBucket(t) === "late").length, true)}
+      ${chip("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length)}
+      ${chip("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length)}
+      ${chip("withClient", "With client", scope.filter((t) => isClientWaitStatus(t.studioStatus)).length)}
     </div>`;
 }
 function bindPhoneFilters() {
@@ -5257,11 +5285,19 @@ function renderPhoneBar() {
     if (queueView) {
       const dir = state.direction === "playables" ? "Playables" : "MGX";
       const cid = activeClientId();
-      menu.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)} · ${escapeHtml(dir)} <span aria-hidden="true">▾</span>`;
+      menu.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)}`;
     }
   }
   const searchBtn = $("phoneSearch");
-  if (searchBtn) searchBtn.hidden = !queueView;
+  if (searchBtn) searchBtn.hidden = true;
+  const userBtn = $("phoneUserBtn");
+  if (userBtn) {
+    userBtn.hidden = !phone;
+    if (phone) {
+      const role = me()?.role || "";
+      userBtn.textContent = role === "finance" ? "DL" : initials(displayName(me()) || me()?.name || "");
+    }
+  }
   const markAll = $("phoneInboxAllTop");
   if (markAll) markAll.hidden = !(phone && state.view === "inbox" && unreadNoticeCount() > 0);
   const bankSync = $("phoneBankSync");
@@ -5397,17 +5433,27 @@ function renderChrome() {
       if (state.view === "inbox") title.textContent = "For you";
       if (state.view === "report") title.textContent = "Hours";
       if (state.view === "close" || state.view === "payouts" || state.view === "overview") title.textContent = "Money";
+      const clientBoard =
+        state.view === "board" || state.view === "excel" || state.view === "guide" || state.view === "timeline";
+      if (clientBoard) {
+        const dirs = clientDirections(clientMeta(cid)).filter((d) => canSeeDirection(d.id));
+        const dir =
+          (dirs.find((d) => d.id === state.direction) || {}).label || state.direction || title.textContent;
+        title.textContent = dirs.length > 1 ? `${dir} ▾` : dir;
+        title.dataset.phoneDir = "1";
+      } else {
+        title.removeAttribute("data-phone-dir");
+      }
       const topRow = document.querySelector(".top-row");
       const stack = document.querySelector(".title-stack");
       if (overline && topRow && stack) {
-        if (state.view !== "board" && state.view !== "excel" && state.view !== "guide" && state.view !== "timeline") {
-          overline.hidden = false;
-          overline.textContent = title.textContent;
-          if (overline.parentElement !== topRow) topRow.insertBefore(overline, topRow.firstChild);
+        overline.hidden = false;
+        if (clientBoard) {
+          overline.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)}`;
         } else {
-          overline.hidden = true;
-          if (overline.parentElement !== stack) stack.insertBefore(overline, stack.firstChild);
+          overline.textContent = "Cabinet";
         }
+        if (overline.parentElement !== topRow) topRow.insertBefore(overline, topRow.firstChild);
       }
     }
   }
@@ -5420,14 +5466,10 @@ function renderChrome() {
   const monthSwitch = document.querySelector(".month-switch");
   if (monthSwitch) {
     // Phone keeps the old month hide rules. Desktop FIX 13 shows the month on every studio page.
+    const settingsView = state.view === "cabinets" || state.view === "team" || state.view === "crew";
     monthSwitch.hidden = isPhone()
-      ? state.view === "cabinets" ||
-        state.view === "team" ||
-        state.view === "crew" ||
-        state.view === "guide" ||
-        state.view === "inbox" ||
-        state.view === "ownerFinance"
-      : false;
+      ? settingsView || state.view === "guide" || state.view === "inbox" || state.view === "ownerFinance"
+      : settingsView;
   }
   renderBoardsNav();
   renderMonth();
@@ -5556,7 +5598,29 @@ function bindToolbarActions() {
     refreshEmailGo();
   });
   $("btnClientLink")?.addEventListener("click", copyClientPage);
+  $("toolbarMore")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("toolbarMoreMenu");
+    if (!menu) return;
+    const open = menu.hidden;
+    menu.hidden = !open;
+    $("toolbarMore")?.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  $("toolbarMoreMenu")?.querySelectorAll("[data-toolbar-proxy]").forEach((el, i) => {
+    el.addEventListener("click", (e) => {
+      const src = $("toolbar")?.querySelectorAll(".toolbar-actions button, .toolbar-actions a")[i];
+      const menu = $("toolbarMoreMenu");
+      if (menu) menu.hidden = true;
+      if (!src) return;
+      if (src.tagName === "A") return;
+      e.preventDefault();
+      src.click();
+    });
+  });
   bindDriveButtons();
+}
+function toolbarMenuHtml(actions) {
+  return String(actions || "").replace(/\sid="[^"]*"/g, "").replace(/<(button|a)\b/g, '<$1 data-toolbar-proxy="1"');
 }
 function renderToolbar() {
   const bar = $("toolbar");
@@ -5582,41 +5646,53 @@ function renderToolbar() {
   }
   if (isPhone()) {
     const html = `
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${searchHtml()}
+      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Task</button>` : ""}
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
   }
-  const driveIco = `<svg class="quiet-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg>`;
-  const linkIco = `<svg class="quiet-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>`;
+  const clientLabel = clientMeta(activeClientId()).label;
   if (state.view === "excel") {
     const sl = activeClientId() === "slotomania";
     const hoursDrive = sl ? "" : state.db?.meta?.driveLiveExcel || "";
+    const actions = `
+      ${isFinance() && !sl ? `<button type="button" class="btn quiet" id="btnDrivePull">Read Drive</button>` : ""}
+      ${hoursDrive ? `<a class="btn quiet" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      ${canOps() ? `<button class="btn ghost quiet" id="btnClientLink">Copy ${escapeHtml(clientLabel)} link</button>` : ""}
+    `;
     const html = `
       ${canOps() ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
-      ${excelCountHtml()}
       ${searchHtml()}
-      ${isFinance() && !sl ? `<button type="button" class="btn quiet" id="btnDrivePull">${driveIco}Read Drive</button>` : ""}
-      ${hoursDrive ? `<a class="btn quiet" href="${escapeHtml(hoursDrive)}" target="_blank" rel="noreferrer">${driveIco}Open on Drive</a>` : ""}
+      <span class="toolbar-spacer" aria-hidden="true"></span>
+      <span class="toolbar-actions">${actions}</span>
+      <button type="button" class="btn quiet toolbar-more" id="toolbarMore" aria-label="More actions" aria-expanded="false">···</button>
+      <div class="toolbar-more-menu" id="toolbarMoreMenu" hidden>${toolbarMenuHtml(actions)}</div>
     `;
     if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
   }
-  // Pipeline = Work UI: Create / Shift email / Drive / search / client cabinet link.
-  // Ready-task copy + Client status live on the card (no Monday bulk Send).
   const drive = liveMonthDriveUrl();
+  const actions = isExecView()
+    ? `${drive ? `<a class="btn quiet" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}`
+    : `
+      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn quiet" id="btnEmail">Shift email</button>`}
+      ${drive ? `<a class="btn quiet" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">Open Drive</a>` : ""}
+      ${canOps() ? `<button class="btn ghost quiet" id="btnClientLink">Copy ${escapeHtml(clientLabel)} link</button>` : ""}
+    `;
   const html = isExecView()
     ? `
-      ${drive ? `<a class="btn quiet" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">${driveIco}Open Drive</a>` : ""}
       ${searchHtml()}
+      <span class="toolbar-spacer" aria-hidden="true"></span>
+      <span class="toolbar-actions">${actions}</span>
     `
     : `
-      ${canOps() && (state.view === "board" || state.view === "timeline") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
+      ${canOps() && (state.view === "board" || state.view === "timeline" || state.view === "excel") ? `<button type="button" class="btn primary" id="btnCreateTask">+ Create task</button>` : ""}
       ${searchHtml()}
-      ${activeClientId() === "slotomania" || activeClientId() === "playtika" || state.direction === "playables" ? "" : `<button class="btn quiet" id="btnEmail">Shift email</button>`}
-      ${drive ? `<a class="btn quiet" href="${escapeHtml(drive)}" target="_blank" rel="noreferrer">${driveIco}Open Drive</a>` : ""}
-      ${canOps() ? `<button class="btn ghost quiet" id="btnClientLink">${linkIco}Copy ${clientMeta(activeClientId()).label} link</button>` : ""}
+      <span class="toolbar-spacer" aria-hidden="true"></span>
+      <span class="toolbar-actions">${actions}</span>
+      <button type="button" class="btn quiet toolbar-more" id="toolbarMore" aria-label="More actions" aria-expanded="false">···</button>
+      <div class="toolbar-more-menu" id="toolbarMoreMenu" hidden>${toolbarMenuHtml(actions)}</div>
     `;
   if (setHtmlIfChanged(bar, html)) bindToolbarActions();
 }
@@ -5911,11 +5987,11 @@ function renderKpis() {
     </div>`;
     } else {
       $("kpis").innerHTML = `<div class="performer-sum" role="group" aria-label="My month">
-        <span class="fix13-sum"><b>${tasks.length}</b> tasks · <b>${fmtReportNum(hours, 1)} h</b></span>
+        <span class="fix13-sum"><b>${tasks.length}</b> tasks · <b>${fmtHour(hours)} h</b></span>
         <div class="fix13-strip">
           <div><small>Mine</small><b>${tasks.length}</b></div>
           <div><small>Active</small><b>${active}</b></div>
-          <div><small>Hours</small><b>${fmtReportNum(hours, 1)} h</b></div>
+          <div><small>Hours</small><b>${fmtHour(hours)} h</b></div>
         </div>
       </div>`;
     }
@@ -5925,12 +6001,6 @@ function renderKpis() {
   // Drop stale To Client filter — chip is gone.
   if (state.designerFilter === "readySend") state.designerFilter = null;
   if (state.designerFilter === "done") state.designerFilter = null;
-  // Excel has nothing to filter. Phone keeps the previous tile row.
-  if (!isPhone() && state.view === "excel") {
-    $("kpis").innerHTML = "";
-    renderPlaytikaBankPanel();
-    return;
-  }
   // FIX2 §3: quick-filter chips instead of stat pills.
   if (state.view === "board" || state.view === "excel" || state.view === "timeline") {
     const f = state.designerFilter || "open";
@@ -5963,7 +6033,7 @@ function renderKpis() {
       ${tile("withClient", "With client", scope.filter((t) => isClientWaitStatus(t.studioStatus)).length, "waiting for feedback", false)}
     </div>`
       : `<div class="fix13-filters pipe-filters" role="group" aria-label="Quick filters">
-      <span class="fix13-sum"><b>${scope.length}</b> tasks · <b>${fmtReportNum(hours, 1)} h</b></span>
+      <span class="fix13-sum"><b>${scope.length}</b> tasks · <b>${fmtHour(hours)} h</b></span>
       ${tile("late", "Late", lateRows.length, "", true)}
       ${tile("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length, "", false)}
       ${tile("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length, "", false)}
@@ -6010,13 +6080,52 @@ function renderKpis() {
   renderPlaytikaBankPanel();
 }
 
-function initials(name) {
-  return (name || "?").slice(0, 1);
+function avatarPeerNames() {
+  return (state.db?.people || []).map((p) => displayName(p) || p.name || "").filter(Boolean);
+}
+function initials(name, peers) {
+  const raw = String(name || "?").trim() || "?";
+  const first = raw.slice(0, 1);
+  const list = (peers || avatarPeerNames()).map((n) => String(n || "").trim()).filter(Boolean);
+  const group = list.filter((n) => n.slice(0, 1).toLocaleLowerCase() === first.toLocaleLowerCase());
+  if (group.length <= 1) return first;
+  for (const ch of raw.slice(1)) {
+    const unique = group.every((other) => other === raw || !other.toLocaleLowerCase().includes(ch.toLocaleLowerCase()));
+    if (unique) return first + ch;
+  }
+  return raw.slice(0, 2);
 }
 function avatarHtml(p, name) {
-  const inner = p?.avatarStar ? "🌟" : escapeHtml(initials(name || displayName(p)));
-  const bg = p?.color || "var(--lg-avatar-fallback)";
+  const label = name || displayName(p) || p?.name || "?";
+  const inner = p?.avatarStar ? "🌟" : escapeHtml(initials(label));
+  const bg = SEAT_COLOR[p?.role] || p?.color || "var(--lg-avatar-fallback)";
   return `<span class="avatar${p?.avatarStar ? " is-star" : ""}${isLightColor(bg) ? " is-light" : ""}" style="background:${bg}">${inner}</span>`;
+}
+function fmtHour(n) {
+  const x = Number(n);
+  return (Number.isFinite(x) ? x : 0).toFixed(1);
+}
+function dueLine(t) {
+  const mark = deadlineMark(t);
+  if (!mark.iso) return { cls: "none", text: "", title: "No deadline" };
+  const due = new Date(`${mark.iso}T12:00:00`);
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const days = Math.round((due - today) / 86400000);
+  const dateLbl = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(due);
+  if ((t.studioStatus || "") === "closed") return { cls: "closed", text: `${dateLbl} · closed`, title: "Closed" };
+  if (days < 0) return { cls: "late", text: `${dateLbl} · ${-days}d late`, title: mark.title };
+  if (days === 0) return { cls: "soon", text: `${dateLbl} · today`, title: "Due today" };
+  return { cls: days <= 7 ? "week" : "ok", text: `${dateLbl} · in ${days}d`, title: mark.title };
+}
+function listNameHtml(t) {
+  const parts = pipeTaskParts(t);
+  return `${parts.code ? `<span class="pipe-code">${escapeHtml(parts.code)}</span>` : ""}<span class="name-text">${escapeHtml(parts.title || t?.name || "")}</span>`;
+}
+function stripFilePrefixText(text) {
+  return String(text || "")
+    .replace(/\bReskin_/gi, "")
+    .replace(/\b[A-Za-z]{1,4}-P-(?=[^\s·]+)/g, "");
 }
 function jobMeta(p) {
   return JOB_BADGE[p?.role] || { code: "?", title: ROLE_LABEL[p?.role] || p?.role || "" };
@@ -8037,13 +8146,9 @@ function dueNarrow() {
   return (mainW || window.innerWidth) <= 1000;
 }
 function dueCell(t) {
-  const d = dueWords(t);
+  const d = dueLine(t);
   if (!deadlineMark(t).iso) return `<span class="no-dl">No dead line</span>`;
-  const narrow = dueNarrow();
-  if (narrow && d.sub) {
-    return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)} · ${escapeHtml(dueShortBit(d))}</span></div>`;
-  }
-  return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.main)}</span>${d.sub ? `<small>${escapeHtml(d.sub)}</small>` : ""}</div>`;
+  return `<div class="due due-${d.cls}" data-tip="${escapeHtml(d.title)}"><span>${escapeHtml(d.text)}</span></div>`;
 }
 
 // HTML · Client is the playable label of status key "approve". Same list drives the column and the With client filter.
@@ -8277,10 +8382,14 @@ function clientWaitCell(t) {
     bits.push(`Current wait ${waitDayLabel(wait.current)} d since ${clientWaitSinceLabel(wait.since)}`);
   }
   bits.push(`Client rounds ${wait.rounds}`);
+  const bar =
+    limit > 0
+      ? `<span class="sb" aria-hidden="true"><i class="st" style="width:${studioPct}%"></i><i class="cl" style="width:${clientPct}%"></i></span>`
+      : "";
   return `<div class="cw${over ? " is-over" : ""}${zero ? " is-zero" : ""}" data-tip="${escapeHtml(bits.join(" · "))}">
       <span>${waitDayLabel(wait.client)} d</span>
-      <span class="sb" aria-hidden="true"><i class="st" style="width:${studioPct}%"></i><i class="cl" style="width:${clientPct}%"></i></span>
-      ${wait.nowWithClient ? `<i class="now" aria-hidden="true"></i>` : ""}
+      ${bar}
+      ${wait.nowWithClient && limit > 0 ? `<i class="now" aria-hidden="true"></i>` : ""}
     </div>`;
 }
 function pipelineDueBucket(t) {
@@ -8307,7 +8416,7 @@ function withUrgentCue(t, job) {
 
 function fmtHours(n) {
   if (n === "" || n == null || Number.isNaN(Number(n))) return "";
-  return Number(n).toFixed(1).replace(".", ",");
+  return Number(n).toFixed(1);
 }
 
 function fmtReportNum(n, digits) {
@@ -9105,7 +9214,7 @@ function renderClientReport() {
   const hideShifts =
     !hideHours && (activeClientId() === "playtika" || activeClientId() === "slotomania");
   const dlHours = isFinance() && !isClient();
-  const hoursProjectName = (t) => (dlHours ? pipeTaskParts(t).title || t.name : t.name);
+  const hoursProjectName = (t) => (dlHours ? listNameHtml(t) : escapeHtml(t.name));
   const hoursProjectLabel = dlHours ? "Project" : `${year} project`;
   const sectionHtml = (sec) => {
     const rows = sec.rows
@@ -9117,9 +9226,9 @@ function renderClientReport() {
           </tr>`
           : hideShifts
             ? `<tr class="sp-row">
-            <td class="sp-name" data-tip="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
+            <td class="sp-name" data-tip="${escapeHtml(t.name)}">${hoursProjectName(t)}</td>
             <td class="sp-st">${statusChip(t)}</td>
-            <td class="sp-num" data-tip="${escapeHtml(lengthHoursHint(t))}">${fmtReportNum(hoursOf(t), 1)}${
+            <td class="sp-num sp-hours" data-tip="${escapeHtml(lengthHoursHint(t))}">${fmtHour(hoursOf(t))}${
                 lengthHoursEntries(t).length
                   ? `<div class="sp-length-hint">${escapeHtml(lengthHoursHint(t))}</div>`
                   : ""
@@ -9127,10 +9236,10 @@ function renderClientReport() {
             <td class="sp-num"></td>
           </tr>`
             : `<tr class="sp-row">
-            <td class="sp-name" data-tip="${escapeHtml(t.name)}">${escapeHtml(hoursProjectName(t))}</td>
+            <td class="sp-name" data-tip="${escapeHtml(t.name)}">${hoursProjectName(t)}</td>
             <td class="sp-st">${statusChip(t)}</td>
-            <td class="sp-num">${fmtReportNum(t.shifts, 3)}</td>
-            <td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td>
+            <td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td>
+            <td class="sp-num sp-hours">${fmtHour(hoursOf(t))}</td>
             <td class="sp-num"></td>
           </tr>`
       )
@@ -9145,14 +9254,14 @@ function renderClientReport() {
           <th class="sp-name">${escapeHtml(sec.label)}</th>
           <th class="sp-st"></th>
           <th class="sp-num"></th>
-          <th class="sp-num sp-sec-sum">${fmtReportNum(sec.hours, 1)}</th>
+          <th class="sp-num sp-sec-sum">${fmtHour(sec.hours)}</th>
         </tr>${rows}`
         : `<tr class="sp-sec">
           <th class="sp-name">${escapeHtml(sec.label)}</th>
           <th class="sp-st"></th>
           <th class="sp-num"></th>
           <th class="sp-num"></th>
-          <th class="sp-num sp-sec-sum">${fmtReportNum(sec.hours, 1)}</th>
+          <th class="sp-num sp-sec-sum">${fmtHour(sec.hours)}</th>
         </tr>${rows}`;
   };
   const dirTotalRow = (label, block) =>
@@ -9165,15 +9274,15 @@ function renderClientReport() {
         ? `<tr class="sp-dir-total">
             <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st"></td>
-            <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
-            <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
+            <td class="sp-num sp-hours">${fmtHour(block.hours)}</td>
+            <td class="sp-num sp-hours">${fmtHour(block.hours)}</td>
           </tr>`
         : `<tr class="sp-dir-total">
             <td class="sp-name">${escapeHtml(label.replace(/ TOTAL$/i, " total"))}</td>
             <td class="sp-st"></td>
-            <td class="sp-num">${fmtReportNum(block.shifts, 1)}</td>
-            <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
-            <td class="sp-num sp-hours">${fmtReportNum(block.hours, 1)}</td>
+            <td class="sp-num sp-shifts">${fmtReportNum(block.shifts, 1)}</td>
+            <td class="sp-num sp-hours">${fmtHour(block.hours)}</td>
+            <td class="sp-num sp-hours">${fmtHour(block.hours)}</td>
           </tr>`;
   // One Hours table construct for every client — only the numeric columns change:
   // client view (name+status) · Playtika/Slotomania (hours, no shifts) · SuperPlay (shifts+hours).
@@ -9446,15 +9555,24 @@ function excelProjectHours(t) {
 }
 function excelVisibleTasks() {
   const q = searchQuery();
+  const f = state.designerFilter;
   return monthTasks()
     .filter((t) => !q || `${t.name} ${t.brief}`.toLowerCase().includes(q))
+    .filter((t) => {
+      if (!f || f === "open") return true;
+      if (f === "late") return pipelineDueBucket(t) === "late";
+      if (f === "lpCheck") return ["tlcheck", "check"].includes(t.studioStatus);
+      if (f === "backClient") return t.studioStatus === "revision";
+      if (f === "withClient") return isClientWaitStatus(t.studioStatus);
+      return true;
+    })
     .slice()
     .sort((a, b) => String(a.line).localeCompare(String(b.line)) || String(a.name).localeCompare(String(b.name)));
 }
 function excelCountHtml() {
   const tasks = excelVisibleTasks();
   const hours = tasks.reduce((s, t) => s + excelProjectHours(t), 0);
-  return `<span class="xl-count"><b>${tasks.length}</b> projects · <b>${fmtHours(hours)}</b> h</span>`;
+  return `<span class="xl-count"><b>${tasks.length}</b> tasks · <b>${fmtHour(hours)} h</b></span>`;
 }
 
 function renderExcelSheet() {
@@ -9663,7 +9781,7 @@ function renderGuide() {
           <h3>${escapeHtml(title)}</h3>
           <p>${escapeHtml(who)}</p>
         </div>
-        ${role === id ? `<em>Ти зараз тут</em>` : ""}
+        ${role === id ? `<em>You are here</em>` : ""}
       </header>
       <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
     </article>`;
@@ -9687,54 +9805,54 @@ function renderGuide() {
         <p>${body}</p>
       </div>
       <div class="guide-pipe-out">
-        <small>статус стає</small>
+        <small>status becomes</small>
         ${chip(cls, short)}
       </div>
     </li>`;
   const mgxStatuses = `
         <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · TL назначає · MD ще не стартував", `Таск новий на MGX. Після ${ui("Who works this")} чіп лишається Ready — WIP ставить сам MD. Усі в студії бачать цей чіп однаково.`)}
-          ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Виконавець уже малює. Файл ще не зданий. TL / LP не ставлять Done без лінка і здачі.")}
-          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить TL / LP · править MD", "Відбій від TL, LP або клієнта. MD править і знову здає через TL Check.")}
-          ${statusCard("tlcheck", "TL Check", "TL Check", "Хто: MD здав · м’яч у TL", "Лінк у картці. MD не ставить Done. TL: Need Fixing або Done.")}
-          ${statusCard("done", "Ready to send", "Ready to send", "Хто: прийняв TL · м’яч у LP", "Студія ок. Далі LP: Send to client → Client, або Mark Closed. Не плутай із Playtika Sent to LP.")}
-          ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта", "LP натиснула Send to client. Ще не Closed. Відбій → Need Fixing; апрув → Closed.")}
-          ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL після відповіді клієнта", "Клієнт прийняв. Години лишаються. Reopen → Ready to Start.")}
-          ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume → Ready to Start або WIP. Інші ролі цей чіп не ставлять.")}
-          ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються. Reopen → Ready to Start.")}
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Who: LP creates · TL assigns · MD has not started", `A new MGX task. After ${ui("Who works this")} the chip stays Ready — MD sets WIP. Everyone in the studio sees the same chip.`)}
+          ${statusCard("wip", "WIP · MD", "WIP · MD", "Who: MD is working · ball is with MD", "The person is drawing. The file is not handed in yet. TL / LP do not set Done without a link and a hand-in.")}
+          ${statusCard("fix", "Need Fixing", "Need Fixing", "Who: TL / LP set it · MD fixes", "A reject from TL, LP, or the client. MD fixes and hands in again through TL Check.")}
+          ${statusCard("tlcheck", "TL Check", "TL Check", "Who: MD handed in · ball is with TL", "The link is on the card. MD does not set Done. TL: Need Fixing or Done.")}
+          ${statusCard("done", "Ready to send", "Ready to send", "Who: TL accepted · ball is with LP", "Studio is OK. Next LP: Send to client → Client, or Mark Closed. Do not mix this with Playtika Sent to LP.")}
+          ${statusCard("appr", "Client", "Client", "Who: already with the client", "LP pressed Send to client. Not Closed yet. Reject → Need Fixing; approve → Closed.")}
+          ${statusCard("closed", "Closed", "Closed", "Who: LP / DL after the client reply", "The client accepted. Hours stay. Reopen → Ready to Start.")}
+          ${statusCard("paused", "On Pause", "On Pause", "Who: LP / DL only", "Parked. Resume → Ready to Start or WIP. Other roles do not set this chip.")}
+          ${statusCard("cancelled", "Cancelled", "Cancelled", "Who: LP / DL only", "Stopped. Hours stay. Reopen → Ready to Start.")}
         </div>`;
   const playtikaStatuses = `
         <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створює · MD ще не стартував", "Короткий ланцюг: клієнт · LP · MD. Без TL.")}
-          ${statusCard("wip", "WIP · MD", "WIP · MD", "Хто: MD у роботі · м’яч у MD", "Сергій (або хто на картці) малює. Лінк ще не зданий. Після Finalize · MD цей чіп ставить сам MD.")}
-          ${statusCard("done", "Sent to LP", "Sent to LP", "Хто: MD здав · м’яч у LP", `MD тисне ${ui("Send to LP")}. Далі LP: ${ui("Send preview")} або ${ui("Send to client")} / Need Fixing / Closed. MD також може сам поставити ${ui("Preview · Client")}.`)}
-          ${statusCard("preview", "Preview · Client", "Preview · Client", "Хто: MD або LP · один прохід у клієнта", `MD або LP ставить ${ui("Preview · Client")} (лінк обов’язковий). Ок клієнта → ${ui("Finalize · MD")}. Відбій → Need Fixing. Нічого більше не треба → Closed.`)}
-          ${statusCard("final", "Finalize · MD", "Finalize · MD", "Хто: LP після апруву preview · далі MD", "Прев’ю ок. LP не ставить WIP. MD сам → WIP · MD → добити → знову Send to LP.")}
-          ${statusCard("fix", "Need Fixing", "Need Fixing", "Хто: ставить LP · править MD", "Відбій від LP або клієнта. MD править → знову Send to LP.")}
-          ${statusCard("appr", "Client", "Client", "Хто: уже в клієнта · фінал", "LP натиснула Send to client. Відбій → Need Fixing; апрув → Closed.")}
-          ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL", "Клієнт прийняв. Години лишаються.")}
-          ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка.")}
-          ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп. Години лишаються.")}
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Who: LP creates · MD has not started", "Short chain: client · LP · MD. No TL.")}
+          ${statusCard("wip", "WIP · MD", "WIP · MD", "Who: MD is working · ball is with MD", "Serhii (or whoever is on the card) is drawing. The link is not handed in yet. After Finalize · MD, MD sets this chip.")}
+          ${statusCard("done", "Sent to LP", "Sent to LP", "Who: MD handed in · ball is with LP", `MD presses ${ui("Send to LP")}. Next LP: ${ui("Send preview")} or ${ui("Send to client")} / Need Fixing / Closed. MD can also set ${ui("Preview · Client")} directly.`)}
+          ${statusCard("preview", "Preview · Client", "Preview · Client", "Who: MD or LP · one pass with the client", `MD or LP sets ${ui("Preview · Client")} (link required). Client OK → ${ui("Finalize · MD")}. Reject → Need Fixing. Nothing else needed → Closed.`)}
+          ${statusCard("final", "Finalize · MD", "Finalize · MD", "Who: LP after preview approve · then MD", "Preview is OK. LP does not set WIP. MD sets WIP · MD, finishes, then Send to LP again.")}
+          ${statusCard("fix", "Need Fixing", "Need Fixing", "Who: LP sets it · MD fixes", "A reject from LP or the client. MD fixes → Send to LP again.")}
+          ${statusCard("appr", "Client", "Client", "Who: already with the client · final", "LP pressed Send to client. Reject → Need Fixing; approve → Closed.")}
+          ${statusCard("closed", "Closed", "Closed", "Who: LP / DL", "The client accepted. Hours stay.")}
+          ${statusCard("paused", "On Pause", "On Pause", "Who: LP / DL only", "Parked.")}
+          ${statusCard("cancelled", "Cancelled", "Cancelled", "Who: LP / DL only", "Stopped. Hours stay.")}
         </div>`;
   const playStatuses = `
         <div class="guide-status-grid">
-          ${statusCard("ready", "Ready to Start", "Ready to Start", "Хто: LP створила · AD може брати арт · DEV може сидіти для годин", "Проєкт щойно на дошці. AD вже може WIP · Art. DEV можна посадити з Ready для годин, але HTML — лише після to DEV.")}
-          ${statusCard("wip", "WIP · Art", "WIP · Art", "Хто: AD малює · м’яч у AD", "Сторіборд у роботі. Лінк на борд у картці, потім Send to LP → Art · LP.")}
-          ${statusCard("mdwip", "WIP · MD", "WIP · MD", "Хто: MD (сіквенція) · далі DEV", "Потрібна сіквенція з клієнтського відео. MD вставляє Sequence і Send to DEV.")}
-          ${statusCard("htmlwip", "WIP · DEV", "WIP · DEV", "Хто: DEV збирає · м’яч у DEV", "Збірка HTML після to DEV. Лінк у HTML, потім Send to LP → HTML · LP.")}
-          ${statusCard("check", "Art · LP", "Art · LP", "Хто: AD здав · м’яч у LP", "Сторіборд зданий. LP на чіпі: Art · Client, або Need Fixing · Art.")}
-          ${statusCard("check", "HTML · LP", "HTML · LP", "Хто: DEV здав · м’яч у LP", "HTML зданий. LP на чіпі: Send · HTML / HTML · Client, або Need Fixing · HTML.")}
-          ${statusCard("sentart", "Art · Client", "Art · Client", "Хто: уже в клієнта по арту", "Відбили → Need Fixing · Art. Прийняли → to DEV.")}
-          ${statusCard("senthtml", "HTML · Client", "HTML · Client", "Хто: уже в клієнта по HTML", "Відбили → Need Fixing · HTML. SuperPlay: прийняли зі звуком → Closed; без звуку → Add SFX (Анна).")}
-          ${statusCard("sfx", "Add SFX", "Add SFX", "Хто: лише SuperPlay · ставить LP · робить AD (Анна)", "Клієнт ок по HTML. Анна кладе звук у Sounds → SFX in (сигнал DEV). Slotomania цього чіпа немає.")}
-          ${statusCard("sfxin", "SFX in", "SFX in", "Хто: AD ставить · DEV бере в роботу", "Звук у папці Sounds готовий. DEV вставляє в HTML → Send to LP.")}
-          ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Хто: ставить LP · править AD", "Відбій борду. AD новий лінк → знову Art · LP. Не плутай з Need Fixing · HTML.")}
-          ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Хто: ставить LP · править DEV (або MD)", "Відбій HTML. DEV править білд; сіквенція — спочатку MD → Send to DEV.")}
-          ${statusCard("artok", "to DEV", "to DEV", "Хто: лише LP після апруву арту · далі DEV", "Борд прийнято. DEV ставить WIP · DEV → Send to LP.")}
-          ${statusCard("done", "Send · HTML", "Send · HTML", "Хто: лише LP · HTML прийнято всередині", "Студія ок. Далі на чіпі HTML · Client, або Closed. AD / DEV це не ставлять.")}
-          ${statusCard("closed", "Closed", "Closed", "Хто: LP / DL", "Клієнт прийняв. Години лишаються. Reopen у Ready знову дає арт AD, не HTML.")}
-          ${statusCard("paused", "On Pause", "On Pause", "Хто: лише LP / DL", "Парковка. Resume — Ready to Start або WIP того кола, де зупинились.")}
-          ${statusCard("cancelled", "Cancelled", "Cancelled", "Хто: лише LP / DL", "Стоп на півдорозі. Години лишаються. Знову в роботу — Ready to Start.")}
+          ${statusCard("ready", "Ready to Start", "Ready to Start", "Who: LP created · AD can take art · DEV can sit for hours", "The project is just on the board. AD can already set WIP · Art. DEV can be seated from Ready for hours, but HTML starts only after to DEV.")}
+          ${statusCard("wip", "WIP · Art", "WIP · Art", "Who: AD is drawing · ball is with AD", "Storyboard in progress. Board link on the card, then Send to LP → Art · LP.")}
+          ${statusCard("mdwip", "WIP · MD", "WIP · MD", "Who: MD (sequence) · then DEV", "A sequence from the client video is needed. MD pastes Sequence and Send to DEV.")}
+          ${statusCard("htmlwip", "WIP · DEV", "WIP · DEV", "Who: DEV is building · ball is with DEV", "HTML build after to DEV. Link in HTML, then Send to LP → HTML · LP.")}
+          ${statusCard("check", "Art · LP", "Art · LP", "Who: AD handed in · ball is with LP", "Storyboard handed in. LP on the chip: Art · Client, or Need Fixing · Art.")}
+          ${statusCard("check", "HTML · LP", "HTML · LP", "Who: DEV handed in · ball is with LP", "HTML handed in. LP on the chip: Send · HTML / HTML · Client, or Need Fixing · HTML.")}
+          ${statusCard("sentart", "Art · Client", "Art · Client", "Who: already with the client for art", "Rejected → Need Fixing · Art. Accepted → to DEV.")}
+          ${statusCard("senthtml", "HTML · Client", "HTML · Client", "Who: already with the client for HTML", "Rejected → Need Fixing · HTML. SuperPlay: accepted with sound → Closed; without sound → Add SFX (Anna).")}
+          ${statusCard("sfx", "Add SFX", "Add SFX", "Who: SuperPlay only · LP sets it · AD does it (Anna)", "Client OK on HTML. Anna puts sound in Sounds → SFX in (signal to DEV). Slotomania has no this chip.")}
+          ${statusCard("sfxin", "SFX in", "SFX in", "Who: AD sets it · DEV takes it", "Sound in the Sounds folder is ready. DEV puts it into HTML → Send to LP.")}
+          ${statusCard("fix", "Need Fixing · Art", "Need Fixing · Art", "Who: LP sets it · AD fixes", "Board rejected. AD new link → Art · LP again. Do not mix with Need Fixing · HTML.")}
+          ${statusCard("htmlfix", "Need Fixing · HTML", "Need Fixing · HTML", "Who: LP sets it · DEV fixes (or MD)", "HTML rejected. DEV fixes the build; sequence goes to MD first → Send to DEV.")}
+          ${statusCard("artok", "to DEV", "to DEV", "Who: LP only after art approve · then DEV", "Board accepted. DEV sets WIP · DEV → Send to LP.")}
+          ${statusCard("done", "Send · HTML", "Send · HTML", "Who: LP only · HTML accepted inside", "Studio is OK. Next on the chip HTML · Client, or Closed. AD / DEV do not set this.")}
+          ${statusCard("closed", "Closed", "Closed", "Who: LP / DL", "The client accepted. Hours stay. Reopen to Ready gives art back to AD, not HTML.")}
+          ${statusCard("paused", "On Pause", "On Pause", "Who: LP / DL only", "Parked. Resume — Ready to Start or WIP of the round where it stopped.")}
+          ${statusCard("cancelled", "Cancelled", "Cancelled", "Who: LP / DL only", "Stopped midway. Hours stay. Back to work — Ready to Start.")}
         </div>`;
   const cid = activeClientId();
   const clientLabel = clientMeta(cid).label;
@@ -9742,117 +9860,117 @@ function renderGuide() {
   if (cid === "playtika") {
     body = `
       <div class="guide-intro">
-        <h2>Як працює Playtika</h2>
-        ${surfaceNoteHtml(`Короткий ланцюг: клієнт · LP · MD. Без TL. Один чіп на проєкт — усі бачать однаковий статус. Години на людину в Who · hours. Банк: Carry (старий залишок) + Orders (нові) − Used = Left. Клік по KPI відкриває Hour bank. Порожній календарний місяць не відкривається, якщо є таски в попередньому.`)}
+        <h2>How Playtika works</h2>
+        ${surfaceNoteHtml(`Short chain: client · LP · MD. No TL. One chip per project — everyone sees the same status. Hours per person live in Who · hours. Bank: Carry (old leftover) + Orders (new) − Used = Left. Click a KPI to open Hour bank. An empty calendar month does not open if the previous month has tasks.`)}
       </div>
       <div class="guide-block">
-        <h3>Статуси</h3>
-        ${surfaceNoteHtml(`Ready → WIP · MD → Sent to LP → (Preview · Client → Finalize · MD → WIP · MD → Sent to LP) → Client → Closed. Відбій — Need Fixing. Останнє слово на чіпі = у кого м’яч.`)}
+        <h3>Statuses</h3>
+        ${surfaceNoteHtml(`Ready → WIP · MD → Sent to LP → (Preview · Client → Finalize · MD → WIP · MD → Sent to LP) → Client → Closed. A reject is Need Fixing. The last word on the chip is who has the ball.`)}
         ${playtikaStatuses}
       </div>
       <div class="guide-block">
-        <h3>Пайплайн</h3>
-        ${surfaceNoteHtml(`MD здає кнопкою Send to LP. LP обирає Send preview (один прохід) або Send to client (фінал).`)}
+        <h3>Pipeline</h3>
+        ${surfaceNoteHtml(`MD hands in with Send to LP. LP chooses Send preview (one pass) or Send to client (final).`)}
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")}. Monday id як ім’я. Статус ${ui("Ready to Start")}. Садить MD у Who · hours. Якщо є різні хронометражі — + length під тим MD (60/30/15…). Інший MD — Add MD. Billed = сума всіх.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "MD", "Motion design", "Працює і здає", `${ui("WIP · MD")} → лінк → ${ui("Send to LP")} або одразу ${ui("Preview · Client")} якщо це один прохід на апрув.`, "done", "Sent to LP")}
-          ${pipeStep("3", "LP / MD", "Line Producer / MD", "Preview клієнту", `${ui("Preview · Client")}: ставить MD сам, або LP через ${ui("Send preview")}. Ок → ${ui("Finalize · MD")}. Відбій → Need Fixing.`, "preview", "Preview · Client")}
-          ${pipeStep("4", "MD", "Motion design", "Добиває після preview", `Після ${ui("Finalize · MD")} сам ставить ${ui("WIP · MD")}, доробляє, знову ${ui("Send to LP")}.`, "final", "Finalize · MD")}
-          ${pipeStep("5", "LP", "Line Producer", "Фінал клієнту", `З ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, або ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
-          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}. Відбій → ${ui("Need Fixing")}, MD знову ${ui("Send to LP")}.`, "closed", "Closed")}
+          ${pipeStep("1", "LP", "Line Producer", "Task comes in", `${ui("Create task")}. Monday id as the name. Status ${ui("Ready to Start")}. Seats MD in Who · hours. If there are different lengths — + length under that MD (60/30/15…). Another MD — Add MD. Billed = the sum of all.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "MD", "Motion design", "Works and hands in", `${ui("WIP · MD")} → link → ${ui("Send to LP")} or ${ui("Preview · Client")} at once if this is one approve pass.`, "done", "Sent to LP")}
+          ${pipeStep("3", "LP / MD", "Line Producer / MD", "Preview to the client", `${ui("Preview · Client")}: MD sets it, or LP via ${ui("Send preview")}. OK → ${ui("Finalize · MD")}. Reject → Need Fixing.`, "preview", "Preview · Client")}
+          ${pipeStep("4", "MD", "Motion design", "Finishes after preview", `After ${ui("Finalize · MD")} MD sets ${ui("WIP · MD")}, finishes, then ${ui("Send to LP")} again.`, "final", "Finalize · MD")}
+          ${pipeStep("5", "LP", "Line Producer", "Final to the client", `From ${ui("Sent to LP")}: ${ui("Send to client")} → ${ui("Client")}, or ${ui("Need Fixing")} / ${ui("Closed")}.`, "appr", "Client")}
+          ${pipeStep("6", "LP", "Line Producer", "Client accepted", `${ui("Closed")}. Reject → ${ui("Need Fixing")}, MD ${ui("Send to LP")} again.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
-        <h3>Ролі на цій дошці</h3>
-        ${surfaceNoteHtml(`Лише LP і MD. TL / AD / DEV на Playtika немає.`)}
+        <h3>Roles on this board</h3>
+        ${surfaceNoteHtml(`Only LP and MD. Playtika has no TL / AD / DEV.`)}
         <div class="guide-grid">
-          ${card("manager", "LP", "Line Producer", "Анастасія · Playtika", [
-            `${ui("Create task")}, Who · hours (MD + optional lengths), банк.`,
-            `З ${ui("Sent to LP")} — ${ui("Send preview")} / ${ui("Send to client")} / Need Fixing / Closed.`,
-            `Після preview ок — ${ui("Finalize · MD")} (не WIP · MD).`,
-            `Папки SGH на Playtika Drive — без SuperPlay і без 10_October.`,
+          ${card("manager", "LP", "Line Producer", "Anastasiia · Playtika", [
+            `${ui("Create task")}, Who · hours (MD + optional lengths), bank.`,
+            `From ${ui("Sent to LP")} — ${ui("Send preview")} / ${ui("Send to client")} / Need Fixing / Closed.`,
+            `After preview OK — ${ui("Finalize · MD")} (not WIP · MD).`,
+            `SGH folders on Playtika Drive — no SuperPlay and no 10_October.`,
           ])}
-          ${card("designer", "MD", "Motion design", "Сергій · Playtika", [
-            `${ui("WIP · MD")} → лінк → ${ui("Send to LP")} або ${ui("Preview · Client")}.`,
-            `Після ${ui("Finalize · MD")} — сам ${ui("WIP · MD")}, добити, знову Send to LP.`,
-            `Після Need Fixing — новий лінк і знову Send to LP / Preview · Client.`,
+          ${card("designer", "MD", "Motion design", "Serhii · Playtika", [
+            `${ui("WIP · MD")} → link → ${ui("Send to LP")} or ${ui("Preview · Client")}.`,
+            `After ${ui("Finalize · MD")} — set ${ui("WIP · MD")}, finish, Send to LP again.`,
+            `After Need Fixing — new link and Send to LP / Preview · Client again.`,
           ])}
         </div>
       </div>
       <div class="guide-notes">
         <div>
-          <h3>Години</h3>
-          ${surfaceNoteHtml(`LP ставить години на виконавця в Who · hours → Used у банку (усі місяці). У KPI: Carry, Orders, Used, Left. Форма поповнень — з кліку по KPI.`)}
+          <h3>Hours</h3>
+          ${surfaceNoteHtml(`LP sets hours on the person in Who · hours → Used in the bank (all months). KPIs: Carry, Orders, Used, Left. The top-up form opens from a KPI click.`)}
         </div>
         <div>
           <h3>Drive</h3>
-          ${surfaceNoteHtml(`SGH-проєкти лягають у SGH_RD. Якщо тека з Monday id уже є — борд підхоплює теку й існуючий brief Doc (не створює другий і не затирає текст). Файл, який уже лежить у теці, лише лінкується на картку — без другої копії на диску.`)}
+          ${surfaceNoteHtml(`SGH projects land in SGH_RD. If a folder with the Monday id already exists, the board picks up the folder and the existing brief Doc (it does not create a second one or overwrite the text). A file already in the folder is only linked on the card — no second copy on disk.`)}
         </div>
         <div>
-          <h3>Правила</h3>
+          <h3>Rules</h3>
           <ol>
-            <li>${ui("Send to LP")} без лінка на результат — неможливо.</li>
-            <li>${ui("Preview · Client")} ставить MD або LP (${ui("Send preview")}); ${ui("Client")} — тільки ${ui("Send to client")}.</li>
-            <li>Після preview ок LP ставить ${ui("Finalize · MD")}; WIP · MD ставить MD.</li>
-            <li>Немає TL Check і немає Done на цій дошці — після MD завжди ${ui("Sent to LP")}.</li>
+            <li>${ui("Send to LP")} without a result link is not possible.</li>
+            <li>${ui("Preview · Client")} is set by MD or LP (${ui("Send preview")}); ${ui("Client")} — only ${ui("Send to client")}.</li>
+            <li>After preview OK, LP sets ${ui("Finalize · MD")}; MD sets WIP · MD.</li>
+            <li>There is no TL Check and no Done on this board — after MD it is always ${ui("Sent to LP")}.</li>
           </ol>
         </div>
       </div>`;
   } else if (cid === "slotomania") {
     body = `
       <div class="guide-intro">
-        <h2>Як працює Slotomania</h2>
-        ${surfaceNoteHtml(`Окрема дошка — лише Playables. Немає MGX і немає TL Check. Quote / PO на картці після апруву годин. Drive-папку вставляє LP вручну — борд не створює її в SuperPlay Projects.`)}
+        <h2>How Slotomania works</h2>
+        ${surfaceNoteHtml(`A separate board — Playables only. No MGX and no TL Check. Quote / PO on the card after hours are approved. LP pastes the Drive folder by hand — the board does not create it in SuperPlay Projects.`)}
       </div>
       <div class="guide-block">
-        <h3>Статуси · Playables</h3>
-        ${surfaceNoteHtml(`Два кола: · Art і · HTML. Останнє слово на чіпі = у кого м’яч. Словник як у SuperPlay Playables.`)}
+        <h3>Statuses · Playables</h3>
+        ${surfaceNoteHtml(`Two rounds: · Art and · HTML. The last word on the chip is who has the ball. Same chip words as SuperPlay Playables.`)}
         ${playStatuses}
       </div>
       <div class="guide-block">
-        <h3>Пайплайн</h3>
-        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed. Без Add SFX — це лише SuperPlay.`)}
+        <h3>Pipeline</h3>
+        ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → Closed. No Add SFX — that chip is SuperPlay only.`)}
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву. Quote / PO на картці. Садить AD і DEV. Вставляє Drive-папку.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
-          ${pipeStep("3", "LP", "Line Producer", "Шле борд", `Чіп → ${ui("Art · Client")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Art · Client")}
-          ${pipeStep("4", "DEV", "Programmer", "HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
-          ${pipeStep("5", "LP", "Line Producer", "Клієнт / Closed", `${ui("HTML · Client")} або ${ui("Closed")}. Відбій → Need Fixing · HTML.`, "closed", "Closed")}
+          ${pipeStep("1", "LP", "Line Producer", "Card comes in", `${ui("Create task")} after approve. Quote / PO on the card. Seats AD and DEV. Pastes the Drive folder.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "AD", "Art Director", "Storyboard", `${ui("WIP · Art")} → link → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
+          ${pipeStep("3", "LP", "Line Producer", "Sends the board", `Chip → ${ui("Art · Client")}. Reject → ${ui("Need Fixing · Art")}. Approve → ${ui("to DEV")}.`, "sentart", "Art · Client")}
+          ${pipeStep("4", "DEV", "Programmer", "HTML", `${ui("WIP · DEV")} → link → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
+          ${pipeStep("5", "LP", "Line Producer", "Client / Closed", `${ui("HTML · Client")} or ${ui("Closed")}. Reject → Need Fixing · HTML.`, "closed", "Closed")}
         </ol>
       </div>
       <div class="guide-block">
-        <h3>Ролі на цій дошці</h3>
+        <h3>Roles on this board</h3>
         <div class="guide-grid">
-          ${card("manager", "LP", "Line Producer", "Анастасія · Slotomania", [
-            `Create task, Quote / PO, Drive-папка вручну.`,
-            `Садить AD / DEV / MD. ${ui("to DEV")}, Need Fixing, Client, Closed.`,
+          ${card("manager", "LP", "Line Producer", "Anastasiia · Slotomania", [
+            `Create task, Quote / PO, Drive folder by hand.`,
+            `Seats AD / DEV / MD. ${ui("to DEV")}, Need Fixing, Client, Closed.`,
           ])}
-          ${card("art_director", "AD", "Art Director", "Анна, Юля", [
-            `${ui("WIP · Art")} → лінк → ${ui("Send to LP")}.`,
+          ${card("art_director", "AD", "Art Director", "Anna, Yulia", [
+            `${ui("WIP · Art")} → link → ${ui("Send to LP")}.`,
           ])}
-          ${card("programmer", "DEV", "Programmer", "Богдан", [
-            `Після to DEV: ${ui("WIP · DEV")} → лінк → ${ui("Send to LP")}.`,
+          ${card("programmer", "DEV", "Programmer", "Bohdan", [
+            `After to DEV: ${ui("WIP · DEV")} → link → ${ui("Send to LP")}.`,
           ])}
-          ${card("designer", "MD", "Motion design", "Сіквенція", [
-            `Sequence → Send to DEV, коли LP поставив WIP · MD.`,
+          ${card("designer", "MD", "Motion design", "Sequence", [
+            `Sequence → Send to DEV, when LP set WIP · MD.`,
           ])}
         </div>
       </div>
       <div class="guide-notes">
         <div>
           <h3>Quote / PO</h3>
-          ${surfaceNoteHtml(`Після апруву годин LP бачить Quote і PO на картці. Без них картка не «жива» для клієнтського флоу.`)}
+          ${surfaceNoteHtml(`After hours are approved, LP sees Quote and PO on the card. Without them the card is not live for the client flow.`)}
         </div>
         <div>
           <h3>Drive</h3>
-          ${surfaceNoteHtml(`Папку не створює борд у SuperPlay Projects — LP вставляє посилання сама.`)}
+          ${surfaceNoteHtml(`The board does not create the folder in SuperPlay Projects — LP pastes the link.`)}
         </div>
         <div>
-          <h3>Правила</h3>
+          <h3>Rules</h3>
           <ol>
-            <li>Send to LP без лінка — неможливо.</li>
-            <li>Немає MGX / TL Check на цій дошці.</li>
-            <li>Не плутай Need Fixing · Art з · HTML.</li>
+            <li>Send to LP without a link is not possible.</li>
+            <li>No MGX / TL Check on this board.</li>
+            <li>Do not mix Need Fixing · Art with · HTML.</li>
           </ol>
         </div>
       </div>`;
@@ -9860,90 +9978,90 @@ function renderGuide() {
     const onMgx = state.direction === "mgx";
     const playBlocks = `
       <div class="guide-block">
-        <h3>Статуси · Playables</h3>
-        ${surfaceNoteHtml(`Два кола на одній картці: · Art і · HTML. Останнє слово на чіпі = у кого м’яч.`)}
+        <h3>Statuses · Playables</h3>
+        ${surfaceNoteHtml(`Two rounds on one card: · Art and · HTML. The last word on the chip is who has the ball.`)}
         ${playStatuses}
       </div>
       <div class="guide-block">
-        <h3>Пайплайн · Playables</h3>
+        <h3>Pipeline · Playables</h3>
         ${surfaceNoteHtml(`Ready → WIP · Art → Art · LP → Art · Client → to DEV → WIP · DEV → HTML · LP → Send · HTML → HTML · Client → (Add SFX → WIP · SFX → SFX in → DEV → HTML · LP) → Closed.`)}
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Картка заходить", `${ui("Create task")} після апруву годин. Садить AD і DEV.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "AD", "Art Director", "Сторіборд", `${ui("WIP · Art")} → лінк → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
-          ${pipeStep("3", "LP", "Line Producer", "Шле борд", `Чіп → ${ui("Art · Client")}. Відбій → ${ui("Need Fixing · Art")}. Апрув → ${ui("to DEV")}.`, "sentart", "Art · Client")}
-          ${pipeStep("4", "LP", "Line Producer", "Відкриває HTML", `${ui("to DEV")} — DEV бере картку.`, "artok", "to DEV")}
-          ${pipeStep("5", "DEV", "Programmer", "Збирає HTML", `${ui("WIP · DEV")} → лінк → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
-          ${pipeStep("6", "LP", "Line Producer", "Приймає / шле HTML", `З HTML · LP: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, або ${ui("HTML · Client")}.`, "done", "Send · HTML")}
-          ${pipeStep("7", "LP", "Line Producer", "SFX або Closed", `Якщо потрібен звук — ${ui("Add SFX")} (Анна). Інакше ${ui("Closed")}. Після ${ui("SFX in")} DEV вставляє звук → Send to LP.`, "sfx", "Add SFX")}
+          ${pipeStep("1", "LP", "Line Producer", "Card comes in", `${ui("Create task")} after hours are approved. Seats AD and DEV.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "AD", "Art Director", "Storyboard", `${ui("WIP · Art")} → link → ${ui("Send to LP")} → ${ui("Art · LP")}.`, "check", "Art · LP")}
+          ${pipeStep("3", "LP", "Line Producer", "Sends the board", `Chip → ${ui("Art · Client")}. Reject → ${ui("Need Fixing · Art")}. Approve → ${ui("to DEV")}.`, "sentart", "Art · Client")}
+          ${pipeStep("4", "LP", "Line Producer", "Opens HTML", `${ui("to DEV")} — DEV takes the card.`, "artok", "to DEV")}
+          ${pipeStep("5", "DEV", "Programmer", "Builds HTML", `${ui("WIP · DEV")} → link → ${ui("Send to LP")} → ${ui("HTML · LP")}.`, "htmlwip", "WIP · DEV")}
+          ${pipeStep("6", "LP", "Line Producer", "Accepts / sends HTML", `From HTML · LP: ${ui("Send · HTML")}, ${ui("Need Fixing · HTML")}, or ${ui("HTML · Client")}.`, "done", "Send · HTML")}
+          ${pipeStep("7", "LP", "Line Producer", "SFX or Closed", `If sound is needed — ${ui("Add SFX")} (Anna). Otherwise ${ui("Closed")}. After ${ui("SFX in")} DEV puts the sound in → Send to LP.`, "sfx", "Add SFX")}
         </ol>
       </div>`;
     const mgxBlocks = `
       <div class="guide-block">
-        <h3>Статуси · MGX</h3>
-        ${surfaceNoteHtml(`Один чіп на проєкт. Є TL Check. Читає вся команда однаково. Не плутай з Playtika: там немає TL і після MD — Sent to LP, не Ready to send.`)}
+        <h3>Statuses · MGX</h3>
+        ${surfaceNoteHtml(`One chip per project. There is TL Check. The whole team reads it the same way. Do not mix with Playtika: there is no TL, and after MD it is Sent to LP, not Ready to send.`)}
         ${mgxStatuses}
       </div>
       <div class="guide-block">
-        <h3>Пайплайн · MGX</h3>
-        ${surfaceNoteHtml(`Ready → WIP · MD → TL Check → Ready to send → Client → Closed. Відбій — Need Fixing.`)}
+        <h3>Pipeline · MGX</h3>
+        ${surfaceNoteHtml(`Ready → WIP · MD → TL Check → Ready to send → Client → Closed. A reject is Need Fixing.`)}
         <ol class="guide-pipe">
-          ${pipeStep("1", "LP", "Line Producer", "Таск заходить", `${ui("Create task")} або ${ui("Shift email")}. Статус ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
-          ${pipeStep("2", "TL", "Team Lead", "Ставить виконавця", `${ui("Who works this")}. Статус лишається Ready.`, "ready", "Ready to Start")}
-          ${pipeStep("3", "MD", "Motion design", "Починає і здає", `${ui("WIP · MD")} → лінк → ${ui("TL Check")}. Не Ready to send.`, "tlcheck", "TL Check")}
-          ${pipeStep("4", "TL", "Team Lead", "Перевіряє", `${ui("Ready to send")} або ${ui("Need Fixing")}.`, "done", "Ready to send")}
-          ${pipeStep("5", "LP", "Line Producer", "Шле клієнту", `${ui("Send to client")} (Ready to send + лінк) → ${ui("Client")}.`, "appr", "Client")}
-          ${pipeStep("6", "LP", "Line Producer", "Клієнт прийняв", `${ui("Closed")}.`, "closed", "Closed")}
+          ${pipeStep("1", "LP", "Line Producer", "Task comes in", `${ui("Create task")} or ${ui("Shift email")}. Status ${ui("Ready to Start")}.`, "ready", "Ready to Start")}
+          ${pipeStep("2", "TL", "Team Lead", "Assigns the person", `${ui("Who works this")}. Status stays Ready.`, "ready", "Ready to Start")}
+          ${pipeStep("3", "MD", "Motion design", "Starts and hands in", `${ui("WIP · MD")} → link → ${ui("TL Check")}. Not Ready to send.`, "tlcheck", "TL Check")}
+          ${pipeStep("4", "TL", "Team Lead", "Checks", `${ui("Ready to send")} or ${ui("Need Fixing")}.`, "done", "Ready to send")}
+          ${pipeStep("5", "LP", "Line Producer", "Sends to the client", `${ui("Send to client")} (Ready to send + link) → ${ui("Client")}.`, "appr", "Client")}
+          ${pipeStep("6", "LP", "Line Producer", "Client accepted", `${ui("Closed")}.`, "closed", "Closed")}
         </ol>
       </div>`;
     body = `
       <div class="guide-intro">
-        <h2>Як працює SuperPlay</h2>
+        <h2>How SuperPlay works</h2>
         ${surfaceNoteHtml(`${onMgx
-          ? "Зараз відкритий MGX — спочатку MGX-пайплайн з TL Check. Playables нижче. Не плутай з Playtika: там короткий ланцюг без TL."
-          : "Зараз відкриті Playables — головний напрямок. MGX з TL Check нижче. Словник чіпів спільний для LP, TL, MD, AD, DEV, DL."}`)}
+          ? "MGX is open — MGX pipeline with TL Check first. Playables below. Do not mix with Playtika: that chain is short and has no TL."
+          : "Playables are open — the main direction. MGX with TL Check is below. Chip words are shared by LP, TL, MD, AD, DEV, DL."}`)}
       </div>
       ${onMgx ? mgxBlocks + playBlocks : playBlocks + mgxBlocks}
       <div class="guide-block">
-        <h3>Ролі · SuperPlay</h3>
+        <h3>Roles · SuperPlay</h3>
         <div class="guide-grid">
-          ${card("manager", "LP", "Line Producer", "Анастасія", [
-            `Playables: садить AD / DEV / MD, ${ui("to DEV")}, Need Fixing, Client, Closed.`,
-            `MGX: Create task / Shift email, години, Send to client.`,
+          ${card("manager", "LP", "Line Producer", "Anastasiia", [
+            `Playables: seats AD / DEV / MD, ${ui("to DEV")}, Need Fixing, Client, Closed.`,
+            `MGX: Create task / Shift email, hours, Send to client.`,
           ])}
-          ${card("teamlead", "TL", "Team Lead", "Настя · MGX", [
-            `Who works this. На TL Check — Ready to send або Need Fixing.`,
+          ${card("teamlead", "TL", "Team Lead", "Nastia · MGX", [
+            `Who works this. On TL Check — Ready to send or Need Fixing.`,
           ])}
-          ${card("designer", "MD", "Motion design", "MGX + сіквенція Playables", [
-            `MGX: WIP → лінк → TL Check.`,
+          ${card("designer", "MD", "Motion design", "MGX + Playables sequence", [
+            `MGX: WIP → link → TL Check.`,
             `Playables: Sequence → Send to DEV.`,
           ])}
-          ${card("art_director", "AD", "Art Director", "Анна (SFX) · Юля (арт)", [
+          ${card("art_director", "AD", "Art Director", "Anna (SFX) · Yulia (art)", [
             `${ui("WIP · Art")} → Send to LP → Art · LP.`,
-            `Після ${ui("Add SFX")}: звук у Sounds → ${ui("SFX in")} для DEV (Анна).`,
+            `After ${ui("Add SFX")}: sound in Sounds → ${ui("SFX in")} for DEV (Anna).`,
           ])}
-          ${card("programmer", "DEV", "Programmer", "Богдан", [
+          ${card("programmer", "DEV", "Programmer", "Bohdan", [
             `WIP · DEV → Send to LP → HTML · LP.`,
           ])}
         </div>
       </div>
       <div class="guide-notes">
         <div>
-          <h3>Дзвіночок</h3>
-          ${surfaceNoteHtml(`${ui("New")} · ${ui("On you")} · ${ui("Fix")} · ${ui("Send")}. Відкрив картку — позначка зникла.`)}
+          <h3>Bell</h3>
+          ${surfaceNoteHtml(`${ui("New")} · ${ui("On you")} · ${ui("Fix")} · ${ui("Send")}. Open the card and the mark goes away.`)}
         </div>
         <div>
-          <h3>Правила</h3>
+          <h3>Rules</h3>
           <ol>
-            <li>${ui("Ready to send")} / Send to LP без лінка — неможливо (крім LP override).</li>
-            <li>Чіп ${ui("Client")}: краще через Send to client; LP/DL може поставити вручну.</li>
-            <li>Не плутай Need Fixing · Art з · HTML. Ready to send ≠ Sent to LP ≠ Send · HTML.</li>
+            <li>${ui("Ready to send")} / Send to LP without a link is not possible (except an LP override).</li>
+            <li>Chip ${ui("Client")}: better through Send to client; LP/DL can set it by hand.</li>
+            <li>Do not mix Need Fixing · Art with · HTML. Ready to send ≠ Sent to LP ≠ Send · HTML.</li>
           </ol>
         </div>
       </div>`;
   }
   const guideDir = cid === "superplay" ? state.direction : cid === "playtika" ? "mgx" : "playables";
   // One guide page per client board — no cross-client tabs/filters inside.
-  $("board").innerHTML = `<section class="guide" data-guide-page="${escapeHtml(cid)}" data-guide-client="${escapeHtml(cid)}" data-guide-dir="${escapeHtml(guideDir)}" data-guide-label="${escapeHtml(clientLabel)}" aria-label="Як це працює · ${escapeHtml(clientLabel)}">${body}</section>`;
+  $("board").innerHTML = `<section class="guide" data-guide-page="${escapeHtml(cid)}" data-guide-client="${escapeHtml(cid)}" data-guide-dir="${escapeHtml(guideDir)}" data-guide-label="${escapeHtml(clientLabel)}" aria-label="How it works · ${escapeHtml(clientLabel)}">${body}</section>`;
 }
 
 function renderBoard() {
@@ -10219,13 +10337,17 @@ function tlMonthScrollLeft(ym, dayW) {
   // Day scroller starts to the right of the name column, so this offset is already in day space.
   return Math.max(0, (days - 3) * dayW);
 }
+function tlTodayScrollLeft(todayX, viewW, todayIn, ym, dayW) {
+  if (!todayIn || !viewW) return tlMonthScrollLeft(ym, dayW);
+  return Math.max(0, todayX - viewW * 0.75);
+}
 function tlAfterHtml(t, hist) {
   const closed = t.studioStatus === "closed" || t.studioStatus === "cancelled";
   const limit = clientWaitLimitDays(t);
   const over = limit > 0 && hist.client > limit;
   const bits = [];
   if (closed) bits.push(`<span class="is-closed">Closed</span>`);
-  else if (hist.overdue > 0) bits.push(`<span class="is-alarm">${historyDayText(hist.overdue)} overdue</span>`);
+  else if (hist.overdue > 0) bits.push(`<span class="is-alarm">${Math.round(hist.overdue)}d late</span>`);
   else if (isClientWaitStatus(t.studioStatus)) bits.push(`<span>Waiting on client</span>`);
   if (over) bits.push(`<span class="is-alarm">Over client limit</span>`);
   if (!bits.length) return "";
@@ -10288,7 +10410,7 @@ function renderTimeline() {
     const clientName = clientMeta(clientOf(t)).label || "";
     return `<div class="tl-name-col" data-id="${escapeHtml(t.id)}">
         ${urgentMark(t)}${whoCell(t)}
-        <span class="tl-nm"><span class="tl-title">${escapeHtml(names.title || t.name)}</span><small>${escapeHtml(clientName)}</small></span>
+        <span class="tl-nm"><span class="tl-title">${listNameHtml(t)}</span><small>${escapeHtml(clientName)}</small></span>
         <span class="tl-h"><b>${escapeHtml(waitDayLabel(hist.studio))}</b> · <b class="${over ? "is-over" : ""}">${escapeHtml(waitDayLabel(hist.client))}</b></span>
       </div>`;
   };
@@ -10370,14 +10492,27 @@ function renderTimeline() {
   if (scroll) {
     const zoomAnchor = tlZoomAnchor;
     tlZoomAnchor = null;
-    let target = keepScroll != null ? keepScroll : tlMonthScrollLeft(ym, dayW);
+    const opening = keepScroll == null || monthChanged;
+    let target = opening
+      ? tlTodayScrollLeft(todayX, scroll.clientWidth, todayIn, ym, dayW)
+      : keepScroll;
     if (zoomAnchor != null) {
       target = Math.max(0, zoomAnchor * dayW - scroll.clientWidth / 2);
     }
-    if (monthChanged && zoomAnchor == null) scroll.scrollTo({ left: target, behavior: "smooth" });
-    else scroll.scrollLeft = target;
+    const applyScroll = () => {
+      if (opening && zoomAnchor == null && !scroll.clientWidth) {
+        requestAnimationFrame(() => {
+          scroll.scrollLeft = tlTodayScrollLeft(todayX, scroll.clientWidth, todayIn, ym, dayW);
+          tlSheetScroll = scroll.scrollLeft;
+        });
+        return;
+      }
+      if (monthChanged && zoomAnchor == null) scroll.scrollTo({ left: target, behavior: "smooth" });
+      else scroll.scrollLeft = target;
+    };
+    applyScroll();
     tlSheetMonth = ym;
-    tlSheetScroll = scroll.scrollLeft;
+    if (!(opening && zoomAnchor == null && !scroll.clientWidth)) tlSheetScroll = scroll.scrollLeft;
     tlPlaceMonthLabels();
     scroll.addEventListener("scroll", () => {
       tlSheetScroll = scroll.scrollLeft;
@@ -10732,29 +10867,29 @@ function rowHtml(t, mode, gap) {
   const moneyCells = moneyCols
     ? `<div class="cell cell-quote">${quoteCellHtml(t)}</div><div class="cell cell-invoiced">${invoiceCellHtml(t)}</div><div class="cell cell-paid">${crewPayCellHtml(t)}</div>`
     : "";
-  const hoursBit = (() => {
+    const hoursBit = (() => {
     if (isPlayables(t)) {
       const shown = isPerformer()
         ? hoursForPerson(t, me().id)
         : isFinance()
           ? playableDeskTotal(t)
           : playableCrewTotal(t);
-      return shown ? `${shown}h` : "";
+      return shown ? `${fmtHour(shown)} h` : "";
     }
     if (isPlaytika(t)) {
       const people = hoursOf(t);
-      return people ? `${people}h` : "";
+      return people ? `${fmtHour(people)} h` : "";
     }
     const hours = t.hours || hoursFromShifts(t.shifts || 0);
     if (canEditTime()) {
-      return `<span class="time-edit">${deskNumInput("shift-in", t.id, t.shifts, `Shifts · hours = shifts × ${shiftHours()}`)}<small>${hours ? hours + "h" : ""}</small></span>`;
+      return `<span class="time-edit">${deskNumInput("shift-in", t.id, t.shifts, `Shifts · hours = shifts × ${shiftHours()}`)}<small>${hours ? fmtHour(hours) + " h" : ""}</small></span>`;
     }
-    return hours ? `${hours}h` : "";
+    return hours ? `${fmtHour(hours)} h` : "";
   })();
   const extraHours = !isPlayables(t);
   const parts = pipeTaskParts(t);
   const frozen = `<div class="frozen">
-          <div class="cell name" data-tip="${nameTitle}">${flag}${parts.code ? `<span class="pipe-code">${escapeHtml(parts.code)}</span>` : ""}<span class="name-text">${escapeHtml(parts.title)}</span></div>
+          <div class="cell name" data-tip="${nameTitle}">${flag}${state.view === "excel" ? `<span class="name-text">${escapeHtml(t.name)}</span>` : listNameHtml(t)}</div>
         </div>`;
   const statusMoney = moneyCols ? "" : moneyChipHtml(t);
   return `
@@ -13279,12 +13414,40 @@ function renderPayouts() {
   ensureFinanceSnapshot();
   const fin =
     state.finApi && state.finApiMonth === state.month ? financeFromApi(state.finApi) : financeSnapshot();
+  if (!state.moneyClient) state.moneyClient = "all";
+  const scope = state.moneyClient || "all";
+  const withBoardClient = (cid, fn) => {
+    const prev = state.boardClient;
+    state.boardClient = knownClientId(cid);
+    try {
+      return fn();
+    } finally {
+      state.boardClient = prev;
+    }
+  };
+  const body =
+    scope === "all"
+      ? liveClients()
+          .map((c) =>
+            withBoardClient(
+              c.id,
+              () =>
+                `<section class="payouts-client"><h3 class="fin-dir-title">${escapeHtml(c.label)}</h3>${payoutsSummaryStripHtml(fin)}${renderEmployees(fin)}</section>`,
+            ),
+          )
+          .join("")
+      : (() => {
+          if (scope !== state.boardClient) state.boardClient = knownClientId(scope);
+          return `${payoutsSummaryStripHtml(fin)}${renderEmployees(fin)}`;
+        })();
   $("board").innerHTML = moneyPageChrome({
-    body: `${payoutsSummaryStripHtml(fin)}${renderEmployees(fin)}`,
+    body,
+    clients: true,
+    allClients: true,
     actions: finNbuFieldHtml(fin.fx),
   });
   bindCabinetSectionTabs();
-  bindMoneyClientSwitch("payouts");
+  bindMoneyClientSwitch("payouts", { all: true });
   bindEmployeePay();
   bindFinanceCopyButtons();
 }
@@ -14014,7 +14177,7 @@ function renderSuperPlayEmployees(fin) {
             <thead><tr><th>Person</th><th class="num">Packs</th><th class="num">Base $</th><th class="num">FOP</th><th class="num">Pay $</th><th class="num">UAH</th><th>Paid</th><th>Card / IBAN</th></tr></thead>
             <tbody>${body || `<tr><td colspan="8" class="muted">No DM fixed seats this month.</td></tr>`}</tbody>
             <tfoot><tr>
-              <td>Total · ${(fixed.people || fixed.rows || []).length || fixed.packCount || 0} people</td>
+              <td>Total · ${new Set((fixed.payroll || []).map((row) => row.id).filter(Boolean)).size} people</td>
               <td class="num">${fixed.packCount || 0}</td>
               <td class="num">${usd(dueBase)}</td>
               <td class="num">${usd(dueFopTotal)}</td>
@@ -15791,12 +15954,12 @@ function moneyClientSwitchHtml(aria, opts = {}) {
   const withAll = Boolean(opts.all);
   const active = withAll ? state.moneyClient || "all" : activeClientId();
   const allBtn = withAll
-    ? `<button type="button" class="ios-seg${active === "all" ? " is-on" : ""}" data-money-client="all" role="tab" aria-selected="${active === "all"}"><span>All clients</span></button>`
+    ? `<button type="button" class="ios-seg${active === "all" ? " is-on" : ""}" data-money-client="all" role="tab" aria-selected="${active === "all"}"><span>All</span></button>`
     : "";
   return `<div class="ios-segment money-clients" role="tablist" aria-label="${escapeHtml(aria || "Client")}">${allBtn}${liveClients()
     .map(
       (c) =>
-        `<button type="button" class="ios-seg${c.id === active ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === active}"><span class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></span><span>${escapeHtml(c.label)}</span></button>`
+        `<button type="button" class="ios-seg${c.id === active ? " is-on" : ""}" data-money-client="${escapeHtml(c.id)}" role="tab" aria-selected="${c.id === active}"><span>${escapeHtml(c.label)}</span></button>`
     )
     .join("")}</div>`;
 }
@@ -15905,7 +16068,7 @@ function hoursClientStripHtml() {
   const shifts = rows.reduce((s, t) => s + (Number(t.shifts) || 0), 0);
   const note = cid === "superplay" ? `${fmtReportNum(shifts, 1)} shifts · ${rows.length} projects` : `${rows.length} projects`;
   return `<div class="hours-kpis fin-kpis">
-      <div class="kpi is-hero"><span>${escapeHtml(clientMeta(cid).label)}</span><b>${fmtReportNum(hours, 1)} h</b><small>${escapeHtml(note)}</small></div>
+      <div class="kpi is-hero"><span>${escapeHtml(clientMeta(cid).label)}</span><b>${fmtHour(hours)} h</b><small>${escapeHtml(note)}</small></div>
     </div>`;
 }
 
@@ -15934,7 +16097,7 @@ function hoursSummaryStripHtml() {
       : "";
   return `<div class="hours-kpis fin-kpis">
       <div class="kpi is-hero"><span>Playtika · hour bank</span><b>${escapeHtml(leftLabel)}</b>${bankNote ? `<small>${escapeHtml(bankNote)}</small>` : ""}</div>
-      <div class="kpi"><span>Hours this month</span><b>${fmtReportNum(hours, 1)} h</b><small>${fmtReportNum(shifts, 1)} shifts · ${monthRows.length} projects</small></div>
+      <div class="kpi"><span>Hours this month</span><b>${fmtHour(hours)} h</b><small>${fmtReportNum(shifts, 1)} shifts · ${monthRows.length} projects</small></div>
       <div class="kpi"><span>Slotomania</span><b>${fmtReportNum(slotHours, 1)} h</b><small>hours this month</small></div>
     </div>`;
 }
@@ -15964,12 +16127,12 @@ function hoursAllBodyHtml() {
         const body = sec.rows
           .map(
             (t) =>
-              `<tr class="sp-row"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${escapeHtml(pipeTaskParts(t).title || t.name)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num">${fmtReportNum(hoursOf(t), 1)}</td></tr>`
+              `<tr class="sp-row"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${listNameHtml(t)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num sp-hours">${fmtHour(hoursOf(t))}</td></tr>`
           )
           .join("");
         return `<div class="hours-group">
-          <div class="hours-group-h">${escapeHtml(c.label)} · ${escapeHtml(sec.label)} <span>${sec.rows.length} project${sec.rows.length === 1 ? "" : "s"} · ${fmtReportNum(totalH, 1)} h</span></div>
-          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th class="sp-name">Project</th><th class="sp-st">Status</th><th class="sp-num">Shifts</th><th class="sp-num">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td class="sp-name">Total · ${sec.rows.length} projects</td><td></td><td class="sp-num">${fmtReportNum(totalS, 1)}</td><td class="sp-num">${fmtReportNum(totalH, 1)}</td></tr></tbody></table></div><span class="sp-col-splitter" data-tip="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span></div>
+          <div class="hours-group-h">${escapeHtml(c.label)} · ${escapeHtml(sec.label)} <span>${sec.rows.length} project${sec.rows.length === 1 ? "" : "s"} · ${fmtHour(totalH)} h</span></div>
+          <div class="sp-sheet"><div class="sp-scroll"><table class="sp-table"><thead><tr><th class="sp-name">Project</th><th class="sp-st">Status</th><th class="sp-num sp-shifts">Shifts</th><th class="sp-num sp-hours">Hours</th></tr></thead><tbody>${body}<tr class="sp-dir-total"><td class="sp-name">Total · ${sec.rows.length} projects</td><td></td><td class="sp-num sp-shifts">${fmtReportNum(totalS, 1)}</td><td class="sp-num sp-hours">${fmtHour(totalH)}</td></tr></tbody></table></div><span class="sp-col-splitter" data-tip="Drag to resize · double-click to fit longest name" role="separator" aria-orientation="vertical"></span></div>
         </div>`;
       });
     })
@@ -16442,9 +16605,9 @@ function paintCabinetsView() {
     </div>`;
   $("board").innerHTML = settingsPageChrome({
     body,
-    actions: `<div class="cab-status-chips" role="group" aria-label="Client status">
-          <button type="button" class="team-chip${status === "active" ? " is-on" : ""}" data-cab-status="active">Active <b>${activeN}</b></button>
-          <button type="button" class="team-chip${status === "archived" ? " is-on" : ""}${archivedN ? "" : " is-zero"}" data-cab-status="archived">Archived <b>${archivedN}</b></button>
+    actions: `<div class="ios-segment cab-status-switch" role="tablist" aria-label="Client status">
+          <button type="button" class="ios-seg${status === "active" ? " is-on" : ""}" data-cab-status="active" role="tab" aria-selected="${status === "active"}"><span>Active ${activeN}</span></button>
+          <button type="button" class="ios-seg${status === "archived" ? " is-on" : ""}" data-cab-status="archived" role="tab" aria-selected="${status === "archived"}"><span>Archived ${archivedN}</span></button>
         </div>
         <button type="button" class="btn primary" id="cabAdd">+ Add client</button>`,
   });
@@ -18396,9 +18559,7 @@ function paintCardD3(t) {
         due.appendChild(dot);
         due.classList.add("is-late");
       }
-      const label = m
-        ? `${Number(m[3])} ${mon[Number(m[2]) - 1]}${late ? " · late" : mark?.title === "Due today" ? " · today" : ""}`
-        : "+ Dead line";
+      const label = m ? dueLine({ ...t, deadline: iso }).text : "+ Dead line";
       due.appendChild(document.createTextNode(label));
       if (!m) due.classList.add("is-ghost");
       if (inp && due && inp.parentElement !== due) due.appendChild(inp);
@@ -19166,7 +19327,7 @@ function openTask(id) {
   const cardCode = String(t.name || "").includes("_") ? String(t.name).split("_")[0] : "";
   const cardLine = isPlayables(t) ? "Playables" : "MGX";
   const cardKicker = [cardCode, clientMeta(taskClient || activeClientId()).label, cardLine].filter(Boolean).join(" · ");
-  const shownName = cardParts.title || t.name;
+  const shownName = t.name || cardParts.title;
   const titleHtml = canOps()
     ? `<h2 class="task-name-display" id="stNameDisplay" data-tip="Click to edit" tabindex="0">${escapeHtml(shownName)}</h2>
       <input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" hidden />`
@@ -19174,18 +19335,14 @@ function openTask(id) {
   const due = deadlineMark(t);
   const dueBits = String(due.iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   const dueMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const dueDayLabel = dueBits
-    ? `${Number(dueBits[3])} ${dueMonths[Number(dueBits[2]) - 1] || ""}${
-        due.cls === "late" ? " · late" : due.title === "Due today" ? " · today" : ""
-      }`.trim()
-    : due.label || "—";
+  const dueDayLabel = dueBits ? dueLine(t).text : due.label || "—";
   const billedH = play ? playableDeskTotal(t) : hoursOf(t);
   const crewH = play ? playableCrewTotal(t) : Number(t.hours) || 0;
   const whoFaces = whoIds(t).map(whoFaceHtml).join("");
   const metaBits = [
     `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
     isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} Urgent</span>` : "",
-    `<span class="meta-stat${due.cls === "late" ? " is-late" : ""}">${due.cls === "late" ? `<i class="late-dot" aria-hidden="true"></i>` : ""}${escapeHtml(dueDayLabel)}</span>`,
+    `<span class="meta-stat${dueLine(t).cls === "late" || dueLine(t).cls === "soon" ? " is-late" : ""}">${dueLine(t).cls === "late" || dueLine(t).cls === "soon" ? `<i class="late-dot" aria-hidden="true"></i>` : ""}${escapeHtml(dueDayLabel)}</span>`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -21710,8 +21867,8 @@ function inboxItemHtml(n, { read = false } = {}) {
   return `<button type="button" class="inbox-item${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
               <span class="notice-chip notice-${mark}">${escapeHtml(inboxChipLabel(n.kind, n))}</span>
               <span class="inbox-item-text">
-                <strong>${escapeHtml(N.titleOf(n))}</strong>
-                <small>${escapeHtml(N.detailOf(n))}</small>
+                <strong>${escapeHtml(stripFilePrefixText(N.titleOf(n)))}</strong>
+                <small>${escapeHtml(stripFilePrefixText(N.detailOf(n)))}</small>
               </span>
             </button>`;
 }
@@ -22108,6 +22265,19 @@ $("phoneInboxAllTop")?.addEventListener("click", async () => {
 });
 $("phoneBankSync")?.addEventListener("click", () => {
   $("ownerFinSync")?.click();
+});
+document.querySelector(".board-title")?.addEventListener("click", () => {
+  if (!isPhone() || document.querySelector(".board-title")?.dataset.phoneDir !== "1") return;
+  const dirs = clientDirections(clientMeta(activeClientId())).filter((d) => canSeeDirection(d.id));
+  if (dirs.length < 2) return;
+  const i = dirs.findIndex((d) => d.id === state.direction);
+  setDirection(dirs[(i + 1) % dirs.length].id);
+});
+$("phoneUserBtn")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (deskHopMenuRole) closeDeskHopMenu();
+  else openDeskHopRolesMenu();
 });
 $("phoneSearch")?.addEventListener("click", () => {
   const open = !document.documentElement.classList.contains("phone-search-open");
