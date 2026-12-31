@@ -16,7 +16,7 @@
 #
 # Run from that canary checkout:
 #   bash deploy/canary/install.sh
-#   bash deploy/canary/install.sh --refresh   # recopy live db.json onto the canary
+#   bash deploy/canary/install.sh --refresh   # recopy live db.json and live workbooks onto the canary
 set -euo pipefail
 
 LIVE="${LG_BOARD_LIVE:-$HOME/lg-board}"
@@ -113,6 +113,10 @@ copy_file() {
 
 CANARY_DB="$CANARY/data/canary-desk-v2/db.json"
 LIVE_DB="$LIVE/data/db.json"
+FIRST_INSTALL=0
+if [[ ! -f "$CANARY_DB" ]]; then
+  FIRST_INSTALL=1
+fi
 
 # Board database: copy live → canary only. Never the other way.
 if [[ ! -f "$CANARY_DB" || "$REFRESH" == "1" ]]; then
@@ -170,20 +174,52 @@ if [[ ! -f "$CANARY/data/secrets/google_service.json" && -f "$LIVE/data/secrets/
   echo "copied Drive service account into the canary secrets (read-only at runtime)"
 fi
 
-for rel in \
-  data/SP_MGX_check.xlsx \
-  data/SP_PLBL_check.xlsx \
-  data/finance/SUPERPLAY_MGX_Calculator.xlsx \
-  data/finance/SUPERPLAY_Playable_Calculator.xlsx \
-  data/finance/SLOTOMANIA_Calculator.xlsx \
-  data/drive_packs.json \
-  data/drive_index.json \
-  data/drive_roots.json
-do
-  if [[ ! -f "$CANARY/$rel" ]]; then
-    copy_file "$LIVE/$rel" "$CANARY/$rel"
+# Tracked repo copies are already in the clone. First install and --refresh
+# replace them with the live VPS files, in the canary tree and in the folder
+# the canary process reads. Never write the live files.
+copy_live_snapshot() {
+  local rel="$1"
+  local src="$LIVE/$rel"
+  local tree_dst="$CANARY/$rel"
+  local desk_rel="${rel#data/}"
+  local desk_dst="$CANARY/data/canary-desk-v2/$desk_rel"
+  if [[ ! -f "$src" ]]; then
+    return 0
   fi
-done
+  copy_file "$src" "$tree_dst"
+  copy_file "$src" "$desk_dst"
+  local tree_real desk_real canary_real
+  tree_real="$(readlink -f "$tree_dst")"
+  desk_real="$(readlink -f "$desk_dst")"
+  canary_real="$(readlink -f "$CANARY")"
+  case "$tree_real" in
+    "$canary_real"/*) ;;
+    *) echo "refusing: copied file left the canary tree: $tree_dst" >&2; exit 1 ;;
+  esac
+  case "$desk_real" in
+    "$canary_real"/*) ;;
+    *) echo "refusing: copied file left the canary tree: $desk_dst" >&2; exit 1 ;;
+  esac
+}
+
+if [[ "$FIRST_INSTALL" == "1" || "$REFRESH" == "1" ]]; then
+  for rel in \
+    data/SP_MGX_check.xlsx \
+    data/SP_PLBL_check.xlsx \
+    data/mirror/SP_MGX_check.xlsx \
+    data/finance/SUPERPLAY_MGX_Calculator.xlsx \
+    data/finance/SUPERPLAY_Playable_Calculator.xlsx \
+    data/finance/SLOTOMANIA_Calculator.xlsx \
+    data/drive_packs.json \
+    data/drive_index.json \
+    data/drive_roots.json
+  do
+    copy_live_snapshot "$rel"
+  done
+  echo "copied live workbooks and Drive indexes into the canary tree and data/canary-desk-v2"
+else
+  echo "keeping existing canary workbooks (pass --refresh to recopy from live)"
+fi
 
 printf '%s\n' "$BRANCH" "port 43191" "canary snapshot of $LIVE_DB" > "$CANARY/data/CANARY"
 
