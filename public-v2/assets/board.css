@@ -2021,7 +2021,7 @@ button.nav-group-h{gap:10px;width:100%;border:0;border-radius:var(--lg-r-md);bac
 .nav-group-h .name{flex:1 1 0;min-width:0;line-height:1.15;}
 
 
-.avatar{align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;border-radius:var(--lg-r-round);display:inline-grid;place-items:center;font-size:10px;font-weight:500;margin-right:6px;flex-shrink:0;background:var(--brand-plum);color:var(--lg-card);line-height:1;padding:0;}
+.avatar{align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:22px;border-radius:var(--lg-r-round);display:inline-grid;place-items:center;font-size:10px;font-weight:500;margin-right:6px;flex-shrink:0;background:var(--lg-avatar-fallback);color:var(--lg-card);line-height:1;padding:0;box-shadow:0 0 0 1.5px var(--lg-card);}
 .avatar.is-light, .d3-av.is-light, .lg-av.is-light, .seat-mono.is-light, .desk-hop-avatar.is-light { color: var(--lg-ink) !important; }
 
 .lb-kpi{align-items:center;}

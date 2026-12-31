@@ -53,13 +53,53 @@ function seatMonoHtml(role) {
 }
 function personMonoHtml(p, glyph) {
   const label = displayName(p) || p?.name || "?";
-  const code = glyph != null ? String(glyph) : initials(label);
-  const color = SEAT_COLOR[p?.role] || p?.color || "var(--lg-avatar-fallback)";
-  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}${isLightColor(color) ? " is-light" : ""}" style="--seat:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(code)}</span>`;
+  const code = glyph != null ? String(glyph) : monogramText(label);
+  const color = personSwatch(p);
+  return `<span class="seat-mono${code.length > 2 ? " is-3" : ""}${personSwatchLight(color) ? " is-light" : ""}" style="--seat:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(code)}</span>`;
+}
+const PERSON_SWATCH = {
+  artdir2: "var(--lg-person-1)",
+  artdir1: "var(--lg-person-2)",
+  programmer1: "var(--lg-person-3)",
+  manager: "var(--lg-person-4)",
+  teamlead: "var(--lg-person-5)",
+  designer2: "var(--lg-person-6)",
+  designer3: "var(--lg-person-7)",
+  designer4: "var(--lg-person-8)",
+  designer5: "var(--lg-person-9)",
+  finance: "var(--lg-person-10)",
+};
+const PERSON_SWATCH_LIST = [
+  "var(--lg-person-1)",
+  "var(--lg-person-2)",
+  "var(--lg-person-3)",
+  "var(--lg-person-4)",
+  "var(--lg-person-5)",
+  "var(--lg-person-6)",
+  "var(--lg-person-7)",
+  "var(--lg-person-8)",
+  "var(--lg-person-9)",
+  "var(--lg-person-11)",
+  "var(--lg-person-12)",
+];
+function personSwatch(p) {
+  if (p?.id && PERSON_SWATCH[p.id]) return PERSON_SWATCH[p.id];
+  const key = String(p?.id || p?.name || "");
+  if (!key) return "var(--lg-avatar-fallback)";
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) hash = (hash * 33 + key.charCodeAt(i)) >>> 0;
+  return PERSON_SWATCH_LIST[hash % PERSON_SWATCH_LIST.length];
+}
+function personSwatchLight(color) {
+  return color !== "var(--lg-person-10)";
+}
+function monogramText(name) {
+  const raw = String(name || "?").trim() || "?";
+  return raw.slice(0, 1);
 }
 function personOptionAttrs(p) {
   const av = initials(displayName(p) || p?.name || "?");
-  const color = p?.color ? ` data-color="${escapeHtml(p.color)}"` : "";
+  const color = ` data-color="${escapeHtml(personSwatch(p))}"`;
   return ` data-av="${escapeHtml(av)}"${color}`;
 }
 const STUDIO_SEAT_PEOPLE_KEY = "lg-studio-seat-people";
@@ -1031,6 +1071,7 @@ function activeClientId() {
   return knownClientId(state.boardClient);
 }
 function setBoardClient(id) {
+  if (deferCardLeave(() => setBoardClient(id))) return;
   const next = knownClientId(id);
   const switched = next !== state.boardClient;
   if (switched) {
@@ -1752,9 +1793,9 @@ function paintDeskHop() {
   if (av) {
     if (av.textContent !== code) av.textContent = code;
     av.classList.toggle("is-3", code.length > 2);
-    const hopColor = clientDoor ? "" : me()?.color || SEAT_COLOR[myRole] || "";
+    const hopColor = clientDoor ? "" : personSwatch(me());
     av.style.setProperty("--seat", hopColor);
-    av.classList.toggle("is-light", isLightColor(hopColor));
+    av.classList.toggle("is-light", Boolean(hopColor) && personSwatchLight(hopColor));
   }
   const roleEl = trigger.querySelector(".desk-hop-trigger-role");
   if (roleEl && roleEl.textContent) roleEl.textContent = "";
@@ -1947,7 +1988,7 @@ function paintStudioSeats(roles, error) {
         const tag = seatCode(r.role);
         const title = r.blurb || ROLE_LABEL[r.role] || tag;
         const people = studioSeatPeople().filter((p) => p && p.role === r.role);
-        const mono = people.length === 1 ? personMonoHtml(people[0], tag) : seatMonoHtml(r.role);
+        const mono = people.length === 1 ? personMonoHtml(people[0]) : seatMonoHtml(r.role);
         return `<button type="button" class="login-seat" data-role="${escapeHtml(r.role)}">
             ${mono}
             <span class="login-seat-copy"><strong>${escapeHtml(title)}</strong></span>
@@ -2095,7 +2136,7 @@ function showSeatPicker(seats) {
       seats
         .map((p) => {
           return `<button type="button" class="login-seat" data-seat="${escapeHtml(p.id)}">
-            ${personMonoHtml(p, seatCode(p.role))}
+            ${personMonoHtml(p)}
             <span class="login-seat-copy"><strong>${escapeHtml(shortPersonName(p.name))}</strong></span>
             <span class="login-seat-chev" aria-hidden="true">›</span>
           </button>`;
@@ -2860,6 +2901,7 @@ function rememberDir(cid, dir) {
   } catch (e) {}
 }
 function setDirection(dir) {
+  if (deferCardLeave(() => setDirection(dir))) return;
   const next = dir === "playables" ? "playables" : "mgx";
   if (!canSeeDirection(next)) return;
   state.direction = next;
@@ -4276,6 +4318,104 @@ function crew() {
   );
 }
 
+let cardLeaveBypass = false;
+let cardUndoTimer = 0;
+function toastSaved(undo) {
+  const el = $("toast");
+  if (!el) return;
+  el.innerHTML = `<span class="toast-msg">Saved</span>${undo ? `<button type="button" class="toast-undo">Undo</button>` : ""}<button type="button" class="toast-x" aria-label="Close">×</button>`;
+  el.classList.remove("is-err");
+  if (window.Feel) {
+    Feel.notify("ok");
+    Feel.open(el, false);
+  } else {
+    el.classList.add("show");
+  }
+  const hide = () => {
+    if (window.Feel) Feel.close(el, false);
+    else el.classList.remove("show");
+  };
+  el.querySelector(".toast-x")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hide();
+  });
+  el.querySelector(".toast-undo")?.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    hide();
+    try {
+      await undo?.();
+    } catch (err) {
+      toast(err?.message || "Could not undo", 5000);
+    }
+  });
+  clearTimeout(el._hide);
+  clearTimeout(cardUndoTimer);
+  el._hide = setTimeout(hide, 5000);
+  cardUndoTimer = el._hide;
+}
+async function undoLinkPatch(id, prev, patch) {
+  const back = { role: me().role };
+  if (patch.htmlUrl != null) back.htmlUrl = prev.htmlUrl || "";
+  if (patch.resultUrl != null) back.resultUrl = prev.resultUrl || "";
+  if (patch.sequenceUrl != null) back.sequenceUrl = prev.sequenceUrl || "";
+  const ok = await updateTask(id, back, { quiet: true, stay: true, toast: "" });
+  if (ok === false) return;
+  const row = state.db?.tasks?.find((item) => item.id === id);
+  if (row && state.openCard?.id === id) Object.assign(state.openCard, row);
+  if (state.openId === id) {
+    if ($("stHtml") && back.htmlUrl != null) $("stHtml").value = back.htmlUrl;
+    if ($("stResult") && back.resultUrl != null) $("stResult").value = back.resultUrl;
+    if ($("stSequence") && back.sequenceUrl != null) $("stSequence").value = back.sequenceUrl;
+    $("drawer")?.querySelectorAll(".link-row").forEach((linkRow) => syncLinkRow(linkRow));
+    if (isPhone()) paintPhoneCardLinks($("drawer"));
+  }
+  toast("Undone");
+}
+function cardChangedByName(task) {
+  const rows = [...(task?.statusLog || [])].filter((row) => row && (row.actorName || row.byName));
+  const last = rows[rows.length - 1];
+  return String(last?.actorName || last?.byName || task?.updatedByName || "").trim();
+}
+function cardOverwriteSummary(task) {
+  if (!task) return "";
+  const bits = [];
+  const live = state.db?.tasks?.find((row) => row.id === task.id) || task;
+  if ($("stDeadline") && String($("stDeadline").value || "") !== String(parseDeadlineIso(live.deadline) || "")) bits.push("deadline");
+  if ($("stBrief") && String($("stBrief").value || "") !== String(live.brief || "")) bits.push("brief");
+  if ($("stName") && String($("stName").value || "").trim() !== String(live.name || "").trim()) bits.push("name");
+  if ($("stPerson") && String($("stPerson").value || "") !== String(live.assigneeId || "")) bits.push("who");
+  if ($("stProgrammer") && String($("stProgrammer").value || "") !== String(live.programmerId || "")) bits.push("DEV");
+  if ($("stMotion") && String($("stMotion").value || "") !== String(live.motionId || "")) bits.push("MD");
+  const hourPairs = [
+    ["stAssigneeHours", live.assigneeHours],
+    ["stProgrammerHours", live.programmerHours],
+    ["stMotionHours", live.motionHours],
+    ["stHours", live.hours],
+    ["stQuoteHours", live.quoteHours],
+  ];
+  const sameHours = (a, b) => String(Number(a) || 0) === String(Number(b) || 0);
+  const hoursDiffer = hourPairs.some(([id, value]) => $(id) && !sameHours($(id).value, value))
+    || [...($("drawer")?.querySelectorAll(".play-split-row") || [])].some((row) => {
+      const pid = row.querySelector(".play-split-person")?.value || "";
+      const hours = row.querySelector(".play-split-hours")?.value || "";
+      const kind = row.dataset.kind === "dev" ? live.programmerHelp : live.help;
+      const match = (kind || []).find((item) => item && item.id === pid);
+      return !match || !sameHours(match.hours, hours);
+    });
+  if (hoursDiffer) bits.push("hours");
+  if ($("stPoNumber") && String($("stPoNumber").value || "").trim() !== String(live.poNumber || "").trim()) bits.push("PO");
+  return bits.length ? bits.join(", ") : "the fields you edited";
+}
+function deferCardLeave(run) {
+  if (cardLeaveBypass || !$("drawerBg")?.classList.contains("show")) return false;
+  closeDrawer().then((ok) => {
+    if (!ok) return;
+    cardLeaveBypass = true;
+    try { run(); } finally { cardLeaveBypass = false; }
+  });
+  return true;
+}
+
 function toast(msg, msOrOpts) {
   const el = $("toast");
   if (!el) return;
@@ -4760,6 +4900,7 @@ function fillMonthSelect(sel, picked) {
   return value;
 }
 function setMonth(ym) {
+  if (deferCardLeave(() => setMonth(ym))) return;
   state.month = ym;
   state.selected.clear();
   state.designerFilter = null;
@@ -5354,7 +5495,8 @@ function renderPhoneBar() {
     if (phone) {
       const role = me()?.role || "";
       userBtn.textContent = role === "finance" ? "DL" : initials(displayName(me()) || me()?.name || "");
-      userBtn.style.background = SEAT_COLOR[role] || "var(--lg-seat-finance)";
+      userBtn.style.background = personSwatch(me());
+      userBtn.classList.toggle("is-light", personSwatchLight(personSwatch(me())));
     }
   }
   const markAll = $("phoneInboxAllTop");
@@ -6157,23 +6299,25 @@ function renderKpis() {
 function avatarPeerNames() {
   return (state.db?.people || []).map((p) => displayName(p) || p.name || "").filter(Boolean);
 }
-function initials(name, peers) {
+function initials(name) {
+  const raw = String(name || "?").trim() || "?";
+  return raw.slice(0, 1);
+}
+function monogramForGroup(name, color, group) {
   const raw = String(name || "?").trim() || "?";
   const first = raw.slice(0, 1);
-  const list = (peers || avatarPeerNames()).map((n) => String(n || "").trim()).filter(Boolean);
-  const group = list.filter((n) => n.slice(0, 1).toLocaleLowerCase() === first.toLocaleLowerCase());
-  if (group.length <= 1) return first;
-  for (const ch of raw.slice(1)) {
-    const unique = group.every((other) => other === raw || !other.toLocaleLowerCase().includes(ch.toLocaleLowerCase()));
-    if (unique) return first + ch;
-  }
-  return raw.slice(0, 2);
+  const same = (group || []).filter((row) => {
+    const other = String(row.name || "").trim();
+    return other.slice(0, 1).toLocaleLowerCase() === first.toLocaleLowerCase() && row.color === color;
+  });
+  if (same.length <= 1) return first;
+  return raw.slice(0, 2) || first;
 }
-function avatarHtml(p, name) {
+function avatarHtml(p, name, group) {
   const label = name || displayName(p) || p?.name || "?";
-  const inner = p?.avatarStar ? "🌟" : escapeHtml(initials(label));
-  const bg = SEAT_COLOR[p?.role] || p?.color || "var(--lg-avatar-fallback)";
-  return `<span class="avatar${p?.avatarStar ? " is-star" : ""}${isLightColor(bg) ? " is-light" : ""}" style="background:${bg}">${inner}</span>`;
+  const bg = personSwatch(p);
+  const inner = p?.avatarStar ? "🌟" : escapeHtml(monogramForGroup(label, bg, group));
+  return `<span class="avatar${p?.avatarStar ? " is-star" : ""}${personSwatchLight(bg) ? " is-light" : ""}" style="background:${bg}">${inner}</span>`;
 }
 function fmtHour(n) {
   const x = Number(n);
@@ -6393,16 +6537,24 @@ function crewPayCellHtml(t) {
   }
   return `<span class="crew-pay-chip unpaid" data-tip="Still to pay">To pay</span>`;
 }
-function whoFaceHtml(id) {
+function whoGroup(ids) {
+  return (ids || []).map((id) => {
+    const p = person(id);
+    const name = p ? displayName(p) : String(id || "?");
+    return { id, name, color: personSwatch(p), person: p };
+  });
+}
+function whoFaceHtml(id, group) {
   const p = person(id);
   const name = p ? displayName(p) : String(id || "?");
-  return `<span class="who-face">${avatarHtml(p, name)}</span>`;
+  return `<span class="who-face">${avatarHtml(p, name, group)}</span>`;
 }
 function whoCell(t) {
   const ids = whoIds(t);
   if (!ids.length) return `<span class="empty">unassigned</span>`;
   const names = ids.map((id) => person(id)?.name || id).join(", ");
-  return `<button type="button" class="who-faces" data-who-pop="${escapeHtml(t.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(names)}">${ids.map(whoFaceHtml).join("")}</button>`;
+  const group = whoGroup(ids);
+  return `<button type="button" class="who-faces" data-who-pop="${escapeHtml(t.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(names)}">${ids.map((id) => whoFaceHtml(id, group)).join("")}</button>`;
 }
 function normalizeDriveFolder(url) {
   const raw = String(url || "");
@@ -6794,6 +6946,7 @@ async function deleteCardVideo(videoId) {
   $("drawer")?.querySelector(`[data-video-id="${CSS.escape(videoId)}"]`)?.remove();
   const grid = $("drawer")?.querySelector(".notes-files");
   if (grid && !grid.childElementCount) grid.remove();
+  toastSaved();
 }
 function bindCardVideoButtons(root = $("drawer")) {
   root?.querySelectorAll("[data-del-video]").forEach((btn) => {
@@ -8128,8 +8281,9 @@ function renderLoad() {
   const teamHours = rows.reduce((s, r) => s + r.hours, 0) + (unassigned.length ? unHours : 0);
   const teamTasks = rows.reduce((s, r) => s + r.count, 0) + unassigned.length;
   const monthName = String(monthLabel(state.month) || "").split(" ")[0] || "";
+  const stackGroup = rows.map((r) => ({ name: displayName(r.person) || r.person.name || "?", color: personSwatch(r.person) }));
   const stack = rows
-    .map((r) => avatarHtml(r.person))
+    .map((r) => avatarHtml(r.person, displayName(r.person), stackGroup))
     .join("");
   const filtered = Boolean(personOn) || state.designerFilter === "unassigned";
   const btnFace = personOn
@@ -17740,8 +17894,8 @@ function playableOwnerHtml(id, empty) {
 function playableSplitRowHtml(kind, row, taken, t) {
   const list = kind === "dev" ? programmers() : artDirectors();
   return `<div class="play-seat-row play-split-row" data-kind="${kind}">
-      <select class="play-split-person">${playableRoleOptions(list, row.id, taken, kind, t)}</select>
-      <input class="play-split-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="${row.hours || ""}" />
+      <select class="play-split-person" data-field="split-person">${playableRoleOptions(list, row.id, taken, kind, t)}</select>
+      <input class="play-split-hours" data-field="split-hours" type="number" min="0.1" step="0.1" data-unit="h" data-stepper value="${row.hours || ""}" />
       <button type="button" class="btn ghost help-del" data-tip="Remove">×</button>
     </div>`;
 }
@@ -18536,7 +18690,11 @@ function paintCardWatch() {
         : `${uniq.join(", ")} are on this card`
     );
   }
-  if (state.cardStale) bits.push("The card changed while it was open. Save will overwrite that write.");
+  if (state.cardStale) {
+    const live = state.db?.tasks?.find((row) => row.id === state.openId);
+    const who = cardChangedByName(live) || "someone";
+    bits.push(`Changed by ${who}`);
+  }
   el.hidden = !bits.length;
   el.classList.toggle("is-stale", Boolean(state.cardStale));
   el.textContent = bits.join(". ");
@@ -18727,9 +18885,8 @@ function paintCardD3(t) {
     });
   }
 
-  // 2. Nav: desktop hides the second Save; phone keeps × / short name / Save / ⋯.
-  if (isPhone()) $("saveTaskNav")?.removeAttribute("hidden");
-  else $("saveTaskNav")?.setAttribute("hidden", "");
+  // Header Save follows the unsaved bar: visible only while the form is dirty.
+  if ($("saveTaskNav")) $("saveTaskNav").hidden = !(typeof state.cardChanged === "function" && state.cardChanged());
   const navEl = d.querySelector(".drawer-nav");
   const closeBtn = $("closeOne");
   const delBtn = $("deleteTask");
@@ -18892,12 +19049,13 @@ function paintCardD3(t) {
 
 const D3F_ROLE_SUFFIX = /\s*·\s*(AD|DEV|MD|TL|LP|FN|DL)\s*$/;
 
-function d3fAvatarHtml(id) {
+function d3fAvatarHtml(id, group) {
   const p = id ? person(id) : null;
   if (!p) return `<span class="d3-av is-empty" aria-hidden="true">+</span>`;
-  const ch = String(p.name || "?").trim().charAt(0).toUpperCase();
-  const bg = p.color || "var(--lg-ink-3)";
-  return `<span class="d3-av${isLightColor(bg) ? " is-light" : ""}" style="background:${escapeHtml(bg)}" aria-hidden="true">${escapeHtml(ch)}</span>`;
+  const label = displayName(p) || p.name || "?";
+  const bg = personSwatch(p);
+  const ch = p.avatarStar ? "🌟" : monogramForGroup(label, bg, group);
+  return `<span class="d3-av${personSwatchLight(bg) ? " is-light" : ""}" style="background:${escapeHtml(bg)}" aria-hidden="true">${escapeHtml(ch)}</span>`;
 }
 
 /* header counter (read-only text) */
@@ -19143,10 +19301,14 @@ function d3fDecorateSelect(sel) {
   row.classList.add("d3-has-av");
   const holder = document.createElement("span");
   holder.className = "d3-av-wrap";
-  holder.innerHTML = d3fAvatarHtml(sel.value);
+  const crewGroup = () => [...(sel.closest(".help-split")?.querySelectorAll(".play-seat-row select") || [])]
+    .map((item) => person(item.value))
+    .filter(Boolean)
+    .map((p) => ({ name: displayName(p) || p.name || "?", color: personSwatch(p) }));
+  holder.innerHTML = d3fAvatarHtml(sel.value, crewGroup());
   sel.before(holder);
   sel.addEventListener("change", () => {
-    holder.innerHTML = d3fAvatarHtml(sel.value);
+    holder.innerHTML = d3fAvatarHtml(sel.value, crewGroup());
   });
 }
 
@@ -19284,6 +19446,9 @@ window.paintCardD3Final = paintCardD3Final;
 
 function openTask(id) {
   if (isClient()) return;
+  if (state.openId && state.openId !== id && $("drawerBg")?.classList.contains("show") && !cardLeaveBypass) {
+    if (deferCardLeave(() => openTask(id))) return;
+  }
   closeStatusPop();
   closeWhoPop();
   if (state.cabinetsOpenId) {
@@ -19461,7 +19626,7 @@ function openTask(id) {
   const dueDayLabel = dueBits ? dueLine(t).text : due.label || "—";
   const billedH = play ? playableDeskTotal(t) : hoursOf(t);
   const crewH = play ? playableCrewTotal(t) : Number(t.hours) || 0;
-  const whoFaces = whoIds(t).map(whoFaceHtml).join("");
+  const whoFaces = whoIds(t).map((id) => whoFaceHtml(id, whoGroup(whoIds(t)))).join("");
   const metaBits = [
     `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
     isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} Urgent</span>` : "",
@@ -19473,7 +19638,7 @@ function openTask(id) {
     <div class="drawer-nav">
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
       <strong>${phone ? escapeHtml(phoneShortTitle(t)) : "Task"}</strong>
-      <button type="button" class="drawer-nav-save" id="saveTaskNav">Save</button>
+      <button type="button" class="drawer-nav-save" id="saveTaskNav" hidden>Save</button>
     </div>
     <div class="drawer-head">
       <p class="drawer-kicker">${escapeHtml(cardKicker)}</p>
@@ -19509,6 +19674,7 @@ function openTask(id) {
         canOps() && isDeletableTask(t) ? `<button type="button" class="btn ghost drawer-del" id="deleteTask">Delete</button>` : "",
       ].filter(Boolean).join("")}</div>`}
       <div class="drawer-actions-end">
+        <span class="unsaved-label" id="unsavedLabel" hidden>Unsaved changes</span>
         <span class="save-wait" id="saveWait" hidden></span>
         ${endActions}
       </div>
@@ -19544,12 +19710,28 @@ function openTask(id) {
   bindPhoneFold("notesFoldBtn", "notesFold");
   const pendingShots = [];
   const MAX_COMMENT_FILE = 8 * 1024 * 1024;
+  function cardFieldKey(el, index) {
+    if (el.id) return el.id;
+    if (el.dataset.field) return el.dataset.field;
+    const row = el.closest(".play-split-row, .help-row, .play-seat-row, .pt-person");
+    const kind = row?.dataset.kind || row?.dataset.role || "";
+    const slot = row ? [...row.parentElement.children].indexOf(row) : index;
+    const role = el.matches("select") ? "person" : el.type === "number" || el.dataset.unit ? "hours" : el.type || "value";
+    return `${kind || "field"}:${slot}:${role}`;
+  }
+  function cardFormSkip(el) {
+    if (!el || el.type === "file" || el.type === "hidden" || el.readOnly || el.disabled) return true;
+    if (el.id === "stComment" || el.id === "stMonth" || el.id === "stUrgent" || el.id === "stStatus") return true;
+    if (el.classList.contains("link-row-input") || el.closest(".link-row")) return true;
+    if (el.id === "stHtml" || el.id === "stResult" || el.id === "stSequence") return true;
+    return false;
+  }
   function cardFingerprint() {
     const d = $("drawer");
     if (!d) return "";
     const vals = [...d.querySelectorAll("input, textarea, select")]
-      .filter((el) => el.type !== "file" && el.id !== "stComment" && el.id !== "stMonth")
-      .map((el) => `${el.id || el.className}=${el.value}`)
+      .filter((el) => !cardFormSkip(el))
+      .map((el, index) => `${cardFieldKey(el, index)}=${el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value}`)
       .sort();
     return JSON.stringify({
       vals,
@@ -19574,15 +19756,19 @@ function openTask(id) {
     const btn = $("saveTask");
     const cancel = $("cancelTask");
     setIdleEnabled(btn, dirty);
-    setIdleEnabled(cancel, dirty || noteDraft() || uploadsBusy());
+    setIdleEnabled(cancel, dirty);
     btn?.classList.toggle("is-ready", dirty);
     const navSave = $("saveTaskNav");
-    if (navSave) navSave.disabled = !dirty;
-    $("drawer")?.classList.toggle("is-dirty", Boolean(dirty || noteDraft() || uploadsBusy()));
+    if (navSave) {
+      navSave.disabled = !dirty;
+      navSave.hidden = !dirty;
+    }
+    const label = $("unsavedLabel");
+    if (label) label.hidden = !dirty;
+    $("drawer")?.classList.toggle("is-dirty", dirty);
   }
   let linkTimer = 0;
   const savePerformerLink = () => {
-    if (!hidePerformerSave(t)) return Promise.resolve();
     if (state.openId && state.openId !== t.id) return Promise.resolve();
     const patch = { role: me().role };
     if ($("stHtml")) {
@@ -19603,6 +19789,11 @@ function openTask(id) {
       if (url !== String(t.sequenceUrl || "").trim()) patch.sequenceUrl = url;
     }
     if (!("htmlUrl" in patch) && !("resultUrl" in patch) && !("sequenceUrl" in patch)) return Promise.resolve();
+    const prev = {
+      htmlUrl: t.htmlUrl || "",
+      resultUrl: t.resultUrl || "",
+      sequenceUrl: t.sequenceUrl || "",
+    };
     return updateTask(t.id, patch, {
       quiet: true,
       stay: true,
@@ -19612,9 +19803,8 @@ function openTask(id) {
       if (patch.htmlUrl != null) t.htmlUrl = patch.htmlUrl;
       if (patch.resultUrl != null) t.resultUrl = patch.resultUrl;
       if (patch.sequenceUrl != null) t.sequenceUrl = patch.sequenceUrl;
-      cardBaseline = cardFingerprint();
       refreshCardSave();
-      toast("Link saved");
+      toastSaved(() => undoLinkPatch(t.id, prev, patch));
       return true;
     }).catch(() => {
       toast("Could not save link", { feel: "err" });
@@ -19626,14 +19816,24 @@ function openTask(id) {
     refreshSendNote();
     refreshSendBrief();
     refreshCardSave();
-    if (!hidePerformerSave(t) || (!$("stHtml") && !$("stResult") && !$("stSequence"))) return;
+    if (!$("stHtml") && !$("stResult") && !$("stSequence")) return;
     clearTimeout(linkTimer);
     linkTimer = setTimeout(savePerformerLink, 400);
     state.linkSaveTimer = linkTimer;
   }
   state.noteDraft = noteDraft;
-  state.cardChanged = () => Boolean($("saveTask")) && cardFingerprint() !== cardBaseline;
-  state.cardDirty = () => Boolean(state.cardChanged?.() || noteDraft());
+  state.cardChanged = () => Boolean($("drawer")) && cardFingerprint() !== cardBaseline;
+  state.cardDirty = () => Boolean(state.cardChanged?.());
+  state.revertCardForm = () => {
+    const note = $("stComment")?.value || "";
+    cardLeaveBypass = true;
+    openTask(t.id);
+    cardLeaveBypass = false;
+    if ($("stComment") && note) {
+      $("stComment").value = note;
+      $("stComment").dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
   function renderPendingShots() {
     const box = $("stCommentShots");
     if (!box) return;
@@ -19785,6 +19985,7 @@ function openTask(id) {
       toast(noteError(out.error), 5000);
       return false;
     }
+    const sentId = String(out.comment?.id || "").trim();
     pendingShots.length = 0;
     mentionPicked.clear();
     applyState(out.state, { render: reopen !== false });
@@ -19804,6 +20005,23 @@ function openTask(id) {
     else {
       if ($("stComment")) $("stComment").value = "";
       renderPendingShots();
+    }
+    if (!bounced) {
+      toastSaved(sentId ? async () => {
+        const undone = await api("/api/tasks/comment", {
+          id: t.id,
+          deleteId: sentId,
+          actorId: me().id,
+          role: me().role,
+        });
+        if (undone.error || !undone.state) {
+          toast(undone.error || "Could not undo", 5000);
+          return;
+        }
+        applyState(undone.state, { render: false });
+        if (state.openId === t.id && !(typeof state.cardChanged === "function" && state.cardChanged())) openTask(t.id);
+        toast("Undone");
+      } : null);
     }
     return true;
   }
@@ -19843,30 +20061,7 @@ function openTask(id) {
   });
   $("sendBrief")?.addEventListener("click", async () => {
     if ($("sendBrief")?.disabled || !briefDraft()) return;
-    const brief = $("stBrief")?.value ?? "";
-    const prevIds = parseNoteMentionIds(t.brief, t);
-    const nextIds = [...new Set([...parseNoteMentionIds(brief, t), ...briefMentions.picked])];
-    const freshIds = nextIds.filter((id) => !prevIds.includes(id));
-    const ok = await updateTask(t.id, { brief, role: me().role }, { quiet: true });
-    if (!ok) return;
-    if (freshIds.length && isPlayables(t)) {
-      const ping = await api("/api/tasks/ping", {
-        id: t.id,
-        toIds: freshIds,
-        body: brief,
-        actorId: me().id,
-        role: me().role,
-      });
-      if (ping.error || !ping.state) {
-        toast(ping.error || "Brief saved · ping failed");
-        return;
-      }
-      applyState(ping.state, { render: false });
-      briefMentions.picked.clear();
-      openTask(t.id);
-      return;
-    }
-    briefMentions.picked.clear();
+    await commitCard();
   });
   $("stCommentFiles")?.addEventListener("change", async (e) => {
     await addCommentFiles([...e.target.files]);
@@ -20160,7 +20355,24 @@ function openTask(id) {
     const row = out.video || (t.videos || []).slice(-1)[0];
     if (row) tile.finish(row);
     else tile.setError("Upload finished, refresh the card");
-    if (start.existing) toast("Linked existing file from Drive — no duplicate upload");
+    if (row?.id) {
+      const addedId = row.id;
+      toastSaved(async () => {
+        const undone = await api("/api/tasks/video/delete", {
+          id: t.id,
+          videoId: addedId,
+          actorId: me().id,
+          role: me().role,
+        });
+        if (undone.error || !undone.state) {
+          toast(undone.error || "Could not undo", 5000);
+          return;
+        }
+        applyState(undone.state, { render: false });
+        $("drawer")?.querySelector(`[data-video-id="${CSS.escape(addedId)}"]`)?.remove();
+        toast("Undone");
+      });
+    } else if (start.existing) toast("Linked existing file from Drive — no duplicate upload");
     return true;
   }
   async function queueDriveUploads(files) {
@@ -20670,23 +20882,26 @@ function openTask(id) {
   $("closeCard")?.addEventListener("click", closeDrawer);
   $("cancelTask")?.addEventListener("click", () => {
     if ($("cancelTask")?.disabled) return;
-    closeDrawer({ force: true });
+    state.revertCardForm?.();
   });
   async function commitCard(opts = {}) {
     const fromChip = Boolean(opts.fromChip);
     const saveBtn = $("saveTask");
     if (!fromChip && (saveBtn?.disabled || saveBtn?.classList.contains("is-busy"))) return;
     if (fromChip && saveBtn?.classList.contains("is-busy")) return;
-    if (
-      state.cardStale &&
-      !(await LG.confirm({
-        title: "Save over changes?",
-        text: "This card changed while it was open. Save anyway and overwrite the other write?",
-        ok: "Save anyway",
-        danger: true,
-      }))
-    ) {
-      return;
+    if (state.cardStale) {
+      const who = cardChangedByName(state.db?.tasks?.find((row) => row.id === t.id) || t) || "someone";
+      const over = cardOverwriteSummary(t);
+      if (
+        !(await LG.confirm({
+          title: `Changed by ${who}`,
+          text: `Save will overwrite ${over}.`,
+          ok: "Save anyway",
+          danger: true,
+        }))
+      ) {
+        return;
+      }
     }
     const actionBtns = () => $("drawer")?.querySelectorAll(".drawer-actions button, .status-btn") || [];
     const hint = $("saveWait");
@@ -21042,17 +21257,88 @@ function openTask(id) {
           ? `${me().name} handed the file to TL`
           : `${me().name} handed the link to LP`
         : note;
-      await updateTask(
+      const prevStatus = t.studioStatus || "new";
+      const prevUrgent = Boolean(t.urgent);
+      if (fromChip) {
+        [
+          "brief",
+          "deadline",
+          "name",
+          "help",
+          "programmerHelp",
+          "hours",
+          "shifts",
+          "assigneeHours",
+          "programmerHours",
+          "motionHours",
+          "assigneeId",
+          "programmerId",
+          "motionId",
+          "quoteHours",
+          "quoteAmount",
+          "poNumber",
+          "studioBuffer",
+          "hoursApproved",
+          "lengthHours",
+        ].forEach((key) => {
+          delete patch[key];
+        });
+      }
+      const saved = await updateTask(
         t.id,
         { ...patch, note: handNote },
         {
-          close: !fromChip && !noteDraft(),
+          close: false,
+          stay: true,
           // Chip / status move: pill already shows the new state — no echo popup.
           quiet: fromChip || statusMoving || handed,
-          toast: "Saved",
+          toast: "",
         },
       );
-      if (!fromChip && noteDraft()) toast("Card saved. OK still sends the note.");
+      if (saved === false) return;
+      const live = state.db?.tasks?.find((row) => row.id === t.id);
+      if (live) Object.assign(t, live);
+      if (fromChip) {
+        state.cardOpenedStamp = cardRemoteStamp(live || t);
+        state.cardStale = false;
+        paintCardWatch();
+        toastSaved(async () => {
+          const ok = await updateTask(
+            t.id,
+            { studioStatus: prevStatus, fromStatus: live?.studioStatus || prevStatus, urgent: prevUrgent, role: me().role },
+            { quiet: true, stay: true, toast: "" },
+          );
+          if (ok === false) return;
+          paintStatusButtons(prevStatus);
+          if ($("stUrgent")) $("stUrgent").value = prevUrgent ? "1" : "0";
+          $("stUrgentBtn")?.classList.toggle("is-on", prevUrgent);
+          toast("Undone");
+        });
+      } else {
+        cardBaseline = cardFingerprint();
+        state.cardOpenedStamp = cardRemoteStamp(live || t);
+        state.cardStale = false;
+        refreshCardSave();
+        paintCardWatch();
+        toast("Saved");
+        const briefNow = $("stBrief")?.value ?? "";
+        const prevIds = parseNoteMentionIds(t.brief, t);
+        const nextIds = [...new Set([...parseNoteMentionIds(briefNow, t), ...(briefMentions?.picked || [])])];
+        const freshIds = nextIds.filter((id) => !prevIds.includes(id));
+        if (briefToDrive && freshIds.length && isPlayables(t)) {
+          const ping = await api("/api/tasks/ping", {
+            id: t.id,
+            toIds: freshIds,
+            body: briefNow,
+            actorId: me().id,
+            role: me().role,
+          });
+          if (ping.error || !ping.state) toast(ping.error || "Brief saved · ping failed");
+          else applyState(ping.state, { render: false });
+        }
+        briefMentions?.picked?.clear();
+        return true;
+      }
     } catch (err) {
       toast(err?.message || "Could not save", 5000);
     } finally {
@@ -21133,22 +21419,37 @@ function openTask(id) {
   }
   $("deleteTask")?.addEventListener("click", () => askDeleteTasks([t.id]));
   $("closeOne")?.addEventListener("click", () => {
+    const prevStatus = t.studioStatus || "new";
+    const prevUrgent = Boolean(t.urgent);
     updateTask(
       t.id,
       {
         studioStatus: "closed",
-        fromStatus: t.studioStatus || "new",
+        fromStatus: prevStatus,
         urgent: false,
         role: me().role,
         note: `${me().name} marked Closed (client accepted)`,
       },
-      { close: true }
-    );
+      { stay: true, quiet: true, toast: "" }
+    ).then((ok) => {
+      if (ok === false) return;
+      paintStatusButtons("closed");
+      toastSaved(async () => {
+        const undone = await updateTask(
+          t.id,
+          { studioStatus: prevStatus, fromStatus: "closed", urgent: prevUrgent, role: me().role },
+          { quiet: true, stay: true, toast: "" },
+        );
+        if (undone === false) return;
+        paintStatusButtons(prevStatus);
+        toast("Undone");
+      });
+    });
   });
   if (isPlayables(t)) bindPlayableCrew(t);
   else if (isPlaytika(t)) bindPlaytikaCrew(t);
   else bindHelpSplit(t);
-  const writeAssign = () => commitCard({ fromChip: true });
+  const writeAssign = () => refreshCardActions();
   $("stPerson")?.addEventListener("change", writeAssign);
   $("stProgrammer")?.addEventListener("change", writeAssign);
   // Playables MD must autosave like AD / DEV — otherwise WIP · MD sees empty motionId.
@@ -21280,19 +21581,49 @@ async function closeDrawer(opts = {}) {
   if (state.flushPerformerLink) await state.flushPerformerLink();
   if (!opts.force && $("drawerBg")?.classList.contains("show")) {
     const uploading = Boolean($("drawer")?.querySelector(".is-uploading"));
-    const unsaved =
-      (typeof state.noteDraft === "function" && state.noteDraft()) ||
-      (typeof state.cardChanged === "function"
-        ? state.cardChanged()
-        : typeof state.cardDirty === "function" && state.cardDirty());
-    if (uploading || unsaved) {
-      const ok = await LG.confirm({
+    const formDirty = typeof state.cardChanged === "function" && state.cardChanged();
+    const notePending = typeof state.noteDraft === "function" && state.noteDraft();
+    if (uploading) {
+      const choice = await LG.choose({
         title: "Close the card?",
-        text: uploading ? "A file is still uploading. Close anyway?" : "Close without saving?",
-        ok: "Close",
-        danger: true,
+        text: "A file is still uploading.",
+        buttons: [
+          { id: "keep", label: "Wait", kind: "primary" },
+          { id: "discard", label: "Close anyway", kind: "danger" },
+        ],
       });
-      if (!ok) return false;
+      if (choice !== "discard") return false;
+    } else if (formDirty) {
+      const choice = await LG.choose({
+        title: "Unsaved changes",
+        text: "Save and close, discard the changes, or keep editing.",
+        buttons: [
+          { id: "save", label: "Save and close", kind: "primary" },
+          { id: "discard", label: "Discard" },
+          { id: "keep", label: "Keep editing" },
+        ],
+      });
+      if (choice === "keep" || !choice) return false;
+      if (choice === "save") {
+        const saved = await state.commitCard?.({ stayOpen: true });
+        if (saved === false) return false;
+        if (typeof state.cardChanged === "function" && state.cardChanged()) return false;
+      }
+    } else if (notePending) {
+      const choice = await LG.choose({
+        title: "Note not sent",
+        text: "Send the note and close, discard it, or keep editing.",
+        buttons: [
+          { id: "save", label: "Send and close", kind: "primary" },
+          { id: "discard", label: "Discard" },
+          { id: "keep", label: "Keep editing" },
+        ],
+      });
+      if (choice === "keep" || !choice) return false;
+      if (choice === "save") {
+        const sent = await state.flushNote?.({ reopen: false });
+        if (sent === false) return false;
+      }
     }
   }
   const drawerBg = $("drawerBg");
@@ -21428,8 +21759,8 @@ async function copyForClient(text) {
   const ok = await copyText(pack);
   $("pasteModal")?.classList.remove("show");
   if (ok) {
+    toastSaved();
     closeDrawer();
-    toast("Copied for the client");
     return true;
   }
   showPaste(
@@ -21508,13 +21839,9 @@ function unreadCount() {
 
 function cardIsDirty() {
   if (!$("drawerBg")?.classList.contains("show") || !state.openId) return false;
-  if (typeof state.cardDirty === "function" && state.cardDirty()) return true;
-  const t = state.db?.tasks?.find((x) => x.id === state.openId);
-  if (!t) return false;
-  const active = document.activeElement;
-  if (active && $("drawer")?.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
-    return true;
-  }
+  if (typeof state.cardChanged === "function" && state.cardChanged()) return true;
+  if (typeof state.noteDraft === "function" && state.noteDraft()) return true;
+  if (uploadsBusy()) return true;
   return false;
 }
 
@@ -22271,6 +22598,7 @@ $("views")?.addEventListener("pointerup", (e) => {
   if (!tab || !claimChromePointer(`view:${tab.dataset.view || ""}`)) return;
   const next = tab.dataset.view;
   if (!next || state.view === next) return;
+  if (deferCardLeave(() => { state.view = next; render(); })) return;
   state.view = next;
   render();
 });
@@ -22279,6 +22607,10 @@ $("phoneBar")?.addEventListener("pointerup", (e) => {
   const btn = hitFromPointer(e, $("phoneBar"), "[data-phone-view]");
   if (!btn || !claimChromePointer(`phone:${btn.dataset.phoneView || ""}`)) return;
   const view = btn.dataset.phoneView;
+  if (deferCardLeave(() => {
+    releaseChromePointer();
+    btn.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+  })) return;
   setNavOpen(false);
   if (view === "inbox") {
     setInboxOpen(false);

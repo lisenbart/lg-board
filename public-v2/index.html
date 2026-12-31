@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/lg-style.css?v=6" />
+  <link rel="stylesheet" href="assets/lg-style.css?v=7" />
   <link rel="stylesheet" href="assets/redesign-tokens.css?v=3" />
-  <link rel="stylesheet" href="assets/board.css?v=449" />
-  <link rel="stylesheet" href="assets/redesign.css?v=76" />
+  <link rel="stylesheet" href="assets/board.css?v=450" />
+  <link rel="stylesheet" href="assets/redesign.css?v=78" />
   <script>
     (function () {
       const host = location.hostname;
@@ -307,7 +307,21 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/lg-controls.js?v=3"></script>
-  <script src="assets/app.js?v=703"></script>
+  <script src="assets/lg-controls.js?v=4"></script>
+  <script src="assets/app.js?v=705"></script>
+  <script>
+    window.addEventListener("beforeunload", (e) => {
+      if (typeof cardIsDirty === "function" && cardIsDirty()) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+    window.addEventListener("keydown", (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key !== "s") return;
+      if (!document.getElementById("drawerBg")?.classList.contains("show")) return;
+      e.preventDefault();
+      document.getElementById("saveTask")?.click();
+    });
+  </script>
 </body>
 </html>

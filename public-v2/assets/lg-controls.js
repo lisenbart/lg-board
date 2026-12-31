@@ -340,6 +340,41 @@
   }, true);
 
   /* ============================ CONFIRM ============================= */
+  LG.choose = function ({ title, text = "", buttons = [] } = {}) {
+    return new Promise((resolve) => {
+      const prevFocus = doc.activeElement;
+      const bg = h("div", "lg-dlg-bg");
+      const dlg = h("div", "lg-dlg");
+      dlg.setAttribute("role", "alertdialog"); dlg.setAttribute("aria-modal", "true");
+      if (title) dlg.appendChild(h("h3", "lg-dlg-t", title));
+      if (text) text.split("\n").filter(Boolean).forEach((p) => dlg.appendChild(h("p", "lg-dlg-p", p)));
+      const acts = h("div", "lg-dlg-acts");
+      const btns = buttons.map((spec) => {
+        const cls = spec.kind === "primary" ? "lg-btn-primary" : spec.kind === "danger" ? "lg-btn-danger" : "lg-btn-secondary";
+        const btn = h("button", "lg-btn " + cls, spec.label);
+        btn.type = "button";
+        btn.dataset.choice = spec.id;
+        acts.appendChild(btn);
+        return btn;
+      });
+      dlg.appendChild(acts); bg.appendChild(dlg); doc.body.appendChild(bg);
+      const done = (v) => { window.removeEventListener("keydown", onKey, true); bg.remove(); prevFocus && prevFocus.focus && prevFocus.focus({ preventScroll: true }); resolve(v); };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); done("keep"); }
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          const i = btns.indexOf(doc.activeElement);
+          const next = btns[(i + (e.shiftKey ? btns.length - 1 : 1)) % btns.length];
+          next && next.focus();
+        }
+      };
+      window.addEventListener("keydown", onKey, true);
+      btns.forEach((btn) => { btn.onclick = () => done(btn.dataset.choice); });
+      bg.addEventListener("mousedown", (e) => { if (e.target === bg) done("keep"); });
+      requestAnimationFrame(() => (btns.find((b) => b.classList.contains("lg-btn-primary")) || btns[0])?.focus());
+    });
+  };
+
   LG.confirm = function ({ title, text = "", ok = "OK", cancel = "Cancel", danger = false } = {}) {
     return new Promise((resolve) => {
       const prevFocus = doc.activeElement;
