@@ -2515,3 +2515,20 @@ html:not(.phone-ui) .tl-days { margin-right: 0; }
 html.phone-ui .tl-strip { padding: 8px 16px 0; }
 html.phone-ui .tl-strip-text { gap: 8px 12px; }
 html:not(.phone-ui) #drawer .tl-strip { padding: 8px 20px 4px; }
+
+/* fix25 · Timeline zoom + month label leftovers */
+.tl-zoom { display: inline-flex; align-items: center; height: 28px; margin-left: auto; border-radius: var(--lg-r-md);
+  background: var(--lg-fill); padding: 2px; gap: 2px; }
+.tl-zoom button { height: 24px; min-width: 24px; padding: 0 8px; border: 0; border-radius: var(--lg-r-sm); background: transparent;
+  color: var(--lg-ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+.tl-zoom button:hover:not(:disabled) { background: var(--lg-card); }
+.tl-zoom button:disabled { color: var(--lg-ink-4); cursor: default; }
+.tl-zoom .tl-zoom-label { min-width: 72px; font-size: 12px; font-weight: 600; color: var(--lg-ink-2); }
+.tl-zoom .tl-zoom-label:hover { color: var(--lg-ink); }
+.tl-card[data-zoom="compact"] { --lg-tl-day: 16px; }
+.tl-card[data-zoom="normal"] { --lg-tl-day: 34px; }
+.tl-card[data-zoom="wide"] { --lg-tl-day: 60px; }
+.tl-card[data-zoom="compact"] .tl-d:not(.is-monday):not(.is-first):not(.is-today) { visibility: hidden; }
+.tl-month-sticky { left: 8px; }
+.tl-today { z-index: 5; }
+.tl-today-tag { z-index: 2; }

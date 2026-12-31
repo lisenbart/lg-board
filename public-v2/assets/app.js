@@ -10077,10 +10077,77 @@ function renderBoard() {
 const TL_SHEET_START = new Date(2026, 10, 1, 0, 0, 0, 0);
 let tlSheetMonth = "";
 let tlSheetScroll = 0;
+const TL_ZOOM_STEPS = ["compact", "normal", "wide"];
+const TL_ZOOM_DAY = { compact: 16, normal: 34, wide: 60 };
+let tlZoomAnchor = null;
+function tlZoomStep() {
+  try {
+    const saved = localStorage.getItem("lg-tl-zoom");
+    if (TL_ZOOM_STEPS.includes(saved)) return saved;
+  } catch (err) {}
+  return "normal";
+}
+function tlSaveZoom(step) {
+  try {
+    localStorage.setItem("lg-tl-zoom", step);
+  } catch (err) {}
+}
 function tlDayWidth() {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue("--lg-tl-day").trim();
+  const card = document.querySelector(".tl-card");
+  const host = card || document.documentElement;
+  const raw = getComputedStyle(host).getPropertyValue("--lg-tl-day").trim();
   const n = parseFloat(raw);
-  return Number.isFinite(n) && n > 0 ? n : 34;
+  if (Number.isFinite(n) && n > 0) return n;
+  return TL_ZOOM_DAY[tlZoomStep()] || 34;
+}
+function tlZoomCentreDay() {
+  const scroll = document.querySelector(".tl-scroll");
+  if (!scroll) return null;
+  const dayW = tlDayWidth();
+  if (!(dayW > 0)) return null;
+  return (scroll.scrollLeft + scroll.clientWidth / 2) / dayW;
+}
+function tlApplyZoom(step) {
+  if (!TL_ZOOM_STEPS.includes(step)) return;
+  if (step === tlZoomStep() && step !== "normal") return;
+  tlZoomAnchor = tlZoomCentreDay();
+  tlSaveZoom(step);
+  renderTimeline();
+}
+function tlPlaceMonthLabels() {
+  const scroll = document.querySelector(".tl-scroll");
+  const tag = document.querySelector(".tl-today-tag");
+  const tagBox = tag ? tag.getBoundingClientRect() : null;
+  const edge = scroll ? scroll.getBoundingClientRect().left + 8 : 0;
+  const labs = [...document.querySelectorAll(".tl-month-sticky")];
+  labs.forEach((lab) => {
+    lab.style.marginLeft = "";
+    lab.style.transform = "";
+    lab.style.visibility = "";
+  });
+  labs.forEach((lab) => {
+    if (!tagBox) return;
+    const box = lab.getBoundingClientRect();
+    const overlap =
+      box.width > 0 &&
+      box.left < tagBox.right &&
+      tagBox.left < box.right &&
+      box.top < tagBox.bottom &&
+      tagBox.top < box.bottom;
+    if (overlap) lab.style.marginLeft = `${Math.ceil(tagBox.width)}px`;
+  });
+  labs.forEach((lab, i) => {
+    const box = lab.getBoundingClientRect();
+    if (!(box.width > 0) || box.right <= edge) return;
+    if (box.left + 0.5 < edge) {
+      lab.style.transform = `translateX(${Math.ceil(edge - box.left)}px)`;
+    }
+    const next = labs[i + 1];
+    if (!next) return;
+    const moved = lab.getBoundingClientRect();
+    const nextBox = next.getBoundingClientRect();
+    if (moved.left < nextBox.right && nextBox.left < moved.right) lab.style.visibility = "hidden";
+  });
 }
 function tlLocalDay(d) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -10122,7 +10189,8 @@ function tlAfterHtml(t, hist) {
 function renderTimeline() {
   const tasks = sortedTasks(visibleTasks());
   const ym = state.month;
-  const dayW = tlDayWidth();
+  const zoom = tlZoomStep();
+  const dayW = TL_ZOOM_DAY[zoom] || tlDayWidth();
   const days = tlSheetDays(ym);
   const span = Math.max(1, days.length);
   const sheetStart = TL_SHEET_START.getTime();
@@ -10144,7 +10212,9 @@ function renderTimeline() {
     .map((d, i) => {
       const we = d.getDay() === 0 || d.getDay() === 6;
       const isToday = todayIn && d.getTime() === todayMs;
-      return `<span class="tl-d${we ? " is-we" : ""}${isToday ? " is-today" : ""}" style="left:${i * dayW}px;width:${dayW}px">${d.getDate()}</span>`;
+      const monday = d.getDay() === 1;
+      const first = d.getDate() === 1;
+      return `<span class="tl-d${we ? " is-we" : ""}${isToday ? " is-today" : ""}${monday ? " is-monday" : ""}${first ? " is-first" : ""}" style="left:${i * dayW}px;width:${dayW}px">${d.getDate()}</span>`;
     })
     .join("");
   const monthBands = [];
@@ -10196,7 +10266,7 @@ function renderTimeline() {
         barEnd = Math.max(barEnd, right);
         const clipped = rawLeft < 0;
         const label =
-          width >= 30
+          width >= 30 || zoom === "wide"
             ? clipped
               ? `← ${historyBarDayText(part.days)}`
               : historyBarDayText(part.days)
@@ -10222,14 +10292,21 @@ function renderTimeline() {
   const namesBody = openRows.map(nameHtml).join("") + closedNames;
   const lanesBody = openRows.map(laneHtml).join("") + closedLanes;
   const empty = `<p class="io-empty" style="padding:16px">No projects in ${escapeHtml(monthLabel(state.month))}</p>`;
-  const todayLine = todayIn ? `<i class="tl-today" style="left:${todayX}px"><b>TODAY</b></i>` : "";
-  $("board").innerHTML = `<div class="tl-card" style="--tl-days:${span}">
+  const todayLine = todayIn ? `<i class="tl-today" style="left:${todayX}px"><b class="tl-today-tag">TODAY</b></i>` : "";
+  const zoomOutOff = zoom === "compact" ? " disabled" : "";
+  const zoomInOff = zoom === "wide" ? " disabled" : "";
+  $("board").innerHTML = `<div class="tl-card" data-zoom="${zoom}" style="--tl-days:${span}">
       <div class="tl-legend">
         <span><i class="is-studio"></i>Studio working</span>
         <span><i class="is-wait"></i>Waiting on client</span>
         <span><i class="is-overdue"></i><i class="is-overdue-wait"></i>Overdue</span>
         <span>◆ Dead line</span>
         <span>Number = days in this part</span>
+        <div class="tl-zoom">
+          <button type="button" data-z="-" data-tip="Zoom out"${zoomOutOff}>−</button>
+          <button type="button" class="tl-zoom-label" data-tip="Back to Normal">Normal</button>
+          <button type="button" data-z="+" data-tip="Zoom in"${zoomInOff}>+</button>
+        </div>
       </div>
       <div class="tl-names">
         <div class="tl-name-col tl-name-head"><span>Project</span><span class="tl-h-lab">Studio · Client, d</span></div>
@@ -10245,13 +10322,20 @@ function renderTimeline() {
     </div>`;
   const scroll = $("board").querySelector(".tl-scroll");
   if (scroll) {
-    const target = keepScroll != null ? keepScroll : tlMonthScrollLeft(ym, dayW);
-    if (monthChanged) scroll.scrollTo({ left: target, behavior: "smooth" });
+    const zoomAnchor = tlZoomAnchor;
+    tlZoomAnchor = null;
+    let target = keepScroll != null ? keepScroll : tlMonthScrollLeft(ym, dayW);
+    if (zoomAnchor != null) {
+      target = Math.max(0, zoomAnchor * dayW - scroll.clientWidth / 2);
+    }
+    if (monthChanged && zoomAnchor == null) scroll.scrollTo({ left: target, behavior: "smooth" });
     else scroll.scrollLeft = target;
     tlSheetMonth = ym;
     tlSheetScroll = scroll.scrollLeft;
+    tlPlaceMonthLabels();
     scroll.addEventListener("scroll", () => {
       tlSheetScroll = scroll.scrollLeft;
+      tlPlaceMonthLabels();
     });
     scroll.addEventListener(
       "wheel",
@@ -10276,6 +10360,21 @@ function renderTimeline() {
     });
   });
   bindWhoPop($("board"));
+  const zoomBox = $("board").querySelector(".tl-zoom");
+  if (zoomBox) {
+    zoomBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.disabled) return;
+      if (btn.classList.contains("tl-zoom-label")) {
+        tlApplyZoom("normal");
+        return;
+      }
+      const dir = btn.getAttribute("data-z");
+      const at = TL_ZOOM_STEPS.indexOf(tlZoomStep());
+      if (dir === "-" && at > 0) tlApplyZoom(TL_ZOOM_STEPS[at - 1]);
+      if (dir === "+" && at >= 0 && at < TL_ZOOM_STEPS.length - 1) tlApplyZoom(TL_ZOOM_STEPS[at + 1]);
+    });
+  }
 }
 
 function bindNumStep(el, commit, step = 1) {
