@@ -57,3 +57,24 @@ python3 tools/run_canary_scenarios.py
 - Не деплоїть на live
 - Не змінює `data/db.json` live-дерева
 - Не є окремим «lab shell» з іншою структурою
+
+## VPS canary, beside live
+
+This section is the install package only. It does not change the live desk.
+
+| | Live | VPS canary |
+| --- | --- | --- |
+| Tree | `~/lg-board`, GitHub `lisenbart/lg-board` `studio` | `~/lg-board-canary`, `cursor/board-redesign-6126` |
+| Process | `lg-board`, `127.0.0.1:43141` | `lg-board-canary`, `127.0.0.1:43191` |
+| UI | `public/` | `public-v2` |
+| Login | PIN | PIN (`LG_BOARD_PINLESS=0`) |
+| Database | `~/lg-board/data/db.json` | snapshot `~/lg-board-canary/data/canary-desk-v2/db.json` |
+| Drive | read and write | read-only |
+
+`cursor/board-redesign-6126` is on Origin. The VPS live clone is GitHub `lisenbart/lg-board`, and that GitHub repo is not given this branch by the install script. Do not push the branch to GitHub as part of this install. Bring it over with a bundle from a checkout that already has it, then clone that bundle into `~/lg-board-canary`. `deploy/canary/install.sh` refuses to install if the canary path resolves to `~/lg-board`, or if `cursor/board-redesign-6126` is missing.
+
+The script copies live `data/db.json` into the canary snapshot and marks `meta.canarySnapshot`. It copies live `pins.json` only when the canary does not already have pins, and it does not print PIN values. It starts only `lg-board-canary`. It does not restart `lg-board`, does not write live `data/db.json`, and does not install nginx.
+
+Later, after the process answers on `127.0.0.1:43191`, a separate vhost can use `deploy/canary/nginx-canary.conf` with `server_name canary.board.lisenbart.games`. Do not add that proxy as a path on `board.lisenbart.games`. HTTPS and the DNS A record to `15.235.127.163` stay a later step.
+
+The local canary on this development machine stays on `127.0.0.1:43191`. Do not run the VPS install script there.
