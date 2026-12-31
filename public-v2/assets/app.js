@@ -5071,23 +5071,16 @@ function phoneWhoCell(t) {
 
 function phoneCardHtml(t) {
   const spec = statusMark(t);
-  const due = dueLine(t);
   const flag = urgentMark(t);
   const cue = clientCue(t);
   const pillCls = statusPillClass(t);
   // Status chip only opens the status pop — never a dead span that opens the card.
   const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}</button>`;
-  const wait =
-    seesClientWait() && clientWaitDays(t)
-      ? ` · client ${waitDayLabel(clientWaitDays(t).client)} d`
-      : "";
-  const sub = deadlineMark(t).iso ? `${due.text}${wait}` : `No dead line${wait}`;
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
-    <span class="phone-card-copy">
-      <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${listNameHtml(t)}</span>
-      <span class="phone-card-sub${due.cls === "late" || due.cls === "soon" ? " is-late" : ""}">${escapeHtml(sub)}</span>
-    </span>
     ${chip}
+    <span class="phone-card-copy">
+      <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${phoneListNameHtml(t)}</span>
+    </span>
   </div>`;
 }
 
@@ -5140,7 +5133,7 @@ function noticeBoardOpts() {
 function phoneNoticeRowHtml(n, { read = false } = {}) {
   const N = window.LGNotices;
   return `<button type="button" class="phone-notice${read ? " is-read" : ""}" data-id="${escapeHtml(n.id)}" data-task="${escapeHtml(n.taskId || "")}">
-      <strong>${escapeHtml(stripFilePrefixText(N.titleOf(n)))}</strong>
+      <strong>${escapeHtml(phoneNoticeTitle(N.titleOf(n)))}</strong>
       <span>${escapeHtml(stripFilePrefixText(N.detailOf(n)))}</span>
     </button>`;
 }
@@ -5171,14 +5164,14 @@ function renderPhoneInbox() {
     .map((group) => {
       const label = N.labelOf(group.kind, group.items[0]);
       return `<section class="phone-inbox-group">
-        <h2>${escapeHtml(label)} <span>${group.items.length}</span></h2>
+        <h2>${escapeHtml(label)} · <span>${group.items.length}</span></h2>
         <div class="phone-inbox-card">${group.items.map((n) => phoneNoticeRowHtml(n)).join("")}</div>
       </section>`;
     })
     .join("");
   const keptHtml = kept.length
     ? `<section class="phone-inbox-group">
-        <h2>Read <span>${kept.length}</span></h2>
+        <h2>Read · <span>${kept.length}</span></h2>
         <div class="phone-inbox-card">${kept.map((n) => phoneNoticeRowHtml(n, { read: true })).join("")}</div>
       </section>`
     : "";
@@ -5222,14 +5215,12 @@ function renderPhoneQueue() {
   let tasks = sortedTasks(visibleTasks());
   const dirs = phoneDirSwitchHtml();
   const openN = tasks.filter((t) => isBoardActive(t)).length;
-  const empty = emptyStateHtml(
-    isPerformer()
-      ? `Nothing assigned in ${monthLabel(state.month)}`
-      : `No projects in ${monthLabel(state.month)}`,
-    "",
-  );
+  const monthName = String(monthLabel(state.month) || "").split(" ")[0] || monthLabel(state.month);
+  const empty = emptyStateHtml(`Nothing assigned in ${monthName}`, "New tasks will show up here.");
+  const noneAssigned = !tasks.length && !searchQuery() && !state.designerFilter;
+  document.documentElement.classList.toggle("phone-queue-empty", noneAssigned);
   // Always the proven full-width phone-queue — never phone-board cards on live.
-  $("board").innerHTML = `${dirs}${phoneFilterChipsHtml()}<div class="phone-queue">${
+  $("board").innerHTML = `${dirs}${noneAssigned ? "" : phoneFilterChipsHtml()}<div class="phone-queue">${
     tasks.length ? tasks.map(phoneCardHtml).join("") : empty
   }</div>`;
   const openCount = $("phoneOpenCount");
@@ -5255,6 +5246,7 @@ function renderPhoneQueue() {
   });
   bindStatusPop($("board"));
   bindWhoPop($("board"));
+  renderToolbar();
   $("board").querySelectorAll(".phone-dirs button").forEach((el) => {
     el.addEventListener("click", () => setDirection(el.dataset.dir));
   });
@@ -5273,6 +5265,18 @@ function readClientNotices() {
     .filter((n) => n.kind === "task.comment" && reads[n.id])
     .slice(0, 12);
 }
+function bindPhoneTitleCollapse() {
+  if (bindPhoneTitleCollapse.bound) return;
+  bindPhoneTitleCollapse.bound = true;
+  const sync = () => {
+    const on =
+      isPhone() &&
+      (state.view === "board" || state.view === "report" || state.view === "close" || state.view === "ownerFinance") &&
+      window.scrollY > 28;
+    document.documentElement.classList.toggle("phone-title-collapsed", Boolean(on && isPhone() && state.view === "board"));
+  };
+  window.addEventListener("scroll", sync, { passive: true });
+}
 function renderPhoneBar() {
   const bar = $("phoneBar");
   const menu = $("phoneMenu");
@@ -5280,6 +5284,7 @@ function renderPhoneBar() {
   const phone = inApp && isPhone();
   const queueView = phone && state.view === "board";
   document.documentElement.classList.toggle("phone-plain-top", phone && !queueView);
+  if (!(phone && state.view === "board")) document.documentElement.classList.remove("phone-queue-empty");
   if (menu) {
     menu.hidden = !queueView;
     if (queueView) {
@@ -5296,6 +5301,7 @@ function renderPhoneBar() {
     if (phone) {
       const role = me()?.role || "";
       userBtn.textContent = role === "finance" ? "DL" : initials(displayName(me()) || me()?.name || "");
+      userBtn.style.background = SEAT_COLOR[role] || "var(--lg-seat-finance)";
     }
   }
   const markAll = $("phoneInboxAllTop");
@@ -5311,6 +5317,8 @@ function renderPhoneBar() {
     if (hint) hint.hidden = true;
   }
   syncRailChrome();
+  bindPhoneTitleCollapse();
+  if (!phone || state.view !== "board") document.documentElement.classList.remove("phone-title-collapsed");
   if (!bar) return;
   if (!phone) {
     bar.hidden = true;
@@ -5356,7 +5364,7 @@ function renderPhoneBar() {
           item.count > 0
             ? `<span class="phone-bar-count">${item.count > 9 ? "9+" : item.count}</span>`
             : "";
-        return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}"><i class="phone-bar-ico" aria-hidden="true"></i><span>${escapeHtml(item.label)}</span>${count}</button>`;
+        return `<button type="button" class="phone-bar-btn${on ? " active" : ""}${item.count > 0 ? " has-unread" : ""}" data-phone-view="${item.view}"><i class="phone-bar-ico" aria-hidden="true">${count}</i><span>${escapeHtml(item.label)}</span></button>`;
       })
       .join("")
   );
@@ -5429,7 +5437,11 @@ function renderChrome() {
           : boardHeading().replace(/^Settings · /, "");
     }
     if (isPhone()) {
-      if (state.view === "ownerFinance") title.textContent = "Bank";
+      if (state.view === "ownerFinance") {
+        const snap = state.ownerFinanceSnap;
+        const sample = Boolean(snap && (snap.sample || !snap.tokenConfigured));
+        title.innerHTML = sample ? `Bank <span class="bank-example">Example figures</span>` : "Bank";
+      }
       if (state.view === "inbox") title.textContent = "For you";
       if (state.view === "report") title.textContent = "Hours";
       if (state.view === "close" || state.view === "payouts" || state.view === "overview") title.textContent = "Money";
@@ -5450,6 +5462,8 @@ function renderChrome() {
         overline.hidden = false;
         if (clientBoard) {
           overline.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)}`;
+        } else if (state.view === "inbox") {
+          overline.textContent = "All clients";
         } else {
           overline.textContent = "Cabinet";
         }
@@ -5645,6 +5659,13 @@ function renderToolbar() {
     return;
   }
   if (isPhone()) {
+    if (document.documentElement.classList.contains("phone-queue-empty")) {
+      if (bar.innerHTML) {
+        bar.innerHTML = "";
+        delete bar.dataset.htmlFinger;
+      }
+      return;
+    }
     const html = `
       ${searchHtml()}
       ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Task</button>` : ""}
@@ -6121,6 +6142,24 @@ function dueLine(t) {
 function listNameHtml(t) {
   const parts = pipeTaskParts(t);
   return `${parts.code ? `<span class="pipe-code">${escapeHtml(parts.code)}</span>` : ""}<span class="name-text">${escapeHtml(parts.title || t?.name || "")}</span>`;
+}
+function phoneShortTitle(t) {
+  const parts = pipeTaskParts(t);
+  let title = String(parts.title || t?.name || "");
+  if (!parts.code) {
+    const m = String(t?.name || "").match(/^(\d{2,4})[-_](.+)$/);
+    if (m) title = m[2];
+  }
+  return title || String(t?.name || "");
+}
+function phoneListNameHtml(t) {
+  return `<span class="name-text">${escapeHtml(phoneShortTitle(t))}</span>`;
+}
+function phoneNoticeTitle(text) {
+  let s = stripFilePrefixText(text);
+  const cut = s.indexOf("_");
+  if (cut > 0 && /\d/.test(s.slice(0, cut))) s = s.slice(cut + 1);
+  return s.replace(/^\d{2,4}[-_]/, "") || s;
 }
 function stripFilePrefixText(text) {
   return String(text || "")
@@ -8349,7 +8388,9 @@ function historyStripHtml(t) {
     : `<span class="k"><b style="background:var(--lg-tl-wait)"></b>Client ${historyDayText(hist.client)}</span>`;
   const overdueBit =
     hist.overdue > 0
-      ? `<span class="k is-alarm"><b style="background:var(--lg-tl-overdue)"></b>${historyDayText(hist.overdue)} overdue</span>`
+      ? `<span class="k is-alarm"><b style="background:var(--lg-tl-overdue)"></b>${
+          isPhone() ? `${Math.round(hist.overdue)}d late` : `${historyDayText(hist.overdue)} overdue`
+        }</span>`
       : "";
   const since = hist.since ? historyDateLabel(Date.parse(hist.since)) : "";
   return `<div class="tl-strip">
@@ -9214,7 +9255,7 @@ function renderClientReport() {
   const hideShifts =
     !hideHours && (activeClientId() === "playtika" || activeClientId() === "slotomania");
   const dlHours = isFinance() && !isClient();
-  const hoursProjectName = (t) => (dlHours ? listNameHtml(t) : escapeHtml(t.name));
+  const hoursProjectName = (t) => (dlHours ? (isPhone() ? phoneListNameHtml(t) : listNameHtml(t)) : escapeHtml(t.name));
   const hoursProjectLabel = dlHours ? "Project" : `${year} project`;
   const sectionHtml = (sec) => {
     const rows = sec.rows
@@ -15814,6 +15855,13 @@ function paintOwnerFinance(snap) {
           ? escapeHtml(row.invoiceLabel || row.invoiceId || "—")
           : `<select data-owner-match="${escapeHtml(row.id)}"><option value="">— invoice —</option>${invOptions}</select>`;
       const payer = row.payer === "playtika_payer" ? "Playtika" : row.payer === "superplay" ? "SuperPlay" : row.payer || "";
+      if (isPhone()) {
+        const sub = [payer, row.description].filter(Boolean).join(" · ");
+        return `<tr class="bank-inflow">
+        <td>${escapeHtml(fmtOwnerWhen(row.at))}<small class="bank-iban">${escapeHtml(sub)}</small></td>
+        <td class="num">${fmtOwnerMoney(row.amount, row.currency)}<small class="bank-iban">${badge}</small></td>
+      </tr>`;
+      }
       return `<tr>
         <td>${escapeHtml(fmtOwnerWhen(row.at))}<div class="muted">${escapeHtml(row.description || "")}</div></td>
         <td>${escapeHtml(payer)}</td>
@@ -15857,23 +15905,33 @@ function paintOwnerFinance(snap) {
     return `${iban.slice(0, 4)} •••• ${iban.slice(-4)}`;
   };
   const accountsTable = (snap.accounts || [])
-    .map(
-      (a) => `<tr>
-        <td>${escapeHtml((a.label || "").replace(/ФОП/g, "FOP") || a.currency || "FOP")}</td>
-        <td class="mono">${escapeHtml(maskIban(a.iban))}</td>
+    .map((a) => {
+      const label = escapeHtml((a.label || "").replace(/ФОП/g, "FOP") || a.currency || "FOP");
+      const iban = escapeHtml(maskIban(a.iban));
+      if (isPhone()) {
+        return `<tr>
+        <td>${label}<small class="bank-iban">${iban}</small></td>
+        <td class="num">${fmtOwnerMoney(a.balanceMoney, a.currency)}</td>
+      </tr>`;
+      }
+      return `<tr>
+        <td>${label}</td>
+        <td class="mono">${iban}</td>
         <td class="num">${fmtOwnerMoney(a.balanceMoney, a.currency)}</td>
         <td class="num">${a.currency === "UAH" ? "—" : fmtOwnerMoney(a.uahEquiv, "UAH")}</td>
-      </tr>`,
-    )
+      </tr>`;
+    })
     .join("") || `<tr><td colspan="4" class="muted">No FOP accounts</td></tr>`;
 
+  const bankWhen = escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt));
   root.innerHTML = `<div class="owner-fin calm-bank">
     <div class="owner-fin-head">
-      <div class="owner-fin-meta">${sampleBank ? `<span class="bank-example">Example figures</span>` : ""}Updated ${escapeHtml(fmtOwnerWhen(snap.updatedAt || snap.balancesAt))}</div>
+      <div class="owner-fin-meta">${sampleBank ? `<span class="bank-example">Example figures</span>` : ""}Updated ${bankWhen}</div>
       <div class="owner-fin-actions">
         <button type="button" class="btn primary" id="ownerFinSync">Sync Monobank</button>
       </div>
     </div>
+    ${isPhone() ? `<p class="bank-updated">Updated ${bankWhen}</p>` : ""}
     <div class="fin-kpis owner-fin-hero">
       <div class="kpi is-hero${mineNeg ? " is-neg" : ""}"><span>Yours after debt and reserve</span><b>${fmtOwnerMoney(snap.mineUah, "UAH")}</b><small>what you can take</small></div>
       <div class="kpi"><span>On FOP accounts</span><b>${fmtOwnerMoney(snap.totalOnAccountsUah, "UAH")}</b><small>${(snap.accounts || []).length} accounts</small></div>
@@ -15886,7 +15944,11 @@ function paintOwnerFinance(snap) {
     </div>
     <div class="bank-block">
       <div class="hours-group-h">Accounts</div>
-      <div class="fin-scroll"><table class="owner-fin-table fin-table"><thead><tr><th>Account</th><th>IBAN</th><th class="num">Balance</th><th class="num">In ₴</th></tr></thead><tbody>${accountsTable}</tbody></table></div>
+      <div class="fin-scroll"><table class="owner-fin-table fin-table"><thead><tr>${
+        isPhone()
+          ? `<th>Account</th><th class="num">Balance</th>`
+          : `<th>Account</th><th>IBAN</th><th class="num">Balance</th><th class="num">In ₴</th>`
+      }</tr></thead><tbody>${accountsTable}</tbody></table></div>
     </div>
     <div class="bank-block">
       <div class="hours-group-h">Owed to team <span>from Payouts</span></div>
@@ -15897,6 +15959,11 @@ function paintOwnerFinance(snap) {
       <div class="fin-scroll"><table class="owner-fin-table fin-table"><thead><tr><th>Date</th><th>Payer</th><th class="num">Amount</th><th>Matched</th></tr></thead><tbody>${inflows}</tbody></table></div>
     </div>
   </div>`;
+
+  if (isPhone() && state.view === "ownerFinance") {
+    const title = document.querySelector(".board-title");
+    if (title) title.innerHTML = sampleBank ? `Bank <span class="bank-example">Example figures</span>` : "Bank";
+  }
 
   $("ownerFinSync")?.addEventListener("click", async () => {
     toast("Sync Monobank…");
@@ -16098,7 +16165,7 @@ function hoursSummaryStripHtml() {
   return `<div class="hours-kpis fin-kpis">
       <div class="kpi is-hero"><span>Playtika · hour bank</span><b>${escapeHtml(leftLabel)}</b>${bankNote ? `<small>${escapeHtml(bankNote)}</small>` : ""}</div>
       <div class="kpi"><span>Hours this month</span><b>${fmtHour(hours)} h</b><small>${fmtReportNum(shifts, 1)} shifts · ${monthRows.length} projects</small></div>
-      <div class="kpi"><span>Slotomania</span><b>${fmtReportNum(slotHours, 1)} h</b><small>hours this month</small></div>
+      <div class="kpi"><span>Slotomania</span><b>${fmtHour(slotHours)} h</b><small>hours this month</small></div>
     </div>`;
 }
 
@@ -16127,7 +16194,7 @@ function hoursAllBodyHtml() {
         const body = sec.rows
           .map(
             (t) =>
-              `<tr class="sp-row"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${listNameHtml(t)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num sp-hours">${fmtHour(hoursOf(t))}</td></tr>`
+              `<tr class="sp-row"><td class="sp-name" data-tip="${escapeHtml(t.name)}">${isPhone() ? phoneListNameHtml(t) : listNameHtml(t)}</td><td class="sp-st">${statusChip(t)}</td><td class="sp-num sp-shifts">${fmtReportNum(t.shifts, 3)}</td><td class="sp-num sp-hours">${fmtHour(hoursOf(t))}</td></tr>`
           )
           .join("");
         return `<div class="hours-group">
@@ -18607,8 +18674,9 @@ function paintCardD3(t) {
     });
   }
 
-  // 2. Nav: no second Save; Mark Closed / Delete move into ⋯.
-  $("saveTaskNav")?.setAttribute("hidden", "");
+  // 2. Nav: desktop hides the second Save; phone keeps × / short name / Save / ⋯.
+  if (isPhone()) $("saveTaskNav")?.removeAttribute("hidden");
+  else $("saveTaskNav")?.setAttribute("hidden", "");
   const navEl = d.querySelector(".drawer-nav");
   const closeBtn = $("closeOne");
   const delBtn = $("deleteTask");
@@ -19324,14 +19392,15 @@ function openTask(id) {
         <button type="button" class="btn primary card-save" id="saveTask" disabled>Save</button>`
         : "";
   const cardParts = pipeTaskParts(t);
-  const cardCode = String(t.name || "").includes("_") ? String(t.name).split("_")[0] : "";
+  const cardCode = cardParts.code || (String(t.name || "").match(/^(\d{2,4})[-_]/) || [])[1] || "";
   const cardLine = isPlayables(t) ? "Playables" : "MGX";
   const cardKicker = [cardCode, clientMeta(taskClient || activeClientId()).label, cardLine].filter(Boolean).join(" · ");
-  const shownName = t.name || cardParts.title;
+  const shownName = phone ? phoneShortTitle(t) : t.name || cardParts.title;
   const titleHtml = canOps()
     ? `<h2 class="task-name-display" id="stNameDisplay" data-tip="Click to edit" tabindex="0">${escapeHtml(shownName)}</h2>
+      ${phone ? `<p class="drawer-full-name">${escapeHtml(t.name || "")}</p>` : ""}
       <input id="stName" class="task-name-edit" value="${escapeHtml(t.name)}" spellcheck="false" aria-label="Project name" hidden />`
-    : `<h2>${escapeHtml(shownName)}</h2>`;
+    : `<h2>${escapeHtml(shownName)}</h2>${phone ? `<p class="drawer-full-name">${escapeHtml(t.name || "")}</p>` : ""}`;
   const due = deadlineMark(t);
   const dueBits = String(due.iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   const dueMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -19349,7 +19418,7 @@ function openTask(id) {
   $("drawer").innerHTML = `
     <div class="drawer-nav">
       <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
-      <strong>Task</strong>
+      <strong>${phone ? escapeHtml(phoneShortTitle(t)) : "Task"}</strong>
       <button type="button" class="drawer-nav-save" id="saveTaskNav">Save</button>
     </div>
     <div class="drawer-head">
@@ -19455,6 +19524,7 @@ function openTask(id) {
     btn?.classList.toggle("is-ready", dirty);
     const navSave = $("saveTaskNav");
     if (navSave) navSave.disabled = !dirty;
+    $("drawer")?.classList.toggle("is-dirty", Boolean(dirty || noteDraft() || uploadsBusy()));
   }
   let linkTimer = 0;
   const savePerformerLink = () => {
@@ -20995,7 +21065,14 @@ function openTask(id) {
       }
     });
     nameInput.addEventListener("blur", () => {
-      nameDisplay.textContent = pipeTaskParts({ name: nameInput.value || t.name }).title || nameInput.value || t.name;
+      const next = nameInput.value || t.name;
+      nameDisplay.textContent = isPhone()
+        ? phoneShortTitle({ name: next })
+        : pipeTaskParts({ name: next }).title || next;
+      const navName = $("drawer")?.querySelector(".drawer-nav strong");
+      if (isPhone() && navName) navName.textContent = phoneShortTitle({ name: next });
+      const full = $("drawer")?.querySelector(".drawer-full-name");
+      if (full) full.textContent = next;
       nameInput.hidden = true;
       nameDisplay.hidden = false;
     });
@@ -21057,7 +21134,23 @@ function openTask(id) {
     $("drawer")?.querySelectorAll(".play-seat-row input[type='number']").forEach((inp) => {
       inp.readOnly = true;
     });
+    const copy = $("copyOne");
+    const pinActs = $("drawer")?.querySelector(".pin-actions");
+    if (copy && pinActs && copy.parentElement !== pinActs) pinActs.appendChild(copy);
+    const attach = $("drawer")?.querySelector(".pin-compose .notes-attach, #pinFold .notes-attach");
+    if (attach && pinActs && attach.parentElement !== pinActs) pinActs.appendChild(attach);
+    $("drawer")?.querySelector(".card-ops-actions")?.classList.toggle(
+      "is-empty",
+      !$("drawer")?.querySelector(".card-ops-actions")?.querySelector("button, a"),
+    );
   }
+  cardBaseline = cardFingerprint();
+  refreshCardActions();
+  requestAnimationFrame(() => {
+    if (state.openId !== id) return;
+    cardBaseline = cardFingerprint();
+    refreshCardActions();
+  });
 }
 
 let drawerKbdTimer = 0;
