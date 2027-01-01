@@ -497,7 +497,10 @@
   LG.sheet = (function () {
     const stack = [];
     let scrim = null;
+    let engineOn = false;
+    let drag = null;
     const phone = () => doc.documentElement.classList.contains("phone-ui");
+    const handleSel = ".lg-sheet-grab, .lg-sheet-head, .phone-show-grab, .phone-show-head, .drawer-nav, .drawer-head, .status-pop-head, .phone-card-grab";
     function waitMs() {
       const raw = String(getComputedStyle(doc.documentElement).getPropertyValue("--lg-t-sheet") || "").trim();
       const n = parseFloat(raw);
@@ -528,6 +531,12 @@
       el.classList.remove("is-anim");
       el.style.transform = "translateY(" + y + "px)";
       el._sheetY = y;
+    }
+    function scrollBody(el) {
+      if (!el) return null;
+      const hinted = el._sheetOpts && el._sheetOpts.scroll;
+      if (hinted && hinted.isConnected && el.contains(hinted)) return hinted;
+      return el.querySelector(".lg-sheet-body");
     }
     function hold(el, opts) {
       if (!el || !phone()) return;
@@ -568,6 +577,7 @@
         done && done();
         return;
       }
+      if (drag && drag.el === el) drag = null;
       clearDrag(el);
       el.classList.add("is-anim");
       el.classList.remove("is-open");
@@ -589,94 +599,92 @@
       }
       close(el, opts.onClose);
     }
+    function startDrag(el, clientY, target) {
+      if (!el || !el.classList.contains("is-open")) return;
+      const body = scrollBody(el);
+      const onHandle = Boolean(target && target.closest && target.closest(handleSel) && el.contains(target.closest(handleSel)));
+      const onBody = Boolean(body && (body === target || body.contains(target)));
+      const bodyTop = body ? body.getBoundingClientRect().top : el.getBoundingClientRect().bottom;
+      const onTop = clientY < bodyTop;
+      if (!onHandle && !onTop && !(onBody && body.scrollTop <= 0)) return;
+      drag = {
+        el,
+        fromBody: Boolean(onBody && !onHandle && !onTop),
+        sy: clientY,
+        y0: el._sheetY || 0,
+        lastY: clientY,
+        lastT: performance.now(),
+        vel: 0,
+      };
+      el.classList.remove("is-anim");
+    }
+    function moveDrag(clientY, ev) {
+      if (!drag) return;
+      const el = drag.el;
+      const body = scrollBody(el);
+      const dy = clientY - drag.sy;
+      if (drag.fromBody) {
+        if (dy < 0 || (body && body.scrollTop > 0)) {
+          drag = null;
+          clearDrag(el);
+          el.classList.add("is-open");
+          return;
+        }
+        if (ev && ev.cancelable) ev.preventDefault();
+      } else if (ev && ev.cancelable) {
+        ev.preventDefault();
+      }
+      let y = drag.y0 + dy;
+      if (y < 0) y = y * 0.25;
+      dragTo(el, y);
+      const t = performance.now();
+      drag.vel = (clientY - drag.lastY) / Math.max(1, t - drag.lastT);
+      drag.lastY = clientY;
+      drag.lastT = t;
+    }
+    function endDrag() {
+      if (!drag) return;
+      const el = drag.el;
+      const vel = drag.vel;
+      drag = null;
+      const hgt = el.offsetHeight || 1;
+      const y = el._sheetY || 0;
+      if (vel > 0.5 || y > hgt / 3) requestClose(el);
+      else {
+        clearDrag(el);
+        el.classList.add("is-anim", "is-open");
+      }
+    }
+    function ensureEngine() {
+      if (engineOn) return;
+      engineOn = true;
+      window.addEventListener("pointermove", (e) => {
+        if (drag) moveDrag(e.clientY, e);
+      });
+      window.addEventListener("pointerup", endDrag);
+      window.addEventListener("pointercancel", endDrag);
+      window.addEventListener("touchmove", (e) => {
+        if (!drag) return;
+        const t = e.touches[0];
+        if (t) moveDrag(t.clientY, e);
+      }, { passive: false });
+      window.addEventListener("touchend", endDrag);
+      window.addEventListener("touchcancel", endDrag);
+    }
     function bind(el, opts) {
       if (!el) return;
       el._sheetOpts = opts || el._sheetOpts || {};
+      ensureEngine();
       if (el.dataset.lgSheetBound === "1") return;
       el.dataset.lgSheetBound = "1";
-      const scrollEl = () => (el._sheetOpts && el._sheetOpts.scroll) || el.querySelector(".lg-sheet-body, .drawer-body, .status-pop-grid") || el;
-      let active = false;
-      let fromBody = false;
-      let sy = 0;
-      let y0 = 0;
-      let lastY = 0;
-      let lastT = 0;
-      let vel = 0;
-      const handleSel = ".lg-sheet-grab, .lg-sheet-head, .phone-show-grab, .phone-show-head, .drawer-nav, .drawer-head, .status-pop-head, .phone-card-grab";
-      const down = (clientY, target) => {
-        const body = scrollEl();
-        const onHandle = target && target.closest && target.closest(handleSel);
-        const onBody = body && (body === target || body.contains(target));
-        if (!onHandle && !(onBody && body.scrollTop <= 0)) return;
-        if (onBody && !onHandle && body.scrollTop > 0) return;
-        fromBody = Boolean(onBody && !onHandle);
-        active = true;
-        sy = lastY = clientY;
-        y0 = el._sheetY || 0;
-        lastT = performance.now();
-        vel = 0;
-        el.classList.remove("is-anim");
-      };
-      const move = (clientY, ev) => {
-        if (!active) return;
-        const body = scrollEl();
-        const dy = clientY - sy;
-        if (fromBody) {
-          if (dy < 0 || (body && body.scrollTop > 0)) {
-            active = false;
-            clearDrag(el);
-            el.classList.add("is-open");
-            return;
-          }
-          if (ev && ev.cancelable) ev.preventDefault();
-        }
-        let y = y0 + dy;
-        if (y < 0) y = y * 0.25;
-        dragTo(el, y);
-        const t = performance.now();
-        vel = (clientY - lastY) / Math.max(1, t - lastT);
-        lastY = clientY;
-        lastT = t;
-      };
-      const up = () => {
-        if (!active) return;
-        active = false;
-        const hgt = el.offsetHeight || 1;
-        const y = el._sheetY || 0;
-        if (vel > 0.5 || y > hgt / 3) requestClose(el);
-        else {
-          clearDrag(el);
-          el.classList.add("is-anim", "is-open");
-        }
-      };
       el.addEventListener("pointerdown", (e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
-        down(e.clientY, e.target);
+        startDrag(el, e.clientY, e.target);
       });
-      window.addEventListener("pointermove", (e) => {
-        if (active && !fromBody) move(e.clientY, e);
-      });
-      window.addEventListener("pointerup", () => {
-        if (!fromBody) up();
-      });
-      window.addEventListener("pointercancel", () => {
-        if (!fromBody) up();
-      });
-      const body = scrollEl();
-      if (body && body !== el) {
-        body.addEventListener("touchstart", (e) => {
-          const t = e.touches[0];
-          if (t) down(t.clientY, e.target);
-        }, { passive: true });
-        body.addEventListener("touchmove", (e) => {
-          if (!active || !fromBody) return;
-          const t = e.touches[0];
-          if (t) move(t.clientY, e);
-        }, { passive: false });
-        body.addEventListener("touchend", () => {
-          if (fromBody) up();
-        });
-      }
+      el.addEventListener("touchstart", (e) => {
+        const t = e.touches[0];
+        if (t) startDrag(el, t.clientY, e.target);
+      }, { passive: true });
     }
     return { open, hold, close, requestClose, bind, stack };
   })();

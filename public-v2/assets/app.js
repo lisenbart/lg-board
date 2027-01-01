@@ -1556,9 +1556,16 @@ function fillDeskHopMenu(html) {
   const menu = deskHopMenuEl();
   if (!menu) return null;
   menu.hidden = false;
-  menu.innerHTML = isPhone()
-    ? `<div class="lg-sheet-grab"><i class="lg-sheet-bar"></i></div><div class="lg-sheet-head"><b>Profile</b><span class="lg-sheet-hint">swipe down to close</span></div><div class="lg-sheet-body">${html}</div>`
-    : html;
+  if (isPhone()) {
+    let body = menu.querySelector(".lg-sheet-body");
+    if (!body) {
+      menu.innerHTML = `<div class="lg-sheet-grab"><i class="lg-sheet-bar"></i></div><div class="lg-sheet-head"><b>Profile</b><span class="lg-sheet-hint">swipe down to close</span></div><div class="lg-sheet-body"></div>`;
+      body = menu.querySelector(".lg-sheet-body");
+    }
+    body.innerHTML = html;
+  } else {
+    menu.innerHTML = html;
+  }
   placeDeskHopMenu();
   if (isPhone() && window.LG?.sheet) {
     menu.classList.add("lg-sheet");
@@ -2516,7 +2523,7 @@ function linkRowHtml({ id, value, placeholder, canPaste, emptyText, updatedAt })
       ? `<input class="link-row-input is-ro" value="${escapeHtml(raw)}" readonly tabindex="0" aria-label="Link" />`
       : "";
   const clear = canPaste
-    ? `<button type="button" class="link-clear" data-link-clear="${escapeHtml(id)}" aria-label="Clear link"${raw ? "" : " hidden"}>×</button>`
+    ? `<button type="button" class="link-clear" data-link-clear="${escapeHtml(id)}" aria-label="Clear link"${raw ? "" : " hidden"}>${isPhone() ? "Clear" : "×"}</button>`
     : "";
   const pasteBtn = canPaste
     ? `<button type="button" class="link-paste" data-link-paste="${escapeHtml(id)}">Paste</button>`
@@ -5577,25 +5584,31 @@ function phoneShowHtml(focusFilters) {
     kind === "queue" && !isPerformer()
       ? `<div class="phone-show-lab" id="phoneShowFilters">Filter</div><div class="phone-show-filters">${phoneFilterChipsHtml()}</div>`
       : "";
-  return `<div class="phone-show-sheet lg-sheet" role="dialog" aria-label="Show">
-      <div class="lg-sheet-grab phone-show-grab" aria-hidden="true"><i class="lg-sheet-bar"></i></div>
-      <div class="lg-sheet-head phone-show-head"><b>Show</b><span class="lg-sheet-hint">swipe down to close</span></div>
-      <div class="lg-sheet-body">
-      <div class="phone-show-lab">Client</div>
+  return `<div class="phone-show-lab">Client</div>
       <div class="phone-show-list">${clientBlock}</div>
       ${lineBlock}
       <div class="phone-show-lab">Month</div>
       <div class="phone-show-month"><button type="button" data-show-month="-1" aria-label="Previous month">‹</button><span class="phone-show-month-name lg-month-name">${escapeHtml(monthName)}</span><button type="button" data-show-month="1" aria-label="Next month">›</button></div>
       ${filters}
-      <button type="button" class="phone-show-done">Done</button>
-      </div>
+      <button type="button" class="phone-show-done">Done</button>`;
+}
+function ensurePhoneShowSheet(bg) {
+  let sheet = bg.querySelector(".phone-show-sheet");
+  if (sheet) return sheet;
+  bg.innerHTML = `<div class="phone-show-sheet lg-sheet" role="dialog" aria-label="Show">
+      <div class="lg-sheet-grab phone-show-grab" aria-hidden="true"><i class="lg-sheet-bar"></i></div>
+      <div class="lg-sheet-head phone-show-head"><b>Show</b><span class="lg-sheet-hint">swipe down to close</span></div>
+      <div class="lg-sheet-body"></div>
     </div>`;
+  return bg.querySelector(".phone-show-sheet");
 }
 function paintPhoneShowSheet(focusFilters) {
   const bg = document.getElementById("phoneShowSheet");
   if (!bg) return;
-  const wasOpen = Boolean(bg.querySelector(".phone-show-sheet.is-open"));
-  bg.innerHTML = phoneShowHtml(focusFilters);
+  const sheet = ensurePhoneShowSheet(bg);
+  const wasOpen = Boolean(sheet?.classList.contains("is-open"));
+  const body = sheet?.querySelector(".lg-sheet-body");
+  if (body) body.innerHTML = phoneShowHtml(focusFilters);
   bindPhoneShowSheet(bg, focusFilters, wasOpen);
 }
 function bindPhoneShowSheet(bg, focusFilters, alreadyOpen) {
@@ -19385,13 +19398,28 @@ function paintCardD3(t) {
       pop.appendChild(b);
     });
     const btn = wrap.querySelector(".d3-more-btn");
+    const home = d.querySelector(".card-ops-actions") || d.querySelector(".drawer-actions-main") || d;
+    const parkMore = () => {
+      [closeBtn, delBtn].filter(Boolean).forEach((b) => home.appendChild(b));
+    };
+    const fillMore = () => {
+      [closeBtn, delBtn].filter(Boolean).forEach((b) => pop.appendChild(b));
+    };
+    if (isPhone()) parkMore();
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       pop.hidden = !pop.hidden;
+      if (isPhone()) {
+        if (pop.hidden) parkMore();
+        else fillMore();
+      }
       btn.setAttribute("aria-expanded", pop.hidden ? "false" : "true");
     });
     d.addEventListener("click", (e) => {
-      if (!wrap.contains(e.target)) pop.hidden = true;
+      if (!wrap.contains(e.target)) {
+        pop.hidden = true;
+        if (isPhone()) parkMore();
+      }
     });
     navEl.appendChild(wrap);
   }
@@ -20135,6 +20163,7 @@ function openTask(id) {
       ${phone ? `<span class="lg-sheet-hint">swipe down to close</span>` : ""}
       <button type="button" class="drawer-nav-save" id="saveTaskNav" hidden>Save</button>
     </div>
+    ${phone ? `<div class="lg-sheet-body">` : ""}
     <div class="drawer-head">
       <p class="drawer-kicker">${escapeHtml(cardKicker)}</p>
       <span class="pill line-${escapeHtml(taskLine(t) || t.line || "")} drawer-line-tag">${escapeHtml(taskLine(t) || t.line || "")}</span>
@@ -20174,6 +20203,7 @@ function openTask(id) {
         ${phone ? "" : endActions}
       </div>
     </div>
+    ${phone ? `</div>` : ""}
     ${
       phone
         ? `<div class="phone-card-bar">
@@ -22004,12 +22034,11 @@ function openTask(id) {
   paintCardD3Final(t);
   if (isPhone() && window.LG?.sheet) {
     const drawer = $("drawer");
-    const body = drawer?.querySelector(".drawer-body");
-    if (body) body.classList.add("lg-sheet-body");
+    const body = drawer?.querySelector(".lg-sheet-body");
     const already = drawer?.classList.contains("is-open");
     const opts = {
       full: true,
-      scroll: body || drawer,
+      scroll: body,
       beforeClose: () => {
         const dirty = typeof state.cardChanged === "function" && state.cardChanged();
         const notePending = typeof state.noteDraft === "function" && state.noteDraft();

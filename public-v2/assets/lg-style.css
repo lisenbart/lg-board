@@ -822,8 +822,8 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
     right: 0;
     bottom: 0;
     border-radius: 16px 16px 0 0;
-    padding: 8px 0 0;
-    max-height: min(72dvh, calc(100dvh - 24px));
+    padding: 0;
+    max-height: calc(100dvh - 52px);
     display: flex;
     flex-direction: column;
   }
@@ -832,8 +832,6 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
     display: flex;
     align-items: center;
     justify-content: center;
-    position: sticky;
-    bottom: 0;
     flex: none;
     height: var(--lg-row-menu);
     margin: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
@@ -971,13 +969,12 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
   html.phone-ui .phone-show-bg { position: fixed; inset: 0; z-index: 1200; background: var(--lg-scrim); display: flex; align-items: flex-end; }
   html.phone-ui .phone-show-sheet {
     width: 100%;
-    max-height: 86dvh;
-    overflow: auto;
+    max-height: calc(100dvh - 52px);
+    overflow: hidden;
     background: var(--lg-card);
     border-radius: 16px 16px 0 0;
-    padding: 8px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px));
   }
-  html.phone-ui .phone-show-grab { width: 36px; height: 5px; border-radius: 3px; background: var(--lg-line-input); margin: 4px auto 6px; }
   html.phone-ui .phone-show-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 10px; }
   html.phone-ui .phone-show-head b { font-size: 17px; }
   html.phone-ui .phone-show-head span { color: var(--lg-ink-3); font-size: 13px; }
@@ -1099,13 +1096,10 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
   html.phone-ui .phone-hours-name { flex: 1 1 0; min-width: 0; font-size: 16px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
   html.phone-ui .phone-hours-num { flex: none; font-size: 17px; font-weight: 700; }
   html.phone-ui .phone-hours-row { align-items: center; }
-  html.phone-ui .phone-card-grab { flex: none; width: 36px; height: 5px; min-height: 5px; border-radius: 3px; background: var(--lg-line-input); margin: 8px auto 0; }
+  html.phone-ui .phone-card-grab { flex: none; }
   html.phone-ui .phone-card-bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 6;
+    position: relative;
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--lg-tap-gap);
@@ -1114,7 +1108,6 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
     background: var(--lg-card);
     border-top: 1px solid var(--lg-line);
   }
-  html.phone-ui.card-open #drawer.d3 { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   html.phone-ui .drawer-meta-strip .meta-stat,
   html.phone-ui .drawer-meta-strip .urgent-flag {
     min-height: var(--lg-tap);
@@ -1249,7 +1242,10 @@ html.phone-ui .lg-sheet {
   z-index: 1210;
   display: flex;
   flex-direction: column;
+  height: auto;
+  min-height: calc(var(--lg-row-phone) * 5);
   max-height: calc(100dvh - 52px);
+  overflow: hidden;
   background: var(--lg-card);
   border-radius: 16px 16px 0 0;
   box-shadow: var(--lg-shadow-modal);
@@ -1286,6 +1282,7 @@ html.phone-ui .lg-sheet-head {
   padding: 10px 16px 8px;
   touch-action: none;
 }
+html.phone-ui .lg-sheet .drawer-head { touch-action: none; }
 html.phone-ui .lg-sheet-head b { font-size: 17px; font-weight: 700; }
 html.phone-ui .lg-sheet-hint {
   margin-left: auto;
@@ -1294,11 +1291,15 @@ html.phone-ui .lg-sheet-hint {
   font-weight: 500;
 }
 html.phone-ui .lg-sheet-body {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+html.phone-ui .lg-sheet.is-full .lg-sheet-body {
+  flex: 1 1 auto;
 }
 html.phone-ui .phone-show-bg {
   background: transparent;
@@ -1320,7 +1321,11 @@ html.phone-ui .status-pop-bg.show {
 html.phone-ui #drawer.lg-sheet {
   position: fixed;
   background: var(--lg-bg);
-  transition: transform var(--lg-t-sheet) var(--lg-ease);
+}
+html.phone-ui .lg-sheet textarea,
+html.phone-ui .lg-sheet .pin-edit,
+html.phone-ui .lg-sheet .notes-at-menu {
+  overflow: clip;
 }
 html.phone-ui .status-pop.lg-sheet .status-pop-actions-foot,
 html.phone-ui .lg-menu.lg-sheet .lg-sheet-cancel {
