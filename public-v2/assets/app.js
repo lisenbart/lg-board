@@ -5283,10 +5283,10 @@ function phoneCardHtml(t) {
   const cue = clientCue(t);
   const pillCls = statusPillClass(t);
   // Status chip only opens the status pop — never a dead span that opens the card.
-  const chip = `<button type="button" class="pill ${pillCls} status-pop-btn phone-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" data-tip="${escapeHtml(spec.title)}">${escapeHtml(spec.label)}<i class="phone-status-caret" aria-hidden="true">▾</i></button>`;
+  const chip = `<span class="pill ${pillCls} phone-status">${escapeHtml(spec.label)}<i class="phone-status-caret" aria-hidden="true">▾</i></span>`;
   const closedCls = isClosedTask(t) ? " is-closed" : "";
   return `<div class="phone-card tone-${escapeHtml(isPlayables(t) ? playableStatusKey(t) : t.studioStatus || "new")}${isUrgent(t) ? " is-urgent" : ""}${turnClass(t)}${cue ? " has-note" : ""}${closedCls}" data-id="${escapeHtml(t.id)}" role="button" tabindex="0">
-    <span class="phone-card-status" data-id="${escapeHtml(t.id)}" data-status-pop="1">${chip}</span>
+    <button type="button" class="phone-card-status" data-id="${escapeHtml(t.id)}" data-status-pop="1" aria-label="${escapeHtml(spec.title)}">${chip}</button>
     <span class="phone-card-copy">
       <span class="phone-card-name" data-tip="${escapeHtml(t.name)}">${flag}${phoneListNameHtml(t)}</span>
       <span class="phone-card-go" aria-hidden="true">›</span>
@@ -5591,7 +5591,7 @@ function renderPhoneBar() {
     if (queueView) {
       const dir = state.direction === "playables" ? "Playables" : "MGX";
       const cid = activeClientId();
-      menu.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)}`;
+      menu.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i><span class="phone-menu-name">${escapeHtml(clientMeta(cid).label)}</span><i class="phone-menu-caret" aria-hidden="true">▾</i>`;
     }
   }
   const searchBtn = $("phoneSearch");
@@ -19097,6 +19097,8 @@ function paintCardD3(t) {
     if (lbl) lbl.textContent = "Studio · DL";
     lbl ? lbl.after(month) : fin.prepend(month);
   }
+  const finHead = body.querySelector(".help-split.play-finance > label");
+  if (finHead) finHead.textContent = "Studio · DL";
   // Whatever is left in card-ops (e.g. Shifts for SuperPlay MGX) is billing too — same block.
   const finEl = body.querySelector(".help-split.play-finance");
   if (cardOps && finEl && ops) cardOps.querySelectorAll(":scope > .ops-item").forEach((it) => finEl.appendChild(it));

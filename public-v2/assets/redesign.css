@@ -693,7 +693,7 @@ html.phone-ui .topbar { border-bottom: 1px solid var(--line); background: var(--
 html.phone-ui .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 !important; min-height: 0; }
 html.phone-ui .board-overline { order: 1; }
 html.phone-ui .title-stack { order: 5; width: 100%; margin: 10px 0 4px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-html.phone-ui .phone-menu-btn { order: 1; max-width: calc(100% - 148px); display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: var(--lg-r-round); background: transparent; padding: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--rd-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.phone-ui .phone-menu-btn { order: 1; max-width: calc(100% - 148px); display: inline-flex; align-items: center; gap: 6px; border: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--lg-ink); white-space: nowrap; }
 html.phone-ui .phone-client-dot, html.phone-ui .phone-menu-btn .client-dot { width: 8px; height: 8px; border-radius: var(--lg-r-round); display: inline-block; flex: none; }
 html.phone-ui.phone-plain-top .board-overline { display: block !important; order: 1; font-size: 15px; font-weight: 600; color: var(--rd-ink); line-height: 32px; }
 html.phone-ui:not(.phone-plain-top) .board-overline { display: none !important; }
@@ -791,7 +791,7 @@ html.phone-ui .status-pop-actions-foot { display: none !important; }
 html.phone-ui .drawer, html.phone-ui #drawer.drawer { width: 100% !important; max-width: none !important; height: 100% !important; background: var(--rd-bg) !important; display: flex; flex-direction: column; }
 html.phone-ui .drawer-nav { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 16px; background: var(--rd-bg); }
 html.phone-ui .drawer-nav strong { font-size: 15px; }
-html.phone-ui .drawer-x, html.phone-ui .drawer-nav-save { border: 0; background: transparent; color: var(--rd-accent); font: inherit; font-size: 16px; font-weight: 600; }
+html.phone-ui .drawer-nav-save { border: 0; background: transparent; color: var(--rd-accent); font: inherit; font-size: 16px; font-weight: 600; }
 html.phone-ui .drawer-head { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 2px; padding: 4px 16px 0; }
 
 html.phone-ui .phone-boards-title { display: block; width: 100%; font-size: 20px; line-height: 26px; font-weight: 700; text-align: left; color: var(--rd-ink) !important; }
@@ -1853,7 +1853,7 @@ html #drawer.d3 .d3-it .link-host { order: 2 !important; flex-basis: 100% !impor
 html #drawer.d3 .d3-it small { font-size: 12px !important; color: var(--f-faint) !important; }
 html #drawer.d3 .d3-it:not(.is-now):not(.is-fix) .link-row-field input { color: var(--d3-sub) !important; }
 html #drawer.d3 .d3-it:not(.is-now):not(.is-fix) .link-paste, html #drawer.d3 .d3-it:not(.is-now):not(.is-fix) .link-host { display: none !important; }
-html #drawer.d3 .d3-it .file-row, html #drawer.d3 .d3-it .pack-brief { margin-top: 8px !important; }
+html #drawer.d3 .d3-it .file-row, html:not(.phone-ui) #drawer.d3 .d3-it .pack-brief, html.phone-ui #drawer.d3 .d3-it .pack-brief:not(.link-open) { margin-top: 8px !important; }
 html #drawer.d3 .play-seat { display: block !important; background: var(--d3-card) !important; border: 0 !important; border-radius: 0 !important; margin: 0 !important; padding: 10px 14px 8px !important; border-top: 1px solid var(--d3-line) !important; box-shadow: none !important; }
 html #drawer.d3 .play-crew > label + .play-seat { border-top: 0 !important; }
 html #drawer.d3 .play-seat-head { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; margin: 0 0 8px !important; }
@@ -1917,7 +1917,7 @@ html #drawer.d3 .play-finance .status-hint { display: block !important; margin: 
 html #drawer.d3{--d3-r:var(--lg-r-lg);background:var(--d3-bg) !important;position:relative;width:500px;max-width:500px;padding:0;}
 
 html #drawer.d3 .drawer-body { background: var(--f-ground) !important; padding: 16px !important; row-gap: 18px !important; gap: 18px !important; display: flex !important; flex-direction: column !important; }
-html #drawer.d3 .drawer-nav{position:relative;display:flex;align-items:center;justify-content:space-between;height:48px !important;padding:0 16px !important;background:var(--lg-card) !important;border-bottom:1px solid var(--f-line) !important;}
+html:not(.phone-ui) #drawer.d3 .drawer-nav{position:relative;display:flex;align-items:center;justify-content:space-between;height:48px !important;padding:0 16px !important;background:var(--lg-card) !important;border-bottom:1px solid var(--f-line) !important;}
 
 html #drawer.d3 .drawer-nav strong { font-size: 13px !important; font-weight: 600 !important; color: var(--f-meta) !important; }
 html:not(.phone-ui) #drawer.d3 #closeCard{width:32px !important;height:32px !important;min-width:32px !important;border-radius:var(--lg-r-md) !important;border:0 !important;background:var(--f-btn) !important;color:var(--f-ink2) !important;font-size:16px !important;font-weight:700 !important;padding:0 !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;box-shadow:none !important;}
@@ -1981,7 +1981,7 @@ html:not(.phone-ui) #drawer.d3 .pin-head.d3-bh,
 html:not(.phone-ui) #drawer.d3 #pinFold > .pin-head.d3-bh,
 html:not(.phone-ui) #drawer.d3 #notesFold > .notes-head.d3-bh,
 html:not(.phone-ui) #drawer.d3 .sl-money > h3 { min-height: 40px; }
-html #drawer.d3 .d3-blk > :not(.d3-bh):not(.pin-head):not(.notes-head),
+html #drawer.d3 .d3-blk > :not(.d3-bh):not(.pin-head):not(.notes-head):not(.d3-tl),
 html #drawer.d3 .sl-money > :not(h3) { padding-left: 14px; padding-right: 14px; }
 html #drawer.d3 .d3-blk > :last-child,
 html #drawer.d3 .sl-money > :last-child { padding-bottom: 12px; }
@@ -1994,7 +1994,7 @@ html #drawer.d3 #pinFold > .pin-head.d3-bh,
 html #drawer.d3 #notesFold > .notes-head.d3-bh,
 html #drawer.d3 .sl-money > h3 {
   display: flex !important; align-items: center !important; gap: 8px !important;
-  height: auto !important; margin: 0 !important; padding: 0 14px !important;
+  margin: 0 !important; padding: 0 14px !important;
   background: var(--lg-card) !important;
   border: 0 !important;
   border-bottom: 1px solid var(--lg-line-row) !important;
@@ -2038,7 +2038,8 @@ html #drawer.d3 .d3-notes > .notes-head .d3-cnt { order: 1; }
 html:not(.phone-ui) #drawer.d3 .d3-notes > .notes-head .notes-fold-btn { pointer-events: none; flex: 1 1 auto !important; width: auto !important; display: flex !important; align-items: center !important; gap: 8px !important; background: transparent !important; border: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important; box-shadow: none !important; order: 0; font-size: 11px !important; font-weight: 700 !important; letter-spacing: .06em !important; text-transform: uppercase !important; color: var(--lg-ink-3) !important; }
 html #drawer.d3 .d3-notes > .notes-head .notes-fold-btn > span:first-child { font-size: 11px !important; font-weight: 700 !important; letter-spacing: .06em !important; text-transform: uppercase !important; color: var(--lg-ink-3) !important; }
 html #drawer.d3 .d3-notes > .notes-head .notes-fold-btn .pin-fold-cue { letter-spacing: 0 !important; text-transform: none !important; color: var(--lg-plum) !important; font-weight: 600 !important; }
-html #drawer.d3 .d3-notes > .notes-head .notes-drive { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 600 !important; color: inherit !important; text-decoration: none !important; white-space: nowrap !important; margin-left: auto !important; order: 2; }
+html:not(.phone-ui) #drawer.d3 .d3-notes > .notes-head .notes-drive { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 600 !important; color: inherit !important; text-decoration: none !important; white-space: nowrap !important; margin-left: auto !important; order: 2; }
+html.phone-ui #drawer.d3 .d3-notes > .notes-head .notes-drive { text-transform: none; letter-spacing: 0; text-decoration: none; white-space: nowrap; margin-left: auto; order: 2; }
 html #drawer.d3 .d3-notes > .pin-preview { display: none !important; }
 html #drawer.d3 .d3-notes .notes-fold-body { display: block !important; padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; }
 html #drawer.d3 .d3-notes .notes-item { display: flex !important; flex-direction: column !important; gap: 4px !important; background: transparent !important; border: 0 !important; border-top: 1px solid var(--f-line) !important; border-radius: 0 !important; padding: 12px 16px !important; margin: 0 !important; box-shadow: none !important; cursor: pointer; }
@@ -2100,9 +2101,11 @@ html #drawer.d3 .d3-note-att .d3-note-folder { align-self: flex-start; }
 html #drawer.d3 .d3-note-pf { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--f-line); }
 html #drawer.d3 .d3-note-pos { font-size: 12px; font-weight: 600; color: var(--f-meta); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
 html #drawer.d3 .d3-note-del { color: var(--lg-red-ink) !important; }
-html #drawer.d3 .d3-files .d3-tl{position:relative;background:transparent !important;border-radius:0 !important;padding:4px 16px 4px 42px !important;margin:0 !important;box-shadow:none !important;}
+html #drawer.d3 .d3-files .d3-tl{position:relative;background:transparent !important;border-radius:0 !important;margin:0 !important;box-shadow:none !important;}
+html:not(.phone-ui) #drawer.d3 .d3-files .d3-tl{padding:4px 16px 4px 42px !important;}
 
-html #drawer.d3 .d3-tl:before{content:"";position:absolute;top:22px;bottom:22px;width:2px;background:var(--lg-line);left:21px !important;}
+html #drawer.d3 .d3-tl:before{content:"";position:absolute;top:22px;bottom:22px;width:2px;background:var(--lg-line);}
+html:not(.phone-ui) #drawer.d3 .d3-tl:before{left:21px;}
 
 html #drawer.d3 .d3-it{position:relative;padding:12px 0 !important;border-top:1px solid var(--f-line) !important;}
 
@@ -2377,8 +2380,6 @@ html.phone-ui #drawer .play-seat-row .lg-num-stp { display: none !important; }
 html.phone-ui #drawer .play-finance .ops-fix-month,
 html.phone-ui #drawer .play-finance .help-owner,
 html.phone-ui #drawer .play-finance .ops-item:has(input[type="number"]) { display: none !important; }
-html.phone-ui #drawer .play-finance > .d3-bh,
-html.phone-ui #drawer .play-finance > label { display: none !important; }
 html.phone-ui .owner-fin .bank-rate-row { display: none !important; }
 html.phone-ui .owner-fin,
 html.phone-ui .owner-fin .owner-fin-head,
@@ -2772,8 +2773,8 @@ html.phone-ui .board-overline {
   height: 44px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--lg-ink-3) !important;
 }
+html.phone-ui .board-overline { color: var(--lg-ink-3); }
 html.phone-ui .board-overline { display: inline-flex !important; align-items: center; gap: 8px; order: 1; }
 html.phone-ui:not(.phone-plain-top) .board-overline { display: none !important; }
 html.phone-ui .month-switch { height: 44px; border-radius: var(--lg-r-lg); }
@@ -2847,7 +2848,7 @@ html.phone-ui .toolbar #btnCreateTask { flex: none; height: 44px !important; min
 html.phone-ui .desk-toolbar .toolbar > .search-wrap .search { min-height: 44px; height: 44px; }
 html.phone-ui .desk-toolbar { display: flex !important; }
 
-html.phone-ui .phone-card-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+html.phone-ui .phone-card-copy { min-width: 0; }
 html.phone-ui .phone-card-name { font-size: 16px !important; font-weight: 600 !important; }
 html.phone-ui .phone-card-sub { display: block !important; font-size: 13px; color: var(--lg-ink-3); }
 html.phone-ui .phone-card-who { display: none !important; }
@@ -3245,8 +3246,6 @@ html.phone-ui #drawer.d3 #pinFold .notes-file-name {
   background: transparent !important;
   font-size: 14px !important;
 }
-html.phone-ui #drawer.d3 .d3-files .d3-tl { padding: 4px 0 !important; }
-html.phone-ui #drawer.d3 .d3-it:before { display: none; }
 html.phone-ui #drawer.d3 .d3-it .link-row {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) auto !important;

@@ -509,6 +509,14 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
     background: var(--lg-card);
     box-shadow: inset 0 0 0 1px var(--lg-line);
   }
+  html.phone-ui .phone-menu-btn {
+    width: max-content;
+    max-width: calc(100% - 148px);
+    color: var(--lg-ink);
+    overflow: visible;
+  }
+  html.phone-ui .phone-menu-caret { color: var(--lg-ink-2); font-style: normal; }
+  html.phone-ui .desk-toolbar { border: 0; margin-top: 0; padding-top: 0; }
   html.phone-ui .month-btn { width: var(--lg-tap); padding: 0; }
   html.phone-ui .phone-user-btn { width: var(--lg-tap); border-radius: var(--lg-r-round); }
   html.phone-ui .top-row { gap: var(--lg-tap-gap); }
@@ -533,29 +541,48 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
     box-sizing: border-box;
     cursor: pointer;
   }
+  html.phone-ui .phone-card .phone-card-status {
+    width: 148px;
+    min-width: 148px;
+    height: var(--lg-row-phone);
+    min-height: var(--lg-row-phone);
+    padding: 0 10px 0 12px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+  }
   html.phone-ui .phone-card .phone-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 128px;
     min-width: 128px;
     max-width: 128px;
-    height: var(--lg-tap);
-    min-height: var(--lg-tap);
+    height: 32px;
+    min-height: 32px;
+    padding: 0 8px;
     border-radius: 8px;
     font-size: 13px;
     font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
   }
-  html.phone-ui .phone-status-caret { font-style: normal; font-size: 10px; margin-left: 4px; }
+  html.phone-ui .phone-status-caret { font-style: normal; font-size: 10px; margin-left: 4px; flex: none; }
   html.phone-ui .phone-card-copy {
     flex: 1;
     min-width: 0;
     min-height: var(--lg-row-phone);
     display: flex;
+    flex-direction: row;
     align-items: center;
+    justify-content: flex-start;
     gap: 6px;
     padding: 0 12px 0 10px;
     border-left: 1px solid var(--lg-line-row);
   }
-  html.phone-ui .phone-card-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  html.phone-ui .phone-card-go { margin-left: auto; color: var(--lg-ink-4); font-size: 18px; }
+  html.phone-ui .phone-card-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.phone-ui .phone-card-go { margin-left: auto; flex: none; align-self: center; color: var(--lg-ink-4); font-size: 18px; line-height: 1; }
   html.phone-ui .status-pop-bg.show { align-items: stretch; justify-content: stretch; padding: 0; }
   html.phone-ui .status-pop {
     width: 100%;
@@ -613,21 +640,100 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
   html.phone-ui #drawer.d3 #closeCard,
   html.phone-ui #drawer.d3 .drawer-x,
   html.phone-ui #drawer.d3 .d3-more-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: var(--lg-tap);
     height: var(--lg-tap);
     min-width: var(--lg-tap);
     min-height: var(--lg-tap);
+    padding: 0;
+    border: 0;
     border-radius: var(--lg-r-round);
     background: var(--lg-fill-strong);
+    color: var(--lg-ink-2);
+    font-size: 18px;
+    line-height: 1;
   }
-  html.phone-ui #drawer.d3 .drawer-nav { display: flex; align-items: center; gap: var(--lg-tap-gap); }
+  html.phone-ui.card-open #drawer.drawer,
+  html.phone-ui #drawer.drawer {
+    overflow: auto;
+  }
+  html.phone-ui #drawer.d3 .drawer-nav {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: var(--lg-tap-gap);
+    background: var(--lg-card);
+    border-bottom: 1px solid var(--lg-line-row);
+  }
   html.phone-ui #drawer.d3 .drawer-nav strong { flex: 1; text-align: left; }
   html.phone-ui #drawer.d3 .drawer-nav-save { display: none; }
+  html.phone-ui #drawer.d3.is-dirty .drawer-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    background: var(--lg-card);
+    border-top: 1px solid var(--lg-line-row);
+  }
   html.phone-ui #drawer.d3 .btn,
   html.phone-ui #drawer.d3 .play-seat-add,
-  html.phone-ui #drawer.d3 .pill,
+  html.phone-ui #drawer.d3 .notes-attach,
   html.phone-ui #drawer.d3 .meta-stat,
-  html.phone-ui #drawer.d3 .notes-drive,
+  html.phone-ui #drawer.d3 .urgent-flag,
+  html.phone-ui #drawer.d3 .notes-loop-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: var(--lg-tap);
+    min-height: var(--lg-tap);
+    padding: 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+    text-align: center;
+  }
+  html.phone-ui #drawer.d3 .btn:not(.primary),
+  html.phone-ui #drawer.d3 .play-seat-add,
+  html.phone-ui #drawer.d3 .notes-attach {
+    border: 0;
+    border-radius: var(--lg-r-md);
+    background: var(--lg-fill);
+    color: var(--lg-ink);
+    box-shadow: none;
+  }
+  html.phone-ui #drawer.d3 .btn:not(.primary):disabled,
+  html.phone-ui #drawer.d3 .btn:not(.primary)[aria-disabled="true"],
+  html.phone-ui #drawer.d3 .play-seat-add:disabled {
+    background: var(--lg-fill);
+    color: var(--lg-ink-3);
+  }
+  html.phone-ui #drawer.d3 .btn.primary:disabled,
+  html.phone-ui #drawer.d3 .btn.primary[disabled] {
+    background: var(--lg-fill);
+    color: var(--lg-ink-3);
+  }
+  html.phone-ui #drawer.d3 #sendNote,
+  html.phone-ui #drawer.d3 #sendBrief {
+    width: auto;
+    min-width: var(--lg-tap);
+    margin-left: auto;
+    background: var(--lg-plum);
+    color: var(--lg-on);
+  }
+  html.phone-ui #drawer.d3 #sendNote:disabled,
+  html.phone-ui #drawer.d3 #sendBrief:disabled {
+    background: var(--lg-fill);
+    color: var(--lg-ink-3);
+  }
+  html.phone-ui #drawer.d3 .meta-stat,
+  html.phone-ui #drawer.d3 .urgent-flag {
+    border-radius: var(--lg-r-md);
+  }
+  html.phone-ui #drawer.d3 .pill,
   html.phone-ui #drawer.d3 .lg-sel,
   html.phone-ui #drawer.d3 .link-copy,
   html.phone-ui #drawer.d3 .link-open,
@@ -637,6 +743,85 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
   html.phone-ui #drawer.d3 .lg-num {
     min-height: var(--lg-tap);
     height: var(--lg-tap);
+  }
+  html.phone-ui #drawer.d3 .d3-bh,
+  html.phone-ui #drawer.d3 .d3-lbl.d3-bh,
+  html.phone-ui #drawer.d3 label.d3-bh,
+  html.phone-ui #drawer.d3 .notes-head.d3-bh,
+  html.phone-ui #drawer.d3 .pin-head.d3-bh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--lg-tap);
+    min-height: var(--lg-tap);
+    margin: 0;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--lg-line-row);
+    box-sizing: border-box;
+  }
+  html.phone-ui #drawer.d3 .d3-bh .d3-cnt { margin-left: auto; }
+  html.phone-ui #drawer.d3 .d3-bh .notes-drive,
+  html.phone-ui #drawer.d3 .notes-head .notes-drive {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    min-height: 36px;
+    margin-left: auto;
+    padding: 0 12px;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--lg-ink);
+  }
+  html.phone-ui #drawer.d3 .play-finance > label.d3-bh,
+  html.phone-ui #drawer.d3 .play-finance > .d3-bh { display: flex; }
+  html.phone-ui #drawer.d3 .notes-loop-pick {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    height: var(--lg-tap);
+    padding: 0;
+    border: 0;
+    border-radius: var(--lg-r-md);
+    background: var(--lg-fill);
+  }
+  html.phone-ui #drawer.d3 .notes-loop-btn {
+    flex: 1;
+    height: var(--lg-tap);
+    min-height: var(--lg-tap);
+    border: 0;
+    border-radius: var(--lg-r-sm);
+    background: transparent;
+    color: var(--lg-ink-2);
+    box-shadow: none;
+  }
+  html.phone-ui #drawer.d3 .notes-loop-btn.is-on {
+    background: var(--lg-card);
+    color: var(--lg-ink);
+    box-shadow: var(--lg-shadow-thumb);
+  }
+  html.phone-ui #drawer.d3 .d3-files .d3-tl {
+    position: relative;
+    padding: 4px 14px 8px 42px;
+  }
+  html.phone-ui #drawer.d3 .d3-tl:before { left: 22px; }
+  html.phone-ui #drawer.d3 .d3-it:before {
+    display: block;
+    left: -25px;
+  }
+  html.phone-ui #drawer.d3 .d3-it .link-row-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--lg-tap-gap);
+  }
+  html.phone-ui #drawer.d3 .d3-it .link-row-actions .btn,
+  html.phone-ui #drawer.d3 .d3-it .link-row-actions a.link-open {
+    align-self: center;
+    margin: 0;
+  }
+  html.phone-ui #drawer.d3 .d3-it .link-row-actions .btn {
+    height: var(--lg-tap);
+    min-height: var(--lg-tap);
   }
   html.phone-ui #drawer.d3 .link-copy,
   html.phone-ui #drawer.d3 .link-open,
