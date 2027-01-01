@@ -1351,6 +1351,16 @@ html.phone-ui .toast.toast-status {
   transform: translate(-50%, 12px);
   opacity: 0;
   transition: opacity var(--lg-t-fade) var(--lg-ease), transform var(--lg-t-fade) var(--lg-ease);
+  z-index: 1230;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+html.phone-ui .toast.toast-status .toast-msg,
+html.phone-ui .toast.toast-status .toast-undo {
+  white-space: nowrap;
+  flex: none;
 }
 html.phone-ui .toast.toast-status.show {
   opacity: 1;

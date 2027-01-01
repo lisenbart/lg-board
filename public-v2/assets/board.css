@@ -1669,7 +1669,7 @@ html:not(.hours-host) .phone-bar { min-height: 64px; padding: 8px 10px calc(10px
 html:not(.hours-host) .phone-bar-btn { min-height: 48px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; border-radius: var(--lg-r-lg); }
 html:not(.hours-host) .phone-bar-btn.active { background: var(--lg-navy-soft); color: var(--blue); }
 html:not(.hours-host) .toast { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); max-width: min(360px, calc(100vw - 24px)); }
-html.phone-ui .toast.toast-status { top: auto; bottom: calc(160px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); white-space: nowrap; }
+html.phone-ui .toast.toast-status { top: auto; bottom: calc(160px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); white-space: nowrap; z-index: 1230; width: max-content; max-width: calc(100vw - 24px); flex-wrap: nowrap; }
 html.phone-ui .toast.toast-status.show { transform: translate(-50%, 0); }
 html:not(.hours-host) .toolbar{background:var(--lg-card);-webkit-backdrop-filter:none !important;backdrop-filter:none !important;filter:none !important;padding:8px 12px;gap:8px;flex-wrap:wrap;}
 
