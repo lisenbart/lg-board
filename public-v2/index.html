@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/lg-style.css?v=12" />
+  <link rel="stylesheet" href="assets/lg-style.css?v=17" />
   <link rel="stylesheet" href="assets/redesign-tokens.css?v=3" />
-  <link rel="stylesheet" href="assets/board.css?v=456" />
-  <link rel="stylesheet" href="assets/redesign.css?v=84" />
+  <link rel="stylesheet" href="assets/board.css?v=457" />
+  <link rel="stylesheet" href="assets/redesign.css?v=88" />
   <script>
     (function () {
       const host = location.hostname;
@@ -104,7 +104,6 @@
     <section class="main">
       <header class="topbar">
         <div class="top-row">
-          <button type="button" class="phone-menu-btn" id="phoneMenu" hidden aria-label="Boards" aria-expanded="false">Menu</button>
           <img class="door-mark" id="doorMark" src="assets/lg-monogram.png" width="30" height="30" alt="" hidden />
           <div class="title-stack">
             <span class="board-overline" id="boardOverline">SuperPlay</span>
@@ -113,7 +112,6 @@
           </div>
           <img class="board-logo" id="boardLogo" src="assets/superplay.svg" width="61" height="32" alt="SuperPlay" hidden />
           <span class="pill dep-playables" hidden>Playables</span>
-          <button type="button" class="phone-search-btn" id="phoneSearch" hidden aria-label="Search project">⌕</button>
           <button type="button" class="phone-user-btn" id="phoneUserBtn" hidden aria-label="Account"></button>
           <button type="button" class="phone-mark-all" id="phoneInboxAllTop" hidden>Mark all read</button>
           <button type="button" class="phone-sync-btn" id="phoneBankSync" hidden>Sync</button>
@@ -191,6 +189,8 @@
     </section>
   </div>
   <div class="nav-scrim" id="navScrim" hidden></div>
+  <div class="phone-ctx" id="phoneCtx" hidden></div>
+  <div class="phone-search-dock" id="phoneSearchDock" hidden></div>
   <nav class="phone-bar" id="phoneBar" hidden aria-label="Phone"></nav>
   <div class="push-hint" id="pushHint" hidden>
     <button type="button" class="push-hint-x" id="pushHintClose" aria-label="Close">×</button>
@@ -308,7 +308,7 @@
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
   <script src="assets/lg-controls.js?v=6"></script>
-  <script src="assets/app.js?v=711"></script>
+  <script src="assets/app.js?v=713"></script>
   <script>
     window.addEventListener("beforeunload", (e) => {
       if (typeof cardIsDirty === "function" && cardIsDirty()) {

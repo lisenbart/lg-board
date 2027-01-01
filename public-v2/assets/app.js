@@ -5401,12 +5401,10 @@ function phoneFilterChipsHtml() {
   const scope = pipeScopeTasks();
   const chip = (id, label, count, late) =>
     `<button type="button" class="pipe-filter${f === id ? " is-on" : ""}${count ? "" : " is-zero"}" data-pipe-filter="${id}">${late ? `<i class="phone-late-dot"></i>` : ""}${escapeHtml(label)} <b>${count}</b></button>`;
-  return `<div class="pipe-chips phone-filters" role="group" aria-label="Quick filters">
-      ${chip("late", "Late", scope.filter((t) => pipelineDueBucket(t) === "late").length, true)}
+  return `${chip("late", "Late", scope.filter((t) => pipelineDueBucket(t) === "late").length, true)}
       ${chip("lpCheck", "LP check", scope.filter((t) => ["tlcheck", "check"].includes(t.studioStatus)).length)}
       ${chip("backClient", "Back from client", scope.filter((t) => t.studioStatus === "revision").length)}
-      ${chip("withClient", "With client", scope.filter((t) => isClientWaitStatus(t.studioStatus)).length)}
-    </div>`;
+      ${chip("withClient", "With client", scope.filter((t) => isClientWaitStatus(t.studioStatus)).length)}`;
 }
 function bindPhoneFilters() {
   $("board").querySelectorAll("[data-pipe-filter]").forEach((btn) => {
@@ -5423,70 +5421,324 @@ function bindPhoneFilters() {
 }
 function closePhoneSheet() {
   document.getElementById("phonePickSheet")?.remove();
+  document.getElementById("phoneShowSheet")?.remove();
 }
-function openPhoneSheet(title, rows, onPick) {
-  closePhoneSheet();
-  const bg = document.createElement("div");
-  bg.id = "phonePickSheet";
-  bg.className = "phone-pick-bg";
-  bg.innerHTML = `<div class="phone-pick-sheet" role="dialog" aria-label="${escapeHtml(title)}">
-      <div class="phone-pick-head"><b>${escapeHtml(title)}</b><button type="button" class="phone-pick-x" aria-label="Close">×</button></div>
-      <div class="phone-pick-list">${rows
-        .map(
-          (row) =>
-            `<button type="button" class="phone-pick-opt${row.on ? " is-on" : ""}" data-pick="${escapeHtml(row.id)}"><span>${escapeHtml(row.label)}</span>${row.sub ? `<small>${escapeHtml(row.sub)}</small>` : ""}${row.on ? `<i aria-hidden="true">✓</i>` : ""}</button>`,
-        )
-        .join("")}</div>
-      <button type="button" class="phone-pick-cancel">Cancel</button>
+function bindSheetSwipe(sheet, onClose) {
+  if (!sheet || sheet.dataset.swipeBound === "1") return;
+  sheet.dataset.swipeBound = "1";
+  let y0 = 0;
+  let dy = 0;
+  sheet.addEventListener(
+    "touchstart",
+    (e) => {
+      y0 = e.touches[0]?.clientY || 0;
+      dy = 0;
+    },
+    { passive: true },
+  );
+  sheet.addEventListener(
+    "touchmove",
+    (e) => {
+      dy = (e.touches[0]?.clientY || 0) - y0;
+    },
+    { passive: true },
+  );
+  sheet.addEventListener("touchend", () => {
+    if (dy > 72) onClose();
+  });
+}
+function phoneMonthShort(ym) {
+  return String(monthLabel(ym) || "").split(" ")[0] || monthLabel(ym);
+}
+function phoneMonthAbbr(ym) {
+  const [y, m] = String(ym || "").split("-").map(Number);
+  if (!y || !m) return phoneMonthShort(ym);
+  return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "short" });
+}
+function phoneCtxKind() {
+  if (!isPhone()) return "";
+  if (state.view === "board") return "queue";
+  if (state.view === "report") return "hours";
+  if (state.view === "close" || state.view === "overview" || state.view === "payouts") return "money";
+  return "";
+}
+function phoneShowClients() {
+  return liveClients().filter((c) => canSeeClient(c));
+}
+function phoneFilterCount() {
+  const f = state.designerFilter;
+  return f && f !== "open" ? 1 : 0;
+}
+function phoneShowHtml(focusFilters) {
+  const kind = phoneCtxKind() || "queue";
+  const monthName = monthLabel(state.month);
+  let clientBlock = "";
+  if (kind === "queue") {
+    const cur = activeClientId();
+    clientBlock = phoneShowClients()
+      .map((c) => {
+        const on = c.id === cur;
+        return `<button type="button" class="phone-show-opt${on ? " is-on" : ""}" data-show-client="${escapeHtml(c.id)}"><i class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></i><span>${escapeHtml(c.label || c.id)}</span><small>${monthClientOpenCount(c.id)} open</small>${on ? `<i class="phone-show-check" aria-hidden="true">✓</i>` : ""}</button>`;
+      })
+      .join("");
+  } else {
+    const cur = kind === "hours" ? (state.hoursClient === "all" ? "all" : activeClientId()) : state.moneyClient || "all";
+    const rows = [{ id: "all", label: "All" }].concat(phoneShowClients().map((c) => ({ id: c.id, label: c.label || c.id })));
+    clientBlock = rows
+      .map((c) => {
+        const on = c.id === cur;
+        const dot = c.id === "all" ? "" : `<i class="client-dot${clientDotClass(c.id)}" aria-hidden="true"></i>`;
+        return `<button type="button" class="phone-show-opt${on ? " is-on" : ""}" data-show-client="${escapeHtml(c.id)}">${dot}<span>${escapeHtml(c.label)}</span>${on ? `<i class="phone-show-check" aria-hidden="true">✓</i>` : ""}</button>`;
+      })
+      .join("");
+  }
+  const dirs =
+    kind === "queue"
+      ? clientDirections(clientMeta(activeClientId())).filter((d) => canSeeDirection(d.id))
+      : [];
+  const lineBlock =
+    dirs.length > 1
+      ? `<div class="phone-show-lab">Line</div><div class="phone-show-seg">${dirs
+          .map(
+            (d) =>
+              `<button type="button" class="${d.id === state.direction ? "is-on" : ""}" data-show-line="${escapeHtml(d.id)}">${escapeHtml(d.label)}</button>`,
+          )
+          .join("")}</div>`
+      : "";
+  const filters =
+    kind === "queue" && !isPerformer()
+      ? `<div class="phone-show-lab" id="phoneShowFilters">Filter</div><div class="phone-show-filters">${phoneFilterChipsHtml()}</div>`
+      : "";
+  return `<div class="phone-show-sheet" role="dialog" aria-label="Show">
+      <div class="phone-show-grab" aria-hidden="true"></div>
+      <div class="phone-show-head"><b>Show</b><span>swipe down to close</span></div>
+      <div class="phone-show-lab">Client</div>
+      <div class="phone-show-list">${clientBlock}</div>
+      ${lineBlock}
+      <div class="phone-show-lab">Month</div>
+      <div class="phone-show-month"><button type="button" data-show-month="-1" aria-label="Previous month">‹</button><span>${escapeHtml(monthName)}</span><button type="button" data-show-month="1" aria-label="Next month">›</button></div>
+      ${filters}
+      <button type="button" class="phone-show-done">Done</button>
     </div>`;
-  document.body.appendChild(bg);
-  const done = () => closePhoneSheet();
-  bg.addEventListener("click", (e) => {
-    if (e.target === bg || e.target.closest(".phone-pick-x, .phone-pick-cancel")) done();
-  });
-  bg.querySelectorAll("[data-pick]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.getAttribute("data-pick");
-      done();
-      onPick(id);
-    });
-  });
 }
-function openPhoneClientSheet() {
-  const cur = activeClientId();
-  openPhoneSheet(
-    "Client",
-    liveClients().map((c) => ({ id: c.id, label: c.label || c.id, on: c.id === cur })),
-    (id) => {
-      if (!id || id === cur) return;
+function paintPhoneShowSheet(focusFilters) {
+  const bg = document.getElementById("phoneShowSheet");
+  if (!bg) return;
+  bg.innerHTML = phoneShowHtml(focusFilters);
+  bindPhoneShowSheet(bg, focusFilters);
+}
+function bindPhoneShowSheet(bg, focusFilters) {
+  const sheet = bg.querySelector(".phone-show-sheet");
+  const done = () => closePhoneSheet();
+  bg.onclick = (e) => {
+    if (e.target === bg || e.target.closest(".phone-show-done")) done();
+  };
+  bindSheetSwipe(sheet, done);
+  bg.querySelectorAll("[data-show-client]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-show-client");
+      const kind = phoneCtxKind();
+      if (kind === "hours") {
+        if (!id || id === (state.hoursClient === "all" ? "all" : activeClientId())) return;
+        state.hoursClient = id;
+        if (id !== "all") setBoardClient(id);
+        state.view = "report";
+        render();
+        paintPhoneShowSheet(false);
+        return;
+      }
+      if (kind === "money") {
+        if (!id || id === (state.moneyClient || "all")) return;
+        state.moneyClient = id;
+        if (id !== "all") {
+          setBoardClient(id);
+          state.hoursClient = id;
+        }
+        render();
+        paintPhoneShowSheet(false);
+        return;
+      }
+      if (!id || id === activeClientId()) return;
       setBoardClient(id);
       const dirs = clientDirections(clientMeta(id)).filter((d) => isFinance() || canSeeDirection(d.id));
       const next = lastDirFor(id, dirs);
       if (next) setDirection(next);
       else render();
-    },
-  );
+      paintPhoneShowSheet(false);
+    });
+  });
+  bg.querySelectorAll("[data-show-line]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-show-line");
+      if (id && id !== state.direction) setDirection(id);
+      paintPhoneShowSheet(false);
+    });
+  });
+  bg.querySelectorAll("[data-show-month]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setMonth(shiftMonth(state.month, Number(btn.getAttribute("data-show-month")) || 0));
+      paintPhoneShowSheet(false);
+    });
+  });
+  bg.querySelectorAll("[data-pipe-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.pipeFilter;
+      state.designerFilter = state.designerFilter === id ? null : id;
+      render();
+      paintPhoneShowSheet(true);
+    });
+  });
+  if (focusFilters) {
+    requestAnimationFrame(() => {
+      const sheet = bg.querySelector(".phone-show-sheet");
+      const lab = bg.querySelector("#phoneShowFilters");
+      if (sheet && lab) sheet.scrollTop = Math.max(0, lab.offsetTop - 8);
+    });
+  }
+}
+function openPhoneShowSheet(opts = {}) {
+  closePhoneSheet();
+  const bg = document.createElement("div");
+  bg.id = "phoneShowSheet";
+  bg.className = "phone-show-bg";
+  document.body.appendChild(bg);
+  paintPhoneShowSheet(Boolean(opts.filters));
+}
+function openPhoneClientSheet() {
+  openPhoneShowSheet();
 }
 function openPhoneLineSheet() {
-  const dirs = clientDirections(clientMeta(activeClientId())).filter((d) => canSeeDirection(d.id));
-  if (dirs.length < 2) return;
-  openPhoneSheet(
-    "Line",
-    dirs.map((d) => ({ id: d.id, label: d.label, on: d.id === state.direction })),
-    (id) => {
-      if (id && id !== state.direction) setDirection(id);
-    },
-  );
+  openPhoneShowSheet();
 }
 function openPhoneMonthSheet() {
-  const cur = state.month || calendarMonth();
-  const rows = [];
-  for (let d = -6; d <= 2; d++) {
-    const ym = shiftMonth(cur, d);
-    rows.push({ id: ym, label: monthLabel(ym), on: ym === cur });
+  openPhoneShowSheet();
+}
+function closePhoneSearch() {
+  document.documentElement.classList.remove("phone-search-open");
+  const dock = $("phoneSearchDock");
+  if (dock) {
+    dock.hidden = true;
+    dock.innerHTML = "";
   }
-  openPhoneSheet("Month", rows, (ym) => {
-    if (ym && ym !== cur) setMonth(ym);
+  state.search = "";
+  state.searchFocus = false;
+  render();
+}
+function openPhoneSearch() {
+  document.documentElement.classList.add("phone-search-open");
+  const dock = $("phoneSearchDock");
+  if (!dock) return;
+  dock.hidden = false;
+  dock.innerHTML = `${searchHtml()}`;
+  const box = dock.querySelector(".search");
+  const clear = dock.querySelector(".search-clear");
+  if (box) {
+    box.value = state.search || "";
+    box.addEventListener("input", () => {
+      state.search = box.value;
+      state.searchFocus = true;
+      state.searchCaret = box.selectionStart;
+      renderPhoneQueue();
+      renderPhoneCtx();
+    });
+    box.focus();
+  }
+  if (clear) clear.hidden = false;
+  clear?.addEventListener("click", () => closePhoneSearch());
+}
+function renderPhoneCtx() {
+  const bar = $("phoneCtx");
+  if (!bar) return;
+  const kind = phoneCtxKind();
+  const cardOpen = document.documentElement.classList.contains("card-open");
+  document.documentElement.classList.toggle("phone-ctx-on", Boolean(kind) && !cardOpen);
+  if (!kind || cardOpen) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  bar.hidden = false;
+  let pill = "";
+  let extra = "";
+  if (kind === "queue") {
+    const cid = activeClientId();
+    const dir =
+      (clientDirections(clientMeta(cid)).find((d) => d.id === state.direction) || {}).label || state.direction || "";
+    pill = `<button type="button" class="phone-ctx-pill" id="phoneCtxPill"><i class="client-dot${clientDotClass(cid)}" aria-hidden="true"></i><span class="phone-ctx-copy"><b>${escapeHtml(clientMeta(cid).label)} · ${escapeHtml(dir)}</b><small>${escapeHtml(monthLabel(state.month))}</small></span><i class="phone-ctx-caret" aria-hidden="true">▾</i></button>`;
+    if (!isPerformer()) {
+      const n = phoneFilterCount();
+      extra += `<button type="button" class="phone-ctx-btn" id="phoneCtxFilter" aria-label="Filters">☰${n ? `<b class="phone-ctx-badge">${n}</b>` : ""}</button>`;
+    }
+    extra += `<button type="button" class="phone-ctx-btn" id="phoneCtxSearch" aria-label="Search">⌕</button>`;
+    if (canOps()) extra += `<button type="button" class="phone-ctx-btn is-add" id="phoneCtxAdd" aria-label="Create task">+</button>`;
+  } else if (kind === "hours") {
+    const all = state.hoursClient === "all";
+    const label = all ? "All clients" : clientMeta(activeClientId()).label;
+    const dot = all ? "" : `<i class="client-dot${clientDotClass(activeClientId())}" aria-hidden="true"></i>`;
+    pill = `<button type="button" class="phone-ctx-pill" id="phoneCtxPill">${dot}<span class="phone-ctx-copy"><b>${escapeHtml(label)} · ${escapeHtml(phoneMonthAbbr(state.month))}</b></span><i class="phone-ctx-caret" aria-hidden="true">▾</i></button>`;
+    extra = `<button type="button" class="phone-ctx-btn" id="btnHoursXlsx" aria-label="Download Excel">⤓</button>`;
+  } else {
+    const all = (state.moneyClient || "all") === "all";
+    const label = all ? "All clients" : clientMeta(state.moneyClient).label;
+    const dot = all ? "" : `<i class="client-dot${clientDotClass(state.moneyClient)}" aria-hidden="true"></i>`;
+    pill = `<button type="button" class="phone-ctx-pill" id="phoneCtxPill">${dot}<span class="phone-ctx-copy"><b>${escapeHtml(label)} · ${escapeHtml(phoneMonthAbbr(state.month))}</b></span><i class="phone-ctx-caret" aria-hidden="true">▾</i></button>`;
+  }
+  bar.innerHTML = `${pill}${extra}`;
+  $("phoneCtxPill")?.addEventListener("click", () => openPhoneShowSheet());
+  $("phoneCtxFilter")?.addEventListener("click", () => openPhoneShowSheet({ filters: true }));
+  $("phoneCtxSearch")?.addEventListener("click", () => openPhoneSearch());
+  $("phoneCtxAdd")?.addEventListener("click", () => openCreateTask());
+  if (kind === "hours") bindHoursDownload();
+}
+function phoneHoursRowHtml(t) {
+  const spec = statusMark(t);
+  return `<div class="phone-hours-row${isClosedTask(t) ? " is-closed" : ""}" data-id="${escapeHtml(t.id)}">
+      <span class="pill ${statusPillClass(t)} phone-status">${escapeHtml(spec.label)}</span>
+      <span class="phone-hours-name">${escapeHtml(phoneShortTitle(t))}</span>
+      <b class="phone-hours-num">${fmtHour(hoursOf(t))}</b>
+    </div>`;
+}
+function renderPhoneHours() {
+  const all = state.hoursClient === "all";
+  const monthRows = (state.db?.tasks || []).filter((t) => taskMonth(t) === state.month);
+  const hours = monthRows.reduce((s, t) => s + hoursOf(t), 0);
+  const slotHours = monthRows.filter((t) => clientOf(t) === "slotomania").reduce((s, t) => s + hoursOf(t), 0);
+  const bank = playtikaBankSnap();
+  const left = Number(bank?.left);
+  const leftLabel = Number.isFinite(left) ? `${fmtHour(left)} h left` : "—";
+  let summary = "";
+  if (all) {
+    summary = `<div class="phone-hours-sum">
+        <div class="phone-hours-kv"><span>Playtika · hour bank</span><b>${escapeHtml(leftLabel)}</b></div>
+        <div class="phone-hours-kv"><span>Hours this month</span><b>${fmtHour(hours)} h</b></div>
+        <div class="phone-hours-kv"><span>Slotomania</span><b>${fmtHour(slotHours)} h</b></div>
+      </div>`;
+  } else {
+    const cid = activeClientId();
+    const rows = monthRows.filter((t) => clientOf(t) === cid);
+    const clientHours = rows.reduce((s, t) => s + hoursOf(t), 0);
+    summary = `<div class="phone-hours-sum"><div class="phone-hours-kv"><span>${escapeHtml(clientMeta(cid).label)}</span><b>${fmtHour(clientHours)} h</b></div></div>`;
+    if (cid === "playtika") {
+      summary = `<div class="phone-hours-sum">
+          <div class="phone-hours-kv"><span>Playtika · hour bank</span><b>${escapeHtml(leftLabel)}</b></div>
+          <div class="phone-hours-kv"><span>Hours this month</span><b>${fmtHour(clientHours)} h</b></div>
+        </div>`;
+    }
+  }
+  const clients = all ? liveClients() : liveClients().filter((c) => c.id === activeClientId());
+  const groups = clients
+    .flatMap((c) => {
+      const tasks = monthRows.filter((t) => clientOf(t) === c.id);
+      if (!tasks.length) return [];
+      return reportSections(tasks).map((sec) => {
+        const totalH = sec.rows.reduce((s, t) => s + hoursOf(t), 0);
+        return `<div class="phone-hours-group"><span>${escapeHtml(c.label)} · ${escapeHtml(sec.label)}</span><span>${fmtHour(totalH)} h</span></div><div class="phone-hours-list">${sec.rows.map(phoneHoursRowHtml).join("")}</div>`;
+      });
+    })
+    .join("");
+  $("board").innerHTML = `${summary}${groups || emptyStateHtml(`No hours in ${monthLabel(state.month)}.`, "")}`;
+  $("board").querySelectorAll(".phone-hours-row").forEach((el) => {
+    el.addEventListener("click", () => openTask(el.dataset.id));
   });
 }
 function renderPhoneQueue() {
@@ -5494,20 +5746,19 @@ function renderPhoneQueue() {
   const openTasks = sortedTasks(visible.filter((t) => !isClosedTask(t)));
   const closedTasks = sortClosedNewest(visible.filter((t) => isClosedTask(t)));
   let tasks = openTasks.concat(closedTasks);
-  const dirs = phoneDirSwitchHtml();
   const openN = tasks.filter((t) => isBoardActive(t)).length;
   const monthName = String(monthLabel(state.month) || "").split(" ")[0] || monthLabel(state.month);
   const empty = emptyStateHtml(`Nothing assigned in ${monthName}`, "New tasks will show up here.");
   const noneAssigned = !tasks.length && !searchQuery() && !state.designerFilter;
   document.documentElement.classList.toggle("phone-queue-empty", noneAssigned);
   // Always the proven full-width phone-queue — never phone-board cards on live.
-  $("board").innerHTML = `${dirs}${noneAssigned ? "" : phoneFilterChipsHtml()}<div class="phone-queue">${
+  $("board").innerHTML = `<div class="phone-queue">${
     tasks.length ? tasks.map(phoneCardHtml).join("") : empty
   }</div>`;
   const openCount = $("phoneOpenCount");
   if (openCount) {
     openCount.hidden = false;
-    openCount.textContent = `${openN} open`;
+    openCount.textContent = `${clientMeta(activeClientId()).label} · ${monthName} · ${openN} open`;
   }
   bindPhoneFilters();
   $("board").querySelectorAll(".phone-card").forEach((el) => {
@@ -5528,9 +5779,7 @@ function renderPhoneQueue() {
   bindStatusPop($("board"));
   bindWhoPop($("board"));
   renderToolbar();
-  $("board").querySelectorAll(".phone-dirs button").forEach((el) => {
-    el.addEventListener("click", () => setDirection(el.dataset.dir));
-  });
+  renderPhoneCtx();
 }
 
 function unreadNoticeCount() {
@@ -5580,22 +5829,11 @@ function bindPhoneTitleCollapse() {
 }
 function renderPhoneBar() {
   const bar = $("phoneBar");
-  const menu = $("phoneMenu");
   const inApp = document.documentElement.classList.contains("in-app");
   const phone = inApp && isPhone();
   const queueView = phone && state.view === "board";
-  document.documentElement.classList.toggle("phone-plain-top", phone && !queueView);
+  document.documentElement.classList.toggle("phone-plain-top", phone && !queueView && !phoneCtxKind());
   if (!(phone && state.view === "board")) document.documentElement.classList.remove("phone-queue-empty");
-  if (menu) {
-    menu.hidden = !queueView;
-    if (queueView) {
-      const dir = state.direction === "playables" ? "Playables" : "MGX";
-      const cid = activeClientId();
-      menu.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i><span class="phone-menu-name">${escapeHtml(clientMeta(cid).label)}</span><i class="phone-menu-caret" aria-hidden="true">▾</i>`;
-    }
-  }
-  const searchBtn = $("phoneSearch");
-  if (searchBtn) searchBtn.hidden = true;
   const userBtn = $("phoneUserBtn");
   if (userBtn) {
     userBtn.hidden = !phone;
@@ -5611,7 +5849,25 @@ function renderPhoneBar() {
   const bankSync = $("phoneBankSync");
   if (bankSync) bankSync.hidden = !(phone && state.view === "ownerFinance");
   const openCount = $("phoneOpenCount");
-  if (openCount && (!phone || (state.view !== "board" && state.view !== "inbox"))) openCount.hidden = true;
+  const phoneSub =
+    phone &&
+    (state.view === "board" ||
+      state.view === "inbox" ||
+      state.view === "report" ||
+      state.view === "close" ||
+      state.view === "overview" ||
+      state.view === "payouts");
+  if (openCount && !phoneSub) openCount.hidden = true;
+  if (phone && state.view !== "board" && document.documentElement.classList.contains("phone-search-open")) {
+    document.documentElement.classList.remove("phone-search-open");
+    const dock = $("phoneSearchDock");
+    if (dock) {
+      dock.hidden = true;
+      dock.innerHTML = "";
+    }
+    state.search = "";
+    state.searchFocus = false;
+  }
   document.documentElement.classList.toggle("phone-ui", phone);
   document.documentElement.classList.toggle("phone", phone);
   if (!phone) {
@@ -5625,6 +5881,12 @@ function renderPhoneBar() {
   if (!phone) {
     bar.hidden = true;
     bar.innerHTML = "";
+    const ctx = $("phoneCtx");
+    if (ctx) {
+      ctx.hidden = true;
+      ctx.innerHTML = "";
+    }
+    document.documentElement.classList.remove("phone-ctx-on", "phone-search-open");
     setNavOpen(false);
     paintSideSettingsFoot();
     return;
@@ -5670,6 +5932,7 @@ function renderPhoneBar() {
       })
       .join("")
   );
+  renderPhoneCtx();
 }
 
 function renderChrome() {
@@ -5753,23 +6016,29 @@ function renderChrome() {
         const dirs = clientDirections(clientMeta(cid)).filter((d) => canSeeDirection(d.id));
         const dir =
           (dirs.find((d) => d.id === state.direction) || {}).label || state.direction || title.textContent;
-        title.textContent = dirs.length > 1 ? `${dir} ▾` : dir;
-        title.dataset.phoneDir = "1";
+        title.textContent = dir;
+        title.removeAttribute("data-phone-dir");
       } else {
         title.removeAttribute("data-phone-dir");
       }
-      const topRow = document.querySelector(".top-row");
       const stack = document.querySelector(".title-stack");
-      if (overline && topRow && stack) {
-        overline.hidden = false;
+      if (overline && stack && overline.parentElement !== stack) stack.insertBefore(overline, title);
+      if (overline) overline.hidden = true;
+      const openCount = $("phoneOpenCount");
+      if (openCount && stack && openCount.parentElement !== stack) stack.appendChild(openCount);
+      const monthName = phoneMonthShort(state.month);
+      if (openCount) {
         if (clientBoard) {
-          overline.innerHTML = `<i class="phone-client-dot client-dot${clientDotClass(cid)}" aria-hidden="true"></i>${escapeHtml(clientMeta(cid).label)}`;
-        } else if (state.view === "inbox") {
-          overline.textContent = "All clients";
-        } else {
-          overline.textContent = "Cabinet";
+          openCount.hidden = false;
+        } else if (state.view === "report") {
+          const who = state.hoursClient === "all" ? "All clients" : clientMeta(activeClientId()).label;
+          openCount.hidden = false;
+          openCount.textContent = `${who} · ${monthName}`;
+        } else if (state.view === "close" || state.view === "overview" || state.view === "payouts") {
+          const who = (state.moneyClient || "all") === "all" ? "All clients" : clientMeta(state.moneyClient).label;
+          openCount.hidden = false;
+          openCount.textContent = `${who} · ${monthName}`;
         }
-        if (overline.parentElement !== topRow) topRow.insertBefore(overline, topRow.firstChild);
       }
     }
   }
@@ -5783,9 +6052,7 @@ function renderChrome() {
   if (monthSwitch) {
     // Phone keeps the old month hide rules. Desktop FIX 13 shows the month on every studio page.
     const settingsView = state.view === "cabinets" || state.view === "team" || state.view === "crew";
-    monthSwitch.hidden = isPhone()
-      ? settingsView || state.view === "guide" || state.view === "inbox" || state.view === "ownerFinance"
-      : settingsView;
+    monthSwitch.hidden = isPhone() ? true : settingsView;
   }
   renderBoardsNav();
   renderMonth();
@@ -5961,18 +6228,10 @@ function renderToolbar() {
     return;
   }
   if (isPhone()) {
-    if (document.documentElement.classList.contains("phone-queue-empty")) {
-      if (bar.innerHTML) {
-        bar.innerHTML = "";
-        delete bar.dataset.htmlFinger;
-      }
-      return;
+    if (bar.innerHTML) {
+      bar.innerHTML = "";
+      delete bar.dataset.htmlFinger;
     }
-    const html = `
-      ${searchHtml()}
-      ${canOps() && state.view === "board" ? `<button type="button" class="btn primary" id="btnCreateTask">+ Task</button>` : ""}
-    `;
-    if (setHtmlIfChanged(bar, html)) bindToolbarActions();
     return;
   }
   const clientLabel = clientMeta(activeClientId()).label;
@@ -6282,6 +6541,11 @@ function kpiChipHtml({ id, value, label, on, title, pressable, extraClass, attrs
 }
 
 function renderKpis() {
+  if (isPhone() && (state.view === "board" || state.view === "excel" || state.view === "timeline")) {
+    if ($("kpis")) $("kpis").innerHTML = "";
+    renderPlaytikaBankPanel();
+    return;
+  }
   if (
     state.view === "overview" ||
     state.view === "close" ||
@@ -9438,6 +9702,10 @@ function clientBankHtml(bank) {
 }
 
 function renderClientReport() {
+  if (isPhone() && isFinance() && !isClient()) {
+    renderPhoneHours();
+    return;
+  }
   if (isFinance() && !isClient() && state.hoursClient === "all") {
     $("board").innerHTML = hoursPageChrome({
       body: `${hoursSummaryStripHtml()}${hoursAllBodyHtml()}`,
@@ -12324,15 +12592,19 @@ function openStatusPop(t, anchor) {
     else if (!chip.parentNode) head.appendChild(chip);
     chip.hidden = isPhone();
     let closeBtn = head.querySelector(".status-pop-x");
-    if (!closeBtn) {
-      closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "status-pop-x";
-      closeBtn.setAttribute("aria-label", "Close");
-      closeBtn.textContent = "×";
-      closeBtn.addEventListener("click", closeStatusPop);
+    if (isPhone()) {
+      closeBtn?.remove();
+    } else {
+      if (!closeBtn) {
+        closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "status-pop-x";
+        closeBtn.setAttribute("aria-label", "Close");
+        closeBtn.textContent = "×";
+        closeBtn.addEventListener("click", closeStatusPop);
+      }
+      head.appendChild(closeBtn);
     }
-    head.appendChild(closeBtn);
   }
   if (now) {
     if (wait) {
@@ -12452,7 +12724,8 @@ function openStatusPop(t, anchor) {
   statusPopSkipPillClick = false;
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   const foot = bg.querySelector(".status-pop-actions-foot");
-  if (foot) foot.hidden = isPhone();
+  if (foot) foot.hidden = false;
+  if (isPhone()) bindSheetSwipe(bg.querySelector(".status-pop-head"), closeStatusPop);
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
   // Claude PNG: DL/LP sheet is centred. Performer Next step stays under the pill.
@@ -13720,9 +13993,9 @@ function renderClose() {
       : moneyOneClientBodyHtml(scope);
   $("board").innerHTML = moneyPageChrome({
     body,
-    clients: true,
+    clients: !isPhone(),
     allClients: true,
-    period: true,
+    period: !isPhone(),
   });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("close", { all: true });
@@ -13775,9 +14048,9 @@ function renderPayouts() {
         })();
   $("board").innerHTML = moneyPageChrome({
     body,
-    clients: true,
+    clients: !isPhone(),
     allClients: true,
-    actions: finNbuFieldHtml(fin.fx),
+    actions: isPhone() ? "" : finNbuFieldHtml(fin.fx),
   });
   bindCabinetSectionTabs();
   bindMoneyClientSwitch("payouts", { all: true });
@@ -18996,9 +19269,9 @@ function paintCardD3(t) {
     navEl.appendChild(wrap);
   }
   if (isPhone() && navEl) {
-    const close = $("closeCard");
-    if (close) navEl.appendChild(close);
     if ($("saveTaskNav")) $("saveTaskNav").hidden = true;
+    bindSheetSwipe($("drawer")?.querySelector(".phone-card-grab"), () => closeDrawer());
+    bindSheetSwipe(navEl, () => closeDrawer());
   }
 
   // 3. Status lives in the head only (the head pill opens the status popup) — hide the in-body status grid.
@@ -19720,15 +19993,19 @@ function openTask(id) {
   const crewH = play ? playableCrewTotal(t) : Number(t.hours) || 0;
   const whoFaces = whoIds(t).map((id) => whoFaceHtml(id, whoGroup(whoIds(t)))).join("");
   const metaBits = [
-    `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
+    phone
+      ? ""
+      : `<button type="button" id="stMetaStatus" class="pill ${statusPillClass(t)} status-pop-btn" data-id="${escapeHtml(t.id)}" data-status-pop="1">${statusText(t.studioStatus || "new", t)}</button>`,
     isUrgent(t) ? `<span class="urgent-flag">${urgentMark(t)} Urgent</span>` : "",
     `<span class="meta-stat${dueLine(t).cls === "late" || dueLine(t).cls === "soon" ? " is-late" : ""}">${dueLine(t).cls === "late" || dueLine(t).cls === "soon" ? `<i class="late-dot" aria-hidden="true"></i>` : ""}${escapeHtml(dueDayLabel)}</span>`,
   ]
     .filter(Boolean)
     .join(" ");
+  const phoneCanSave = phone && (canEdit || canOps()) && !handLabel && !hidePerformerSave(t);
   $("drawer").innerHTML = `
+    ${phone ? `<div class="phone-card-grab" aria-hidden="true"></div>` : ""}
     <div class="drawer-nav">
-      <button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>
+      ${phone ? "" : `<button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>`}
       <strong>${phone ? escapeHtml(phoneShortTitle(t)) : "Task"}</strong>
       <button type="button" class="drawer-nav-save" id="saveTaskNav" hidden>Save</button>
     </div>
@@ -19757,10 +20034,10 @@ function openTask(id) {
     ${assignStack}
     ${opsTime ? `<div class="card-ops">${opsTime}</div>` : ""}
     ${statusReceipt ? `<section class="status-history">${statusReceipt}</section>` : ""}
-    ${phone ? ((bodyOps || moreItems.length) ? `<div class="card-ops-actions">${bodyOps}${moreItems.join("")}</div>` : "") : ""}
+    ${phone && moreItems.length ? `<div class="card-ops-actions">${moreItems.join("")}</div>` : ""}
     </div>
     <div class="drawer-actions">
-      ${phone ? (stickyOps ? `<div class="drawer-actions-main">${stickyOps}</div>` : "") : `<div class="drawer-actions-main">${[
+      ${phone ? (stickyOps || (handLabel ? endActions : "") ? `<div class="drawer-actions-main">${stickyOps}${handLabel ? endActions : ""}</div>` : "") : `<div class="drawer-actions-main">${[
         canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : "",
         canOps() && t.studioStatus !== "closed" ? `<button type="button" class="btn ghost" id="closeOne">Mark Closed</button>` : "",
         canOps() && isDeletableTask(t) ? `<button type="button" class="btn ghost drawer-del" id="deleteTask">Delete</button>` : "",
@@ -19768,9 +20045,24 @@ function openTask(id) {
       <div class="drawer-actions-end">
         <span class="unsaved-label" id="unsavedLabel" hidden>Unsaved changes</span>
         <span class="save-wait" id="saveWait" hidden></span>
-        ${endActions}
+        ${phone ? "" : endActions}
       </div>
     </div>
+    ${
+      phone
+        ? `<div class="phone-card-bar">
+        <button type="button" class="phone-card-x" id="closeCard" aria-label="Close">×</button>
+        <div class="phone-card-idle">
+          <button type="button" class="pill ${statusPillClass(t)} phone-card-status-btn" id="stMetaStatus" data-id="${escapeHtml(t.id)}" data-status-pop="1">${escapeHtml(statusMark(t).label)} ▾</button>
+          ${canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : ""}
+        </div>
+        <div class="phone-card-dirty">
+          <span class="phone-card-unsaved">Unsaved changes</span>
+          ${phoneCanSave ? `<button type="button" class="btn ghost" id="cancelTask">Cancel</button><button type="button" class="btn primary card-save" id="saveTask">Save</button>` : ""}
+        </div>
+      </div>`
+        : ""
+    }
   `;
   if (keepFiles.length) {
     const grid = ensureNotesFilesGrid();
@@ -21592,7 +21884,7 @@ function openTask(id) {
     });
     const copy = $("copyOne");
     const pinActs = $("drawer")?.querySelector(".pin-actions");
-    if (copy && pinActs && copy.parentElement !== pinActs) pinActs.appendChild(copy);
+    if (copy && pinActs && copy.parentElement !== pinActs && !copy.closest(".phone-card-bar")) pinActs.appendChild(copy);
     const attach = $("drawer")?.querySelector(".pin-compose .notes-attach, #pinFold .notes-attach");
     if (attach && pinActs && attach.parentElement !== pinActs) pinActs.appendChild(attach);
     $("drawer")?.querySelector(".card-ops-actions")?.classList.toggle(
@@ -22842,12 +23134,8 @@ function dismissPushHint() {
   if (box) box.hidden = true;
 }
 $("pushHintClose")?.addEventListener("click", dismissPushHint);
-$("phoneMenu")?.addEventListener("click", () => {
-  if (isPhone()) openPhoneClientSheet();
-  else setNavOpen(!navOpen());
-});
 document.querySelector(".board-title")?.addEventListener("click", () => {
-  if (isPhone()) openPhoneLineSheet();
+  if (isPhone()) return;
 });
 $("phoneInboxAllTop")?.addEventListener("click", async () => {
   await ackNotices({ all: true });
@@ -22860,15 +23148,6 @@ $("phoneUserBtn")?.addEventListener("click", (e) => {
   e.stopPropagation();
   if (deskHopMenuRole) closeDeskHopMenu();
   else openDeskHopRolesMenu();
-});
-$("phoneSearch")?.addEventListener("click", () => {
-  const open = !document.documentElement.classList.contains("phone-search-open");
-  document.documentElement.classList.toggle("phone-search-open", open);
-  if (open) {
-    state.searchFocus = true;
-    render();
-    $("toolbar")?.querySelector(".search")?.focus();
-  }
 });
 $("navScrim")?.addEventListener("click", () => setNavOpen(false));
 document.addEventListener("click", (e) => {

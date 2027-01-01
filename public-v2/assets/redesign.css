@@ -688,13 +688,12 @@ html:not(.phone-ui) .guide-notes { display: grid; grid-template-columns: repeat(
 html.phone-ui body { min-width: 0; background: var(--rd-bg); }
 html.phone-ui .app { grid-template-columns: 1fr !important; }
 html.phone-ui .sidebar { display: none !important; }
-html.phone-ui .main { padding: 0 16px 96px; background: var(--rd-bg); }
+html.phone-ui .main { padding: 0 16px calc(156px + env(safe-area-inset-bottom, 0px)); background: var(--rd-bg); }
 html.phone-ui .topbar { border-bottom: 1px solid var(--line); background: var(--rd-bg) !important; border: 0 !important; padding: 10px 0 0; flex: 0 0 auto !important; min-height: 0; align-items: stretch; }
 html.phone-ui .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 !important; min-height: 0; }
 html.phone-ui .board-overline { order: 1; }
-html.phone-ui .title-stack { order: 5; width: 100%; margin: 10px 0 4px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-html.phone-ui .phone-menu-btn { order: 1; max-width: calc(100% - 148px); display: inline-flex; align-items: center; gap: 6px; border: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--lg-ink); white-space: nowrap; }
-html.phone-ui .phone-client-dot, html.phone-ui .phone-menu-btn .client-dot { width: 8px; height: 8px; border-radius: var(--lg-r-round); display: inline-block; flex: none; }
+html.phone-ui .title-stack { order: 1; flex: 1; min-width: 0; width: auto; margin: 8px 0 4px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+html.phone-ui .phone-client-dot { width: 8px; height: 8px; border-radius: var(--lg-r-round); display: inline-block; flex: none; }
 html.phone-ui.phone-plain-top .board-overline { display: block !important; order: 1; font-size: 15px; font-weight: 600; color: var(--rd-ink); line-height: 32px; }
 html.phone-ui:not(.phone-plain-top) .board-overline { display: none !important; }
 html.phone-ui .board-title { font-size: 32px !important; line-height: 38px; font-weight: 700 !important; color: var(--rd-ink); }
@@ -709,11 +708,11 @@ html.phone-ui .phone-search-btn{border:0;background:var(--lg-card);color:var(--r
 html.phone-ui .phone-mark-all{border:0;background:var(--lg-card);color:var(--rd-accent);font:inherit;font-size:13px;font-weight:600;order:3;margin-left:auto;padding:0 12px;border-radius:var(--lg-r-round);}
 html.phone-ui .phone-sync-btn{border:0;background:var(--lg-card);color:var(--rd-accent);font:inherit;font-size:13px;font-weight:600;order:3;margin-left:auto;padding:0 12px;border-radius:var(--lg-r-round);}
 
-html.phone-ui .phone-mark-all[hidden], html.phone-ui .phone-sync-btn[hidden], html.phone-ui .phone-search-btn[hidden], html.phone-ui .phone-menu-btn[hidden] { display: none !important; }
-html.phone-ui .month-switch[hidden] { display: none !important; }
+html.phone-ui .phone-mark-all[hidden], html.phone-ui .phone-sync-btn[hidden] { display: none !important; }
+html.phone-ui .month-switch { display: none !important; }
 html.phone-ui .top-end, html.phone-ui .who, html.phone-ui #inboxWrap { display: none !important; }
-html.phone-ui.phone-search-open .desk-toolbar { display: flex !important; padding: 8px 0; }
-html.phone-ui.phone-search-open .desk-toolbar .btn { display: none; }
+html.phone-ui .desk-toolbar,
+html.phone-ui .toolbar { display: none !important; }
 html.phone-ui .desk-toolbar { background: transparent; }
 html.phone-ui .desk-meta { display: none !important; }
 html.phone-ui.phone-who-open .desk-meta { display: block !important; }
@@ -787,7 +786,23 @@ html.phone-ui .ios-switch.is-on { background: var(--lg-green) !important; }
 html.phone-ui .status-pop-current { margin: 0; color: var(--rd-muted); font-size: 12.5px; }
 html.phone-ui .status-pop .status-btn { box-shadow: none !important; border: 0 !important; }
 html.phone-ui .status-pop .status-btn.is-current { box-shadow: 0 0 0 2px var(--lg-card), 0 0 0 4px var(--rd-ink) !important; }
-html.phone-ui .status-pop-actions-foot { display: none !important; }
+html.phone-ui .status-pop-grid { flex-wrap: nowrap; }
+html.phone-ui .status-pop-actions-foot { display: flex; justify-content: stretch; padding: 8px 0 0; }
+html.phone-ui .status-pop-actions-foot #statusPopClose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 32px);
+  height: 52px;
+  margin: 0 16px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--lg-fill);
+  color: var(--lg-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
 html.phone-ui .drawer, html.phone-ui #drawer.drawer { width: 100% !important; max-width: none !important; height: 100% !important; background: var(--rd-bg) !important; display: flex; flex-direction: column; }
 html.phone-ui .drawer-nav { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 16px; background: var(--rd-bg); }
 html.phone-ui .drawer-nav strong { font-size: 15px; }
@@ -798,8 +813,8 @@ html.phone-ui .phone-boards-title { display: block; width: 100%; font-size: 20px
 html.phone-ui .drawer-kicker { color: var(--rd-muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.phone-ui .drawer:not(.is-dirty) .drawer-actions-end { display: none !important; }
 html.phone-ui .drawer-meta-strip .pill { width: auto; min-width: 0; }
-html.phone-ui .drawer-meta-strip .urgent-flag{color:var(--rd-ink);background:var(--lg-card);border-radius:var(--lg-r-lg);padding:4px 10px;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none;}
-html.phone-ui .drawer-meta-strip .meta-stat{color:var(--rd-ink);background:var(--lg-card);border-radius:var(--lg-r-lg);padding:4px 10px;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none;}
+html.phone-ui .drawer-meta-strip .urgent-flag{color:var(--rd-ink);background:var(--lg-card);border-radius:var(--lg-r-lg);padding:4px 10px;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none;min-height:44px;display:inline-flex;align-items:center;}
+html.phone-ui .drawer-meta-strip .meta-stat{color:var(--rd-ink);background:var(--lg-card);border-radius:var(--lg-r-lg);padding:4px 10px;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none;min-height:44px;display:inline-flex;align-items:center;}
 
 html.phone-ui .drawer-head h2, html.phone-ui .drawer-head .task-name-display { display: block; width: 100%; font-size: 26px !important; line-height: 32px !important; font-weight: 700 !important; }
 html.phone-ui .drawer-line-tag { display: none; }
@@ -1597,7 +1612,7 @@ html:not(.phone-ui) #deskToolbar .toolbar > .search-wrap { flex: 0 0 200px; widt
 html:not(.phone-ui) #deskToolbar .toolbar > #btnEmail { order: 3; }
 html:not(.phone-ui) #deskToolbar .toolbar > #btnDrivePull, html:not(.phone-ui) #deskToolbar .toolbar > a.btn { order: 4; }
 html:not(.phone-ui) #deskToolbar .toolbar > #btnClientLink { order: 5; }
-html.phone-ui .desk-toolbar { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px 2px; }
+html.phone-ui .desk-toolbar { display: none !important; }
 html.phone-ui .desk-toolbar .views { display: flex; align-items: center; gap: 16px; order: 1; background: var(--lg-fill-strong); }
 html.phone-ui .desk-toolbar .view-tab { border: 0; background: transparent; padding: 6px 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--lg-ink-2); }
 html.phone-ui .desk-toolbar .view-tab.active, html.phone-ui .desk-toolbar .view-tab[aria-selected="true"] { color: var(--rd-ink, var(--lg-ink)); box-shadow: inset 0 -2px 0 var(--rd-accent, var(--lg-plum)); }
@@ -2846,7 +2861,7 @@ html.phone-ui .toolbar .search { width: 100%; height: 44px; font-size: 16px; }
 html.phone-ui .desk-toolbar #btnCreateTask,
 html.phone-ui .toolbar #btnCreateTask { flex: none; height: 44px !important; min-height: 44px !important; font-size: 16px; }
 html.phone-ui .desk-toolbar .toolbar > .search-wrap .search { min-height: 44px; height: 44px; }
-html.phone-ui .desk-toolbar { display: flex !important; }
+html.phone-ui .desk-toolbar { display: none !important; }
 
 html.phone-ui .phone-card-copy { min-width: 0; }
 html.phone-ui .phone-card-name { font-size: 16px !important; font-weight: 600 !important; }
@@ -2971,10 +2986,10 @@ html.phone-ui:not(.hours-host) .board {
 }
 html.phone-ui:not(.hours-host) .app {
   min-height: 100dvh;
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
 }
 html.phone-ui .main {
-  padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 0 16px calc(156px + env(safe-area-inset-bottom, 0px)) !important;
   overflow: visible !important;
 }
 html.phone-ui .topbar,
@@ -2994,13 +3009,11 @@ html.phone-ui .phone-user-btn {
   order: 4;
   margin-left: auto !important;
 }
-html.phone-ui .month-switch { order: 2; margin-left: auto; }
 html.phone-ui .phone-mark-all,
 html.phone-ui .phone-sync-btn { order: 3; margin-left: auto; }
 html.phone-ui .phone-mark-all:not([hidden]) ~ .phone-user-btn,
-html.phone-ui .phone-sync-btn:not([hidden]) ~ .phone-user-btn,
-html.phone-ui .month-switch:not([hidden]) ~ .phone-user-btn { margin-left: 0 !important; }
-html.phone-ui .title-stack { width: 100%; order: 5; }
+html.phone-ui .phone-sync-btn:not([hidden]) ~ .phone-user-btn { margin-left: 0 !important; }
+html.phone-ui .title-stack { flex: 1; min-width: 0; width: auto; order: 1; }
 html.phone-ui .topbar {
   position: sticky;
   top: 0;
@@ -3038,11 +3051,7 @@ html.phone-ui .board-title .bank-example { margin: 0; }
 html.phone-ui .toolbar,
 html.phone-ui #toolbar,
 html.phone-ui .desk-toolbar .toolbar {
-  display: flex !important;
-  width: 100%;
-  margin: 0;
-  padding: 8px 0 !important;
-  gap: 8px;
+  display: none !important;
 }
 html.phone-ui .toolbar .search-wrap,
 html.phone-ui #toolbar .search-wrap {
@@ -3568,7 +3577,12 @@ html.phone-ui .owner-fin.calm-bank {
 html.phone-ui #board:has(.owner-fin) {
   margin-top: 4px !important;
 }
-html.phone-ui #drawer.d3 #closeCard,
+html.phone-ui #drawer.d3 .phone-card-bar #closeCard {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+}
 html.phone-ui #drawer.d3 .drawer-x,
 html.phone-ui #drawer.d3 .d3-more-btn {
   width: 44px !important;
