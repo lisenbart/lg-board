@@ -803,7 +803,7 @@ html.phone-ui .status-pop-actions-foot #statusPopClose {
   font-size: 16px;
   font-weight: 700;
 }
-html.phone-ui .drawer, html.phone-ui #drawer.drawer { width: 100% !important; max-width: none !important; height: 100% !important; background: var(--rd-bg) !important; display: flex; flex-direction: column; }
+html.phone-ui .drawer, html.phone-ui #drawer.drawer { width: 100% !important; max-width: none !important; height: calc(100dvh - 52px) !important; background: var(--rd-bg) !important; display: flex; flex-direction: column; }
 html.phone-ui .drawer-nav { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 16px; background: var(--rd-bg); }
 html.phone-ui .drawer-nav strong { font-size: 15px; }
 html.phone-ui .drawer-nav-save { border: 0; background: transparent; color: var(--rd-accent); font: inherit; font-size: 16px; font-weight: 600; }
@@ -2899,7 +2899,7 @@ html.phone-ui .hours-page td,
 html.phone-ui .money-page td,
 html.phone-ui .owner-fin td,
 html.phone-ui .owner-fin .kv {
-  height: auto;
+  height: 52px;
   min-height: 52px;
   vertical-align: middle;
   font-size: 16px;
@@ -2935,13 +2935,13 @@ html.phone-ui #deskHopMenu.desk-hop-menu {
   top: auto !important;
   width: auto !important;
   max-width: none !important;
-  max-height: 78vh;
-  overflow: auto;
-  padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
-  border-radius: var(--lg-r-xl) var(--lg-r-xl) 0 0;
+  max-height: calc(100dvh - 52px);
+  overflow: hidden;
+  padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
   background: var(--lg-card);
   box-shadow: var(--lg-shadow-modal);
-  z-index: 50;
+  z-index: 1210;
 }
 html.phone-ui.phone-hop-open::before {
   content: "";
@@ -3110,8 +3110,8 @@ html.phone-ui .phone-bar-count {
 
 html.phone-ui.card-open .drawer,
 html.phone-ui #drawer.drawer {
-  overflow: auto !important;
-  height: 100% !important;
+  overflow: hidden !important;
+  height: calc(100dvh - 52px) !important;
   display: flex;
   flex-direction: column;
 }
@@ -3367,7 +3367,7 @@ html.phone-ui .money-page .fin-kpis .kpi,
 html.phone-ui .owner-fin td,
 html.phone-ui .money-page td {
   min-height: 52px;
-  height: auto;
+  height: 52px;
   font-size: 16px;
 }
 html.phone-ui .owner-fin-table,

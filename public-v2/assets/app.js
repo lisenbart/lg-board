@@ -1474,17 +1474,25 @@ function unbindDeskHopOutside() {
   document.removeEventListener("keydown", onDeskHopKey, true);
   deskHopOutsideBound = false;
 }
-function closeDeskHopMenu() {
-  deskHopMenuRole = "";
+function closeDeskHopMenu(opts = {}) {
   const menu = $("deskHopMenu");
-  document.documentElement.classList.remove("phone-hop-open");
-  if (menu) {
-    menu.hidden = true;
-    menu.innerHTML = "";
-    delete menu.dataset.deskHopFinger;
+  const hide = () => {
+    deskHopMenuRole = "";
+    document.documentElement.classList.remove("phone-hop-open");
+    if (menu) {
+      menu.hidden = true;
+      menu.innerHTML = "";
+      menu.classList.remove("lg-sheet", "is-open", "is-anim");
+      delete menu.dataset.deskHopFinger;
+    }
+    syncDeskHopTrigger();
+    unbindDeskHopOutside();
+  };
+  if (!opts.fromSheet && isPhone() && menu?.classList.contains("is-open") && window.LG?.sheet) {
+    LG.sheet.close(menu, hide);
+    return;
   }
-  syncDeskHopTrigger();
-  unbindDeskHopOutside();
+  hide();
 }
 function onDeskHopOutside(e) {
   const hop = $("deskHop");
@@ -1548,8 +1556,19 @@ function fillDeskHopMenu(html) {
   const menu = deskHopMenuEl();
   if (!menu) return null;
   menu.hidden = false;
-  menu.innerHTML = html;
+  menu.innerHTML = isPhone()
+    ? `<div class="lg-sheet-grab"><i class="lg-sheet-bar"></i></div><div class="lg-sheet-head"><b>Profile</b><span class="lg-sheet-hint">swipe down to close</span></div><div class="lg-sheet-body">${html}</div>`
+    : html;
   placeDeskHopMenu();
+  if (isPhone() && window.LG?.sheet) {
+    menu.classList.add("lg-sheet");
+    const opts = {
+      scroll: menu.querySelector(".lg-sheet-body"),
+      onClose: () => closeDeskHopMenu({ fromSheet: true }),
+    };
+    if (menu.classList.contains("is-open")) LG.sheet.hold(menu, opts);
+    else LG.sheet.open(menu, opts);
+  }
   syncDeskHopTrigger();
   bindDeskHopOutside();
   return menu;
@@ -1956,6 +1975,7 @@ async function openStaticPreview() {
     }
     enterStudio();
     render();
+    markBoardReady();
   } catch (err) {
     console.warn("static preview failed", err);
     showNeedServer();
@@ -2342,6 +2362,7 @@ async function submitDoorLogin(seatId) {
       return;
     }
     adoptWorkBoard();
+    adoptPreferredMonth(knownClientId(activeClientId()));
     if (sess.role === "client" || door === "client") {
       const want = clientLink(sess.clientId || sessionClientId() || "superplay");
       const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
@@ -2353,6 +2374,7 @@ async function submitDoorLogin(seatId) {
     }
     enterStudio();
     render();
+    markBoardReady();
     maybeOfferOwnerPassword();
   } catch (err) {
     const msg = err?.message || "Could not open this seat";
@@ -4387,6 +4409,28 @@ function toastSaved(undo) {
   el._hide = setTimeout(hide, 5000);
   cardUndoTimer = el._hide;
 }
+function toastStatusSaved(label, undo) {
+  const el = $("toast");
+  if (!el) return;
+  el.classList.add("toast-status");
+  el.innerHTML = `<span class="toast-msg">Saved · ${escapeHtml(label || "")}</span>${undo ? `<button type="button" class="toast-undo">Undo</button>` : ""}`;
+  el.classList.remove("is-err");
+  el.classList.add("show");
+  const hide = () => el.classList.remove("show");
+  el.querySelector(".toast-undo")?.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    hide();
+    try {
+      await undo?.();
+    } catch (err) {
+      toast(err?.message || "Could not undo", 5000);
+    }
+  });
+  clearTimeout(el._hide);
+  clearTimeout(cardUndoTimer);
+  el._hide = setTimeout(hide, 5000);
+  cardUndoTimer = el._hide;
+}
 async function undoLinkPatch(id, prev, patch) {
   const back = { role: me().role };
   if (patch.htmlUrl != null) back.htmlUrl = prev.htmlUrl || "";
@@ -5421,31 +5465,55 @@ function bindPhoneFilters() {
 }
 function closePhoneSheet() {
   document.getElementById("phonePickSheet")?.remove();
-  document.getElementById("phoneShowSheet")?.remove();
+  const bg = document.getElementById("phoneShowSheet");
+  const sheet = bg?.querySelector(".phone-show-sheet");
+  const drop = () => bg?.remove();
+  if (sheet && isPhone() && window.LG?.sheet && sheet.classList.contains("is-open")) LG.sheet.close(sheet, drop);
+  else drop();
+}
+function sheetWaitMs() {
+  const raw = String(getComputedStyle(document.documentElement).getPropertyValue("--lg-t-sheet") || "").trim();
+  const n = parseFloat(raw);
+  if (!Number.isFinite(n)) return 0;
+  return raw.endsWith("ms") ? n : n * 1000;
+}
+function paintSegThumb(seg) {
+  if (!seg) return;
+  seg.classList.add("lg-seg");
+  let thumb = seg.querySelector(":scope > .lg-seg-thumb");
+  if (!thumb) {
+    thumb = document.createElement("span");
+    thumb.className = "lg-seg-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    seg.insertBefore(thumb, seg.firstChild);
+  }
+  const items = [...seg.querySelectorAll(":scope > button, :scope > .ios-seg")].filter((el) => !el.classList.contains("lg-seg-thumb"));
+  const i = Math.max(0, items.findIndex((el) => el.classList.contains("is-on") || el.classList.contains("on")));
+  const n = Math.max(1, Math.min(4, items.length));
+  seg.dataset.segN = String(n);
+  seg.dataset.segOn = String(Math.min(i, n - 1));
+}
+function paintBoardSegs() {
+  if (!isPhone()) return;
+  document.querySelectorAll("#dirSwitch, .phone-show-seg, .cab-section-tabs").forEach((seg) => paintSegThumb(seg));
+}
+function markBoardReady() {
+  document.documentElement.classList.add("board-ready");
 }
 function bindSheetSwipe(sheet, onClose) {
-  if (!sheet || sheet.dataset.swipeBound === "1") return;
-  sheet.dataset.swipeBound = "1";
-  let y0 = 0;
-  let dy = 0;
-  sheet.addEventListener(
-    "touchstart",
-    (e) => {
-      y0 = e.touches[0]?.clientY || 0;
-      dy = 0;
-    },
-    { passive: true },
-  );
-  sheet.addEventListener(
-    "touchmove",
-    (e) => {
-      dy = (e.touches[0]?.clientY || 0) - y0;
-    },
-    { passive: true },
-  );
-  sheet.addEventListener("touchend", () => {
-    if (dy > 72) onClose();
-  });
+  if (!sheet || !window.LG?.sheet) return;
+  LG.sheet.bind(sheet, { onClose });
+}
+function openLgSheet(el, opts) {
+  if (!isPhone() || !el || !window.LG?.sheet) return;
+  LG.sheet.open(el, opts || {});
+}
+function closeLgSheet(el, done) {
+  if (!el || !window.LG?.sheet || !isPhone()) {
+    done && done();
+    return;
+  }
+  LG.sheet.close(el, done);
 }
 function phoneMonthShort(ym) {
   return String(monthLabel(ym) || "").split(" ")[0] || monthLabel(ym);
@@ -5498,7 +5566,7 @@ function phoneShowHtml(focusFilters) {
       : [];
   const lineBlock =
     dirs.length > 1
-      ? `<div class="phone-show-lab">Line</div><div class="phone-show-seg">${dirs
+      ? `<div class="phone-show-lab">Line</div><div class="phone-show-seg lg-seg"><span class="lg-seg-thumb" aria-hidden="true"></span>${dirs
           .map(
             (d) =>
               `<button type="button" class="${d.id === state.direction ? "is-on" : ""}" data-show-line="${escapeHtml(d.id)}">${escapeHtml(d.label)}</button>`,
@@ -5509,31 +5577,42 @@ function phoneShowHtml(focusFilters) {
     kind === "queue" && !isPerformer()
       ? `<div class="phone-show-lab" id="phoneShowFilters">Filter</div><div class="phone-show-filters">${phoneFilterChipsHtml()}</div>`
       : "";
-  return `<div class="phone-show-sheet" role="dialog" aria-label="Show">
-      <div class="phone-show-grab" aria-hidden="true"></div>
-      <div class="phone-show-head"><b>Show</b><span>swipe down to close</span></div>
+  return `<div class="phone-show-sheet lg-sheet" role="dialog" aria-label="Show">
+      <div class="lg-sheet-grab phone-show-grab" aria-hidden="true"><i class="lg-sheet-bar"></i></div>
+      <div class="lg-sheet-head phone-show-head"><b>Show</b><span class="lg-sheet-hint">swipe down to close</span></div>
+      <div class="lg-sheet-body">
       <div class="phone-show-lab">Client</div>
       <div class="phone-show-list">${clientBlock}</div>
       ${lineBlock}
       <div class="phone-show-lab">Month</div>
-      <div class="phone-show-month"><button type="button" data-show-month="-1" aria-label="Previous month">‹</button><span>${escapeHtml(monthName)}</span><button type="button" data-show-month="1" aria-label="Next month">›</button></div>
+      <div class="phone-show-month"><button type="button" data-show-month="-1" aria-label="Previous month">‹</button><span class="phone-show-month-name lg-month-name">${escapeHtml(monthName)}</span><button type="button" data-show-month="1" aria-label="Next month">›</button></div>
       ${filters}
       <button type="button" class="phone-show-done">Done</button>
+      </div>
     </div>`;
 }
 function paintPhoneShowSheet(focusFilters) {
   const bg = document.getElementById("phoneShowSheet");
   if (!bg) return;
+  const wasOpen = Boolean(bg.querySelector(".phone-show-sheet.is-open"));
   bg.innerHTML = phoneShowHtml(focusFilters);
-  bindPhoneShowSheet(bg, focusFilters);
+  bindPhoneShowSheet(bg, focusFilters, wasOpen);
 }
-function bindPhoneShowSheet(bg, focusFilters) {
+function bindPhoneShowSheet(bg, focusFilters, alreadyOpen) {
   const sheet = bg.querySelector(".phone-show-sheet");
   const done = () => closePhoneSheet();
   bg.onclick = (e) => {
-    if (e.target === bg || e.target.closest(".phone-show-done")) done();
+    if (e.target.closest(".phone-show-done")) done();
   };
-  bindSheetSwipe(sheet, done);
+  paintSegThumb(bg.querySelector(".phone-show-seg"));
+  if (isPhone() && window.LG?.sheet && sheet) {
+    const opts = {
+      scroll: sheet.querySelector(".lg-sheet-body"),
+      onClose: () => bg.remove(),
+    };
+    if (alreadyOpen) LG.sheet.hold(sheet, opts);
+    else LG.sheet.open(sheet, opts);
+  }
   bg.querySelectorAll("[data-show-client]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-show-client");
@@ -5590,9 +5669,9 @@ function bindPhoneShowSheet(bg, focusFilters) {
   });
   if (focusFilters) {
     requestAnimationFrame(() => {
-      const sheet = bg.querySelector(".phone-show-sheet");
+      const body = bg.querySelector(".lg-sheet-body");
       const lab = bg.querySelector("#phoneShowFilters");
-      if (sheet && lab) sheet.scrollTop = Math.max(0, lab.offsetTop - 8);
+      if (body && lab) body.scrollTop = Math.max(0, lab.offsetTop - 8);
     });
   }
 }
@@ -12228,18 +12307,26 @@ function onStatusPopOutsidePointerDown(e) {
   statusPopSkipPillClick = Boolean(pill && statusPopFromEl && pill === statusPopFromEl);
   closeStatusPop();
 }
-function closeStatusPop() {
+function closeStatusPop(opts = {}) {
   const bg = $("statusPopBg");
   if (!bg) return;
-  releaseChromePointer();
-  if (window.Feel) {
-    const done = Feel.close(bg, false);
-    if (done && typeof done.then === "function") done.finally(clearStatusPopAnchor);
-    else clearStatusPopAnchor();
-  } else {
-    bg.classList.remove("show");
-    clearStatusPopAnchor();
+  const pop = bg.querySelector(".status-pop");
+  const hide = () => {
+    releaseChromePointer();
+    if (window.Feel) {
+      const done = Feel.close(bg, false);
+      if (done && typeof done.then === "function") done.finally(clearStatusPopAnchor);
+      else clearStatusPopAnchor();
+    } else {
+      bg.classList.remove("show");
+      clearStatusPopAnchor();
+    }
+  };
+  if (!opts.fromSheet && isPhone() && pop?.classList.contains("is-open") && window.LG?.sheet) {
+    LG.sheet.close(pop, hide);
+    return;
   }
+  hide();
 }
 function placeStatusPop(anchor) {
   const bg = $("statusPopBg");
@@ -12380,16 +12467,16 @@ async function pickStatusFromPop(t, key, opts) {
   }
   if (state.openId === t.id && typeof state.commitCard === "function") {
     if (isHand && handoffLeavesStatus(t, key)) {
-      state.commitCard({ fromChip: true, handed: true, notifyLp: true });
+      await state.commitCard({ fromChip: true, handed: true, notifyLp: true });
       return;
     }
     if (isHand) {
       paintStatusButtons(key === "notify" ? t.studioStatus || "new" : key);
-      state.commitCard({ fromChip: true, status: key, handed: true });
+      await state.commitCard({ fromChip: true, status: key, handed: true });
       return;
     }
     paintStatusButtons(key);
-    state.commitCard({ fromChip: true, status: key, artBounce, mdWip, htmlWip, bothFix });
+    await state.commitCard({ fromChip: true, status: key, artBounce, mdWip, htmlWip, bothFix });
     return;
   }
   if (isHand) {
@@ -12476,12 +12563,24 @@ async function pickStatusFromPop(t, key, opts) {
     }
     render();
   }
-  // No success toast — the board/card pill already shows the new status.
   const ok = await updateTask(
     t.id,
     { ...patch, note: `${me().name} set ${label}` },
     { quiet: true },
   );
+  if (ok !== false) {
+    toastStatusSaved(label, async () => {
+      const back = {
+        studioStatus: prevStatus,
+        fromStatus: key,
+        role: me().role,
+      };
+      if (prevHtml != null) back.playableHtml = prevHtml;
+      if (prevSeq != null) back.sequenceReady = prevSeq;
+      if (prevBoth != null) back.playableBothFix = prevBoth;
+      await updateTask(t.id, back, { quiet: true });
+    });
+  }
   // Failed save with no state in the body left the optimistic Preview · Client chip up
   // until the next poll restored WIP · MD — felt like the status "auto-changed".
   if (ok === false && row && prevStatus != null) {
@@ -12725,9 +12824,37 @@ function openStatusPop(t, anchor) {
   // Always open the status sheet (choices and/or wait text) — never open the card from a status click.
   const foot = bg.querySelector(".status-pop-actions-foot");
   if (foot) foot.hidden = false;
-  if (isPhone()) bindSheetSwipe(bg.querySelector(".status-pop-head"), closeStatusPop);
+  if (isPhone()) {
+    const pop = bg.querySelector(".status-pop");
+    if (pop) {
+      pop.classList.add("lg-sheet");
+      if (!pop.querySelector(".lg-sheet-grab")) {
+        const grab = document.createElement("div");
+        grab.className = "lg-sheet-grab";
+        grab.innerHTML = `<i class="lg-sheet-bar"></i>`;
+        pop.insertBefore(grab, pop.firstChild);
+      }
+      if (head) {
+        head.classList.add("lg-sheet-head");
+        if (!head.querySelector(".lg-sheet-hint")) {
+          const hint = document.createElement("span");
+          hint.className = "lg-sheet-hint";
+          hint.textContent = "swipe down to close";
+          head.appendChild(hint);
+        }
+      }
+      grid.classList.add("lg-sheet-body");
+    }
+  }
   if (window.Feel) Feel.open(bg);
   else bg.classList.add("show");
+  if (isPhone() && window.LG?.sheet) {
+    const pop = bg.querySelector(".status-pop");
+    LG.sheet.open(pop, {
+      scroll: bg.querySelector(".status-pop-grid"),
+      onClose: () => closeStatusPop({ fromSheet: true }),
+    });
+  }
   // Claude PNG: DL/LP sheet is centred. Performer Next step stays under the pill.
   if (anchor && !isPhone() && !ops) {
     requestAnimationFrame(() => placeStatusPop(anchor));
@@ -13433,7 +13560,7 @@ function moneyMonthsBetween(fromYm, toYm) {
 }
 
 function ensureMoneyPeriodDefaults() {
-  const cur = calendarMonth();
+  const cur = state.month || preferredBoardMonth() || calendarMonth();
   let preset = state.moneyPeriodPreset || "month";
   if (preset === "custom") preset = "range";
   state.moneyPeriodPreset = preset;
@@ -19270,8 +19397,6 @@ function paintCardD3(t) {
   }
   if (isPhone() && navEl) {
     if ($("saveTaskNav")) $("saveTaskNav").hidden = true;
-    bindSheetSwipe($("drawer")?.querySelector(".phone-card-grab"), () => closeDrawer());
-    bindSheetSwipe(navEl, () => closeDrawer());
   }
 
   // 3. Status lives in the head only (the head pill opens the status popup) — hide the in-body status grid.
@@ -20003,10 +20128,11 @@ function openTask(id) {
     .join(" ");
   const phoneCanSave = phone && (canEdit || canOps()) && !handLabel && !hidePerformerSave(t);
   $("drawer").innerHTML = `
-    ${phone ? `<div class="phone-card-grab" aria-hidden="true"></div>` : ""}
-    <div class="drawer-nav">
+    ${phone ? `<div class="lg-sheet-grab phone-card-grab" aria-hidden="true"><i class="lg-sheet-bar"></i></div>` : ""}
+    <div class="drawer-nav${phone ? " lg-sheet-head" : ""}">
       ${phone ? "" : `<button type="button" class="drawer-x" id="closeCard" aria-label="Close">×</button>`}
       <strong>${phone ? escapeHtml(phoneShortTitle(t)) : "Task"}</strong>
+      ${phone ? `<span class="lg-sheet-hint">swipe down to close</span>` : ""}
       <button type="button" class="drawer-nav-save" id="saveTaskNav" hidden>Save</button>
     </div>
     <div class="drawer-head">
@@ -20051,7 +20177,6 @@ function openTask(id) {
     ${
       phone
         ? `<div class="phone-card-bar">
-        <button type="button" class="phone-card-x" id="closeCard" aria-label="Close">×</button>
         <div class="phone-card-idle">
           <button type="button" class="pill ${statusPillClass(t)} phone-card-status-btn" id="stMetaStatus" data-id="${escapeHtml(t.id)}" data-status-pop="1">${escapeHtml(statusMark(t).label)} ▾</button>
           ${canOps() && isClientCopyable(t) ? `<button type="button" class="btn" id="copyOne">Copy for client</button>` : ""}
@@ -21694,7 +21819,8 @@ function openTask(id) {
         state.cardOpenedStamp = cardRemoteStamp(live || t);
         state.cardStale = false;
         paintCardWatch();
-        toastSaved(async () => {
+        const savedLabel = statusMark(live || t).label;
+        toastStatusSaved(savedLabel, async () => {
           const ok = await updateTask(
             t.id,
             { studioStatus: prevStatus, fromStatus: live?.studioStatus || prevStatus, urgent: prevUrgent, role: me().role },
@@ -21704,7 +21830,6 @@ function openTask(id) {
           paintStatusButtons(prevStatus);
           if ($("stUrgent")) $("stUrgent").value = prevUrgent ? "1" : "0";
           $("stUrgentBtn")?.classList.toggle("is-on", prevUrgent);
-          toast("Undone");
         });
       } else {
         cardBaseline = cardFingerprint();
@@ -21877,6 +22002,25 @@ function openTask(id) {
   startCardPresence(id);
   paintCardD3(t);
   paintCardD3Final(t);
+  if (isPhone() && window.LG?.sheet) {
+    const drawer = $("drawer");
+    const body = drawer?.querySelector(".drawer-body");
+    if (body) body.classList.add("lg-sheet-body");
+    const already = drawer?.classList.contains("is-open");
+    const opts = {
+      full: true,
+      scroll: body || drawer,
+      beforeClose: () => {
+        const dirty = typeof state.cardChanged === "function" && state.cardChanged();
+        const notePending = typeof state.noteDraft === "function" && state.noteDraft();
+        return !(dirty || notePending);
+      },
+      onBlocked: () => closeDrawer(),
+      onClose: () => closeDrawer({ force: true, fromSheet: true }),
+    };
+    if (already) LG.sheet.hold(drawer, opts);
+    else LG.sheet.open(drawer, opts);
+  }
   if (isPhone()) paintPhoneCardLinks($("drawer"));
   if (isPhone()) {
     $("drawer")?.querySelectorAll(".play-seat-row input[type='number']").forEach((inp) => {
@@ -21961,6 +22105,17 @@ bindDrawerKeyboard();
 async function closeDrawer(opts = {}) {
   closeShot();
   closeStatusPop();
+  const phoneDrawer = $("drawer");
+  if (!opts.fromSheet && isPhone() && phoneDrawer?.classList.contains("is-open") && window.LG?.sheet && $("drawerBg")?.classList.contains("show")) {
+    const dirty = typeof state.cardChanged === "function" && state.cardChanged();
+    const notePending = typeof state.noteDraft === "function" && state.noteDraft();
+    if (!opts.force && (dirty || notePending)) {
+      /* fall through to the existing unsaved dialog */
+    } else if (!opts.force) {
+      await new Promise((resolve) => LG.sheet.close(phoneDrawer, resolve));
+      opts = { ...opts, force: true, fromSheet: true };
+    }
+  }
   if (state.cabinetsOpenId) {
     state.cabinetsOpenId = "";
     document.documentElement.classList.remove("cab-drawer-open");
@@ -22019,6 +22174,9 @@ async function closeDrawer(opts = {}) {
     }
   }
   const drawerBg = $("drawerBg");
+  if (isPhone() && phoneDrawer?.classList.contains("is-open") && window.LG?.sheet) {
+    await new Promise((resolve) => LG.sheet.close(phoneDrawer, resolve));
+  }
   if (window.Feel) await Feel.close(drawerBg);
   else drawerBg?.classList.remove("show");
   if (drawerBg) drawerBg.setAttribute("aria-hidden", "true");
@@ -22831,6 +22989,7 @@ function render() {
   renderLoad();
   renderBoard();
   placeFix13Chrome();
+  paintBoardSegs();
 }
 
 $("monthPrev").addEventListener("click", () => setMonth(shiftMonth(state.month, -1)));
@@ -23390,6 +23549,7 @@ probeStudioApi()
       return;
     }
     adoptWorkBoard();
+    adoptPreferredMonth(knownClientId(activeClientId()));
     if (meOut.session.role === "client" || String(meOut.session.email || "").includes("@lg-board")) {
       const want = clientLink(meOut.session.clientId || (String(meOut.session.email || "").includes("slotomania") ? "slotomania" : "superplay"));
       const here = `${location.origin}${location.pathname.replace(/\/$/, "") || "/"}`;
@@ -23400,6 +23560,7 @@ probeStudioApi()
     }
     enterStudio();
     render();
+    markBoardReady();
     const tid = pendingTaskId();
     if (tid) openTask(tid);
   })

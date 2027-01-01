@@ -78,6 +78,18 @@
   --lg-tl-overdue-wait: color-mix(in srgb, var(--lg-st-fix) 45%, var(--lg-card));
   --lg-tl-day: 34px;
 
+  /* ---- motion (fix34) ---- */
+  --lg-ease: cubic-bezier(.32,.72,0,1);
+  --lg-t-press: 150ms;
+  --lg-t-sheet: 320ms;
+  --lg-t-fade: 220ms;
+  --lg-t-month: 120ms;
+  --lg-scrim-sheet: rgba(0,0,0,.32);
+  --lg-sheet-scale: .93;
+  --lg-sheet-radius: 14px;
+  --lg-press-scale: .97;
+  --lg-press-bright: .94;
+
   /* =================================================================
      LEGACY TOKENS → LG  (old board.css / redesign.css / look.css names)
      Kept so existing rules follow the new language without rewrites.
@@ -367,7 +379,7 @@ button.lg-sel.lg-date { justify-content: flex-start; }
 .lg-msep { height: 1px; background: var(--lg-line-row); margin: 6px 4px; }
 .lg-mlab { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lg-ink-3); padding: 6px 10px 4px; }
 /* phone: bottom sheet like the status sheet */
-.lg-menu.is-sheet { position: fixed !important; left: 8px !important; right: 8px !important; top: auto !important; bottom: 8px !important; min-width: 0 !important; border-radius: var(--lg-r-xl); padding: 8px; }
+.lg-menu.is-sheet { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; min-width: 0 !important; border-radius: 16px 16px 0 0; padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
 .lg-menu.is-sheet .lg-mi { min-height: 44px; font-size: 15px; }
 
 /* ---------- calendar ---------- */
@@ -1131,4 +1143,222 @@ input[type="radio"]:not(.lg-native-keep):checked { box-shadow: inset 0 0 0 6px v
   html.phone-ui #drawer.is-dirty .phone-card-bar .phone-card-idle { display: none; }
   html.phone-ui #drawer.is-dirty .phone-card-bar .phone-card-dirty { display: flex; }
   html.phone-ui .phone-card-unsaved { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--lg-ink); white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --lg-t-press: 0ms;
+    --lg-t-sheet: 0ms;
+    --lg-t-fade: 0ms;
+    --lg-t-month: 0ms;
+  }
+}
+
+/* Boot: hide chrome until data, month and phone styles are ready. */
+html, body { background: var(--lg-bg); }
+html.in-app:not(.board-ready) .app,
+html.in-app:not(.board-ready) .phone-ctx,
+html.in-app:not(.board-ready) .phone-bar,
+html.in-app:not(.board-ready) .phone-search-dock,
+html.phone-ui:not(.board-ready) .phone-ctx {
+  visibility: hidden;
+}
+
+/* Press feedback */
+html.in-app :is(button, .btn, .pill, .ios-seg, .pipe-filter, .phone-ctx-pill, .phone-ctx-btn, .phone-bar-btn, .phone-user-btn, .lg-sel, .status-btn, .month-btn, .phone-show-opt, .phone-show-done, .lg-sheet-cancel, .lg-mi, .desk-hop-menu-item, .login-seat, .toast-undo):not(:disabled) {
+  transition: transform var(--lg-t-press) var(--lg-ease), filter var(--lg-t-press) var(--lg-ease), background-color var(--lg-t-press) var(--lg-ease);
+}
+html.in-app :is(button, .btn, .pill, .ios-seg, .pipe-filter, .phone-ctx-pill, .phone-ctx-btn, .phone-bar-btn, .phone-user-btn, .lg-sel, .status-btn, .month-btn, .phone-show-done, .lg-sheet-cancel, .login-seat, .toast-undo):not(:disabled):active {
+  transform: scale(var(--lg-press-scale));
+  filter: brightness(var(--lg-press-bright));
+}
+html.in-app :is(.phone-card, .phone-show-opt, .lg-mi, .desk-hop-menu-item, .overview-row, .who-pop-row):active {
+  transform: none;
+  filter: none;
+  background-color: var(--lg-fill);
+}
+
+.pill, .phone-status, .phone-card-status-btn, .status-btn {
+  transition: background-color var(--lg-t-fade) var(--lg-ease), color var(--lg-t-fade) var(--lg-ease);
+}
+
+.phone-show-month .phone-show-month-name,
+.lg-month-name {
+  animation: lg-month-in var(--lg-t-month) var(--lg-ease);
+}
+@keyframes lg-month-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.lg-seg {
+  position: relative;
+}
+.lg-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  background: var(--lg-card);
+  border-radius: 8px;
+  box-shadow: var(--lg-shadow-thumb);
+  transition: transform var(--lg-t-sheet) var(--lg-ease);
+  pointer-events: none;
+  z-index: 0;
+}
+.lg-seg > :not(.lg-seg-thumb) { position: relative; z-index: 1; }
+html.phone-ui .lg-seg[data-seg-n="1"] > .lg-seg-thumb { width: calc(100% - 6px); }
+html.phone-ui .lg-seg[data-seg-n="2"] > .lg-seg-thumb { width: calc((100% - 6px) / 2); }
+html.phone-ui .lg-seg[data-seg-n="3"] > .lg-seg-thumb { width: calc((100% - 6px) / 3); }
+html.phone-ui .lg-seg[data-seg-n="4"] > .lg-seg-thumb { width: calc((100% - 6px) / 4); }
+html.phone-ui .lg-seg[data-seg-on="1"] > .lg-seg-thumb { transform: translateX(100%); }
+html.phone-ui .lg-seg[data-seg-on="2"] > .lg-seg-thumb { transform: translateX(200%); }
+html.phone-ui .lg-seg[data-seg-on="3"] > .lg-seg-thumb { transform: translateX(300%); }
+html.phone-ui .phone-show-seg button.is-on,
+html.phone-ui .cab-section-tabs .ios-seg.is-on {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Shared phone sheet */
+html.phone-ui .lg-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--lg-scrim-sheet);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lg-t-sheet) var(--lg-ease);
+  z-index: 1190;
+}
+html.phone-ui .lg-scrim.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+html.phone-ui.lg-sheet-open .app {
+  transform: scale(var(--lg-sheet-scale));
+  transform-origin: 50% 0;
+  border-radius: var(--lg-sheet-radius);
+  overflow: hidden;
+  transition: transform var(--lg-t-sheet) var(--lg-ease), border-radius var(--lg-t-sheet) var(--lg-ease);
+}
+html.phone-ui .lg-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1210;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 52px);
+  background: var(--lg-card);
+  border-radius: 16px 16px 0 0;
+  box-shadow: var(--lg-shadow-modal);
+  transform: translateY(110%);
+  will-change: transform;
+}
+html.phone-ui .lg-sheet.is-anim {
+  transition: transform var(--lg-t-sheet) var(--lg-ease);
+}
+html.phone-ui .lg-sheet.is-open { transform: translateY(0); }
+html.phone-ui .lg-sheet.is-full {
+  height: calc(100dvh - 52px);
+  max-height: calc(100dvh - 52px);
+}
+html.phone-ui .lg-sheet-grab {
+  flex: none;
+  touch-action: none;
+  padding: 8px 0 0;
+}
+html.phone-ui .lg-sheet-grab i,
+html.phone-ui .lg-sheet-bar {
+  display: block;
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--lg-line-input);
+  margin: 0 auto;
+}
+html.phone-ui .lg-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 8px;
+  touch-action: none;
+}
+html.phone-ui .lg-sheet-head b { font-size: 17px; font-weight: 700; }
+html.phone-ui .lg-sheet-hint {
+  margin-left: auto;
+  color: var(--lg-ink-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+html.phone-ui .lg-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+html.phone-ui .phone-show-bg {
+  background: transparent;
+  align-items: stretch;
+  pointer-events: none;
+}
+html.phone-ui .phone-show-sheet.lg-sheet { pointer-events: auto; }
+html.phone-ui .status-pop.lg-sheet {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  background: var(--lg-card);
+}
+html.phone-ui .drawer-bg.show,
+html.phone-ui .status-pop-bg.show {
+  background: transparent;
+  z-index: 1205;
+}
+html.phone-ui #drawer.lg-sheet {
+  position: fixed;
+  background: var(--lg-bg);
+  transition: transform var(--lg-t-sheet) var(--lg-ease);
+}
+html.phone-ui .status-pop.lg-sheet .status-pop-actions-foot,
+html.phone-ui .lg-menu.lg-sheet .lg-sheet-cancel {
+  flex: none;
+}
+html.phone-ui .lg-menu.lg-sheet .lg-mi,
+html.phone-ui .lg-sheet-cancel {
+  min-height: var(--lg-row-menu);
+}
+html.phone-ui.phone-hop-open::before { display: none; }
+html.phone-ui .toast.toast-status,
+html.phone-ui .toast.toast-status.show {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html.phone-ui .lg-menu.lg-sheet,
+html.phone-ui #deskHopMenu.lg-sheet {
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+html.phone-ui .toast.toast-status {
+  top: auto;
+  bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 12px);
+  opacity: 0;
+  transition: opacity var(--lg-t-fade) var(--lg-ease), transform var(--lg-t-fade) var(--lg-ease);
+}
+html.phone-ui .toast.toast-status.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+html.phone-ui .money-page .overview-table tr,
+html.phone-ui .money-page .overview-table td,
+html.phone-ui .money-page .fin-kpis .kpi {
+  height: var(--lg-row-menu);
+  min-height: var(--lg-row-menu);
 }

@@ -45,10 +45,14 @@
     if (!openPop) return;
     const { el, owner, onClose } = openPop;
     openPop = null;
-    el.remove();
-    owner && owner.setAttribute("aria-expanded", "false");
-    onClose && onClose();
-    if (restoreFocus && owner) owner.focus({ preventScroll: true });
+    const finish = () => {
+      el.remove();
+      owner && owner.setAttribute("aria-expanded", "false");
+      onClose && onClose();
+      if (restoreFocus && owner) owner.focus({ preventScroll: true });
+    };
+    if (isPhone() && el.classList.contains("lg-sheet") && el.classList.contains("is-open") && LG.sheet) LG.sheet.close(el, finish);
+    else finish();
   }
   function placePop(el, anchor) {
     const r = anchor.getBoundingClientRect();
@@ -66,7 +70,7 @@
     closePop();
     el.classList.add("lg-pop");
     doc.body.appendChild(el);
-    placePop(el, owner);
+    if (!(isPhone() && el.classList.contains("lg-sheet"))) placePop(el, owner);
     openPop = { el, owner, onClose };
     owner && owner.setAttribute("aria-expanded", "true");
   }
@@ -176,13 +180,26 @@
       }
     };
     if (isPhone()) {
-      menu.classList.add("is-sheet");
+      menu.classList.add("is-sheet", "lg-sheet");
+      const grab = h("div", "lg-sheet-grab");
+      grab.appendChild(h("i", "lg-sheet-bar"));
+      const head = h("div", "lg-sheet-head");
+      head.appendChild(h("b", "", sel.getAttribute("aria-label") || "Choose"));
+      head.appendChild(h("span", "lg-sheet-hint", "swipe down to close"));
+      const body = h("div", "lg-sheet-body");
+      while (menu.firstChild) body.appendChild(menu.firstChild);
+      menu.appendChild(grab);
+      menu.appendChild(head);
+      menu.appendChild(body);
       const cancel = h("button", "lg-sheet-cancel", "Cancel");
       cancel.type = "button";
       cancel.addEventListener("click", () => closePop(true));
       menu.appendChild(cancel);
+      showPop(menu, btn);
+      LG.sheet && LG.sheet.open(menu, { scroll: body, onClose: () => closePop(true) });
+    } else {
+      showPop(menu, btn);
     }
-    showPop(menu, btn);
     focusItem(cur);
   }
   const nativeSelectPicker = HTMLSelectElement.prototype.showPicker;
@@ -475,6 +492,194 @@
     mo.observe(doc.body, { childList: true, subtree: true });
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
+
+  /* Shared phone sheet: follow the finger, spring back or close. */
+  LG.sheet = (function () {
+    const stack = [];
+    let scrim = null;
+    const phone = () => doc.documentElement.classList.contains("phone-ui");
+    function waitMs() {
+      const raw = String(getComputedStyle(doc.documentElement).getPropertyValue("--lg-t-sheet") || "").trim();
+      const n = parseFloat(raw);
+      if (!Number.isFinite(n)) return 0;
+      return raw.endsWith("ms") ? n : n * 1000;
+    }
+    function ensureScrim() {
+      if (scrim && scrim.isConnected) return scrim;
+      scrim = h("div", "lg-scrim");
+      scrim.addEventListener("click", () => {
+        const top = stack[stack.length - 1];
+        if (top) requestClose(top);
+      });
+      doc.body.appendChild(scrim);
+      return scrim;
+    }
+    function chrome(on) {
+      doc.documentElement.classList.toggle("lg-sheet-open", Boolean(on) && phone());
+      const s = ensureScrim();
+      s.classList.toggle("is-on", Boolean(on) && phone());
+    }
+    function clearDrag(el) {
+      if (!el) return;
+      el.style.transform = "";
+      el._sheetY = 0;
+    }
+    function dragTo(el, y) {
+      el.classList.remove("is-anim");
+      el.style.transform = "translateY(" + y + "px)";
+      el._sheetY = y;
+    }
+    function hold(el, opts) {
+      if (!el || !phone()) return;
+      opts = opts || el._sheetOpts || {};
+      el.classList.add("lg-sheet", "is-open");
+      if (opts.full) el.classList.add("is-full");
+      el._sheetOpts = opts;
+      clearDrag(el);
+      if (!stack.includes(el)) stack.push(el);
+      chrome(true);
+      bind(el, opts);
+    }
+    function open(el, opts) {
+      if (!el || !phone()) return;
+      opts = opts || {};
+      el.classList.add("lg-sheet");
+      el.classList.toggle("is-full", Boolean(opts.full));
+      el._sheetOpts = opts;
+      clearDrag(el);
+      if (!stack.includes(el)) stack.push(el);
+      chrome(true);
+      el.classList.remove("is-open", "is-anim");
+      el.offsetHeight;
+      requestAnimationFrame(() => {
+        el.classList.add("is-anim", "is-open");
+      });
+      bind(el, opts);
+    }
+    function finishClose(el) {
+      const i = stack.indexOf(el);
+      if (i >= 0) stack.splice(i, 1);
+      el.classList.remove("is-open", "is-anim", "is-full");
+      clearDrag(el);
+      if (!stack.length) chrome(false);
+    }
+    function close(el, done) {
+      if (!el) {
+        done && done();
+        return;
+      }
+      clearDrag(el);
+      el.classList.add("is-anim");
+      el.classList.remove("is-open");
+      const i = stack.indexOf(el);
+      if (i >= 0) stack.splice(i, 1);
+      if (!stack.length) chrome(false);
+      window.setTimeout(() => {
+        finishClose(el);
+        done && done();
+      }, waitMs());
+    }
+    function requestClose(el) {
+      const opts = el._sheetOpts || {};
+      if (opts.beforeClose && opts.beforeClose() === false) {
+        clearDrag(el);
+        el.classList.add("is-anim", "is-open");
+        opts.onBlocked && opts.onBlocked();
+        return;
+      }
+      close(el, opts.onClose);
+    }
+    function bind(el, opts) {
+      if (!el) return;
+      el._sheetOpts = opts || el._sheetOpts || {};
+      if (el.dataset.lgSheetBound === "1") return;
+      el.dataset.lgSheetBound = "1";
+      const scrollEl = () => (el._sheetOpts && el._sheetOpts.scroll) || el.querySelector(".lg-sheet-body, .drawer-body, .status-pop-grid") || el;
+      let active = false;
+      let fromBody = false;
+      let sy = 0;
+      let y0 = 0;
+      let lastY = 0;
+      let lastT = 0;
+      let vel = 0;
+      const handleSel = ".lg-sheet-grab, .lg-sheet-head, .phone-show-grab, .phone-show-head, .drawer-nav, .drawer-head, .status-pop-head, .phone-card-grab";
+      const down = (clientY, target) => {
+        const body = scrollEl();
+        const onHandle = target && target.closest && target.closest(handleSel);
+        const onBody = body && (body === target || body.contains(target));
+        if (!onHandle && !(onBody && body.scrollTop <= 0)) return;
+        if (onBody && !onHandle && body.scrollTop > 0) return;
+        fromBody = Boolean(onBody && !onHandle);
+        active = true;
+        sy = lastY = clientY;
+        y0 = el._sheetY || 0;
+        lastT = performance.now();
+        vel = 0;
+        el.classList.remove("is-anim");
+      };
+      const move = (clientY, ev) => {
+        if (!active) return;
+        const body = scrollEl();
+        const dy = clientY - sy;
+        if (fromBody) {
+          if (dy < 0 || (body && body.scrollTop > 0)) {
+            active = false;
+            clearDrag(el);
+            el.classList.add("is-open");
+            return;
+          }
+          if (ev && ev.cancelable) ev.preventDefault();
+        }
+        let y = y0 + dy;
+        if (y < 0) y = y * 0.25;
+        dragTo(el, y);
+        const t = performance.now();
+        vel = (clientY - lastY) / Math.max(1, t - lastT);
+        lastY = clientY;
+        lastT = t;
+      };
+      const up = () => {
+        if (!active) return;
+        active = false;
+        const hgt = el.offsetHeight || 1;
+        const y = el._sheetY || 0;
+        if (vel > 0.5 || y > hgt / 3) requestClose(el);
+        else {
+          clearDrag(el);
+          el.classList.add("is-anim", "is-open");
+        }
+      };
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        down(e.clientY, e.target);
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (active && !fromBody) move(e.clientY, e);
+      });
+      window.addEventListener("pointerup", () => {
+        if (!fromBody) up();
+      });
+      window.addEventListener("pointercancel", () => {
+        if (!fromBody) up();
+      });
+      const body = scrollEl();
+      if (body && body !== el) {
+        body.addEventListener("touchstart", (e) => {
+          const t = e.touches[0];
+          if (t) down(t.clientY, e.target);
+        }, { passive: true });
+        body.addEventListener("touchmove", (e) => {
+          if (!active || !fromBody) return;
+          const t = e.touches[0];
+          if (t) move(t.clientY, e);
+        }, { passive: false });
+        body.addEventListener("touchend", () => {
+          if (fromBody) up();
+        });
+      }
+    }
+    return { open, hold, close, requestClose, bind, stack };
+  })();
 
   /* dev guard: report any native control that slipped through */
   LG.auditNative = function () {
