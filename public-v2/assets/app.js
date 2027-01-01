@@ -12906,8 +12906,13 @@ function paintStatusButtons(key) {
     const t = state.db?.tasks?.find((x) => x.id === state.openId);
     const live = t ? { ...t, studioStatus: key } : { studioStatus: key };
     const pop = pill.hasAttribute("data-status-pop");
-    pill.className = `pill ${statusPillClass(live)}${pop ? " status-pop-btn" : ""}`;
-    pill.textContent = statusText(key, live);
+    if (isPhone() && pill.closest(".phone-card-bar")) {
+      pill.className = `pill ${statusPillClass(live)} phone-card-status-btn`;
+      pill.textContent = `${statusMark(live).label} ▾`;
+    } else {
+      pill.className = `pill ${statusPillClass(live)}${pop ? " status-pop-btn" : ""}`;
+      pill.textContent = statusText(key, live);
+    }
   }
 }
 
