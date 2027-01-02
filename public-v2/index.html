@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/lg-style.css?v=23" />
+  <link rel="stylesheet" href="assets/lg-style.css?v=25" />
   <link rel="stylesheet" href="assets/redesign-tokens.css?v=3" />
   <link rel="stylesheet" href="assets/board.css?v=460" />
   <link rel="stylesheet" href="assets/redesign.css?v=89" />
@@ -46,6 +46,9 @@
       }
       if (window.matchMedia("(hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 900px)").matches) {
         document.documentElement.classList.add("phone-ui");
+        if (new URLSearchParams(location.search).get("phone") === "v2") {
+          document.documentElement.classList.add("phone-v2");
+        }
       }
     })();
   </script>
@@ -194,6 +197,9 @@
   <div class="nav-scrim" id="navScrim" hidden></div>
   <div class="phone-ctx" id="phoneCtx" hidden></div>
   <div class="phone-search-dock" id="phoneSearchDock" hidden></div>
+  <div class="lg-dock" id="lgDock" hidden>
+    <div class="lg-dock-ctx" id="lgDockCtx"></div>
+  </div>
   <nav class="phone-bar" id="phoneBar" hidden aria-label="Phone"></nav>
   <div class="push-hint" id="pushHint" hidden>
     <button type="button" class="push-hint-x" id="pushHintClose" aria-label="Close">×</button>
@@ -310,8 +316,9 @@
   <div class="toast" id="toast"></div>
   <script src="assets/notices.js?v=19"></script>
   <script src="assets/feel.js?v=1"></script>
-  <script src="assets/lg-controls.js?v=9"></script>
-  <script src="assets/app.js?v=717"></script>
+  <script src="assets/lg-controls.js?v=10"></script>
+  <script src="assets/app.js?v=718"></script>
+  <script src="assets/phone-v2.js?v=3"></script>
   <script>
     window.addEventListener("beforeunload", (e) => {
       if (typeof cardIsDirty === "function" && cardIsDirty()) {

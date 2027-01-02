@@ -1377,3 +1377,281 @@ html.phone-ui .money-page .fin-kpis .kpi {
   height: var(--lg-row-menu);
   min-height: var(--lg-row-menu);
 }
+
+/* Phone v2 · stage 1. Only with ?phone=v2. Tokens only. */
+html.phone-v2:not(.board-ready) .lg-dock,
+html.phone-v2:not(.board-ready) .phone-bar {
+  visibility: hidden;
+}
+html.phone-v2 .lg-dock[hidden] { display: none; }
+html.phone-v2 .phone-ctx,
+html.phone-v2 .phone-search-dock { display: none; }
+html.phone-v2 .lg-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  background: var(--lg-card);
+  border-top: 1px solid var(--lg-line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.phone-v2 .lg-dock-ctx {
+  display: flex;
+  align-items: center;
+  gap: var(--lg-tap-gap);
+  height: 60px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+html.in-app.phone-ui.phone-v2:not(.hours-host) .lg-dock .phone-bar:not([hidden]) {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 6px;
+  gap: 0;
+  border-top: 1px solid var(--lg-line-row);
+  box-shadow: none;
+  background: var(--lg-card);
+}
+html.phone-v2 .lg-dock-search {
+  flex: none;
+  width: var(--lg-tap);
+  height: var(--lg-tap);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--lg-r-lg);
+  background: var(--lg-card);
+  box-shadow: inset 0 0 0 1px var(--lg-line);
+  color: var(--lg-ink-2);
+}
+html.phone-v2 .lg-dock-mag {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  position: relative;
+  display: block;
+}
+html.phone-v2 .lg-dock-mag::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 2px;
+  background: currentColor;
+  right: -6px;
+  bottom: -3px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+html.phone-v2 .main {
+  padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+html.phone-v2 .phone-section-head,
+html.phone-v2 .phone-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lg-ink-3);
+}
+html.phone-v2 .phone-section-head span,
+html.phone-v2 .phone-group-head span {
+  margin-left: auto;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+html.phone-v2 .phone-section-head.is-alarm { color: var(--lg-red-ink); }
+html.phone-v2 .phone-group-head {
+  margin-top: 18px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--lg-ink);
+}
+html.phone-v2 .phone-closed-fold {
+  width: 100%;
+  height: 48px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--lg-card);
+  color: var(--lg-ink-2);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+html.phone-v2 .phone-closed-fold span { margin-left: auto; color: var(--lg-ink-4); }
+html.phone-v2 .phone-card-client {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-ink-3);
+}
+html.phone-v2 .phone-card-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+html.phone-v2 .lg-search-sheet { z-index: 1220; }
+html.phone-v2 .lg-search-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 16px 10px;
+}
+html.phone-v2 .lg-search-field label {
+  flex: 1;
+  height: var(--lg-tap);
+  border-radius: var(--lg-r-lg);
+  background: var(--lg-fill);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--lg-ink-3);
+}
+html.phone-v2 .lg-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--lg-ink);
+  outline: 0;
+}
+html.phone-v2 .lg-search-cancel {
+  height: var(--lg-tap);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--lg-plum);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+html.phone-v2 .lg-next-step {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--lg-blue);
+  color: var(--lg-on);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+}
+html.phone-v2 .lg-wait-note {
+  min-height: 56px;
+  margin-top: 4px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--lg-fill);
+  color: var(--lg-ink-2);
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+html.phone-v2 .lg-open-card {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: var(--lg-r-lg);
+  background: var(--lg-fill);
+  color: var(--lg-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+html.phone-ui.phone-v2 #statusPopGrid.status-pop-grid:has(.lg-next-step),
+html.phone-ui.phone-v2 #statusPopGrid.status-pop-grid:has(.lg-wait-note) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  grid-template-columns: none;
+}
+html.phone-v2 .lg-status-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--lg-ink-2);
+  font-size: 14px;
+}
+html.phone-v2 .card-more {
+  width: var(--lg-tap);
+  height: var(--lg-tap);
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lg-fill);
+  color: var(--lg-ink-2);
+  font: inherit;
+  font-size: 18px;
+}
+html.phone-v2 .lg-hour-step {
+  display: inline-flex;
+  align-items: center;
+  height: var(--lg-tap);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--lg-line-input);
+  overflow: hidden;
+}
+html.phone-v2 .lg-hour-step-btn {
+  width: var(--lg-tap);
+  height: var(--lg-tap);
+  border: 0;
+  background: transparent;
+  color: var(--lg-ink-2);
+  font: inherit;
+  font-size: 20px;
+}
+html.phone-v2 .lg-hour-step input {
+  width: 48px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+html.phone-v2 .phone-show-opt.is-danger { color: var(--lg-red-ink); font-weight: 600; }
+html.phone-v2 .lg-profile-role { color: var(--lg-ink-3); font-size: 13px; padding: 0 16px 8px; }
+html.phone-v2 .phone-v2-empty { padding: 28px 16px; text-align: center; color: var(--lg-ink-2); }
+html.phone-v2.lg-page-lock,
+html.phone-v2.lg-page-lock body {
+  overflow: hidden;
+}
+html.phone-v2 .lg-scrim { touch-action: none; }
+html.phone-v2 .phone-card-bar .lg-next-step,
+html.phone-v2 .phone-card-bar .lg-wait-note {
+  flex: 1;
+  min-height: 48px;
+  margin-top: 0;
+}
+html.phone-v2 #board .phone-queue { margin-bottom: 0; }

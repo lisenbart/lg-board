@@ -500,6 +500,7 @@
     let engineOn = false;
     let drag = null;
     const phone = () => doc.documentElement.classList.contains("phone-ui");
+    const phoneV2 = () => phone() && doc.documentElement.classList.contains("phone-v2");
     const handleSel = ".lg-sheet-grab, .lg-sheet-head, .phone-show-grab, .phone-show-head, .drawer-nav, .drawer-head, .status-pop-head, .phone-card-grab";
     function waitMs() {
       const raw = String(getComputedStyle(doc.documentElement).getPropertyValue("--lg-t-sheet") || "").trim();
@@ -514,11 +515,15 @@
         const top = stack[stack.length - 1];
         if (top) requestClose(top);
       });
+      scrim.addEventListener("touchmove", (e) => {
+        if (phoneV2() && e.cancelable) e.preventDefault();
+      }, { passive: false });
       doc.body.appendChild(scrim);
       return scrim;
     }
     function chrome(on) {
       doc.documentElement.classList.toggle("lg-sheet-open", Boolean(on) && phone());
+      doc.documentElement.classList.toggle("lg-page-lock", Boolean(on) && phoneV2());
       const s = ensureScrim();
       s.classList.toggle("is-on", Boolean(on) && phone());
     }
@@ -645,7 +650,8 @@
     function endDrag() {
       if (!drag) return;
       const el = drag.el;
-      const vel = drag.vel;
+      let vel = drag.vel;
+      if (phoneV2() && performance.now() - drag.lastT > 100) vel = 0;
       drag = null;
       const hgt = el.offsetHeight || 1;
       const y = el._sheetY || 0;
