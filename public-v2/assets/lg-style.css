@@ -1655,3 +1655,43 @@ html.phone-v2 .phone-card-bar .lg-wait-note {
   margin-top: 0;
 }
 html.phone-v2 #board .phone-queue { margin-bottom: 0; }
+html.phone-v2 #board > .phone-v2-block { display: block; width: 100%; }
+html.phone-v2 #drawer .play-seat-row .lg-sel,
+html.phone-v2 #drawer .play-seat-row .lg-sel-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.phone-v2 #drawer .lg-hour-step {
+  display: inline-flex;
+  flex: none;
+  width: 112px;
+  max-width: 112px;
+  justify-self: end;
+}
+html.phone-v2 #drawer .lg-hour-step-btn {
+  flex: none;
+  width: 36px;
+  min-width: 36px;
+}
+html.phone-v2 #drawer .lg-hour-step .lg-num {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: var(--lg-tap);
+  box-shadow: none;
+  background: transparent;
+}
+html.phone-v2 #drawer .lg-hour-step .lg-num > input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 2px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+html.phone-v2 #drawer .lg-hour-step .lg-num-u { display: none; }
+html.phone-v2 #drawer .lg-hour-step .lg-num-stp { display: none; }
+html.phone-v2 #drawer .play-finance .lg-hour-step { margin-left: auto; }

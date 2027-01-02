@@ -99,17 +99,27 @@
     bindStatusPop(root);
   }
 
+  function queueBlock(inner) {
+    return `<div class="phone-v2-block">${inner}</div>`;
+  }
+
   function sectionBlock(title, rows, alarm) {
     if (!rows.length) return "";
-    return `<div class="phone-section-head${alarm ? " is-alarm" : ""}">${escapeHtml(title)}<span>${rows.length}</span></div><div class="phone-queue">${rows.map((t) => cardRowHtml(t, false)).join("")}</div>`;
+    return queueBlock(
+      `<div class="phone-section-head${alarm ? " is-alarm" : ""}">${escapeHtml(title)}<span>${rows.length}</span></div><div class="phone-queue">${rows.map((t) => cardRowHtml(t, false)).join("")}</div>`,
+    );
   }
 
   function closedBlock(rows, showClient) {
     if (!rows.length) return "";
     if (!closedOpen) {
-      return `<button type="button" class="phone-closed-fold" id="phoneClosedFold">Closed · ${rows.length}<span aria-hidden="true">▾</span></button>`;
+      return queueBlock(
+        `<button type="button" class="phone-closed-fold" id="phoneClosedFold">Closed · ${rows.length}<span aria-hidden="true">▾</span></button>`,
+      );
     }
-    return `<div class="phone-section-head">Closed<span>${rows.length}</span></div><div class="phone-queue">${rows.map((t) => cardRowHtml(t, showClient)).join("")}</div><button type="button" class="phone-closed-fold" id="phoneClosedFold">Hide closed<span aria-hidden="true">▴</span></button>`;
+    return queueBlock(
+      `<div class="phone-section-head">Closed<span>${rows.length}</span></div><div class="phone-queue">${rows.map((t) => cardRowHtml(t, showClient)).join("")}</div><button type="button" class="phone-closed-fold" id="phoneClosedFold">Hide closed<span aria-hidden="true">▴</span></button>`,
+    );
   }
 
   function renderPhoneV2Queue() {
@@ -137,14 +147,22 @@
       html = groups
         .map((group) => {
           const label = clientMeta(group.cid).label || group.cid;
-          return `<div class="phone-group-head"><i class="client-dot${clientDotClass(group.cid)}" aria-hidden="true"></i>${escapeHtml(label)}<span>${group.rows.length}</span></div><div class="phone-queue">${group.rows.map((t) => cardRowHtml(t, false)).join("")}</div>`;
+          return queueBlock(
+            `<div class="phone-group-head"><i class="client-dot${clientDotClass(group.cid)}" aria-hidden="true"></i>${escapeHtml(label)}<span>${group.rows.length}</span></div><div class="phone-queue">${group.rows.map((t) => cardRowHtml(t, false)).join("")}</div>`,
+          );
         })
         .join("");
       html += closedBlock(closedRows, true);
     } else if (isTeamLead()) {
-      html = `<div class="phone-queue">${openRows.concat(closedOpen ? closedRows : []).map((t) => cardRowHtml(t, false)).join("")}</div>`;
+      html = queueBlock(
+        `<div class="phone-queue">${openRows.concat(closedOpen ? closedRows : []).map((t) => cardRowHtml(t, false)).join("")}</div>`,
+      );
       if (!closedOpen) html += closedBlock(closedRows, false);
-      else if (closedRows.length) html += `<button type="button" class="phone-closed-fold" id="phoneClosedFold">Hide closed<span aria-hidden="true">▴</span></button>`;
+      else if (closedRows.length) {
+        html += queueBlock(
+          `<button type="button" class="phone-closed-fold" id="phoneClosedFold">Hide closed<span aria-hidden="true">▴</span></button>`,
+        );
+      }
     } else {
       const buckets = { attention: [], lp: [], work: [], client: [] };
       openRows.forEach((t) => buckets[queueSection(t)].push(t));
@@ -470,9 +488,11 @@
     hourInputs(root).forEach((inp, index) => {
       if (index === 0) inp.classList.add("play-split-hours");
       if (inp.closest(".lg-hour-step")) return;
+      const host = inp.closest(".lg-num") || inp;
+      if (host.closest(".lg-hour-step")) return;
       const wrap = document.createElement("span");
       wrap.className = "lg-hour-step";
-      inp.parentNode.insertBefore(wrap, inp);
+      host.parentNode.insertBefore(wrap, host);
       const minus = document.createElement("button");
       minus.type = "button";
       minus.className = "lg-hour-step-btn";
@@ -483,7 +503,7 @@
       plus.className = "lg-hour-step-btn lg-hour-plus";
       plus.setAttribute("aria-label", "Increase hours");
       plus.textContent = "+";
-      wrap.append(minus, inp, plus);
+      wrap.append(minus, host, plus);
       const bump = (dir) => {
         const cur = Number(String(inp.value || "0").replace(",", ".")) || 0;
         const next = Math.max(0, Math.round((cur + dir * 0.5) * 10) / 10);
